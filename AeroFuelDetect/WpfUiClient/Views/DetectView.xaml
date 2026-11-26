@@ -1,0 +1,16 @@
+<UserControl x:Class="AeroFuelWpf.Views.DetectView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid Margin="20">
+    <StackPanel>
+      <TextBlock Text="航空燃油检测" FontSize="26" FontWeight="Bold" />
+      <TextBlock Text="检测页面骨架：在 ViewModel 完成连接初始化后绑定实时状态和曲线。" Margin="0,12" />
+      <StackPanel Orientation="Horizontal">
+        <Button Content="开始" Command="{Binding StartCommand}" Margin="0,0,8,0" />
+        <Button Content="停止" Command="{Binding StopCommand}" Margin="0,0,8,0" />
+        <Button Content="复位" Command="{Binding ResetCommand}" />
+      </StackPanel>
+      <TextBlock Text="压力曲线区域（OxyPlot 可在此处绑定 Samples）" Margin="0,20" />
+    </StackPanel>
+  </Grid>
+</UserControl>

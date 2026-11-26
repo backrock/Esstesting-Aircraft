@@ -1,0 +1,12 @@
+{
+  "pipeName": "AeroFuelPipe",
+  "device": {
+    "ip": "127.0.0.1",
+    "port": 0,
+    "serialPort": "COM1"
+  },
+  "sampling": {
+    "intervalMs": 100,
+    "maxUiPoints": 2000
+  }
+}

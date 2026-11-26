@@ -1,0 +1,2 @@
+// TODO: Add durable records, structured logging, and retention policy here.
+// Keep storage implementation independent from the IPC and UI layers.
