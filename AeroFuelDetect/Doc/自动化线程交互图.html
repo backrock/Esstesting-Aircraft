@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  html,body{margin:0;padding:0;background:#fff;}
+  svg{display:block;}
+  text{font-family:"Microsoft YaHei","Segoe UI",sans-serif;}
+  .lane{fill:#fafbfc;stroke:#dfe3e8;stroke-width:1;}
+  .lanelab{font-size:15px;font-weight:700;fill:#3a4552;}
+  .box{stroke-width:1.5;}
+  .t{font-size:13px;fill:#1f2933;}
+  .t2{font-size:11.5px;fill:#5b6672;}
+  .ttl{font-size:19px;font-weight:700;fill:#1f2933;}
+  .sub{font-size:12px;fill:#78838f;}
+  .arw{stroke:#4a90d9;stroke-width:1.8;fill:none;}
+  .arwr{stroke:#d9534f;stroke-width:2.2;fill:none;}
+  .arwg{stroke:#2f9e6e;stroke-width:1.6;fill:none;stroke-dasharray:6 4;}
+  .arwp{stroke:#7b61c9;stroke-width:1.8;fill:none;}
+  .num{font-size:12px;font-weight:700;fill:#fff;}
+</style></head>
+<body>
+<svg width="1640" height="1140" viewBox="0 0 1640 1140" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <marker id="aB" markerWidth="9" markerHeight="9" refX="8" refY="3.2" orient="auto"><path d="M0,0 L8,3.2 L0,6.4 Z" fill="#4a90d9"/></marker>
+  <marker id="aR" markerWidth="9" markerHeight="9" refX="8" refY="3.2" orient="auto"><path d="M0,0 L8,3.2 L0,6.4 Z" fill="#d9534f"/></marker>
+  <marker id="aG" markerWidth="9" markerHeight="9" refX="8" refY="3.2" orient="auto"><path d="M0,0 L8,3.2 L0,6.4 Z" fill="#2f9e6e"/></marker>
+  <marker id="aP" markerWidth="9" markerHeight="9" refX="8" refY="3.2" orient="auto"><path d="M0,0 L8,3.2 L0,6.4 Z" fill="#7b61c9"/></marker>
+</defs>
+
+<text x="24" y="34" class="ttl">自动化模块 · 线程交互与强制停止（src/auto/ 独立模块）</text>
+<text x="24" y="56" class="sub">蓝＝普通调用　红＝停止路径（无锁、立即返回）　绿虚线＝只读快照　紫＝PLC 事务</text>
+
+<rect class="lane" x="16" y="74"  width="1608" height="132" rx="8"/>
+<rect class="lane" x="16" y="216" width="1608" height="196" rx="8"/>
+<rect class="lane" x="16" y="422" width="1608" height="130" rx="8"/>
+<rect class="lane" x="16" y="562" width="1608" height="150" rx="8"/>
+<rect class="lane" x="16" y="722" width="1608" height="132" rx="8"/>
+<rect class="lane" x="16" y="864" width="1608" height="124" rx="8"/>
+<rect x="16" y="998" width="1608" height="120" rx="8" fill="#f7f9fb" stroke="#dfe3e8"/>
+
+<text class="lanelab" x="32" y="104">① UI 线程</text>
+<text class="t2" x="32" y="126">WPF</text>
+<text class="t2" x="32" y="142">持有 apiMu_</text>
+<text class="lanelab" x="32" y="248">② auto 线程</text>
+<text class="t2" x="32" y="270">FlowRunner</text>
+<text class="t2" x="32" y="286">新增、独立</text>
+<text class="lanelab" x="32" y="452">③ 采集线程</text>
+<text class="t2" x="32" y="474">DetectFlow</text>
+<text class="t2" x="32" y="490">500 ms / 拍</text>
+<text class="lanelab" x="32" y="592">④ 设备层</text>
+<text class="t2" x="32" y="614">dev_.mu_</text>
+<text class="t2" x="32" y="630">唯一串口</text>
+<text class="t2" x="32" y="646">串行化点</text>
+<text class="lanelab" x="32" y="752">⑤ PLC</text>
+<text class="t2" x="32" y="774">CP1H</text>
+<text class="t2" x="32" y="790">COM2 7E2</text>
+<text class="lanelab" x="32" y="894">⑥ Modbus</text>
+<text class="t2" x="32" y="916">192.168.1.11/12</text>
+<text class="t2" x="32" y="932">400 ms / 拍</text>
+<text class="t2" x="32" y="948">不碰串口</text>
+
+<rect class="box" x="200" y="96" width="210" height="60" rx="8" fill="#e8f1fb" stroke="#4a90d9"/>
+<text class="t" x="218" y="120">“开始自动化”按钮</text>
+<text class="t2" x="218" y="140">Core_AutoStart(flowId)</text>
+<rect class="box" x="200" y="168" width="210" height="44" rx="8" fill="#e8f1fb" stroke="#4a90d9"/>
+<text class="t" x="218" y="188">“强制停止”按钮</text>
+<text class="t2" x="218" y="204">Core_AutoStop()　无锁</text>
+<rect class="box" x="1330" y="96" width="272" height="60" rx="8" fill="#e8f1fb" stroke="#4a90d9"/>
+<text class="t" x="1348" y="120">每 200 ms 轮询状态</text>
+<text class="t2" x="1348" y="140">Core_GetState() → auto.phase</text>
+<rect class="box" x="1330" y="164" width="272" height="52" rx="8" fill="#fff3cd" stroke="#e0a800"/>
+<text class="t" x="1348" y="186">界面只显示：第几步 / 剩余秒</text>
+<text class="t2" x="1348" y="204">上一动作成败 / 停止原因</text>
+
+<rect class="box" x="200" y="234" width="330" height="164" rx="8" fill="#fdf1e3" stroke="#e0862c"/>
+<text class="t" x="218" y="258">FlowRunner::Loop（单线程）</text>
+<text class="t" x="218" y="282">for step in flow.steps:</text>
+<text class="t2" x="234" y="302">wait(ms)　← 50 ms 分片检查 stopFlag</text>
+<text class="t2" x="234" y="322">if stopFlag → 转 Stopping</text>
+<text class="t2" x="234" y="342">if 动作 → ActionMap.Find(name)</text>
+<text class="t2" x="234" y="362">if 等信号 → flow_.Last() 只读</text>
+<text class="t2" x="234" y="382">if 判据失败/超时 → Abort 或跳过</text>
+
+<rect class="box" x="560" y="234" width="300" height="90" rx="8" fill="#fdecea" stroke="#d9534f"/>
+<text class="t" x="578" y="258">Stopping（收尾）</text>
+<text class="t2" x="578" y="278">只跑白名单：STOP_TEST(001F)</text>
+<text class="t2" x="578" y="296">总超时 3 s → FatalStop</text>
+<text class="t2" x="578" y="314">绝不发任何非白名单动作</text>
+
+<rect class="box" x="890" y="234" width="300" height="90" rx="8" fill="#eef7f1" stroke="#2f9e6e"/>
+<text class="t" x="908" y="258">Done / Stopped / FatalStop</text>
+<text class="t2" x="908" y="278">关 CSV、写中断阶段、置 phase</text>
+<text class="t2" x="908" y="296">中断件不自动出报告</text>
+<text class="t2" x="908" y="314">线程退出，join 由 Core_AutoStop 收</text>
+
+<rect class="box" x="560" y="440" width="330" height="96" rx="8" fill="#eef7f1" stroke="#2f9e6e"/>
+<text class="t" x="578" y="464">DetectFlow::Loop（既有，不动）</text>
+<text class="t2" x="578" y="486">每 500 ms：dev_->Poll(snap)</text>
+<text class="t2" x="578" y="506">→ AnnotateModbus → BuildData → CSV</text>
+<text class="t2" x="578" y="526">→ last_ 快照（auto 只读这一份）</text>
+
+<rect class="box" x="920" y="440" width="300" height="96" rx="8" fill="#eef7f1" stroke="#2f9e6e"/>
+<text class="t" x="938" y="464">flow_.mu_</text>
+<text class="t2" x="938" y="486">只保护 CSV 写与状态字段</text>
+<text class="t2" x="938" y="506">持锁 &lt; 1 ms</text>
+<text class="t2" x="938" y="526">不在锁内做串口 I/O</text>
+
+<rect class="box" x="200" y="580" width="630" height="114" rx="8" fill="#f1eefb" stroke="#7b61c9"/>
+<text class="t" x="218" y="604">FuelDevice（既有，不动）— 三条线程的唯一闸门</text>
+<text class="t2" x="218" y="628">WriteRegister / WriteRegisters　← auto 用这条（ActionMap.Find 拿寄存器后）</text>
+<text class="t2" x="218" y="650">ReadRegisters / Poll　　　　　　← 采集线程用这条</text>
+<text class="t2" x="218" y="672">全部 std::lock_guard&lt;mu_&gt;：谁先拿到谁先发帧，帧不会交错</text>
+
+<rect class="box" x="860" y="580" width="360" height="114" rx="8" fill="#f1eefb" stroke="#7b61c9"/>
+<text class="t" x="878" y="604">代价与边界</text>
+<text class="t2" x="878" y="626">auto 的写要等采集那一次读完</text>
+<text class="t2" x="878" y="646">最坏 1.2 s（含重试 2.4 s）</text>
+<text class="t2" x="878" y="666">自动流程 1 Hz 级，排队无影响</text>
+
+<rect x="1246" y="430" width="362" height="300" rx="8" fill="#ffffff" stroke="#dfe3e8"/>
+<text class="t" x="1264" y="454" font-weight="700">停止路径的时间账</text>
+<text class="t2" x="1264" y="480">· 等待秒数中按停止：≤ 50 ms 跳出</text>
+<text class="t2" x="1264" y="502">· 发帧中按停止：不可打断，等帧回完</text>
+<text class="t2" x="1280" y="522">上界 1.2 s（重试后 2.4 s）</text>
+<text class="t2" x="1264" y="544">· 收尾 001F：再 +1.2 s</text>
+<text class="t2" x="1264" y="566">· 收尾预算 3 s，超时 → FatalStop</text>
+<text class="t" x="1264" y="602" font-weight="700">为什么停止不走 Core_SendAct</text>
+<text class="t2" x="1264" y="626">Call 与 Stop 共用 apiMu_：动作占锁</text>
+<text class="t2" x="1264" y="646">1.2 s，界面就卡；停止还要排在锁</text>
+<text class="t2" x="1264" y="666">后面等 → 按钮“点了没反应”。</text>
+<text class="t2" x="1264" y="690">故：动作用 dev_.mu_，停止用 atomic。</text>
+
+<rect class="box" x="200" y="740" width="660" height="96" rx="8" fill="#f4f6f8" stroke="#8d99a6"/>
+<text class="t" x="218" y="764">串口 COM2 · 38400-7E-2 · FINS/HostLink ASCII</text>
+<text class="t2" x="218" y="786">单帧超时 1200 ms，retries 1 → 单次事务最坏 ≈ 2.4 s</text>
+<text class="t2" x="218" y="806">14:53 现场实测 core stop 1.4~2.4 s，与此吻合</text>
+
+<rect class="box" x="200" y="878" width="660" height="96" rx="8" fill="#eef7f1" stroke="#2f9e6e"/>
+<text class="t" x="218" y="902">Modbus 线程：TCP 独立，400 ms 轮询，自带锁</text>
+<text class="t2" x="218" y="924">与 auto / 采集 / UI 无共享锁，只被 flow 读缓存值</text>
+<text class="t2" x="218" y="944">auto 不直接访问，避免多一条竞争路径</text>
+
+<text class="t" x="36" y="1026" font-weight="700">图例</text>
+<text class="t2" x="86" y="1026">① 开始自动化：UI 只起线程，立即返回　② 等待分片：每 50 ms 查一次 stopFlag　③ 动作下发：ActionMap.Find → dev_.Write（不经 apiMu_）　④ 采集：每 500 ms dev_.Poll</text>
+<text class="t2" x="86" y="1058">⑤ 读信号：auto 只读 flow_.Last() 快照　⑥ 强制停止：atomic 置位，立即返回、不排队　⑦ 收尾：只跑白名单动作，预算 3 s　⑧ 状态回读：UI 每 200 ms 轮询</text>
+<text class="t2" x="86" y="1090">结果：business/ 三个文件零改动，auto 复用 ActionMap 这个纯数据类；auto 需自补两件事——动作日志、STOP_TEST 时调 flow_->StopTest()。</text>
+
+<path class="arw" d="M250,156 L250,232" marker-end="url(#aB)"/>
+<circle cx="250" cy="140" r="9" fill="#4a90d9"/><text class="num" x="246" y="144">1</text>
+
+<path class="arw" d="M530,292 L552,292 L552,326 L534,326" marker-end="url(#aB)"/>
+<circle cx="536" cy="282" r="9" fill="#4a90d9"/><text class="num" x="532" y="286">2</text>
+
+<path class="arwp" d="M330,398 L330,578" marker-end="url(#aP)"/>
+<circle cx="352" cy="404" r="9" fill="#7b61c9"/><text class="num" x="348" y="408">3</text>
+
+<path class="arwp" d="M725,536 L725,578" marker-end="url(#aP)"/>
+<circle cx="748" cy="560" r="9" fill="#7b61c9"/><text class="num" x="744" y="564">4</text>
+
+<path class="arwg" d="M560,500 L500,500 L500,400" marker-end="url(#aG)"/>
+<circle cx="516" cy="488" r="9" fill="#2f9e6e"/><text class="num" x="512" y="492">5</text>
+
+<path class="arwr" d="M414,190 L620,190 L620,232" marker-end="url(#aR)"/>
+<circle cx="428" cy="178" r="9" fill="#d9534f"/><text class="num" x="424" y="182">6</text>
+<text class="t" x="646" y="186" fill="#d9534f">stopFlag.store(true)，立即返回，不排队</text>
+
+<path class="arwr" d="M860,290 L888,290" marker-end="url(#aR)"/>
+<circle cx="874" cy="278" r="9" fill="#d9534f"/><text class="num" x="870" y="282">7</text>
+
+<path class="arwg" d="M1190,270 L1328,270 L1328,150" marker-end="url(#aG)"/>
+<circle cx="1204" cy="258" r="9" fill="#2f9e6e"/><text class="num" x="1200" y="262">8</text>
+</svg>
+</body></html>

@@ -66,3 +66,21 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# .NET / WPF
+bin/
+obj/
+*.user
+*.suo
+
+# CppService runtime output (binaries, logs, measurement data)
+CppService/obj/
+CppService/bin/
+CppService/build.log
+
+# ---- 2026-12-03 补充：本机产物与备份，不入库 ----
+.vs/
+AeroFuelDetect/.vs/
+AeroFuelDetect/dist/
+AeroFuelDetect/CppService备份.zip
+AeroFuelDetect/**/logs/

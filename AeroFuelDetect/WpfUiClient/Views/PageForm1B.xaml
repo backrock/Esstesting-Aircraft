@@ -1,0 +1,64 @@
+<Page x:Class="WpfAppUI.Views.PageForm1B"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="测试基本信息">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="测试基本信息（来自 IniSetting.ini）" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,14"/>
+
+        <Grid Grid.Row="1" MaxWidth="640" HorizontalAlignment="Left">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="150"/>
+                <ColumnDefinition Width="220"/>
+                <ColumnDefinition Width="150"/>
+                <ColumnDefinition Width="220"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock Text="样品/软管编号：" VerticalAlignment="Center"/>
+            <TextBox Grid.Column="1" Margin="4" Text="{Binding SampleId, Mode=OneWay}"/>
+
+            <TextBlock Grid.Column="2" Text="试验日期：" VerticalAlignment="Center" Margin="12,0,0,0"/>
+            <TextBox Grid.Column="3" Margin="4" Text="{Binding TestDate, Mode=OneWay}"/>
+
+            <TextBlock Grid.Row="1" Text="环境温度：" VerticalAlignment="Center"/>
+            <TextBox Grid.Row="1" Grid.Column="1" Margin="4"
+                     Text="{Binding EnvTemp, Mode=OneWay, StringFormat={}{0:F1} ℃}"/>
+
+            <TextBlock Grid.Row="1" Grid.Column="2" Text="环境湿度：" VerticalAlignment="Center" Margin="12,0,0,0"/>
+            <TextBox Grid.Row="1" Grid.Column="3" Margin="4"
+                     Text="{Binding EnvHumidity, Mode=OneWay, StringFormat={}{0:F0} %RH}"/>
+
+            <TextBlock Grid.Row="2" Text="防火时间：" VerticalAlignment="Center"/>
+            <TextBox Grid.Row="2" Grid.Column="1" Margin="4"
+                     Text="{Binding TestMinutes, Mode=OneWay, StringFormat={}{0} 分钟}"/>
+
+            <TextBlock Grid.Row="2" Grid.Column="2" Text="热容系数：" VerticalAlignment="Center" Margin="12,0,0,0"/>
+            <TextBox Grid.Row="2" Grid.Column="3" Margin="4"
+                     Text="{Binding HeatCapacity, Mode=OneWay}"/>
+
+            <TextBlock Grid.Row="3" Text="软管型号：" VerticalAlignment="Center"/>
+            <TextBox Grid.Row="3" Grid.Column="1" Margin="4" Text="{Binding HoseModel, Mode=OneWay}"/>
+
+            <TextBlock Grid.Row="4" Text="CSV 输出：" VerticalAlignment="Center"/>
+            <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Margin="4"
+                     Text="{Binding CsvPath, Mode=OneWay}" IsReadOnly="True"/>
+        </Grid>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,18,0,0">
+            <Button Content="保存" Width="120" Margin="0,0,12,0" Click="Save"/>
+            <Button Content="返回" Width="120" Click="GoBack"/>
+            <TextBlock VerticalAlignment="Center" Margin="18,0,0,0" Foreground="{StaticResource TextGray}">
+                参数改动需回写 IniSetting.ini（下一批实现），本页当前只读显示
+            </TextBlock>
+        </StackPanel>
+    </Grid>
+</Page>

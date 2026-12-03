@@ -1,5 +1,0 @@
-<UserControl x:Class="AeroFuelWpf.Views.SettingView"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <Grid Margin="20"><TextBlock Text="设备与采样设置（待实现）" FontSize="20" /></Grid>
-</UserControl>

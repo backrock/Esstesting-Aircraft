@@ -1,0 +1,81 @@
+<Page x:Class="WpfAppUI.Views.PageLocation"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="位置定位设置（Form1C）">
+    <ScrollViewer>
+        <StackPanel Margin="20">
+            <TextBlock Text="位置定位设置" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <TextBlock Text="{Binding PositionStart, StringFormat=起始 D 通道地址（C++ 侧下发）：{0}}"
+                       Foreground="{StaticResource TextGray}" Margin="0,0,0,8"/>
+
+            <GroupBox Header="定位坐标｜高度 / 距离（单位：50 = 1 毫米，十进制填写）">
+                <Grid Margin="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="140"/>
+                        <ColumnDefinition Width="120"/>
+                        <ColumnDefinition Width="120"/>
+                        <ColumnDefinition Width="90"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="原点" VerticalAlignment="Center" Grid.Row="0"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="高度坐标" Foreground="{StaticResource TextGray}" Margin="6,4"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="距离坐标" Foreground="{StaticResource TextGray}" Margin="6,4"/>
+                    <Button Grid.Row="0" Grid.Column="3" Content="原点" Margin="4" Click="BtnOrigin_Click"/>
+                    <TextBlock Grid.Row="0" Grid.Column="4" Margin="8,4" Foreground="{StaticResource TextGray}"
+                               Text="回原点 / 停止试验 → D001F=0001"/>
+
+                    <TextBlock Text="温度校准位置" VerticalAlignment="Center" Grid.Row="1"/>
+                    <TextBox Grid.Row="1" Grid.Column="1" Margin="4" Text="{Binding D_Data1, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBox Grid.Row="1" Grid.Column="2" Margin="4" Text="{Binding D_Data2, UpdateSourceTrigger=PropertyChanged}"/>
+                    <Button Grid.Row="1" Grid.Column="3" Content="定位" Margin="4" Click="BtnLocateTemp_Click"/>
+                    <TextBlock Grid.Row="1" Grid.Column="4" Margin="8,4" Foreground="{StaticResource TextGray}"
+                               Text="→ D0096=0001"/>
+
+                    <TextBlock Text="热流校准位置" VerticalAlignment="Center" Grid.Row="2"/>
+                    <TextBox Grid.Row="2" Grid.Column="1" Margin="4" Text="{Binding D_Data3, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBox Grid.Row="2" Grid.Column="2" Margin="4" Text="{Binding D_Data4, UpdateSourceTrigger=PropertyChanged}"/>
+                    <Button Grid.Row="2" Grid.Column="3" Content="定位" Margin="4" Click="BtnLocateHeat_Click"/>
+                    <TextBlock Grid.Row="2" Grid.Column="4" Margin="8,4" Foreground="{StaticResource TextGray}"
+                               Text="→ D0097=0001"/>
+
+                    <TextBlock Text="样品测试位置" VerticalAlignment="Center" Grid.Row="3"/>
+                    <TextBox Grid.Row="3" Grid.Column="1" Margin="4" Text="{Binding D_Data5, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBox Grid.Row="3" Grid.Column="2" Margin="4" Text="{Binding D_Data6, UpdateSourceTrigger=PropertyChanged}"/>
+                    <Button Grid.Row="3" Grid.Column="3" Content="定位" Margin="4" Click="BtnLocateSample_Click"/>
+                    <TextBlock Grid.Row="3" Grid.Column="4" Margin="8,4" Foreground="{StaticResource TextGray}"
+                               Text="→ D0098=0001"/>
+
+                    <TextBlock Text="安全移动位置" VerticalAlignment="Center" Grid.Row="4"/>
+                    <TextBox Grid.Row="4" Grid.Column="1" Margin="4" Text="{Binding D_Data7, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <TextBlock Text="热容系数" VerticalAlignment="Center" Grid.Row="5"/>
+                    <TextBox Grid.Row="5" Grid.Column="1" Margin="4" Text="{Binding HeatCapacity, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <TextBlock Grid.Row="6" Grid.ColumnSpan="5" Margin="4,10,4,0" TextWrapping="Wrap"
+                               Foreground="{StaticResource TextGray}"
+                               Text="「定位」只发一个模式字（0096/0097/0098=0001），机构按 PLC 里已存的这组坐标移动；「保存」才把上面 8 个数写成 D006E..D0075 八连字（第 8 字恒 0000，热容系数只写 ini 不下发）并回写 IniSetting.ini。"/>
+                </Grid>
+            </GroupBox>
+
+            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                <Button x:Name="BtnSave" Content="保存（下发坐标 + 回写 ini）"
+                        Background="{StaticResource AccentBlue}" Foreground="White"
+                        Click="BtnSave_Click" Margin="0,0,12,0"/>
+                <Button Content="返回" Width="110" Click="GoBack"/>
+            </StackPanel>
+
+            <TextBlock x:Name="ResultText" Margin="0,12,0,0" TextWrapping="Wrap"
+                       Foreground="{StaticResource TextGray}" Text="尚未下发。"/>
+
+            <TextBlock Margin="0,10,0,0" Foreground="{StaticResource TextGray}" TextWrapping="Wrap"
+                       Text="功能：界面只发动作名（MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST / SEND_POSITION）与参数；寄存器、字数、FINS 报文均由 C++ 引擎决定。"/>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

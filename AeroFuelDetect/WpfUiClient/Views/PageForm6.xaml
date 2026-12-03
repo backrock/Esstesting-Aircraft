@@ -1,0 +1,23 @@
+<Page x:Class="WpfAppUI.Views.PageForm6"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="燃油火焰冲击">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="HeadText" Text="燃油火焰冲击" FontSize="24" FontWeight="SemiBold"
+                   HorizontalAlignment="Center" Margin="0,0,0,16"/>
+        <StackPanel Grid.Row="1" MaxWidth="520" HorizontalAlignment="Center">
+            <Button Content="动力软管组件 2" Tag="hose2" Margin="4" MinHeight="44" Click="Pick"/>
+            <Button Content="动力火焰穿透" Tag="penetration" Margin="4" MinHeight="44" Click="Pick"/>
+            <Button Content="航空座椅垫" Tag="seat" Margin="4" MinHeight="44" Click="Pick"/>
+            <Button Content="镁合金座椅" Tag="mgSeat" Margin="4" MinHeight="44" Click="Pick"/>
+            <Button Content="货舱衬垫" Tag="cargo" Margin="4" MinHeight="44" Click="Pick"/>
+            <Button Content="隔音隔热抗烧穿" Tag="insulation" Margin="4" MinHeight="44" Click="Pick"/>
+            <Button Content="动力软管组件" Tag="hose" Margin="4" MinHeight="44" Click="Pick"/>
+            <Button Content="返回" Margin="4,16,4,4" MinHeight="44" Click="GoBack"/>
+        </StackPanel>
+    </Grid>
+</Page>

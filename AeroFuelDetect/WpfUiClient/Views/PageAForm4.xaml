@@ -1,0 +1,41 @@
+<Page x:Class="WpfAppUI.Views.PageAForm4"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="Aircraft Materials Fire Test">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="Aircraft Materials Fire Test" FontSize="26" FontWeight="SemiBold"
+                   HorizontalAlignment="Center" Margin="0,0,0,18"/>
+
+        <UniformGrid Grid.Row="1" Columns="3" Rows="3" VerticalAlignment="Top">
+            <Button Content="燃油火焰冲击" FontSize="18" Margin="8" MinHeight="64"
+                    Click="GoFuelImpact"/>
+            <Button Content="材料燃烧试验" FontSize="18" Margin="8" MinHeight="64"
+                    Click="GoForm5"/>
+            <Button Content="气体分析" FontSize="18" Margin="8" MinHeight="64"
+                    Click="GoForm2"/>
+            <Button Content="气体分析（材料燃烧）" FontSize="18" Margin="8" MinHeight="64"
+                    Click="GoForm3"/>
+            <Button Content="参数设置" FontSize="18" Margin="8" MinHeight="64"
+                    Click="GoForm8A"/>
+            <Button Content="校准（温度/热流/热量）" FontSize="18" Margin="8" MinHeight="64"
+                    Click="GoForm8B"/>
+            <Button Content="样品测试" FontSize="18" Margin="8" MinHeight="64"
+                    Click="GoForm8E"/>
+            <Button Content="报告查询" FontSize="18" Margin="8" MinHeight="64"
+                    Click="GoForm8F"/>
+            <Button Content="AI-SQL-ERP 系统接口" FontSize="18" Margin="8" MinHeight="64"
+                    Click="GoForm999"/>
+        </UniformGrid>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+            <Button Content="返回" Width="120" Margin="6" Click="GoBack"/>
+            <Button Content="退出" Width="120" Margin="6" Click="GoExit"/>
+        </StackPanel>
+    </Grid>
+</Page>

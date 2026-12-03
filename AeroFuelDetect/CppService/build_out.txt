@@ -1,0 +1,65 @@
+Windows SDK 10.0.26100.0 (x64) added to INCLUDE/LIB
+== compiling CommonLib.dll (engine, called directly by WPF) ==
+core_engine.cpp
+core_api.cpp
+action_map.cpp
+command_router.cpp
+detect_flow.cpp
+sequence_runner.cpp
+fuel_device.cpp
+modbus_hub.cpp
+serial_port.cpp
+modbus_tcp.cpp
+modbus_mock.cpp
+hostlink.cpp
+modbus_rtu.cpp
+csv_writer.cpp
+fileio.cpp
+inifile.cpp
+json_min.cpp
+logger.cpp
+正在生成代码...
+  正在创建库 D:\esstesting\燃油检测\EsstestingAircraft\Esstesting-Aircraft\AeroFuelDetect\CppService\obj\x64\CommonLib.lib 和对象 D:\esstesting\燃油检测\EsstestingAircraft\Esstesting-Aircraft\AeroFuelDetect\CppService\obj\x64\CommonLib.exp
+== compiling CppService.exe (headless harness) ==
+main.cpp
+selftest.cpp
+core_engine.cpp
+core_api.cpp
+action_map.cpp
+command_router.cpp
+detect_flow.cpp
+sequence_runner.cpp
+fuel_device.cpp
+modbus_hub.cpp
+serial_port.cpp
+modbus_tcp.cpp
+modbus_mock.cpp
+hostlink.cpp
+modbus_rtu.cpp
+csv_writer.cpp
+fileio.cpp
+inifile.cpp
+json_min.cpp
+logger.cpp
+正在生成代码...
+  正在创建库 D:\esstesting\燃油检测\EsstestingAircraft\Esstesting-Aircraft\AeroFuelDetect\CppService\bin\CppService.lib 和对象 D:\esstesting\燃油检测\EsstestingAircraft\Esstesting-Aircraft\AeroFuelDetect\CppService\bin\CppService.exp
+Build OK -> D:\esstesting\燃油检测\EsstestingAircraft\Esstesting-Aircraft\AeroFuelDetect\CppService\bin
+
+Name            Length  
+----            ------  
+config                  
+data                    
+logs                    
+x86                     
+CommonLib.dll   484352  
+CommonLib.exp   2350    
+CommonLib.lib   4248    
+CommonLib.pdb   11587584
+CppService.exe  682496  
+CppService.exp  2473    
+CppService.lib  4462    
+CppService.pdb  9588736 
+探针console打印.txt 52489   
+现场探针.cmd        1534    
+
+

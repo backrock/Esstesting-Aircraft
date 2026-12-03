@@ -1,0 +1,63 @@
+<Page x:Class="WpfAppUI.Views.PageProbeConsole"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="探针台">
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="300"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ButtonPanel">
+                <TextBlock Text="本页只跑只读探针，不发任何写帧" Foreground="{StaticResource TextGray}"
+                           TextWrapping="Wrap" Margin="0,0,0,4"/>
+                <TextBlock Text="写设备请用命令行：--io-on / --io-off 各发一帧、人工分两条敲"
+                           Foreground="{StaticResource TextGray}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                <Button Content="批量探针（跳过已确认）" Tag="--probe-all" Click="OnProbe"
+                        Height="34" Margin="0,0,0,6"/>
+                <Button Content="批量探针（全部重跑）" Tag="--probe-all --force" Click="OnProbe"
+                        Height="34" Margin="0,0,0,6"/>
+                <Button Content="查看探针状态" Tag="--probe-state" Click="OnProbe"
+                        Height="30" Margin="0,0,0,12"/>
+
+                <TextBlock Text="单条探针（手动执行，不看确认状态）" Foreground="{StaticResource TextGray}" Margin="0,0,0,6"/>
+
+                <Button Content="HostLink：读 DM0 起 50 字" Tag="--probe plc_hostlink" Click="OnProbe"
+                        Height="30" Margin="0,0,0,4"/>
+                <Button Content="DM 全扫（只打非零字）" Tag="--probe plc_dm_scan" Click="OnProbe"
+                        Height="30" Margin="0,0,0,4"/>
+                <Button Content="CIO 位区（干接点/限位/回读）" Tag="--probe plc_io" Click="OnProbe"
+                        Height="30" Margin="0,0,0,4"/>
+                <Button Content="内置模拟量 raw + 换算" Tag="--probe plc_ai" Click="OnProbe"
+                        Height="30" Margin="0,0,0,4"/>
+                <Button Content="网口 Modbus（.11/.12，同事维护·仅查曲线）" Tag="--probe modbus_tcp" Click="OnProbe"
+                        Height="30" Margin="0,0,0,4"/>
+                <Button Content="485 Modbus 全参数扫描" Tag="--probe rtu_modbus" Click="OnProbe"
+                        Height="30" Margin="0,0,0,4"/>
+                <Button Content="研华 ASCII 识别（$AAM）" Tag="--probe rtu_ascii" Click="OnProbe"
+                        Height="30" Margin="0,0,0,4"/>
+                <Button Content="CSV 完整性自检" Tag="--probe csv_integrity" Click="OnProbe"
+                        Height="30" Margin="0,0,0,4"/>
+                <Button Content="DM36/DM38 联锁摘要" Tag="--probe interlock" Click="OnProbe"
+                        Height="30" Margin="0,0,0,12"/>
+
+                <Button Content="打开 logs 目录" Click="OnOpenLogs" Height="30" Margin="0,0,0,4"/>
+                <Button Content="清屏" Click="OnClear" Height="30"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Column="1" Margin="8,0,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="RunTitle" Text="未执行" Foreground="{StaticResource AccentBlue}"
+                       Margin="0,0,0,4"/>
+            <TextBox x:Name="Output" Grid.Row="1" IsReadOnly="True" FontFamily="Consolas"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                     TextWrapping="NoWrap"/>
+        </Grid>
+    </Grid>
+</Page>

@@ -1,0 +1,60 @@
+<Page x:Class="WpfAppUI.Views.PageTrend"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="压力 / 温度 / 流量曲线">
+    <Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{StaticResource PanelBg}" BorderBrush="#33808080"
+                BorderThickness="1" Padding="10,6" CornerRadius="4">
+            <WrapPanel>
+                <TextBlock Text="通道：" VerticalAlignment="Center" Foreground="{StaticResource TextGray}"/>
+                <RadioButton x:Name="RbP" Content="压力" GroupName="ch" IsChecked="True" Margin="4,0,10,0"
+                             VerticalAlignment="Center" Checked="ChanChanged"/>
+                <RadioButton x:Name="RbT" Content="温度" GroupName="ch" Margin="0,0,10,0"
+                             VerticalAlignment="Center" Checked="ChanChanged"/>
+                <RadioButton x:Name="RbF" Content="流量" GroupName="ch" Margin="0,0,10,0"
+                             VerticalAlignment="Center" Checked="ChanChanged"/>
+                <RadioButton x:Name="RbAll" Content="全部" GroupName="ch" Margin="0,0,20,0"
+                             VerticalAlignment="Center" Checked="ChanChanged"/>
+
+                <TextBlock Text="数据源：" VerticalAlignment="Center" Foreground="{StaticResource TextGray}"/>
+                <RadioButton x:Name="RbLive" Content="实时采集" GroupName="src" Margin="4,0,10,0"
+                             VerticalAlignment="Center" Checked="SourceChanged"/>
+                <RadioButton x:Name="RbHist" Content="历史 / 模拟（DLL）" GroupName="src" IsChecked="True"
+                             Margin="0,0,10,0" VerticalAlignment="Center" Checked="SourceChanged"/>
+                <Button Content="重新读取" Padding="10,3" Click="BtnReload_Click"/>
+            </WrapPanel>
+        </Border>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="6,6,6,2">
+            <TextBlock Text="压力 "/>
+            <TextBlock Text="{Binding Pressure, StringFormat={}{0:F3} bar}" Foreground="#4285F4"
+                       FontWeight="Bold" Margin="0,0,14,0"/>
+            <TextBlock Text="温度 "/>
+            <TextBlock Text="{Binding T1, StringFormat={}{0:F1} ℃}" Foreground="#F25C5C"
+                       FontWeight="Bold" Margin="0,0,14,0"/>
+            <TextBlock Text="流量 "/>
+            <TextBlock Text="{Binding Flow, StringFormat={}{0:F2} L/min}" Foreground="#34C759"
+                       FontWeight="Bold" Margin="0,0,14,0"/>
+            <TextBlock x:Name="SrcInfo" Foreground="{StaticResource TextGray}" VerticalAlignment="Center"/>
+        </StackPanel>
+
+        <Border Grid.Row="2" BorderBrush="{StaticResource TextGray}" BorderThickness="1">
+            <Grid>
+                <Canvas x:Name="ChartCanvas" Background="{StaticResource PanelBg}" ClipToBounds="True"/>
+                <TextBlock x:Name="EmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center"
+                           Foreground="{StaticResource TextGray}"/>
+            </Grid>
+        </Border>
+
+        <TextBlock x:Name="Foot" Grid.Row="3" Margin="6,4,0,0" Foreground="{StaticResource TextGray}"
+                   TextWrapping="Wrap"/>
+    </Grid>
+</Page>

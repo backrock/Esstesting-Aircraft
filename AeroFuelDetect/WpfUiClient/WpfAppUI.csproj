@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- net10.0-windows is the installed targeting pack on this bench PC.
+         Change to net8.0-windows only if the .NET 8 desktop targeting pack is available. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>WpfAppUI</RootNamespace>
+    <AssemblyName>WpfAppUI</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <!-- CommonLib.dll is the whole business engine (serial + PLC + state machine +
+       CSV + logs). It is loaded in-process: no service exe, no pipe, no pub/sub. -->
+  <ItemGroup>
+    <None Include="..\CppService\bin\CommonLib.dll" Condition="Exists('..\CppService\bin\CommonLib.dll')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>CommonLib.dll</Link>
+    </None>
+    <None Include="..\CppService\config\service.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <Link>config\service.json</Link>
+    </None>
+    <None Include="..\CppService\config\IniSetting.ini" Condition="Exists('..\CppService\config\IniSetting.ini')">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <Link>config\IniSetting.ini</Link>
+    </None>
+    <!-- Written by the 采集参数 page; overrides the module address block and the
+         pressure / flow calibration at startup. -->
+    <None Include="..\CppService\config\acq_params.json" Condition="Exists('..\CppService\config\acq_params.json')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>config\acq_params.json</Link>
+    </None>
+    <!-- 停止试验后由 Core_MakeReport 用 Excel COM 填模板；参数与旧 Form1D 一致。 -->
+    <None Include="..\CppService\config\make_report.ps1" Condition="Exists('..\CppService\config\make_report.ps1')">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <Link>config\make_report.ps1</Link>
+    </None>
+  </ItemGroup>
+
+  <!-- Old bench assets: report templates (RYTestReport1~4, 检测报告) and the
+       historical RYdata CSV sets. Form8F lists them from Assets\Legacy. -->
+  <ItemGroup>
+    <None Include="..\Assets\Legacy\**\*" Condition="Exists('..\Assets\Legacy')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>Assets\Legacy\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </None>
+  </ItemGroup>
+
+</Project>
+
+
