@@ -100,4 +100,14 @@ private:
 
     std::map<std::string, std::string> ini_;
     std::string iniPath_;
+
+    // ---- 流程级落盘与报告 ----
+    // 每条流程跑完（正常结束/手动停止/异常）都收数据 CSV 并出一份 xlsx。
+    // 报告生成走子进程，不占流程线程；失败只记日志，不改变流程结论。
+    void BuildAutoReport(int phase, const std::string& reason);
+    std::string autoFlowId_;        // 当前流程 id，StartAutoFlow 时写入
+    std::string autoDataCsv_;       // 本次流程的数据 CSV（rpt 宽表）
+    std::string autoReportPath_;    // 最近一次生成的报告
+    std::string autoReportErr_;     // 报告失败原因（空 = 成功或还没跑）
+    bool autoSessionOpened_ = false; // 本次流程是否真的开过试验会话（有 START_TEST）
 };

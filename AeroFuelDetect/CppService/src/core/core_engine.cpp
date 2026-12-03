@@ -12,6 +12,7 @@
 #include "util/fileio.h"
 #include "util/inifile.h"
 #include "util/logger.h"
+#include "report/report_build.h"
 
 namespace {
 
@@ -759,6 +760,8 @@ void CoreEngine::WireAutoHooks() {
     // 停止的第一步：把排队里的 OPS / POLL 全作废，避免"停了还在发老动作"。
     h.cancelPending = [this] { bus_.CancelPending(); };
     h.log = [this](const std::string& t) { AutoLog(t); };
+    // 流程线程收尾前回调：收数据 CSV、出本次流程的报告。
+    h.onFinish = [this](int phase, const std::string& why) { BuildAutoReport(phase, why); };
     autoRun_.Init(h);
 }
 
@@ -774,7 +777,9 @@ autoflow::ActResult CoreEngine::RunAutoAction(const autoflow::FlowStep& step, bo
     // 本地动作：不发帧，只改引擎自己的状态。
     if (sp->kind == business::ActionKind::Local) {
         if (upper == "START_TEST") {
-            flow_.StartTest();
+            // 带流程名开会话：data\test_<FLOW>_<时间>.csv + data\rpt_<FLOW>_<时间>.csv
+            flow_.StartTest(autoFlowId_);
+            autoSessionOpened_ = !autoFlowId_.empty();
         } else if (upper == "RESET") {
             flow_.Reset();
         } else if (upper == "STOP_TEST") {
@@ -842,6 +847,15 @@ bool CoreEngine::StartAutoFlow(const std::string& flowId, std::string& err) {
     if (!def) { err = "flow not found: " + flowId; return false; }
     if (!def->enabled) { err = "flow disabled: " + flowId; return false; }
     if (autoRun_.Busy()) { err = "设备忙"; return false; }
+    // 每次开始清掉上一次的产物记录，报告/CSV 都按"本次"回填界面。
+    {
+        std::lock_guard<std::mutex> lk(autoMu_);
+        autoFlowId_ = flowId;
+        autoDataCsv_.clear();
+        autoReportPath_.clear();
+        autoReportErr_.clear();
+        autoSessionOpened_ = false;
+    }
     return autoRun_.Start(*def, err);
 }
 
@@ -851,12 +865,77 @@ void CoreEngine::StopAutoFlow() {
     autoRun_.RequestStop();
 }
 
+// 流程线程的最后一步：把本次流程的数据收成一份 CSV，再按流程出一份 xlsx。
+// 三种收尾都出报告：正常结束（3）、手动停止（4）、异常（5，文件名带 _ABORT）。
+// 报告失败只记日志、把原因回填界面，不影响流程结论，也不阻塞线程池。
+void CoreEngine::BuildAutoReport(int phase, const std::string& reason) {
+    std::string flowId;
+    bool opened = false;
+    {
+        std::lock_guard<std::mutex> lk(autoMu_);
+        flowId = autoFlowId_;
+        opened = autoSessionOpened_;
+    }
+    // 兜底：手动停止 / 异常时流程没走到收尾寄存器，这里把会话和报告 CSV 一起收掉。
+    flow_.StopTest();
+    const std::string csv = flow_.ReportCsvPath();
+    const bool aborted = (phase == 4 || phase == 5);   // Stopped / FatalStop
+
+    if (!opened || flowId.empty()) {
+        AutoLog("AUTO report skipped: flow never opened a test session (" + flowId + ")");
+        std::lock_guard<std::mutex> lk(autoMu_);
+        autoReportErr_ = "no test session";
+        return;
+    }
+    if (csv.empty()) {
+        AutoLog("AUTO report skipped: no report CSV (" + flowId + ")");
+        std::lock_guard<std::mutex> lk(autoMu_);
+        autoReportErr_ = "no report csv";
+        return;
+    }
+
+    // 8E 旧工程把测试秒数写到 Sheets(1) D4，值取 ini CANSHUA15（默认 180）。
+    int seconds = 0;
+    if (flowId == "SAMPLE_TEST") {
+        seconds = util::IniInt(ini_, "CANSHUA15", 0);
+        if (seconds <= 0) seconds = util::IniInt(ini_, "SCANSHUA15", 180);
+    }
+
+    AutoLog("AUTO report building: flow=" + flowId + " phase=" + std::to_string(phase) +
+            " csv=" + csv + (aborted ? " (aborted)" : ""));
+    std::string out, err;
+    const int rc = report::BuildAutoReport(ModuleDir(), flowId, csv, std::string(), seconds, aborted, out, err);
+    {
+        std::lock_guard<std::mutex> lk(autoMu_);
+        // 报告生成期间已经开了下一条流程：只留日志，不覆盖新流程的界面字段。
+        if (autoFlowId_ != flowId) return;
+        autoDataCsv_ = csv;
+        if (rc == 0) {
+            autoReportPath_ = out;
+            autoReportErr_.clear();
+        } else {
+            autoReportErr_ = err;
+        }
+    }
+    if (rc == 0)
+        AutoLog("AUTO report ready: " + out);
+    else
+        AutoLog("AUTO report failed: " + err);
+}
+
 jsonx::Value CoreEngine::AutoState() const {
     jsonx::Value v = jsonx::Value::MakeObject();
     v.set("ok", true);
     v.set("enabled", autoCat_.enabled);
     v.set("busy", autoRun_.Busy());
     v.set("run", autoRun_.State());
+    {
+        std::lock_guard<std::mutex> lk(autoMu_);
+        v.set("flowId", autoFlowId_);
+        v.set("dataCsv", autoDataCsv_);
+        v.set("reportPath", autoReportPath_);
+        v.set("reportError", autoReportErr_);
+    }
     jsonx::Value arr = jsonx::Value::MakeArray();
     for (const autoflow::FlowDef& f : autoCat_.flows) {
         jsonx::Value o = jsonx::Value::MakeObject();

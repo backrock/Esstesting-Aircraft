@@ -58,6 +58,9 @@ struct FlowHooks {
     // 清掉队列里还没执行的普通动作（停止流程的第一步）
     std::function<void()> cancelPending;
     std::function<void(const std::string&)> log;
+    // 流程线程退出前回调一次：phase 见 FlowRunner::Phase（3=Done 4=Stopped 5=FatalStop）。
+    // 宿主在这里收数据文件、出报告。必须短、不能阻塞（报告生成走子进程）。
+    std::function<void(int phase, const std::string& reason)> onFinish;
 };
 
 } // namespace autoflow

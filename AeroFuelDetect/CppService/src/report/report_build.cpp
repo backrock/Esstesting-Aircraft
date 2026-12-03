@@ -106,6 +106,54 @@ std::string DefaultTemplate(const std::string& baseDir) {
     return baseDir + "\\检测报告.xlsx";
 }
 
+int BuildAutoReport(const std::string& baseDir, const std::string& flowId,
+                    const std::string& csv, const std::string& sampleNo,
+                    int seconds, bool aborted,
+                    std::string& writtenPath, std::string& err) {
+    writtenPath.clear();
+    if (csv.empty() || !Exists(csv)) { err = "no data csv for " + flowId; return 2; }
+
+    struct Choice { const char* tpl; const char* script; const char* outDir; };
+    Choice c{"检测报告.xlsx", "make_report.ps1", "RYREPT2"};
+    if (flowId == "TEMP_CAL")          c = {"RYTestReport1.xlsx", "make_report_sub.ps1", "RYREPT1"};
+    else if (flowId == "HEATFLUX_CAL") c = {"RYTestReport2.xlsx", "make_report_sub.ps1", "RYREPT2"};
+    else if (flowId == "HEAT_CAL")     c = {"RYTestReport3.xlsx", "make_report_sub.ps1", "RYREPT3"};
+    else if (flowId == "SAMPLE_TEST")  c = {"RYTestReport4.xlsx", "make_report_sub.ps1", "RYREPT4"};
+    else if (flowId != "MAIN")         { err = "no report template for flow " + flowId; return 2; }
+
+    // 模板可能在 config\、Assets\Legacy\ 或根目录，按顺序找。
+    std::string tpl = baseDir + "\\config\\" + c.tpl;
+    if (!Exists(tpl)) tpl = baseDir + "\\Assets\\Legacy\\" + c.tpl;
+    if (!Exists(tpl)) tpl = baseDir + "\\" + c.tpl;
+    if (!Exists(tpl)) { err = std::string("template not found: ") + c.tpl; return 2; }
+
+    const std::string script = baseDir + "\\config\\" + c.script;
+    if (!Exists(script)) { err = "script not found: " + script; return 2; }
+
+    const std::string outDir = baseDir + "\\" + c.outDir;
+    if (!DirExists(outDir)) CreateDirectoryW(Widen(outDir).c_str(), nullptr);
+    const std::string out = outDir + "\\" + TimeTag() + (aborted ? "_ABORT" : "") + ".xlsx";
+
+    std::string body;
+    if (std::string(c.script) == "make_report.ps1") {
+        const std::string ini = baseDir + "\\config\\IniSetting.ini";
+        body = " -NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -Csv \"" + csv +
+               "\" -Out \"" + out + "\" -Template \"" + tpl + "\" -IniPath \"" + ini + "\"";
+    } else {
+        body = " -NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -Csv \"" + csv +
+               "\" -Out \"" + out + "\" -Template \"" + tpl + "\" -SampleNo \"" + sampleNo +
+               "\" -Seconds " + std::to_string(seconds < 0 ? 0 : seconds);
+    }
+
+    int rc = SpawnHidden(L"pwsh.exe" + Widen(body));
+    if (rc == -1) rc = SpawnHidden(L"powershell.exe" + Widen(body));
+    if (rc == -1) { err = "cannot start PowerShell (pwsh.exe / powershell.exe)"; return 3; }
+    if (rc != 0) { err = "report script failed, rc=" + std::to_string(rc); return 4; }
+    if (!Exists(out)) { err = "script returned 0 but no file: " + out; return 4; }
+    writtenPath = out;
+    return 0;
+}
+
 int BuildExcel(const std::string& baseDir, const std::string& csvIn,
                const std::string& outIn, const std::string& tplIn,
                std::string& writtenPath, std::string& err) {

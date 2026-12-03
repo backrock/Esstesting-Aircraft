@@ -29,6 +29,19 @@ int BuildExcel(const std::string& baseDir, const std::string& csv,
 // Hidden CreateProcess + wait. -1 = could not start.
 int SpawnHidden(const std::wstring& cmdline);
 
+// 自动化流程跑完自动出报告：按 flowId 选模板、脚本和输出目录。
+//   MAIN          -> 检测报告.xlsx  + make_report.ps1     -> RYREPT2
+//   TEMP_CAL      -> RYTestReport1  + make_report_sub.ps1 -> RYREPT1
+//   HEATFLUX_CAL  -> RYTestReport2  + make_report_sub.ps1 -> RYREPT2
+//   HEAT_CAL      -> RYTestReport3  + make_report_sub.ps1 -> RYREPT3
+//   SAMPLE_TEST   -> RYTestReport4  + make_report_sub.ps1 -> RYREPT4
+// aborted=true 时文件名加 _ABORT 后缀，正常结束和手动停止/异常分开。
+// csv 为空或无行时返回 2 并填 err（不生成空报告）。
+int BuildAutoReport(const std::string& baseDir, const std::string& flowId,
+                    const std::string& csv, const std::string& sampleNo,
+                    int seconds, bool aborted,
+                    std::string& writtenPath, std::string& err);
+
 std::wstring Widen(const std::string& text);
 
 } // namespace report

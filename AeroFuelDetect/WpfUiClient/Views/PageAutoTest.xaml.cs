@@ -127,7 +127,17 @@ namespace WpfAppUI.Views
             // 按钮三态：运行中停止可点；点过就灰到底；收尾完成再恢复开始
             BtnStart.IsEnabled = !running;
             BtnStop.IsEnabled = running && !_stopRequested;
+            // 一次只跑一条：运行期间流程下拉锁住，避免"连点两条"
+            CbFlows.IsEnabled = !running;
             if (stopped) _stopRequested = false;
+
+            // 本次流程的数据与报告（C++ 侧在流程结束回调里生成，界面只显示路径）
+            string dataCsv = state.Value.TryGetProperty("dataCsv", out var dc) ? dc.GetString() ?? "" : "";
+            string rpt = state.Value.TryGetProperty("reportPath", out var rp) ? rp.GetString() ?? "" : "";
+            string rptErr = state.Value.TryGetProperty("reportError", out var re) ? re.GetString() ?? "" : "";
+            TbDataCsv.Text = dataCsv;
+            TbReport.Text = rpt;
+            TbReportErr.Text = rptErr.Length > 0 ? "报告未生成：" + rptErr : "";
         }
 
         private void BtnStart_Click(object sender, RoutedEventArgs e)

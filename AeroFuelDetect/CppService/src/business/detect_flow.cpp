@@ -425,7 +425,7 @@ void DetectFlow::Loop() {
     }
 }
 
-void DetectFlow::StartTest() {
+void DetectFlow::StartTest(const std::string& tag) {
     if (testActive_.exchange(true)) {
         EmitLog("start test ignored: already running");
         return;
@@ -435,15 +435,18 @@ void DetectFlow::StartTest() {
         std::lock_guard<std::mutex> lk(mu_);
         idx_ = 0;
     }
-    // Per-session CSV, e.g. data/test_2026-11-27_14_30_12.csv
+    // Per-session CSV, e.g. data/test_TEMP_CAL_2026-11-27_14_30_12.csv
     std::string name = storage::LocalTimeStamp(false); // "YYYY-MM-DD HH:MM:SS"
     for (char& c : name) if (c == ' ' || c == ':') c = '_';
-    sessionPath_ = dataDir_ + "\\test_" + name + ".csv";
+    const std::string prefix = tag.empty() ? std::string() : (tag + "_");
+    sessionPath_ = dataDir_ + "\\test_" + prefix + name + ".csv";
     std::string e;
     if (session_.Open(sessionPath_, kCsvHeader, e))
         EmitLog("test session started (" + std::to_string(testMinutes_.load()) + " min, IniSetting SCANSHUC10), CSV: " + sessionPath_);
     else
         EmitLog("test session started but CSV failed: " + e);
+    // 报告 CSV 跟会话同时开：一次测试一个 rpt 文件，报告就用这一份。
+    StartReportCsv(tag);
 }
 
 void DetectFlow::StopTest() {
@@ -457,6 +460,8 @@ void DetectFlow::StopTest() {
     } else {
         EmitLog("test session stopped (no CSV was open)");
     }
+    // 会话停 → 报告 CSV 一起收，报告就用刚收起的这份。
+    StopReportCsv();
 }
 
 void DetectFlow::Reset() {
@@ -476,7 +481,7 @@ DetectData DetectFlow::LastData() const {
 std::string DetectFlow::SessionCsvPath() const { return sessionPath_; }
 std::string DetectFlow::ContinuousCsvPath() const { return continuous_.Path(); }
 
-std::string DetectFlow::StartReportCsv() {
+std::string DetectFlow::StartReportCsv(const std::string& tag) {
     {
         std::lock_guard<std::mutex> lk(mu_);
         reportIdx_ = 0;
@@ -487,7 +492,8 @@ std::string DetectFlow::StartReportCsv() {
     for (char& c : stamp) {
         if (c == ' ' || c == ':') c = '_';
     }
-    reportPath_ = dataDir_ + "\\rpt_" + stamp + ".csv";
+    const std::string prefix = tag.empty() ? std::string() : (tag + "_");
+    reportPath_ = dataDir_ + "\\rpt_" + prefix + stamp + ".csv";
 
     // Rewrite the header every time so a rerun never appends to the old file.
     FILE* fp = util::FopenUtf8(reportPath_, "wb");

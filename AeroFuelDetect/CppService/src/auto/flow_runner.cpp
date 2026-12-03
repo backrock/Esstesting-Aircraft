@@ -148,6 +148,19 @@ void FlowRunner::DoStop(const std::string& reason, bool sendSafety) {
 }
 
 void FlowRunner::Loop() {
+    LoopBody();
+    // 不管怎么结束（正常/停止/异常），都通知宿主一次：收数据、出报告。
+    int phase = 0;
+    std::string why;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        phase = static_cast<int>(phase_);
+        why = reason_;
+    }
+    if (hooks_.onFinish) hooks_.onFinish(phase, why);
+}
+
+void FlowRunner::LoopBody() {
     {
         std::lock_guard<std::mutex> lk(mu_);
         phase_ = Phase::Running;

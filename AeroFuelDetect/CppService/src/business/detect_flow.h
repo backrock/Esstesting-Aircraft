@@ -71,7 +71,7 @@ public:
     bool AcquireStart();     // begins the polling thread (service lifetime)
     void AcquireStop();
 
-    void StartTest();        // UI "start test": opens a new session CSV
+    void StartTest(const std::string& tag = std::string());   // UI "start test": opens a new session CSV
     // Planned test length from IniSetting.ini SCANSHUC10 (minutes).
     void SetTestMinutes(int m) { testMinutes_ = m; }
     void StopTest();
@@ -94,7 +94,9 @@ public:
     // 采集循环和 --rpt-csv 命令行都要调，否则命令行出的 CSV 会退回 PLC / ini 口径。
     void AnnotateModbus(device::DeviceSnapshot& snap) const;
     int ReportStage() const { return reportStage_; }
-    std::string StartReportCsv();        // returns the new file path ("" on failure)
+    // tag 非空时文件名带流程名：rpt_TEMP_CAL_20261203_104000.csv。
+    // 这样一次测一条、每次一份文件，跑几条不会串到同一个 CSV 里。
+    std::string StartReportCsv(const std::string& tag = std::string());  // returns the new file path ("" on failure)
     std::string StopReportCsv();         // returns the file path that was closed
     bool ReportActive() const { return reportOn_; }
     std::string ReportCsvPath() const { return reportPath_; }

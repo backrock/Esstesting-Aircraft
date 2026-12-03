@@ -51,6 +51,7 @@ public:
 
 private:
     void Loop();
+    void LoopBody();
     // true = 等待完成；false = 被停止打断
     bool WaitMs(int ms);
     enum class ExpectResult { Ok, Timeout, Stopped };
