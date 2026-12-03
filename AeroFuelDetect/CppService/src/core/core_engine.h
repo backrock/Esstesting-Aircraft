@@ -4,8 +4,10 @@
 // There is no service process and no IPC: the WPF client loads CommonLib.dll and
 // calls Core_* directly. Everything below runs inside the WPF process:
 //   - serial ports, Host Link / FINS frames, Modbus RTU
-//   - test session state machine, sequence runner, alarms
+//   - test session state (acquisition thread), alarms
 //   - CSV writing, logging
+//   - 设备线程（DevBus）：串口句柄的唯一所有者，见 device/device_bus.h
+//   - 自动化流程执行器（FlowRunner）：见 auto/flow_runner.h
 #include <atomic>
 #include <map>
 #include <mutex>
@@ -13,8 +15,12 @@
 #include <utility>
 #include <vector>
 
+#include "auto/flow_loader.h"
+#include "auto/flow_runner.h"
+#include "business/action_map.h"
 #include "business/command_router.h"
 #include "business/detect_flow.h"
+#include "device/device_bus.h"
 #include "device/fuel_device.h"
 #include "device/modbus_hub.h"
 #include "util/json_min.h"
@@ -54,12 +60,28 @@ public:
     device::ModbusHub& Modbus() { return modbus_; }
     DetectFlow& Flow() { return flow_; }
     CommandRouter& Router() { return router_; }
+    device::DevBus& Bus() { return bus_; }
+    autoflow::FlowRunner& AutoRun() { return autoRun_; }
+    const autoflow::FlowCatalog& AutoCatalog() const { return autoCat_; }
+
+    // ---- 自动化流程（独立模块 src/auto/）----
+    bool StartAutoFlow(const std::string& flowId, std::string& err);
+    // 外部强制停止：只置标志，立即返回（不发帧、不排队）。
+    void StopAutoFlow();
+    // {"phase":...,"flowId":...,"step":...,"flows":[{"id","title","enabled"}]}
+    jsonx::Value AutoState() const;
 
 private:
     CoreEngine() = default;
     ~CoreEngine();
     CoreEngine(const CoreEngine&) = delete;
     CoreEngine& operator=(const CoreEngine&) = delete;
+
+    // 把一条步骤变成真实的设备请求（auto 模块只调它，不认寄存器）。
+    autoflow::ActResult RunAutoAction(const autoflow::FlowStep& step, bool safety);
+    bool AutoChannel(const std::string& name, double& out) const;
+    void AutoLog(const std::string& text);
+    void WireAutoHooks();
 
     mutable std::mutex apiMu_;      // serialises UI calls against each other
     std::atomic<bool> running_{false};
@@ -68,6 +90,14 @@ private:
     device::ModbusHub modbus_;
     DetectFlow flow_;
     CommandRouter router_;
+
+    // 设备线程必须比 dev_ 活得短：声明在 dev_ 之后，析构顺序反过来。
+    device::DevBus bus_;
+    autoflow::FlowRunner autoRun_;
+    autoflow::FlowCatalog autoCat_;
+    business::ActionMap autoActions_;      // 与 CommandRouter 同一份动作表（只读复用）
+    mutable std::mutex autoMu_;
+
     std::map<std::string, std::string> ini_;
     std::string iniPath_;
 };

@@ -84,6 +84,9 @@
     <ClCompile Include="src\business\detect_flow.cpp" />
     <ClCompile Include="src\device\fuel_device.cpp" />
     <ClCompile Include="src\device\modbus_hub.cpp" />
+    <ClCompile Include="src\device\device_bus.cpp" />
+    <ClCompile Include="src\auto\flow_loader.cpp" />
+    <ClCompile Include="src\auto\flow_runner.cpp" />
     <ClCompile Include="src\report\report_csv.cpp" />
     <ClCompile Include="src\report\report_build.cpp" />
     <ClCompile Include="src\platform\serial_port.cpp" />

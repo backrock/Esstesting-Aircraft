@@ -449,6 +449,47 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
     router_.Init(&dev_, &flow_);
     router_.Configure(cfg);
 
+    // ---------------- 自动化模块接线 ----------------
+    // 设备线程：串口句柄从此只归它。auto / 采集 / 手动一律投请求，不再直连 dev_。
+    bus_.Attach(&dev_);
+    {
+        std::string busErr;
+        if (!bus_.Start(busErr)) {
+            Logger::Instance().Error("device bus start failed: " + busErr);
+            return false;
+        }
+    }
+    // 动作表复用 CommandRouter 那一份定义（只读），寄存器地址不重复维护。
+    autoActions_.LoadDefaults();
+    if (cfg.get("actions").isObject()) autoActions_.Override(cfg.get("actions"));
+    // 流程表：config\auto_flows.json，与 service.json 同目录。
+    {
+        const std::string catPath = Join(ParentDir(cfgPath), "auto_flows.json");
+        if (util::FileExistsUtf8(catPath)) {
+            std::string catErr;
+            if (autoflow::LoadCatalog(catPath, autoCat_, catErr)) {
+                // 旧工程把时长写在 IniSetting.ini（SCANSHUC10 = 分钟，CANSHUA14/15 = 秒），
+                // 这里统一折算成毫秒；ini 缺键就保留 JSON 里的 waitMs，不猜。
+                for (autoflow::FlowDef& f : autoCat_.flows) {
+                    for (autoflow::FlowStep& s : f.steps) {
+                        if (s.waitIni.empty()) continue;
+                        const int raw = util::IniInt(ini_, s.waitIni, -1);
+                        if (raw <= 0) continue;
+                        s.waitMs = static_cast<int>(raw * s.waitScale * 1000.0);
+                    }
+                }
+                Logger::Instance().Info("auto flows enabled=" +
+                                        std::string(autoCat_.enabled ? "true" : "false") + " ids=[" +
+                                        autoflow::ListFlowIds(autoCat_) + "]");
+            } else {
+                Logger::Instance().Warn("auto_flows.json ignored: " + catErr);
+            }
+        } else {
+            Logger::Instance().Info("no auto_flows.json - automation disabled");
+        }
+    }
+    WireAutoHooks();
+
     // Ethernet I/O modules (Modbus TCP): the pressure / mass flow / PT100 path
     // the original .NET software never had (LabVIEW did it in a separate block).
     const jsonx::Value& mb = cfg.get("modbus_tcp");
@@ -494,6 +535,9 @@ void CoreEngine::Stop() {
     if (!running_.load()) return;
     running_ = false;
     util::Logger::Instance().Info("core stop requested");
+    // 停机顺序不能换：停自动化并 join → 清空设备请求 → 关串口。
+    autoRun_.StopAndJoin();
+    bus_.Stop();
     modbus_.Stop();
     flow_.AcquireStop();
     flow_.StopTest();
@@ -679,5 +723,148 @@ std::string CoreEngine::TrendJson(const std::string& source) {
     root.set("data", data);
     return root.dump(false, true);
 }
+
+// ======================= 自动化流程（src/auto/ 接线）=======================
+// 这一层是 auto 模块与设备的唯一接缝：
+//   - auto 模块只给"动作名"，不认 D 寄存器；
+//   - 所有写都进 DevBus 队列，由设备线程串行执行；
+//   - 停止收尾用的 SAFETY 档插队首，普通动作（OPS）排在后面。
+namespace {
+
+bool ParseAutoAddr(const std::string& text, bool hexMode, unsigned int& out) {
+    out = 0;
+    if (text.empty()) return false;
+    const int base = hexMode ? 16 : 10;
+    char* end = nullptr;
+    const unsigned long v = std::strtoul(text.c_str(), &end, base);
+    if (end == text.c_str() || (end && *end != '\0')) return false;
+    out = static_cast<unsigned int>(v & 0xFFFF);
+    return true;
+}
+
+std::string UpperAscii(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return s;
+}
+
+} // namespace
+
+void CoreEngine::WireAutoHooks() {
+    autoflow::FlowHooks h;
+    h.act = [this](const autoflow::FlowStep& s, bool safety) { return RunAutoAction(s, safety); };
+    h.channel = [this](const std::string& name, double& v) { return AutoChannel(name, v); };
+    // 停止的第一步：把排队里的 OPS / POLL 全作废，避免"停了还在发老动作"。
+    h.cancelPending = [this] { bus_.CancelPending(); };
+    h.log = [this](const std::string& t) { AutoLog(t); };
+    autoRun_.Init(h);
+}
+
+autoflow::ActResult CoreEngine::RunAutoAction(const autoflow::FlowStep& step, bool safety) {
+    autoflow::ActResult r;
+    if (step.act.empty()) { r.why = "empty action name"; return r; }
+    const business::ActionSpec* sp = autoActions_.Find(step.act);
+    if (!sp) { r.why = "unknown action: " + step.act; return r; }
+
+    const std::string upper = UpperAscii(sp->name);
+    const device::ReqPrio prio = safety ? device::ReqPrio::Safety : device::ReqPrio::Ops;
+
+    // 本地动作：不发帧，只改引擎自己的状态。
+    if (sp->kind == business::ActionKind::Local) {
+        if (upper == "START_TEST") {
+            flow_.StartTest();
+        } else if (upper == "RESET") {
+            flow_.Reset();
+        } else if (upper == "STOP_TEST") {
+            flow_.StopTest();
+        } else {
+            r.why = "unsupported local action: " + sp->name;
+            return r;
+        }
+        r.ok = true;
+        return r;
+    }
+
+    const bool hexMode = dev_.PlcAddressEncoding() != "bcd";
+    unsigned int addr = 0;
+    if (!ParseAutoAddr(sp->reg, hexMode, addr)) { r.why = "bad register: " + sp->reg; return r; }
+
+    if (sp->kind == business::ActionKind::Word) {
+        const unsigned int value = step.valueSet ? step.value : sp->value;
+        const device::DevResult res = bus_.Write("auto:" + sp->name, addr, value, prio);
+        r.ok = res.ok;
+        r.why = res.ok ? std::string() : res.why;
+        // STOP_TEST 同时要收掉本进程的试验会话（旧工程 001F 的副作用）。
+        if (r.ok && upper == "STOP_TEST") flow_.StopTest();
+        return r;
+    }
+
+    // Batch：words 由流程定义给（定位坐标等），空着就是配置漏了，直接失败而不是猜。
+    if (step.words.empty()) { r.why = "batch action needs words: " + step.act; return r; }
+    const device::DevResult res = bus_.WriteBatch("auto:" + sp->name, addr, step.words, prio);
+    r.ok = res.ok;
+    r.why = res.ok ? std::string() : res.why;
+    return r;
+}
+
+bool CoreEngine::AutoChannel(const std::string& name, double& out) const {
+    if (name.empty()) return false;
+    const DetectData d = flow_.LastData();
+    const auto it = d.channels.find(name);
+    if (it != d.channels.end()) { out = it->second; return true; }
+    // 状态位别名：旧 Form1D 的两组字符位判据
+    if (name == "ackTemp") { out = d.ackTemp ? 1.0 : 0.0; return true; }
+    if (name == "ackHeat") { out = d.ackHeat ? 1.0 : 0.0; return true; }
+    if (name == "ackSample") { out = d.ackSample ? 1.0 : 0.0; return true; }
+    if (name == "out1") { out = d.out1 ? 1.0 : 0.0; return true; }
+    if (name == "out2") { out = d.out2 ? 1.0 : 0.0; return true; }
+    if (name == "out3") { out = d.out3 ? 1.0 : 0.0; return true; }
+    if (name == "statusLimitRaw") { out = static_cast<double>(d.statusLimitRaw); return true; }
+    if (name == "statusOutRaw") { out = static_cast<double>(d.statusOutRaw); return true; }
+    if (name == "pressure") { out = d.pressure; return true; }
+    if (name == "flow") { out = d.flow; return true; }
+    if (name == "temperature") { out = d.temperature; return true; }
+    return false;
+}
+
+void CoreEngine::AutoLog(const std::string& text) {
+    // CommandRouter::Log 本身已经写日志文件 + 界面日志环，这里不要再写一遍。
+    router_.Log(text);
+}
+
+bool CoreEngine::StartAutoFlow(const std::string& flowId, std::string& err) {
+    if (!running_.load()) { err = "core not started"; return false; }
+    if (!autoCat_.enabled) { err = "automation disabled (config\\auto_flows.json)"; return false; }
+    const autoflow::FlowDef* def = autoflow::FindFlow(autoCat_, flowId);
+    if (!def) { err = "flow not found: " + flowId; return false; }
+    if (!def->enabled) { err = "flow disabled: " + flowId; return false; }
+    if (autoRun_.Busy()) { err = "设备忙"; return false; }
+    return autoRun_.Start(*def, err);
+}
+
+void CoreEngine::StopAutoFlow() {
+    if (!autoRun_.Busy()) return;
+    AutoLog("AUTO stop requested by user");
+    autoRun_.RequestStop();
+}
+
+jsonx::Value CoreEngine::AutoState() const {
+    jsonx::Value v = jsonx::Value::MakeObject();
+    v.set("ok", true);
+    v.set("enabled", autoCat_.enabled);
+    v.set("busy", autoRun_.Busy());
+    v.set("run", autoRun_.State());
+    jsonx::Value arr = jsonx::Value::MakeArray();
+    for (const autoflow::FlowDef& f : autoCat_.flows) {
+        jsonx::Value o = jsonx::Value::MakeObject();
+        o.set("id", f.id);
+        o.set("title", f.title);
+        o.set("enabled", f.enabled);
+        o.set("steps", static_cast<int>(f.steps.size()));
+        arr.push(o);
+    }
+    v.set("flows", arr);
+    return v;
+}
+
 
 

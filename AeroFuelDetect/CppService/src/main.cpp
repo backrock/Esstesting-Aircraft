@@ -1603,6 +1603,10 @@ int wmain(int argc, wchar_t** argv) {
             "                             READ ONLY: .11/.12 modules once, or polled for N s (max 600)\n"
             "  CppService --soak [--minutes N]\n"
             "                             READ ONLY: keep acquiring for N minutes (CSV rolls by size)\n"
+            "  CppService --auto-flows    print the automation flow table (config\\auto_flows.json)\n"
+            "  CppService --auto <ID> [--seconds N]\n"
+            "                             run one automation flow headless; Ctrl+C = 外部强制停止\n"
+            "                             (same code path as the UI stop button)\n"
             "  CppService --act <NAME> [--args json]\n"
             "                             ONE SHOT: sends exactly one action frame, then exits, and\n"
             "                             prints the matching stop command (OUT1_ON -> OUT1_OFF)\n"
@@ -2058,6 +2062,73 @@ int wmain(int argc, wchar_t** argv) {
             std::fflush(stdout);
         }
         CoreEngine::Instance().Stop();
+        return 0;
+    }
+    if (arg1 == "--auto-flows") {
+        // 只列流程表，不跑：确认 config\auto_flows.json 被正确加载（现场排查第一条命令）
+        std::string err;
+        if (!CoreEngine::Instance().Start(cfgPath, err)) {
+            std::cerr << "core start failed: " << err << "\n";
+            return 3;
+        }
+        std::cout << CoreEngine::Instance().AutoState().dump(true, true) << "\n";
+        CoreEngine::Instance().Stop();
+        return 0;
+    }
+    if (arg1 == "--auto") {
+        std::string id;
+        if (args.size() >= 2 && args[1].rfind("--", 0) != 0) id = args[1];
+        if (id.empty()) {
+            std::cerr << "usage: CppService --auto <FLOW_ID> [--seconds N]\n"
+                         "       FLOW_ID: MAIN / TEMP_CAL / HEATFLUX_CAL / HEAT_CAL / SAMPLE_TEST\n"
+                         "       Ctrl+C = 外部强制停止（与界面停止按钮同一条路径）\n";
+            return 3;
+        }
+        int capSec = 0;
+        std::string opt;
+        if (OptValue(args, "--seconds", opt)) capSec = ParseIntOr(opt, 0);
+
+        std::string err;
+        if (!CoreEngine::Instance().Start(cfgPath, err)) {
+            std::cerr << "core start failed: " << err << "\n";
+            return 3;
+        }
+        if (!CoreEngine::Instance().StartAutoFlow(id, err)) {
+            std::cerr << "auto start failed: " << err << "\n";
+            CoreEngine::Instance().Stop();
+            return 4;
+        }
+        g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        SetConsoleCtrlHandler(ConsoleCtrlHandler, TRUE);
+
+        std::cout << "auto flow " << id << " started; Ctrl+C stops it (same path as the UI button)\n";
+        const DWORD t0 = GetTickCount();
+        bool stopSent = false;
+        for (;;) {
+            Sleep(500);
+            const jsonx::Value st = CoreEngine::Instance().AutoState();
+            const jsonx::Value run = st.get("run");
+            const std::string phase = run.get("phase").asString("Idle");
+            std::printf("[auto] %-9s %2d/%-2d %-40s elapsed=%lldms %s\n",
+                        phase.c_str(), run.get("step").asInt(0), run.get("stepCount").asInt(0),
+                        run.get("stepName").asString("").c_str(),
+                        static_cast<long long>(run.get("elapsedMs").asDouble(0.0)),
+                        run.get("reason").asString("").c_str());
+            std::fflush(stdout);
+
+            const bool ctrl = g_stopEvent && WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0;
+            const bool capped = capSec > 0 && static_cast<int>(GetTickCount() - t0) > capSec * 1000;
+            if ((ctrl || capped) && !stopSent) {
+                std::cout << (ctrl ? "Ctrl+C -> " : "--seconds reached -> ") << "requesting stop\n";
+                CoreEngine::Instance().StopAutoFlow();
+                stopSent = true;
+            }
+            if (phase == "Done" || phase == "Stopped" || phase == "FatalStop") break;
+            if (phase == "Idle" && !st.get("busy").asBool(false)) break;
+        }
+        CoreEngine::Instance().Stop();
+        if (g_stopEvent) CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
         return 0;
     }
     if (arg1 == "--diag") {

@@ -212,4 +212,27 @@ int Core_MakeReport(const char* csvPath, char* outJson, int outCap) {
     }
 }
 
+// ---- 自动化流程 ----
+int Core_AutoStart(const char* flowId, char* outJson, int outCap) {
+    if (!flowId || !*flowId) return 3;
+    if (!CoreEngine::Instance().Running()) return 1;
+    std::string err;
+    if (!CoreEngine::Instance().StartAutoFlow(flowId, err)) {
+        g_lastError = "Core_AutoStart: " + err;
+        // 5 = 设备忙：界面上只显示这一句，不显示具体步数
+        const int rc = (err == "设备忙") ? 5 : 4;
+        const std::string json = "{\"ok\":false,\"error\":\"" + jsonx::escapeString(err, true) + "\"}";
+        WriteOut(json, outJson, outCap);
+        return rc;
+    }
+    const std::string json = "{\"ok\":true,\"data\":{\"flowId\":\"" + jsonx::escapeString(flowId, true) + "\"}}";
+    return WriteOut(json, outJson, outCap);
+}
+
+void Core_AutoStop(void) { CoreEngine::Instance().StopAutoFlow(); }
+
+int Core_AutoState(char* outJson, int outCap) {
+    return WriteOut(CoreEngine::Instance().AutoState().dump(false, true), outJson, outCap);
+}
+
 } // extern "C"

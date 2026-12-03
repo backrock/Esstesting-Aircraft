@@ -45,6 +45,16 @@ CORE_API int Core_GetTrend(const char* source, char* outJson, int outCap);
 CORE_API int Core_Action(const char* act, const char* argsJson, char* outJson, int outCap);
 CORE_API int Core_StartTest(char* outJson, int outCap);
 CORE_API int Core_StopTest(char* outJson, int outCap);
+
+// ---- 自动化流程（src/auto/，与 business/ 独立）----
+// 流程定义来自 config\auto_flows.json。flowId 例如 "MAIN"、"TEMP_CAL"。
+// 返回 0 成功；5 = 设备忙（已有流程在跑）；其余见文件头返回码。
+CORE_API int  Core_AutoStart(const char* flowId, char* outJson, int outCap);
+// 外部强制停止：立即返回，收尾在 auto 线程里做；进度用 Core_AutoState 轮询。
+CORE_API void Core_AutoStop(void);
+// {"ok":true,"enabled":..,"busy":..,"run":{...},"flows":[{"id","title","enabled","steps"}]}
+CORE_API int  Core_AutoState(char* outJson, int outCap);
+
 // Positioning: valuesJson is an array of 8 words, DECIMAL strings (the old Form1C
 // textboxes were decimal; HEX4W2 turned them into hex only for the frame).
 CORE_API int Core_SendPosition(const char* valuesJson, char* outJson, int outCap);
