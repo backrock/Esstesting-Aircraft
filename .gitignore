@@ -84,3 +84,6 @@ AeroFuelDetect/.vs/
 AeroFuelDetect/dist/
 AeroFuelDetect/CppService备份.zip
 AeroFuelDetect/**/logs/
+
+# Office 临时锁文件
+~$*
