@@ -459,6 +459,9 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
             return false;
         }
     }
+    // 手动动作与采集轮询也改投队列：从这一刻起只有设备线程碰串口。
+    router_.SetBus(&bus_);
+    flow_.SetBus(&bus_);
     // 动作表复用 CommandRouter 那一份定义（只读），寄存器地址不重复维护。
     autoActions_.LoadDefaults();
     if (cfg.get("actions").isObject()) autoActions_.Override(cfg.get("actions"));

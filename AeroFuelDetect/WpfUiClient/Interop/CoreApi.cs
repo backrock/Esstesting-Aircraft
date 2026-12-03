@@ -165,6 +165,68 @@ namespace WpfAppUI.Interop
             return Call(sb => Core_SendPosition(json, sb, BufSize), out detail);
         }
 
+        // ---- 自动化流程（C++ 侧 src/auto/，流程表在 config\auto_flows.json）----
+        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        private static extern int Core_AutoStart(string flowId, StringBuilder outJson, int outCap);
+
+        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void Core_AutoStop();
+
+        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        private static extern int Core_AutoState(StringBuilder outJson, int outCap);
+
+        /// <summary>{"enabled","busy","run":{phase,step,stepCount,stepName,elapsedMs},"flows":[...]}</summary>
+        /// <remarks>Core_AutoState 返回的是整包 {"ok":true,...}，没有 data 子对象，所以自己解。</remarks>
+        public static JsonElement? AutoState()
+        {
+            var sb = new StringBuilder(BufSize);
+            if (Core_AutoState(sb, BufSize) != 0) return null;
+            try
+            {
+                using var doc = JsonDocument.Parse(sb.ToString());
+                return doc.RootElement.Clone();
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>启动一条自动化流程。失败时 detail 是 C++ 侧原始原因（"设备忙" / "flow not found"）。</summary>
+        public static bool AutoStart(string flowId, out string detail)
+        {
+            var sb = new StringBuilder(BufSize);
+            var rc = Core_AutoStart(flowId, sb, BufSize);
+            if (rc == 0)
+            {
+                detail = "";
+                return true;
+            }
+            detail = ExtractError(sb.ToString());
+            if (string.IsNullOrEmpty(detail)) detail = rc == 5 ? "设备忙" : $"调用失败 rc={rc}";
+            return false;
+        }
+
+        private static string ExtractError(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return "";
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                if (root.ValueKind == JsonValueKind.Object &&
+                    root.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String)
+                    return e.GetString() ?? "";
+            }
+            catch (JsonException)
+            {
+            }
+            return "";
+        }
+
+        /// <summary>外部强制停止：立即返回，收尾由 auto 线程完成，进度用 AutoState 轮询。</summary>
+        public static void AutoStop() => Core_AutoStop();
+
         /// <summary>Writes positioning keys into IniSetting.ini ([Parameter], GBK).</summary>
         public static bool SaveIni(System.Collections.Generic.IDictionary<string, string> keys, out string detail)
         {

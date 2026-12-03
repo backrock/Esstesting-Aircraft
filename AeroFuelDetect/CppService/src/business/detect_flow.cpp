@@ -310,7 +310,24 @@ void DetectFlow::AnnotateModbus(device::DeviceSnapshot& snap) const {
 bool DetectFlow::SampleOnce(DetectData& out) {
     if (!dev_) return false;
     device::DeviceSnapshot snap;
-    dev_->Poll(snap);
+    if (bus_ && bus_->Running()) {
+        // 采集线程只投 POLL 档请求：允许丢旧帧（只留最新），但绝不和写动作抢串口。
+        // 被更新的一帧顶掉（superseded）时这一拍直接跳过，不写 CSV、不记告警，
+        // 否则会把"帧被更新"误判成"PLC 读失败"。
+        device::DevRequest req;
+        req.kind = device::ReqKind::Poll;
+        req.prio = device::ReqPrio::Poll;
+        req.tag = "poll";
+        const device::DevResult r = bus_->Submit(req);
+        if (r.abandoned) return false;
+        snap = r.snap;
+        if (!r.ok) {
+            snap.plcOk = false;
+            snap.plcMessage = r.why.empty() ? "device busy" : r.why;
+        }
+    } else {
+        dev_->Poll(snap);
+    }
     AnnotateModbus(snap);
 
     DetectData data;

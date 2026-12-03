@@ -2,7 +2,7 @@
   "enabled": true,
   "_comment": "自动化测试流程定义。与 business/ 完全解耦：改流程只改本文件，不改代码。动作名必须在 service.json 的 actions.map 里存在；模块只认动作名，不认寄存器。",
   "_stop": "任何一步都可以被界面/外部 Core_AutoStop 打断：先清排队请求，再按 flow.onStop 白名单逐个发收尾动作（默认 STOP_TEST），超 stopBudgetMs 未完成则整机 FatalStop。",
-  "_status_bit_todo": "旧工程 4 条子流程的到位判据是 DM0012/DM0024 的十进制字符位（AForm4.cs:586 把 DM 值 Convert.ToInt32(data,16) 再 ToString()），现场实测 DM0024=08AD=2221、DM0012=08AD 第 2/3 位恒为 2，按旧逻辑永远判不到位。判据待现场确认；在确认前，下面这些步骤用固定等待（waitMs）落地，确认后把 waitMs 换成 \"expect\":{\"channel\":\"statusLimitRaw\",\"min\":..,\"max\":..} 即可，代码不用动。",
+  "_decisions": "2026-12-03 先定一种，后面有问题再改：1) 到位判据不看 DM 位——旧工程的字符位判据在现场值 2221 上永远不成立，全部改成固定等待推进，waitMs=0 表示「不等位，直接下一步」；2) 子流程结尾不再写 001E（旧工程写 1 还是 0 未确认，写错可能反向动作），只用 001F STOP_TEST 收尾；3) 四套 RYTestReport1..4 模板保留在 Assets 里，但当前只自动出主流程的 检测报告.xlsx；4) 水温不成立时报告两格写 0/0，不再写旧工程的 +11 度假值。",
 
   "flows": [
     {
@@ -17,19 +17,19 @@
         { "name": "开始试验（建会话 + 开报告 CSV，不发帧）", "act": "START_TEST" },
         { "name": "预热 300 s", "waitMs": 300000 },
         { "name": "温度校准模式 0096", "act": "MODE_TEMP_CAL" },
-        { "name": "等 DM0024 十位（判据待现场确认，先不阻塞）", "waitMs": 0 },
+        { "name": "等 DM0024 十位（不等位，直接下一步）", "waitMs": 0 },
         { "name": "温度段 300 s", "waitMs": 300000 },
         { "name": "热流校准模式 0097", "act": "MODE_HEAT_CAL" },
-        { "name": "等 DM0024 百位（同待确认）", "waitMs": 0 },
+        { "name": "等 DM0024 百位（不等位）", "waitMs": 0 },
         { "name": "热流段 300 s", "waitMs": 300000 },
         { "name": "样品测试模式 0098", "act": "MODE_SAMPLE_TEST" },
-        { "name": "等 DM0024 千位（同待确认）", "waitMs": 0 },
+        { "name": "等 DM0024 千位（不等位）", "waitMs": 0 },
         { "name": "样品段 = IniSetting.SCANSHUC10 分钟", "waitIni": "SCANSHUC10", "waitScale": 60 },
         { "name": "回热流校准 0097", "act": "MODE_HEAT_CAL" },
-        { "name": "等百位（同待确认）", "waitMs": 0 },
+        { "name": "等百位（不等位）", "waitMs": 0 },
         { "name": "热流段 300 s", "waitMs": 300000 },
         { "name": "回温度校准 0096", "act": "MODE_TEMP_CAL" },
-        { "name": "等十位（同待确认）", "waitMs": 0 },
+        { "name": "等十位（不等位）", "waitMs": 0 },
         { "name": "温度段 300 s", "waitMs": 300000 },
         { "name": "停止 / 灭火 / 回原点 001F", "act": "STOP_TEST" }
       ]
@@ -46,9 +46,9 @@
         { "name": "开始试验", "act": "START_TEST" },
         { "name": "预热 120 s", "waitMs": 120000 },
         { "name": "触发子流程 B（0023）", "act": "SUB_B" },
-        { "name": "等 DM0012 第 3 位（判据待现场确认，先不阻塞）", "waitMs": 0 },
+        { "name": "等 DM0012 第 3 位（不等位，直接下一步）", "waitMs": 0 },
         { "name": "采样 90 s", "waitMs": 90000 },
-        { "name": "收尾（旧工程末尾写 001E，现场确认写 1 还是 0）", "act": "STOP_TEST" }
+        { "name": "收尾（只发 001F；001E 未确认不发）", "act": "STOP_TEST" }
       ]
     },
     {
@@ -62,9 +62,9 @@
       "steps": [
         { "name": "开始试验", "act": "START_TEST" },
         { "name": "触发子流程 D（0025）", "act": "SUB_D" },
-        { "name": "等 DM0012 第 3 位（同待确认）", "waitMs": 0 },
+        { "name": "等 DM0012 第 3 位（不等位）", "waitMs": 0 },
         { "name": "采样 90 s", "waitMs": 90000 },
-        { "name": "收尾（001E，值待现场确认）", "act": "STOP_TEST" }
+        { "name": "收尾（只发 001F；001E 未确认不发）", "act": "STOP_TEST" }
       ]
     },
     {
@@ -79,9 +79,9 @@
         { "name": "开始试验", "act": "START_TEST" },
         { "name": "预热 180 s", "waitMs": 180000 },
         { "name": "触发子流程 C（0024）", "act": "SUB_C" },
-        { "name": "等 DM0012 第 3 位（同待确认）", "waitMs": 0 },
+        { "name": "等 DM0012 第 3 位（不等位）", "waitMs": 0 },
         { "name": "采样 180 s（每 30 s 一行）", "waitMs": 180000 },
-        { "name": "收尾（001E，值待现场确认）", "act": "STOP_TEST" }
+        { "name": "收尾（只发 001F；001E 未确认不发）", "act": "STOP_TEST" }
       ]
     },
     {
@@ -96,9 +96,9 @@
         { "name": "开始试验", "act": "START_TEST" },
         { "name": "预热 = CANSHUA14 秒", "waitIni": "CANSHUA14", "waitScale": 1 },
         { "name": "触发子流程 A（0022）", "act": "SUB_A" },
-        { "name": "等 DM0012 第 2 位（同待确认）", "waitMs": 0 },
+        { "name": "等 DM0012 第 2 位（不等位）", "waitMs": 0 },
         { "name": "测试 = CANSHUA15 秒（每拍写一行）", "waitIni": "CANSHUA15", "waitScale": 1 },
-        { "name": "收尾（001E，值待现场确认）", "act": "STOP_TEST" }
+        { "name": "收尾（只发 001F；001E 未确认不发）", "act": "STOP_TEST" }
       ]
     }
   ]

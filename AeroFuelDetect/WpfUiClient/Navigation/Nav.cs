@@ -118,6 +118,7 @@ namespace WpfAppUI.Navigation
             "PagePlaceholder" => new PagePlaceholder(),
             "PageStatus" => new PageStatus(),
             "PageTrend" => new PageTrend(),
+            "PageAutoTest" => new PageAutoTest(),
             "PageOperation" => new PageOperation(),
             "PageProbeConsole" => new PageProbeConsole(),
             _ => null
@@ -162,7 +163,16 @@ namespace WpfAppUI.Navigation
             switch (CurrentView)
             {
                 case "PageStatus": parts.Add(Lang.Key("nav.status")); break;
-                case "PageTrend": parts.Add(Lang.Key("nav.trend")); break;
+                case "PageTrend":
+                    parts.Add(Lang.Key("nav.root"));
+                    parts.Add(Lang.Key("nav.grpCurve"));
+                    parts.Add(Lang.Key("nav.trend"));
+                    break;
+                case "PageAutoTest":
+                    parts.Add(Lang.Key("nav.root"));
+                    parts.Add(Lang.Key("nav.grpTest"));
+                    parts.Add("自动化测试");
+                    break;
                 case "PageOperation": parts.Add(Lang.Key("nav.operation")); break;
                 case "PageProbeConsole": parts.Add(Lang.Key("nav.grpLab")); parts.Add("探针台"); break;
                 case "PageAForm4": parts.Add(Lang.Key("nav.root")); break;
@@ -199,6 +209,7 @@ namespace WpfAppUI.Navigation
                     break;
                 case "PageAcqParams":
                     parts.Add(Lang.Key("nav.root"));
+                    parts.Add(Lang.Key("nav.grpCurve"));
                     parts.Add(Lang.Key("nav.acqParams"));
                     break;
                 case "PageGasAnalysis":
@@ -266,6 +277,8 @@ namespace WpfAppUI.Navigation
             testGroup.Children.Add(flame);
             testGroup.Children.Add(new NavNode(Lang.Key("nav.gas"), "PageGasAnalysis", "mode=2"));
             testGroup.Children.Add(new NavNode(Lang.Key("nav.gasBurn"), "PageGasAnalysis", "mode=3"));
+            // 自动化测试：5 条流程的执行入口 + 强制停止按钮（流程定义在 C++ 侧配置里）。
+            testGroup.Children.Add(new NavNode("自动化测试", "PageAutoTest"));
             testGroup.Children.Add(new NavNode(Lang.Key("nav.status"), "PageStatus"));
             testGroup.Children.Add(new NavNode(Lang.Key("nav.report"), "PageForm8", "tab=5"));
 

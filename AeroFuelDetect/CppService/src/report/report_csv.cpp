@@ -119,17 +119,14 @@ RptRow FromSnapshot(const device::DeviceSnapshot& snap,
         r.waterOut = realOut;
         r.heatW = coef * (realOut - realIn);
     } else {
-        // Old program fallback (Form1D.cs:1440/1441/1446/1447): the "进口水温"
-        // is thermocouple DM7 at x0.00001, the "出口水温" is DM8 at x0.1 plus a
-        // hard-coded 11 degC bias, and the heat rate is the coefficient on that.
-        const unsigned int rawT8 = Word(snap.plcWords, 7);
-        const unsigned int rawT9 = Word(snap.plcWords, 8);
-        const double t8 = (rawT8 == 0x7FFFu || rawT8 == 0x8000u) ? 0.0 : rawT8 * 0.00001;
-        const double t9 = (rawT9 == 0x7FFFu || rawT9 == 0x8000u) ? 0.0 : rawT9 * 0.1;
+        // 2026-12-03 定案：水温不成立（开路 / 温差小于 min_delta_c）时不再编数。
+        // 旧程序（Form1D.cs:1440-1447）用 DM7×1e-5 + DM8×0.1+11 兜底，报告里会出现
+        // "出口 34.60 degC、热量非零"这种看起来像实测的假值，验收时说不清。
+        // 现在统一写 0/0，realWater=false，Excel 那边一眼能看出这两列无效。
         r.realWater = false;
-        r.waterIn = t8;
-        r.waterOut = t9 + 11.0;
-        r.heatW = coef * (r.waterOut - r.waterIn);
+        r.waterIn = 0.0;
+        r.waterOut = 0.0;
+        r.heatW = 0.0;
     }
 
     r.heatFluxKwM2 = 0.0;    // old report printed a constant 0 (Form1D.cs:1614/1939/1949)

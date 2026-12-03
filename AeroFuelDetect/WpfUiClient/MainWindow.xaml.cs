@@ -83,6 +83,7 @@ namespace WpfAppUI
                 ("PagePlaceholder", "slot=erp"),
                 ("PageAcqParams", ""),
                 ("PageTrend", ""),
+                ("PageAutoTest", ""),
                 ("PageOperation", ""),
                 ("PageAForm4", "")
             };

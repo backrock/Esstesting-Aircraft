@@ -9,6 +9,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "device/device_bus.h"
 #include "device/fuel_device.h"
 #include "device/modbus_hub.h"
 #include "storage/csv_writer.h"
@@ -106,6 +107,10 @@ public:
     // override the PLC/simulated pressure, flow and PT100 temperatures.
     void SetModbus(device::ModbusHub* hub) { modbus_ = hub; }
 
+    // 设备线程（DevBus）：设置后每一拍的 PLC 读取都投 POLL 档请求，
+    // 采集线程不再直接碰串口。没设置时退回 dev_->Poll（单元测试）。
+    void SetBus(device::DevBus* bus) { bus_ = bus; }
+
     // 2026-12-01: 自动时序删除后，这里不再需要"时序步骤供应器"。seqText 恒为空，
     // CSV 的 seq 列照旧存在（空值），不影响历史文件的列结构。
 
@@ -128,6 +133,7 @@ private:
     static bool LooksOpenCircuit(double v);
 
     device::FuelDevice* dev_ = nullptr;
+    device::DevBus* bus_ = nullptr;
     device::ModbusHub* modbus_ = nullptr;
     jsonx::Value cfg_;
     int intervalMs_ = 500;
