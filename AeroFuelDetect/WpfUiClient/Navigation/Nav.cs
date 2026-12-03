@@ -266,20 +266,27 @@ namespace WpfAppUI.Navigation
             testGroup.Children.Add(flame);
             testGroup.Children.Add(new NavNode(Lang.Key("nav.gas"), "PageGasAnalysis", "mode=2"));
             testGroup.Children.Add(new NavNode(Lang.Key("nav.gasBurn"), "PageGasAnalysis", "mode=3"));
-            // 实时曲线与状态页是试验时的观测窗口，必须常驻可见（曾经误放进调试区隐藏）。
-            testGroup.Children.Add(new NavNode(Lang.Key("nav.trend"), "PageTrend"));
             testGroup.Children.Add(new NavNode(Lang.Key("nav.status"), "PageStatus"));
             testGroup.Children.Add(new NavNode(Lang.Key("nav.report"), "PageForm8", "tab=5"));
 
-            // ② 参数与标定：旧功能按页签区分。根上原来那份 nav.sample(tab=4) 与
+            // 参数与标定：旧功能按页签区分。根上原来那份 nav.sample(tab=4) 与
             // hose2 的 PageForm1D 同名不同页，这里改名“样品测试参数”消除歧义。
+            // 2026-12-03：整组从树顶降到①试验业务里，跟试验流程放在一起。
             var paramGroup = new NavNode(Lang.Key("nav.grpParam"));
             paramGroup.Children.Add(new NavNode(Lang.Key("nav.param"), "PageForm8", "tab=0"));
             paramGroup.Children.Add(new NavNode(Lang.Key("nav.tempCal"), "PageForm8", "tab=1"));
             paramGroup.Children.Add(new NavNode(Lang.Key("nav.heatCal"), "PageForm8", "tab=2"));
             paramGroup.Children.Add(new NavNode(Lang.Key("nav.energyCal"), "PageForm8", "tab=3"));
             paramGroup.Children.Add(new NavNode(Lang.Key("nav.sampleParams"), "PageForm8", "tab=4"));
-            paramGroup.Children.Add(new NavNode(Lang.Key("nav.acqParams"), "PageAcqParams"));
+
+            testGroup.Children.Add(paramGroup);
+
+            // ② 曲线与采集：曲线是观测窗口，采集参数是它自己的配置页（PT100 /
+            // 模拟量 / 两点标定），两者必须挨着。采集参数从参数与标定里挪出来，
+            // 因为它决定的是曲线画什么、怎么换算，跟试验参数无关。
+            var curveGroup = new NavNode(Lang.Key("nav.grpCurve"));
+            curveGroup.Children.Add(new NavNode(Lang.Key("nav.trend"), "PageTrend"));
+            curveGroup.Children.Add(new NavNode(Lang.Key("nav.acqParams"), "PageAcqParams"));
 
             // ③ 调试诊断：状态回看、动作测试。全部常驻显示（开发/测试版）。
             var debugGroup = new NavNode(Lang.Key("nav.grpDebug"));
@@ -289,7 +296,7 @@ namespace WpfAppUI.Navigation
             var labGroup = new NavNode(Lang.Key("nav.grpLab"));
             labGroup.Children.Add(new NavNode("探针台", "PageProbeConsole"));
 
-            var list = new List<NavNode> { testGroup, paramGroup, debugGroup, labGroup };
+            var list = new List<NavNode> { testGroup, curveGroup, debugGroup, labGroup };
 
             // 总览放在最上面，作为根页；原来 PageAForm4 就是根节点页。
             list.Insert(0, new NavNode(Lang.Key("nav.overview"), "PageAForm4"));
