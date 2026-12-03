@@ -191,7 +191,9 @@ int RunSelfTest(const std::string& configPath) {
         Check(out1 && out1->value == 0x0001, "OUT1_ON value = 0001");
         Check(am.Find("out1_off") != nullptr, "action lookup is case-insensitive");
         const business::ActionSpec* stop = am.Find("STOP_TEST");
-        Check(stop && stop->reg == "001F" && stop->value == 0x0001, "STOP_TEST -> D001F = 0001");
+        Check(stop && stop->reg == "001F" && stop->value == 0x0001, "STOP_TEST -> D001F = 0001 (home)");
+        const business::ActionSpec* tend = am.Find("TEST_END");
+        Check(tend && tend->reg == "001E" && tend->value == 0x0001, "TEST_END -> D001E = 0001");
         const business::ActionSpec* pos = am.Find("SEND_POSITION");
         Check(pos && pos->kind == business::ActionKind::Batch && pos->count == 8, "SEND_POSITION is an 8-word batch");
         CheckEq(am.PositionStart(), "006E", "default position start = 006E");

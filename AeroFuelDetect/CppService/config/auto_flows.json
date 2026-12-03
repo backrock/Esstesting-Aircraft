@@ -1,8 +1,8 @@
 {
   "enabled": true,
   "_comment": "自动化测试流程定义。与 business/ 完全解耦：改流程只改本文件，不改代码。动作名必须在 service.json 的 actions.map 里存在；模块只认动作名，不认寄存器。",
-  "_stop": "任何一步都可以被界面/外部 Core_AutoStop 打断：先清排队请求，再按 flow.onStop 白名单逐个发收尾动作（默认 STOP_TEST），超 stopBudgetMs 未完成则整机 FatalStop。",
-  "_decisions": "2026-12-03 先定一种，后面有问题再改：1) 到位判据不看 DM 位——旧工程的字符位判据在现场值 2221 上永远不成立，全部改成固定等待推进，waitMs=0 表示「不等位，直接下一步」；2) 子流程结尾不再写 001E（旧工程写 1 还是 0 未确认，写错可能反向动作），只用 001F STOP_TEST 收尾；3) 四套 RYTestReport1..4 模板保留在 Assets 里，但当前只自动出主流程的 检测报告.xlsx；4) 水温不成立时报告两格写 0/0，不再写旧工程的 +11 度假值。",
+  "_stop": "任何一步都可以被界面/外部 Core_AutoStop 打断：先清排队请求，再按 flow.onStop 白名单逐个发收尾动作（主流程 STOP_TEST=001F，子流程 TEST_END=001E），超 stopBudgetMs 未完成则整机 FatalStop。",
+  "_decisions": "2026-12-03 口径（照旧工程）：1) 到位判据不看 DM 位——旧工程的字符位判据在现场值 2221 上永远不成立，改为固定等待推进，waitMs=0 表示「不等位，直接下一步」；2) 收尾寄存器与旧工程一致：主流程（Form1D）结尾只发 001F=1 回原点，四个子流程（8B~8E）结尾只发 001E=1 测试结束，两者不连发；3) 四套 RYTestReport1..4 模板保留在 Assets 里，暂未接线（子流程只到收尾，不出 Excel）；4) 水温不成立时报告两格写 0/0，不再写旧工程的 +11 度假值。点火 0015 永不进自动化流程。",
 
   "flows": [
     {
@@ -31,7 +31,7 @@
         { "name": "回温度校准 0096", "act": "MODE_TEMP_CAL" },
         { "name": "等十位（不等位）", "waitMs": 0 },
         { "name": "温度段 300 s", "waitMs": 300000 },
-        { "name": "停止 / 灭火 / 回原点 001F", "act": "STOP_TEST" }
+        { "name": "回原点 001F（旧 Form1D 第 12 阶段）", "act": "STOP_TEST" }
       ]
     },
     {
@@ -39,7 +39,7 @@
       "title": "温度校准（旧 Form8B，120 s + 90 s）",
       "enabled": true,
       "stopBudgetMs": 3000,
-      "onStop": ["STOP_TEST"],
+      "onStop": ["TEST_END"],
       "_purpose": "用标准热电偶比对 7 路温度通道，给温度通道出修正值；结果写 RYTestReport1.xlsx。",
       "_needs": "7 路温度全程有效（开路值 0x7FFF/0x8000 要剔除）；>60 s 之后的样本才算均值；平均值 >1093 的通道标红（超检定范围）。",
       "steps": [
@@ -47,24 +47,25 @@
         { "name": "预热 120 s", "waitMs": 120000 },
         { "name": "触发子流程 B（0023）", "act": "SUB_B" },
         { "name": "等 DM0012 第 3 位（不等位，直接下一步）", "waitMs": 0 },
-        { "name": "采样 90 s", "waitMs": 90000 },
-        { "name": "收尾（只发 001F；001E 未确认不发）", "act": "STOP_TEST" }
+        { "name": "采样 90 s（>60 s 起算均值）", "waitMs": 90000 },
+        { "name": "测试结束 001E（旧 Form8B 收尾）", "act": "TEST_END" }
       ]
     },
     {
       "id": "HEATFLUX_CAL",
-      "title": "热流校准（旧 Form8C，90 s）",
+      "title": "热流校准（旧 Form8C，120 s + 90 s）",
       "enabled": true,
       "stopBudgetMs": 3000,
-      "onStop": ["STOP_TEST"],
+      "onStop": ["TEST_END"],
       "_purpose": "单路热流传感器标定，出 RYTestReport2；轴标题单位 W/cm²，合格阈值 10.6。",
-      "_needs": "单通道采样 90 s；曲线与 Excel 的坐标轴单位必须是 W/cm²（旧报告写成 W/m² 是错的）。",
+      "_needs": "预热 120 s 后触发 0025；单通道采样 90 s（>60 s 起算均值）；曲线与 Excel 的坐标轴单位必须是 W/cm²（旧报告写成 W/m² 是错的）。",
       "steps": [
         { "name": "开始试验", "act": "START_TEST" },
+        { "name": "预热 120 s", "waitMs": 120000 },
         { "name": "触发子流程 D（0025）", "act": "SUB_D" },
         { "name": "等 DM0012 第 3 位（不等位）", "waitMs": 0 },
-        { "name": "采样 90 s", "waitMs": 90000 },
-        { "name": "收尾（只发 001F；001E 未确认不发）", "act": "STOP_TEST" }
+        { "name": "采样 90 s（>60 s 起算均值）", "waitMs": 90000 },
+        { "name": "测试结束 001E（旧 Form8C 收尾）", "act": "TEST_END" }
       ]
     },
     {
@@ -72,7 +73,7 @@
       "title": "热量校准（旧 Form8D，180 s + 180 s）",
       "enabled": true,
       "stopBudgetMs": 3000,
-      "onStop": ["STOP_TEST"],
+      "onStop": ["TEST_END"],
       "_purpose": "用水侧热量反算热容系数，出 RYTestReport3。",
       "_needs": "热量 = CANSHUA12 × (出水温度 − 进水温度)；旧工程每 30 秒才写一行（不是每秒），报告的行数与采样节拍必须按 30 s 对齐。",
       "steps": [
@@ -81,24 +82,24 @@
         { "name": "触发子流程 C（0024）", "act": "SUB_C" },
         { "name": "等 DM0012 第 3 位（不等位）", "waitMs": 0 },
         { "name": "采样 180 s（每 30 s 一行）", "waitMs": 180000 },
-        { "name": "收尾（只发 001F；001E 未确认不发）", "act": "STOP_TEST" }
+        { "name": "测试结束 001E（旧 Form8D 收尾）", "act": "TEST_END" }
       ]
     },
     {
       "id": "SAMPLE_TEST",
-      "title": "样品测试（旧 Form8E）",
+      "title": "样品测试（旧 Form8E，CANSHUA14 + CANSHUA15 秒）",
       "enabled": true,
       "stopBudgetMs": 3000,
-      "onStop": ["STOP_TEST"],
+      "onStop": ["TEST_END"],
       "_purpose": "对送检软管样件做正式试验，出 RYTestReport4；报告 D4 写本次测试秒数。",
-      "_needs": "预热时长取 IniSetting.CANSHUA14 秒、测试时长取 CANSHUA15 秒（旧工程由参数页写入）；到位判据是 DM0012 第 2 位（待现场确认）。",
+      "_needs": "预热时长取 IniSetting.CANSHUA14 秒、测试时长取 CANSHUA15 秒（旧工程由参数页写入）；到位判据是 DM0012 第 2 位（旧代码用百位，与 8B/8C/8D 的十位不同）。",
       "steps": [
         { "name": "开始试验", "act": "START_TEST" },
         { "name": "预热 = CANSHUA14 秒", "waitIni": "CANSHUA14", "waitScale": 1 },
         { "name": "触发子流程 A（0022）", "act": "SUB_A" },
         { "name": "等 DM0012 第 2 位（不等位）", "waitMs": 0 },
         { "name": "测试 = CANSHUA15 秒（每拍写一行）", "waitIni": "CANSHUA15", "waitScale": 1 },
-        { "name": "收尾（只发 001F；001E 未确认不发）", "act": "STOP_TEST" }
+        { "name": "测试结束 001E（旧 Form8E 收尾）", "act": "TEST_END" }
       ]
     }
   ]

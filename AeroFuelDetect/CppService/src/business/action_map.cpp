@@ -44,15 +44,19 @@ void ActionMap::LoadDefaults() {
     };
 
     // Three digital outputs of the burner / ignition cabinet.
-    word("OUT1_ON",  "0014", 0x0001, "Output 1 ON");
+    // D0015 is the ignition relay: 1 = ignite, 0 = flame out (old Form8B/8C/8D/8E Button5 "点火").
+    word("OUT1_ON",  "0014", 0x0001, "Output 1 ON (gas supply)");
     word("OUT1_OFF", "0014", 0x0000, "Output 1 OFF");
-    word("OUT2_ON",  "0015", 0x0001, "Output 2 ON");
-    word("OUT2_OFF", "0015", 0x0000, "Output 2 OFF");
+    word("OUT2_ON",  "0015", 0x0001, "Ignition ON (D0015=1)");
+    word("OUT2_OFF", "0015", 0x0000, "Ignition OFF / flame out (D0015=0)");
     word("OUT3_ON",  "0016", 0x0001, "Output 3 ON");
     word("OUT3_OFF", "0016", 0x0000, "Output 3 OFF");
 
-    // Flame-out / return to origin. Also closes the test session and aborts the sequence.
-    word("STOP_TEST", "001F", 0x0001, "Stop test / flame out / return to origin");
+    // Two distinct tail registers, verified against the old sources:
+    //   D001E=1  "test end"  - Form8B/8C/8D/8E write it after the report is saved
+    //   D001F=1  "home"      - Form1D stage 12 and Form1C Button11
+    word("TEST_END", "001E", 0x0001, "Test end (D001E=1; old Form8B..8E tail)");
+    word("STOP_TEST", "001F", 0x0001, "Return to origin (D001F=1; old Form1D tail / Form1C origin button)");
 
     // Mode selection (D96/D97/D98 = temperature calibration / heat-flux calibration / sample test).
     word("MODE_TEMP_CAL",   "0096", 0x0001, "Temperature calibration mode");

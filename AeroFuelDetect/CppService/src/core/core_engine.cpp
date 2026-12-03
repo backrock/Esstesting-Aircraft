@@ -796,8 +796,9 @@ autoflow::ActResult CoreEngine::RunAutoAction(const autoflow::FlowStep& step, bo
         const device::DevResult res = bus_.Write("auto:" + sp->name, addr, value, prio);
         r.ok = res.ok;
         r.why = res.ok ? std::string() : res.why;
-        // STOP_TEST 同时要收掉本进程的试验会话（旧工程 001F 的副作用）。
-        if (r.ok && upper == "STOP_TEST") flow_.StopTest();
+        // 收尾寄存器同时要收掉本进程的试验会话：
+        //   001F（回原点，旧 Form1D 结尾）与 001E（测试结束，旧 Form8B..8E 结尾）都会结束本次会话。
+        if (r.ok && (upper == "STOP_TEST" || upper == "TEST_END")) flow_.StopTest();
         return r;
     }
 
