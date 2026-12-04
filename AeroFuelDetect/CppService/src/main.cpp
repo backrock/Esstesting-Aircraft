@@ -2109,8 +2109,9 @@ int wmain(int argc, wchar_t** argv) {
             const jsonx::Value st = CoreEngine::Instance().AutoState();
             const jsonx::Value run = st.get("run");
             const std::string phase = run.get("phase").asString("Idle");
-            std::printf("[auto] %-9s %2d/%-2d %-40s elapsed=%lldms %s\n",
-                        phase.c_str(), run.get("step").asInt(0), run.get("stepCount").asInt(0),
+            std::printf("[auto] %-9s %2lld/%-2lld %-40s elapsed=%lldms %s\n",
+                        phase.c_str(), static_cast<long long>(run.get("step").asInt(0)),
+                        static_cast<long long>(run.get("stepCount").asInt(0)),
                         run.get("stepName").asString("").c_str(),
                         static_cast<long long>(run.get("elapsedMs").asDouble(0.0)),
                         run.get("reason").asString("").c_str());
