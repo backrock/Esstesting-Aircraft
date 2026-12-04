@@ -1,27 +1,26 @@
 #pragma once
-// Minimal CSV writer: writes a header once, appends rows, escapes quotes/commas.
+// Minimal thread-safe CSV writer. Callers may query state while another thread
+// is writing or closing a session.
+#include <cstdio>
+#include <mutex>
 #include <string>
 #include <vector>
-#include <cstdio>
 
 namespace storage {
-
 class CsvWriter {
 public:
     ~CsvWriter();
     bool Open(const std::string& path, const std::string& header, std::string& err);
     void Close();
-    bool IsOpen() const { return fp_ != nullptr; }
+    bool IsOpen() const;
     bool WriteRow(const std::vector<std::string>& fields);
-    const std::string& Path() const { return path_; }
-    size_t RowCount() const { return rows_; }
-    // Bytes currently in the file (existing content included): the caller uses it to
-    // decide when to roll to the next part. A long run at 2 rows/s must not produce
-    // one 300 MB CSV.
-    long long BytesWritten() const { return bytes_; }
+    std::string Path() const;
+    size_t RowCount() const;
+    long long BytesWritten() const;
 
 private:
     static std::string Escape(const std::string& s);
+    mutable std::recursive_mutex mu_;
     FILE* fp_ = nullptr;
     std::string path_;
     size_t rows_ = 0;
@@ -29,5 +28,4 @@ private:
 };
 
 std::string LocalTimeStamp(bool withMillis);
-
-} // namespace storage
+}
