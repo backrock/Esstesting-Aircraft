@@ -59,6 +59,11 @@ private:
 
 class DevBus {
 public:
+    ~DevBus() { Stop(); }
+    DevBus() = default;
+    DevBus(const DevBus&) = delete;
+    DevBus& operator=(const DevBus&) = delete;
+
     void Attach(FuelDevice* dev) { dev_ = dev; }
     bool Start(std::string& err);
     void Stop();
