@@ -287,6 +287,35 @@ namespace WpfAppUI.ViewModels
         private bool _modbusOk;
         public bool ModbusOk { get => _modbusOk; set => Set(ref _modbusOk, value); }
 
+        // ---- 网口模块（以太网 I/O，192.168.1.11/.12）自己的实时值 ----
+        // 曲线页顶部只显示这一路的数：模块断线、通道未接、模块报 0x8000 时是 NaN，
+        // 界面显示 "--"，绝不回退到 PLC 串口的读数（两套系统互不相干）。
+        private double _trendP = double.NaN;
+        private double _trendT = double.NaN;
+        private double _trendF = double.NaN;
+
+        public double TrendP
+        {
+            get => _trendP;
+            set { if (Set(ref _trendP, value)) OnPropertyChanged(nameof(TrendPText)); }
+        }
+
+        public double TrendT
+        {
+            get => _trendT;
+            set { if (Set(ref _trendT, value)) OnPropertyChanged(nameof(TrendTText)); }
+        }
+
+        public double TrendF
+        {
+            get => _trendF;
+            set { if (Set(ref _trendF, value)) OnPropertyChanged(nameof(TrendFText)); }
+        }
+
+        public string TrendPText => double.IsFinite(_trendP) ? _trendP.ToString("F3") + " bar" : "-- 模块无数据";
+        public string TrendTText => double.IsFinite(_trendT) ? _trendT.ToString("F1") + " ℃" : "-- 通道未接";
+        public string TrendFText => double.IsFinite(_trendF) ? _trendF.ToString("F2") + " L/min" : "-- 模块无数据";
+
         public bool ShowPressure { get; set; } = true;
         public bool ShowTemperature { get; set; } = true;
         public bool ShowFlow { get; set; } = true;

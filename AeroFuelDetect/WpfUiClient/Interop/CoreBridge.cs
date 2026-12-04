@@ -146,17 +146,32 @@ namespace WpfAppUI.Interop
             vm.TickModeWatch();
 
             var ts = (long)GetDouble(c, "timestamp", 0);
-            // 曲线是两条独立链路：以太网模块（192.168.1.11/.12，只有网线）在线时用它的
-            // 真实实时值；不在线就退回 PLC 串口那一路。操作页上的压力/流量/T1 仍然是
-            // PLC 的读数，不在这里改——两套链路只是共用同一个界面。
-            double curveP = vm.Pressure, curveT = vm.T1, curveF = vm.Flow;
-            if (vm.ModbusOk && c.TryGetProperty("modbus", out var mbv) && mbv.ValueKind == JsonValueKind.Object
-                && mbv.TryGetProperty("values", out var mv) && mv.ValueKind == JsonValueKind.Object)
+            // 曲线只画以太网 I/O 模块（192.168.1.11/.12）自己的实时值。模块断线、
+            // 通道没接线、模块回 0x8000（通道无效）时这里给 NaN：曲线断开、顶部显示
+            // "--"，绝不回退 PLC 串口的读数——两套系统本来就互不相干，混用会让
+            // "网线拔了还在出数"看起来像真机在测。
+            var invalid = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            double curveP = double.NaN, curveT = double.NaN, curveF = double.NaN;
+            if (c.TryGetProperty("modbus", out var mbv) && mbv.ValueKind == JsonValueKind.Object)
             {
-                curveP = GetDouble(mv, "pressure", curveP);
-                curveT = GetDouble(mv, "pt1", curveT);
-                curveF = GetDouble(mv, "flow", curveF);
+                if (mbv.TryGetProperty("invalid", out var inv) && inv.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var one in inv.EnumerateArray())
+                    {
+                        var name = one.GetString();
+                        if (!string.IsNullOrEmpty(name)) invalid.Add(name);
+                    }
+                }
+                if (mbv.TryGetProperty("values", out var mv) && mv.ValueKind == JsonValueKind.Object)
+                {
+                    curveP = ModuleValue(mv, invalid, "pressure");
+                    curveT = ModuleValue(mv, invalid, "pt1");
+                    curveF = ModuleValue(mv, invalid, "flow");
+                }
             }
+            vm.TrendP = curveP;
+            vm.TrendT = curveT;
+            vm.TrendF = curveF;
             vm.AddTrendPoint(ts, curveP, curveT, curveF);
             vm.SeqText = GetString(c, "seq", vm.SeqText);
 
@@ -244,6 +259,24 @@ namespace WpfAppUI.Interop
             if (p.ValueKind == JsonValueKind.Number) return p.GetDouble();
             if (p.ValueKind == JsonValueKind.String) return double.TryParse(p.GetString(), out var v) ? v : def;
             return def;
+        }
+
+        /// <summary>
+        /// 取以太网模块某个通道的工程值：字段不存在（模块掉线时 C++ 侧会把该通道
+        /// 从 values 里删掉）或落在 invalid 列表里，一律返回 NaN，由界面画成断点/--。
+        /// </summary>
+        private static double ModuleValue(JsonElement values, System.Collections.Generic.HashSet<string> invalid,
+                                          string name)
+        {
+            if (invalid.Contains(name)) return double.NaN;
+            if (!values.TryGetProperty(name, out var p)) return double.NaN;
+            if (p.ValueKind == JsonValueKind.Number)
+            {
+                var v = p.GetDouble();
+                return double.IsFinite(v) ? v : double.NaN;
+            }
+            if (p.ValueKind == JsonValueKind.String && double.TryParse(p.GetString(), out var s)) return s;
+            return double.NaN;
         }
 
         /// <summary>原始状态字按 4 位十六进制显示；缺字段时显示 "----"，不假装成 0000。</summary>

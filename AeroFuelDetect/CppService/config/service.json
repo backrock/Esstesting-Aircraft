@@ -161,19 +161,19 @@
         "count": 16,
         "channels": [
           {
-            "_comment": "压力：两点标定 (raw-原值1)/(原值2-原值1)*(max-min)+min。量程取 LabVIEW 参数页 0..40 bar。原值1/原值2 先按 4~20mA 理论端点 4000/20000 填（现场实测零点 raw[0]≈4012~4028 正好落在这里），待有标准表后改写。",
-            "_comment2": "之前 raw_low=raw_high=0 导致 span=0，代码退回 /100，把 4 mA 零点 4016 算成 40.16 bar 撞上 pressure_max=40 报假警。现在给足量程：4016 -> 0.25 bar。",
+            "_comment": "压力：两点标定 (raw-原值1)/(原值2-原值1)*(max-min)+min。量程按现场变送器铭牌 T-647-03：0~40 MPa 对应 4~20 mA（2026-12-03 现场拍照），换算成 bar = 0..400；原值1/原值2 暂按 4~20mA 理论端点 4000/20000。",
+            "_comment2": "之前 raw_low=raw_high=0 导致 span=0，代码退回 /100，把 4 mA 零点 4016 算成 40.16 撞上 pressure_max 报假警。现在给足量程：4016 -> 0.64 bar。",
             "name": "pressure", "index": 0, "signed": false,
-            "raw_low": 4000.0, "raw_high": 20000.0, "eng_low": 0.0, "eng_high": 40.0,
+            "raw_low": 4000.0, "raw_high": 20000.0, "eng_low": 0.0, "eng_high": 400.0,
             "fallback_divide": 100.0,
             "unit": "bar", "decimals": 2
           },
           {
-            "_comment": "质量流量在 30009（偏移 8）。LabVIEW 参数页量程 0..2000 L/min；原值1/原值2 先按 4~20mA 理论端点 4000/20000，待现场实测填写。",
+            "_comment": "质量流量在 30009（偏移 8）。量程暂按管路标牌上限 20 L/min（30MPa/20L/min 那一路）占位，等现场流量计铭牌确认后改 eng_high 一个数；原值1/原值2 按 4~20mA 理论端点 4000/20000。",
             "name": "flow", "index": 8, "signed": false,
-            "raw_low": 4000.0, "raw_high": 20000.0, "eng_low": 0.0, "eng_high": 2000.0,
+            "raw_low": 4000.0, "raw_high": 20000.0, "eng_low": 0.0, "eng_high": 20.0,
             "fallback_divide": 100.0,
-            "unit": "L/min", "decimals": 0
+            "unit": "L/min", "decimals": 2
           }
         ]
       }
@@ -182,10 +182,10 @@
 
   "alarm": {
     "enabled": true,
-    "pressure_max": 40.0,
+    "pressure_max": 400.0,
     "pressure_min": 0.0,
     "temperature_max": 1200.0,
-    "flow_max": 2000.0,
+    "flow_max": 20.0,
     "skip_uncalibrated": true,
     "_skip_uncalibrated_comment": "没做两点标定（raw_low==raw_high）的模拟量通道不参与上下限判断：零点 4016 被 /100 兜底算成 40.16 bar 正是现场 pressure high 假报警的来源。置 false 可恢复旧行为，仅用于排错。"
   },

@@ -103,6 +103,17 @@ namespace WpfAppUI.Views
 
         private void ChanChanged(object sender, RoutedEventArgs e) => Redraw();
 
+        // 工程量程：和设备配置一致（service.json 的 pressure/flow eng_low/eng_high、
+        // AR0893 的 PT 系列 -50~300℃）。改量程时这里跟着改，Y 轴不会骗人。
+        private const double PFullLo = 0.0, PFullHi = 400.0;     // bar（现场变送器 0~40 MPa）
+        private const double TFullLo = -50.0, TFullHi = 300.0;   // ℃
+        private const double FFullLo = 0.0, FFullHi = 20.0;      // L/min（暂按管路标牌，待流量计铭牌）
+
+        private void AxisChanged(object sender, RoutedEventArgs e)
+        {
+            if (IsLoaded) Redraw();
+        }
+
         private void SourceChanged(object sender, RoutedEventArgs e)
         {
             // XAML sets the default radio before the page is loaded; that is not a pick.
@@ -139,7 +150,12 @@ namespace WpfAppUI.Views
                 for (int i = from; i < snap.Length; ++i)
                 {
                     var pt = snap[i];
-                    if (Math.Abs(pt.Pressure) + Math.Abs(pt.Temperature) + Math.Abs(pt.Flow) > 1e-6)
+                    // NaN = 模块那一拍没数/通道无效（断线），不算"有信号"。
+                    double sum = 0;
+                    if (double.IsFinite(pt.Pressure)) sum += Math.Abs(pt.Pressure);
+                    if (double.IsFinite(pt.Temperature)) sum += Math.Abs(pt.Temperature);
+                    if (double.IsFinite(pt.Flow)) sum += Math.Abs(pt.Flow);
+                    if (sum > 1e-6)
                     {
                         hasSignal = true;
                         break;
@@ -201,22 +217,47 @@ namespace WpfAppUI.Views
             double fmin = double.MaxValue, fmax = double.MinValue;
             foreach (var p in series)
             {
-                if (p.Pressure < pmin) pmin = p.Pressure;
-                if (p.Pressure > pmax) pmax = p.Pressure;
-                if (p.Temperature < tmin) tmin = p.Temperature;
-                if (p.Temperature > tmax) tmax = p.Temperature;
-                if (p.Flow < fmin) fmin = p.Flow;
-                if (p.Flow > fmax) fmax = p.Flow;
+                if (double.IsFinite(p.Pressure))
+                {
+                    if (p.Pressure < pmin) pmin = p.Pressure;
+                    if (p.Pressure > pmax) pmax = p.Pressure;
+                }
+                if (double.IsFinite(p.Temperature))
+                {
+                    if (p.Temperature < tmin) tmin = p.Temperature;
+                    if (p.Temperature > tmax) tmax = p.Temperature;
+                }
+                if (double.IsFinite(p.Flow))
+                {
+                    if (p.Flow < fmin) fmin = p.Flow;
+                    if (p.Flow > fmax) fmax = p.Flow;
+                }
             }
+            // 整条通道都是 NaN（比如温度模块 8 路全断线）：给一个 0..1 的空坐标，
+            // 后面画不出点就只剩网格，顶部显示 "--"，不要用一个假值撑起坐标轴。
+            if (pmin > pmax) { pmin = 0; pmax = 0; }
+            if (tmin > tmax) { tmin = 0; tmax = 0; }
+            if (fmin > fmax) { fmin = 0; fmax = 0; }
             static void Pad(ref double lo, ref double hi)
             {
                 if (Math.Abs(hi - lo) < 1e-6) { hi = lo + 1; }
                 double pad = (hi - lo) * 0.08;
                 lo -= pad; hi += pad;
             }
-            Pad(ref pmin, ref pmax);
-            Pad(ref tmin, ref tmax);
-            Pad(ref fmin, ref fmax);
+            // Y 轴默认钉在工程量程上：设备没跑起来时压力只在 0.00x bar 抖，按数据
+            // 自适应会把这点噪声放大成满屏锯齿（看上去像在跑）。勾"Y 轴自适应"才伸缩。
+            if (CbAuto?.IsChecked == true)
+            {
+                Pad(ref pmin, ref pmax);
+                Pad(ref tmin, ref tmax);
+                Pad(ref fmin, ref fmax);
+            }
+            else
+            {
+                pmin = PFullLo; pmax = PFullHi;
+                tmin = TFullLo; tmax = TFullHi;
+                fmin = FFullLo; fmax = FFullHi;
+            }
 
             double min, max;
             Func<TrendPoint, double> pick;
@@ -283,20 +324,33 @@ namespace WpfAppUI.Views
 
             void Draw(Func<TrendPoint, double> sel, Brush brush, string? name)
             {
-                var poly = new Polyline { Stroke = brush, StrokeThickness = 1.8, SnapsToDevicePixels = true };
                 long startTs = IsLive ? lastTs - spanMs : firstTs;
-                var pts = new List<Point>();
+                double span = (max - min) == 0 ? 1.0 : (max - min);
+                var segs = new List<List<Point>>();
+                var cur = new List<Point>();
                 foreach (var p in series)
                 {
                     if (p.Ts < startTs) continue;
+                    double v = sel(p);
+                    if (!double.IsFinite(v))
+                    {
+                        // 这一拍模块没数/通道无效：断开折线，不要把前后两点连起来假装连续。
+                        if (cur.Count >= 2) segs.Add(cur);
+                        cur = new List<Point>();
+                        continue;
+                    }
                     double nx = (p.Ts - startTs) / (double)spanMs;
-                    double ny = (sel(p) - min) / (max - min);
-                    ny = Math.Clamp(ny, -0.05, 1.05);
-                    pts.Add(new Point(left + nx * plotW, top + plotH * (1 - ny)));
+                    double ny = Math.Clamp((v - min) / span, -0.05, 1.05);
+                    cur.Add(new Point(left + nx * plotW, top + plotH * (1 - ny)));
                 }
-                if (pts.Count < 2) return;
-                poly.Points = new PointCollection(pts);   // one object, not a point per Add
-                ChartCanvas.Children.Add(poly);
+                if (cur.Count >= 2) segs.Add(cur);
+                foreach (var pts in segs)
+                {
+                    var poly = new Polyline { Stroke = brush, StrokeThickness = 1.8, SnapsToDevicePixels = true };
+                    poly.Points = new PointCollection(pts);   // one object, not a point per Add
+                    ChartCanvas.Children.Add(poly);
+                }
+                if (segs.Count == 0) return;
 
                 if (name != null)
                 {
@@ -359,7 +413,7 @@ namespace WpfAppUI.Views
         {
             if (chan == 1) return v.ToString("0", CultureInfo.InvariantCulture);
             if (chan == 2) return v.ToString("0.0", CultureInfo.InvariantCulture);
-            return v.ToString("0.00", CultureInfo.InvariantCulture);
+            return v.ToString("0.##", CultureInfo.InvariantCulture);
         }
     }
 }

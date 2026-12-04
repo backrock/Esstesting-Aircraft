@@ -29,18 +29,21 @@
                 <RadioButton x:Name="RbHist" Content="历史 / 模拟（DLL）" GroupName="src" IsChecked="True"
                              Margin="0,0,10,0" VerticalAlignment="Center" Checked="SourceChanged"/>
                 <Button Content="重新读取" Padding="10,3" Click="BtnReload_Click"/>
+                <CheckBox x:Name="CbAuto" Content="Y 轴自适应" Margin="12,0,0,0" VerticalAlignment="Center"
+                          ToolTip="默认关：Y 轴钉在工程量程上（压力 0~400 bar = 0~40 MPa / 流量 0~20 L/min / 温度 -50~300℃），设备没跑时是一条平线。勾上则按当前数据伸缩。"
+                          Checked="AxisChanged" Unchecked="AxisChanged"/>
             </WrapPanel>
         </Border>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="6,6,6,2">
             <TextBlock Text="压力 "/>
-            <TextBlock Text="{Binding Pressure, StringFormat={}{0:F3} bar}" Foreground="#4285F4"
+            <TextBlock Text="{Binding TrendPText}" Foreground="#4285F4"
                        FontWeight="Bold" Margin="0,0,14,0"/>
             <TextBlock Text="温度 "/>
-            <TextBlock Text="{Binding T1, StringFormat={}{0:F1} ℃}" Foreground="#F25C5C"
+            <TextBlock Text="{Binding TrendTText}" Foreground="#F25C5C"
                        FontWeight="Bold" Margin="0,0,14,0"/>
             <TextBlock Text="流量 "/>
-            <TextBlock Text="{Binding Flow, StringFormat={}{0:F2} L/min}" Foreground="#34C759"
+            <TextBlock Text="{Binding TrendFText}" Foreground="#34C759"
                        FontWeight="Bold" Margin="0,0,14,0"/>
             <TextBlock x:Name="SrcInfo" Foreground="{StaticResource TextGray}" VerticalAlignment="Center"/>
         </StackPanel>

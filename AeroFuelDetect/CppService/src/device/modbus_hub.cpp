@@ -232,15 +232,15 @@ double ModbusHub::Scale(const MbChannelConfig& ch, unsigned int raw) {
 // 还真机在出数"。这里把该模块的通道值归零并标成 invalid，界面据此显示无数据，
 // 而不是拿旧值冒充在线。
 void ModbusHub::DropDevice(MbDeviceState& d) {
-    const long long ts = NowMs();
     std::lock_guard<std::mutex> lk(mu_);
     for (const auto& ch : d.cfg.channels) {
-        values_[ch.name] = 0.0;
-        valueTs_[ch.name] = ts;
+        // 掉线就删值，不写 0：0 在换算后是"真有 0 bar / 0 L/min"，界面分不出来。
+        values_.erase(ch.name);
+        valueTs_.erase(ch.name);
         invalid_.insert(ch.name);
         if (!ch.alias.empty()) {
-            values_[ch.alias] = 0.0;
-            valueTs_[ch.alias] = ts;
+            values_.erase(ch.alias);
+            valueTs_.erase(ch.alias);
             invalid_.insert(ch.alias);
         }
     }
@@ -283,15 +283,16 @@ void ModbusHub::PollOnce() {
         std::set<std::string> bad;
         for (const auto& ch : d.cfg.channels) {
             const unsigned int w = words[static_cast<size_t>(ch.index)];
-            const double v = Scale(ch, w);
-            add[ch.name] = v;
-            if (!ch.alias.empty()) add[ch.alias] = v;
-            // 0x8000 is the module's "probe open / channel not wired" code: on site the
-            // whole PT100 block answered 32768 and every channel read -327.68 C.
+            // 0x8000 是模块自己报的"探头开路 / 该通道没接线"。这种通道不进 values：
+            // 以前按 int16 换算成 -327.68 塞进去，界面和 CSV 就当真实温度在用。
             if ((w & 0xFFFFu) == 0x8000u) {
                 bad.insert(ch.name);
                 if (!ch.alias.empty()) bad.insert(ch.alias);
+                continue;
             }
+            const double v = Scale(ch, w);
+            add[ch.name] = v;
+            if (!ch.alias.empty()) add[ch.alias] = v;
         }
         {
             std::lock_guard<std::mutex> lk(mu_);
@@ -306,7 +307,13 @@ void ModbusHub::PollOnce() {
                 invalid_.erase(ch.name);
                 if (!ch.alias.empty()) invalid_.erase(ch.alias);
             }
-            for (const auto& n : bad) invalid_.insert(n);
+            // 无效通道连值一起删掉：快照的 values 里没有这个键，界面才能显示 "--"
+            // 而不是拿 -327.68 去画曲线。
+            for (const auto& n : bad) {
+                values_.erase(n);
+                valueTs_.erase(n);
+                invalid_.insert(n);
+            }
         }
         if (!wasOnline) {
             std::string msg = "modbus " + d.cfg.key + " online (" + d.cfg.ip + ":" + std::to_string(d.cfg.port) +
