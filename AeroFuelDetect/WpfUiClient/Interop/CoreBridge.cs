@@ -152,6 +152,8 @@ namespace WpfAppUI.Interop
             // "网线拔了还在出数"看起来像真机在测。
             var invalid = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
             double curveP = double.NaN, curveT = double.NaN, curveF = double.NaN;
+            // 各支路的全部通道：一屏多曲线（压力1/2/3…）靠它，曲线页不再只认一个 pressure。
+            var modules = new System.Collections.Generic.Dictionary<string, double>(StringComparer.Ordinal);
             if (c.TryGetProperty("modbus", out var mbv) && mbv.ValueKind == JsonValueKind.Object)
             {
                 if (mbv.TryGetProperty("invalid", out var inv) && inv.ValueKind == JsonValueKind.Array)
@@ -164,15 +166,31 @@ namespace WpfAppUI.Interop
                 }
                 if (mbv.TryGetProperty("values", out var mv) && mv.ValueKind == JsonValueKind.Object)
                 {
+                    foreach (var prop in mv.EnumerateObject())
+                    {
+                        var name = prop.Name;
+                        if (name == null) continue;
+                        if (!(name.StartsWith("pressure", StringComparison.Ordinal) ||
+                              name.StartsWith("flow", StringComparison.Ordinal) ||
+                              name.StartsWith("pt", StringComparison.Ordinal))) continue;
+                        if (invalid.Contains(name)) continue;
+                        if (prop.Value.ValueKind != JsonValueKind.Number) continue;
+                        if (prop.Value.TryGetDouble(out var dv) && double.IsFinite(dv)) modules[name] = dv;
+                    }
                     curveP = ModuleValue(mv, invalid, "pressure");
                     curveT = ModuleValue(mv, invalid, "pt1");
                     curveF = ModuleValue(mv, invalid, "flow");
                 }
+                vm.TrendSource = DescribeSource(mbv);
+            }
+            else
+            {
+                vm.TrendSource = "无采集链路（快照里没有 modbus 段）";
             }
             vm.TrendP = curveP;
             vm.TrendT = curveT;
             vm.TrendF = curveF;
-            vm.AddTrendPoint(ts, curveP, curveT, curveF);
+            vm.AddTrendPoint(ts, curveP, curveT, curveF, modules);
             vm.SeqText = GetString(c, "seq", vm.SeqText);
 
             // Form1D: seven thermocouples + water in/out + gas analyser values.
@@ -217,6 +235,34 @@ namespace WpfAppUI.Interop
                 };
                 vm.AddSampleRow(row);
             }
+        }
+
+        /// <summary>
+        /// 曲线数据到底是哪一路来的。C++ 侧是"从站汇总口优先、直连模块兜底"，
+        /// 界面必须把这个事实写出来，否则现场没法判断眼前的数是 APP 转发的还是
+        /// 我们自己去读模块的。只描述在线设备，离线的一律不写进"当前数据源"。
+        /// </summary>
+        private static string DescribeSource(JsonElement mb)
+        {
+            if (!mb.TryGetProperty("devices", out var devs) || devs.ValueKind != JsonValueKind.Array)
+                return "未知（快照里没有 devices）";
+
+            var primary = new System.Collections.Generic.List<string>();
+            var backup = new System.Collections.Generic.List<string>();
+            foreach (var d in devs.EnumerateArray())
+            {
+                bool online = d.TryGetProperty("online", out var o) && o.ValueKind == JsonValueKind.True;
+                if (!online) continue;
+                string role = GetString(d, "role", "");
+                string one = string.Format(CultureInfo.InvariantCulture, "{0}:{1} unit{2} FC{3} {4}×{5}",
+                    GetString(d, "ip", "?"), (int)GetDouble(d, "port", 502),
+                    (int)GetDouble(d, "unit", 1), (int)GetDouble(d, "function", 4),
+                    (int)GetDouble(d, "start", 0), (int)GetDouble(d, "count", 0));
+                (role == "aggregator" ? primary : backup).Add(one);
+            }
+            if (primary.Count > 0) return "主源 · 从站汇总 " + string.Join(" ; ", primary);
+            if (backup.Count > 0) return "备用 · 直连模块 " + string.Join(" ; ", backup);
+            return "下位机未连接（无设备在线）";
         }
 
         private static void ApplyState(MainViewModel vm, JsonElement c, bool full)

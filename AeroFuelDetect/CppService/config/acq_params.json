@@ -5,8 +5,8 @@
     { "key": "pt100", "ip": "192.168.1.12", "port": 502, "unit": 1, "function": 4, "start": 0, "count": 8 }
   ],
   "channels": {
-    "pressure": { "min": 0, "max": 40, "raw1": 4000, "raw2": 20000, "unit": "bar" },
-    "flow": { "min": 0, "max": 2000, "raw1": 4000, "raw2": 20000, "unit": "L/min" }
+    "pressure": { "min": 0, "max": 400, "raw1": 4000, "raw2": 20000, "unit": "bar" },
+    "flow": { "min": 0, "max": 20, "raw1": 4000, "raw2": 20000, "unit": "L/min" }
   },
   "pt100": { "min": 0, "max": 40, "mode": "divide_100" }
 }

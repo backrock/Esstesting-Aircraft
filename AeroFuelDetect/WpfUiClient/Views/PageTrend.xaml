@@ -20,7 +20,7 @@
                              VerticalAlignment="Center" Checked="ChanChanged"/>
                 <RadioButton x:Name="RbF" Content="流量" GroupName="ch" Margin="0,0,10,0"
                              VerticalAlignment="Center" Checked="ChanChanged"/>
-                <RadioButton x:Name="RbAll" Content="全部" GroupName="ch" Margin="0,0,20,0"
+                <RadioButton x:Name="RbAll" Content="全部（三条分格）" GroupName="ch" Margin="0,0,20,0"
                              VerticalAlignment="Center" Checked="ChanChanged"/>
 
                 <TextBlock Text="数据源：" VerticalAlignment="Center" Foreground="{StaticResource TextGray}"/>
@@ -30,23 +30,37 @@
                              Margin="0,0,10,0" VerticalAlignment="Center" Checked="SourceChanged"/>
                 <Button Content="重新读取" Padding="10,3" Click="BtnReload_Click"/>
                 <CheckBox x:Name="CbAuto" Content="Y 轴自适应" Margin="12,0,0,0" VerticalAlignment="Center"
-                          ToolTip="默认关：Y 轴钉在工程量程上（压力 0~400 bar = 0~40 MPa / 流量 0~20 L/min / 温度 -50~300℃），设备没跑时是一条平线。勾上则按当前数据伸缩。"
+                          ToolTip="默认关：Y 轴上下限取「采集参数」页手动配置的 压力 min/max、流量 min/max。勾上则按当前数据伸缩，此时配置的 min/max 不参与绘制。"
                           Checked="AxisChanged" Unchecked="AxisChanged"/>
+                <Button x:Name="BtnMini" Content="当前值曲线" Padding="10,3" Margin="14,0,0,0"
+                        VerticalAlignment="Center" Click="BtnMini_Click"
+                        ToolTip="在图上叠三块小曲线：压力 / 流量 / 温度各一条，各自纵轴。再点一次收起。"/>
             </WrapPanel>
         </Border>
 
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="6,6,6,2">
-            <TextBlock Text="压力 "/>
-            <TextBlock Text="{Binding TrendPText}" Foreground="#4285F4"
-                       FontWeight="Bold" Margin="0,0,14,0"/>
-            <TextBlock Text="温度 "/>
-            <TextBlock Text="{Binding TrendTText}" Foreground="#F25C5C"
-                       FontWeight="Bold" Margin="0,0,14,0"/>
-            <TextBlock Text="流量 "/>
-            <TextBlock Text="{Binding TrendFText}" Foreground="#34C759"
-                       FontWeight="Bold" Margin="0,0,14,0"/>
-            <TextBlock x:Name="SrcInfo" Foreground="{StaticResource TextGray}" VerticalAlignment="Center"/>
-        </StackPanel>
+        <!-- 三色数值条：常驻在页面上，不再是悬浮小窗口 -->
+        <Border Grid.Row="1" Background="#CC141414" BorderBrush="#33FFFFFF" BorderThickness="1"
+                CornerRadius="4" Padding="10,6" Margin="6,6,6,2">
+            <WrapPanel VerticalAlignment="Center">
+                <Ellipse Width="9" Height="9" Fill="#4285F4" VerticalAlignment="Center"/>
+                <TextBlock Text="压力 " Foreground="#D9FFFFFF" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding TrendPText}" Foreground="#7FB2FF" FontFamily="Consolas"
+                           FontSize="15" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
+
+                <Ellipse Width="9" Height="9" Fill="#34C759" VerticalAlignment="Center"/>
+                <TextBlock Text="流量 " Foreground="#D9FFFFFF" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding TrendFText}" Foreground="#6FE08A" FontFamily="Consolas"
+                           FontSize="15" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
+
+                <Ellipse Width="9" Height="9" Fill="#F25C5C" VerticalAlignment="Center"/>
+                <TextBlock Text="温度 " Foreground="#D9FFFFFF" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding TrendTText}" Foreground="#FF8A8A" FontFamily="Consolas"
+                           FontSize="15" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
+
+                <TextBlock x:Name="SrcInfo" Foreground="{StaticResource TextGray}"
+                           VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </WrapPanel>
+        </Border>
 
         <Border Grid.Row="2" BorderBrush="{StaticResource TextGray}" BorderThickness="1">
             <Grid>
@@ -54,6 +68,62 @@
                 <TextBlock x:Name="EmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center"
                            TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center"
                            Foreground="{StaticResource TextGray}"/>
+
+                <!-- 当前值小看板：由工具栏「当前值曲线」按钮开合，三块独立小曲线（压力/流量/温度）。
+                     纯展示，不吃鼠标事件，只有右上角那个 ✕ 能点。 -->
+                <Border x:Name="MiniPanel" Panel.ZIndex="20" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="0,10,12,0" Padding="10,8"
+                        Background="#F2141414" BorderBrush="#66FFFFFF" BorderThickness="1" CornerRadius="6"
+                        Visibility="Collapsed">
+                    <Grid>
+                    <StackPanel Width="380">
+                        <Grid Margin="0,0,0,6">
+                            <TextBlock Text="当前值曲线（最近 120 秒）" FontSize="11" Foreground="#B3FFFFFF"
+                                       VerticalAlignment="Center"/>
+                            <Button x:Name="BtnMiniClose" Content="✕" HorizontalAlignment="Right"
+                                    Width="18" Height="18" Padding="0" FontSize="10"
+                                    Click="BtnMini_Click" ToolTip="收起小看板"/>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
+                            <Ellipse Width="8" Height="8" Fill="#4285F4" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 压力" FontSize="11" Foreground="#D9FFFFFF" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding TrendPText}" FontSize="11" Foreground="#7FB2FF"
+                                       FontFamily="Consolas" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Canvas x:Name="MiniP" Height="130" ClipToBounds="True" Background="#0DFFFFFF"/>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,2">
+                            <Ellipse Width="8" Height="8" Fill="#34C759" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 流量" FontSize="11" Foreground="#D9FFFFFF" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding TrendFText}" FontSize="11" Foreground="#6FE08A"
+                                       FontFamily="Consolas" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Canvas x:Name="MiniF" Height="130" ClipToBounds="True" Background="#0DFFFFFF"/>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,2">
+                            <Ellipse Width="8" Height="8" Fill="#F25C5C" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 温度" FontSize="11" Foreground="#D9FFFFFF" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding TrendTText}" FontSize="11" Foreground="#FF8A8A"
+                                       FontFamily="Consolas" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Canvas x:Name="MiniT" Height="130" ClipToBounds="True" Background="#0DFFFFFF"/>
+                    </StackPanel>
+                    <!-- 右下角拖拽手柄：上下拖改三块小曲线的高度（60~320 像素），切页后保持。 -->
+                    <Thumb x:Name="ThumbMiniResize" Width="18" Height="18"
+                           HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                           Cursor="SizeNWSE" DragDelta="ThumbMiniResize_DragDelta"
+                           ToolTip="上下拖拽调整小看板高度">
+                        <Thumb.Template>
+                            <ControlTemplate TargetType="Thumb">
+                                <Border Background="#33FFFFFF" CornerRadius="3">
+                                    <Path Data="M 6,12 L 12,6 M 9,13 L 13,9" Stroke="#B3FFFFFF" StrokeThickness="1.2"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Thumb.Template>
+                    </Thumb>
+                    </Grid>
+                </Border>
             </Grid>
         </Border>
 

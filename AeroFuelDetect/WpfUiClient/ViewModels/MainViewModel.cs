@@ -42,6 +42,15 @@ namespace WpfAppUI.ViewModels
         public double Pressure { get; init; }
         public double Temperature { get; init; }
         public double Flow { get; init; }
+
+        // 网口模块的全部通道（pressure / pressure2..8 / flow.. / pt1..8）。
+        // 一条支路一个压力、一个流量，曲线页要能把 2#、3# 支路和 1# 画在同一张图上；
+        // 历史/模拟曲线没有多通道，Modules 为空，退回上面的单值字段。
+        public IReadOnlyDictionary<string, double> Modules { get; init; }
+            = EmptyModules;
+
+        private static readonly IReadOnlyDictionary<string, double> EmptyModules
+            = new Dictionary<string, double>();
     }
 
     /// <summary>
@@ -312,9 +321,18 @@ namespace WpfAppUI.ViewModels
             set { if (Set(ref _trendF, value)) OnPropertyChanged(nameof(TrendFText)); }
         }
 
-        public string TrendPText => double.IsFinite(_trendP) ? _trendP.ToString("F3") + " bar" : "-- 模块无数据";
-        public string TrendTText => double.IsFinite(_trendT) ? _trendT.ToString("F1") + " ℃" : "-- 通道未接";
-        public string TrendFText => double.IsFinite(_trendF) ? _trendF.ToString("F2") + " L/min" : "-- 模块无数据";
+        public string TrendPText => double.IsFinite(_trendP) ? _trendP.ToString("F3") + " bar" : "-- 无数据";
+        public string TrendTText => double.IsFinite(_trendT) ? _trendT.ToString("F1") + " ℃" : "-- 无数据";
+        public string TrendFText => double.IsFinite(_trendF) ? _trendF.ToString("F2") + " L/min" : "-- 无数据";
+
+        // 数据到底来自哪一路：从站 APP 汇总口（127.0.0.1:502 / 24 字）还是备用直连模块。
+        // 由 CoreBridge 从快照 modbus.devices 里算出来，曲线页直接显示，不再靠猜。
+        private string _trendSource = "";
+        public string TrendSource
+        {
+            get => _trendSource;
+            set => Set(ref _trendSource, value);
+        }
 
         public bool ShowPressure { get; set; } = true;
         public bool ShowTemperature { get; set; } = true;
@@ -325,7 +343,8 @@ namespace WpfAppUI.ViewModels
         private readonly object _trendLock = new();
         public const int TrendCapacity = 5000;
 
-        public void AddTrendPoint(long ts, double pressure, double temperature, double flow)
+        public void AddTrendPoint(long ts, double pressure, double temperature, double flow,
+                                  IReadOnlyDictionary<string, double>? modules = null)
         {
             lock (_trendLock)
             {
@@ -334,7 +353,8 @@ namespace WpfAppUI.ViewModels
                     Ts = ts,
                     Pressure = pressure,
                     Temperature = temperature,
-                    Flow = flow
+                    Flow = flow,
+                    Modules = modules ?? new Dictionary<string, double>()
                 });
                 if (_trend.Count > TrendCapacity)
                 {

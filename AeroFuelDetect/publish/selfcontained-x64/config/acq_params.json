@@ -1,0 +1,12 @@
+{
+  "_comment": "采集参数页（PageAcqParams）保存的文件。启动时覆盖 service.json 的 modbus_tcp 模块地址与压力/流量标定；保存后重启程序生效。raw1/raw2 是现场实测的两个原值点，未填时退回 /100。",
+  "devices": [
+    { "key": "analog", "ip": "192.168.1.11", "port": 502, "unit": 1, "function": 4, "start": 0, "count": 16 },
+    { "key": "pt100", "ip": "192.168.1.12", "port": 502, "unit": 1, "function": 4, "start": 0, "count": 8 }
+  ],
+  "channels": {
+    "pressure": { "min": 0, "max": 400, "raw1": 4000, "raw2": 20000, "unit": "bar" },
+    "flow": { "min": 0, "max": 20, "raw1": 4000, "raw2": 20000, "unit": "L/min" }
+  },
+  "pt100": { "min": 0, "max": 40, "mode": "divide_100" }
+}

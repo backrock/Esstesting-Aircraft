@@ -54,6 +54,8 @@ struct MbDeviceConfig {
     int count = 8;
     int connectTimeoutMs = 800;
     bool enabled = true;
+    // 备用源：主源（从站 APP 汇总口，24 字）在线时不轮询它，主源掉线才接管。
+    bool fallback = false;
     std::vector<MbChannelConfig> channels;
 };
 
@@ -67,6 +69,7 @@ struct MbDeviceState {
     long long updatedMs = 0;
     int okCount = 0;
     int errCount = 0;
+    long long retryAfterMs = 0;   // 主源掉线后的退避时间，避免每拍都等一次连接超时
 };
 
 class ModbusHub {
@@ -79,6 +82,9 @@ public:
     // overrides the module address block and the pressure / flow / PT100 calibration,
     // so on-site calibration never needs a rebuild or a hand-edited service.json.
     void ApplyOverrides(const jsonx::Value& ov);
+    // "aggregator" = 用从站 APP 汇总口（默认）；"direct" = 绕过 APP 直连 .11/.12。
+    // 采集参数页的开关落到这个函数，改完重启程序生效。
+    void SetSourceMode(const std::string& mode);
     void Start();                       // background thread every poll_ms
     void Stop();
     bool Running() const { return running_.load(); }

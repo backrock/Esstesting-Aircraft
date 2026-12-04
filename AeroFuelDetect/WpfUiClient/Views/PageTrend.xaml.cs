@@ -4,11 +4,11 @@ using System.Globalization;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using WpfAppUI.Interop;
-using WpfAppUI.Localization;
 using WpfAppUI.ViewModels;
 
 namespace WpfAppUI.Views
@@ -18,11 +18,10 @@ namespace WpfAppUI.Views
     ///
     /// Two data sources:
     ///   live  - the 500 ms acquisition ring buffer inside the view model;
-    ///   hist  - the DLL export Core_GetTrend, which reads the migrated legacy
-    ///           RYdata CSVs and, when those recordings carry no signal, returns a
-    ///           generated 6 minute curve (source = "sim").
-    /// One channel is drawn at a time (or all three normalised); the channel
-    /// switches are ordinary radio buttons, so a click always changes the plot.
+    ///   hist  - the DLL export Core_GetTrend (migrated RYdata CSVs / generated curve).
+    /// 通道选择、数据源、Y 轴自适应、小看板开合 这四个状态放在静态字段里：导航每
+    /// 次都会 new 一个新页面，不记住的话来回点一次菜单就全丢（曲线"变没了"、量程
+    /// 看着不生效，现场只能重启）。
     /// </summary>
     public partial class PageTrend : Page
     {
@@ -33,26 +32,84 @@ namespace WpfAppUI.Views
         private bool _loadedHist;
         private bool _userPick;        // the operator clicked a data-source radio
         private bool _suppress;        // a source radio is being set by code
-        private bool _autoLive;        // switched to live because hardware came online
+
+        // ---- 跨页面存活的状态（每次导航都会新建 PageTrend，靠它们恢复）----
+        private static int s_chan;          // 0 压力 / 1 温度 / 2 流量 / 3 全部
+        private static bool s_live;
+        private static bool s_userPick;
+        private static bool s_auto;
+        private static bool s_mini;
+        private static double s_miniH = 130.0;   // 小看板每块曲线的高度，拖拽手柄改它，切页保持
 
         private static readonly Brush PressureBrush = new SolidColorBrush(Color.FromRgb(0x42, 0x85, 0xF4));
         private static readonly Brush TempBrush = new SolidColorBrush(Color.FromRgb(0xF2, 0x5C, 0x5C));
         private static readonly Brush FlowBrush = new SolidColorBrush(Color.FromRgb(0x34, 0xC7, 0x59));
         private static readonly Brush GridBrush = new SolidColorBrush(Color.FromArgb(0x60, 0x80, 0x80, 0x80));
+        private static readonly Brush AxisBrush = new SolidColorBrush(Color.FromArgb(0xB0, 0x90, 0x90, 0x90));
 
         public PageTrend()
         {
             InitializeComponent();
             _repaint = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
             _repaint.Tick += (_, _) => Redraw();
+            RestoreState();
+            AxisSync.Changed += OnAxisChanged;
             Loaded += (_, _) =>
             {
+                if (!_axisLoaded) LoadAxisRange();
                 _repaint.Start();
                 SizeChanged += OnSizeChanged;
                 if (!_loadedHist) LoadHistory();
                 Redraw();
             };
-            Unloaded += (_, _) => { _repaint.Stop(); SizeChanged -= OnSizeChanged; };
+            Unloaded += (_, _) => { _repaint.Stop(); SizeChanged -= OnSizeChanged; AxisSync.Changed -= OnAxisChanged; };
+        }
+
+        /// <summary>把上一次离开这个页面时的选择搬回来。</summary>
+        private void RestoreState()
+        {
+            _suppress = true;
+            switch (s_chan)
+            {
+                case 1: RbT.IsChecked = true; break;
+                case 2: RbF.IsChecked = true; break;
+                case 3: RbAll.IsChecked = true; break;
+                default: RbP.IsChecked = true; break;
+            }
+            if (s_live) RbLive.IsChecked = true; else RbHist.IsChecked = true;
+            CbAuto.IsChecked = s_auto;
+            _suppress = false;
+
+            if (s_live) _userPick = s_userPick;
+            MiniPanel.Visibility = s_mini ? Visibility.Visible : Visibility.Collapsed;
+            ApplyMiniHeight();
+        }
+
+        /// <summary>按 s_miniH 设三块小曲线的高度（拖拽手柄改的就是这个值）。</summary>
+        private void ApplyMiniHeight()
+        {
+            if (MiniP is null) return;
+            MiniP.Height = s_miniH;
+            MiniF.Height = s_miniH;
+            MiniT.Height = s_miniH;
+        }
+
+        private void ThumbMiniResize_DragDelta(object sender, DragDeltaEventArgs e)
+        {
+            s_miniH = Math.Clamp(s_miniH + e.VerticalChange, 60.0, 340.0);
+            ApplyMiniHeight();
+            Redraw();
+        }
+
+        private void SaveState()
+        {
+            s_chan = RbAll?.IsChecked == true ? 3
+                   : RbT?.IsChecked == true ? 1
+                   : RbF?.IsChecked == true ? 2 : 0;
+            s_live = IsLive;
+            s_userPick = _userPick;
+            s_auto = CbAuto?.IsChecked == true;
+            s_mini = MiniPanel?.Visibility == Visibility.Visible;
         }
 
         private void OnSizeChanged(object sender, SizeChangedEventArgs e) => Redraw();
@@ -67,7 +124,7 @@ namespace WpfAppUI.Views
             var data = CoreApi.Trend("history");
             if (data is null)
             {
-                SrcInfo.Text = Lang.Map("DLL 未启动，无法读取历史/模拟曲线");
+                SrcInfo.Text = "DLL 未启动，无法读取历史/模拟曲线";
                 return;
             }
 
@@ -88,29 +145,72 @@ namespace WpfAppUI.Views
                     });
                 }
             }
-
-            SrcInfo.Text = _histSource switch
-            {
-                "sim" => Lang.Map("历史记录无可用的压力/温度/流量，已改用 DLL 生成的模拟曲线"),
-                "session" => Lang.Map("本机试验记录：") + System.IO.Path.GetFileName(_histFile),
-                _ => Lang.Map("历史记录：") + System.IO.Path.GetFileName(_histFile)
-            };
-            Foot.Text = string.Format(CultureInfo.InvariantCulture, "{0} points, {1}",
-                                      _hist.Count,
-                                      _histSource == "sim" ? "simulated"
-                                      : _histSource == "session" ? "session CSV" : "legacy CSV");
         }
 
-        private void ChanChanged(object sender, RoutedEventArgs e) => Redraw();
+        private void ChanChanged(object sender, RoutedEventArgs e)
+        {
+            if (_suppress) return;
+            SaveState();
+            if (IsLoaded) Redraw();
+        }
 
-        // 工程量程：和设备配置一致（service.json 的 pressure/flow eng_low/eng_high、
-        // AR0893 的 PT 系列 -50~300℃）。改量程时这里跟着改，Y 轴不会骗人。
-        private const double PFullLo = 0.0, PFullHi = 400.0;     // bar（现场变送器 0~40 MPa）
-        private const double TFullLo = -50.0, TFullHi = 300.0;   // ℃
-        private const double FFullLo = 0.0, FFullHi = 20.0;      // L/min（暂按管路标牌，待流量计铭牌）
+        // 工程量程：压力、流量的上下限来自「采集参数」页（config\acq_params.json 的
+        // channels.pressure.min/max、channels.flow.min/max），进入页面即重读，改完
+        // 切回曲线就生效，不需要重启；只有勾了「Y 轴自适应」时这些配置不参与绘制。
+        private const double PFallbackLo = 0.0, PFallbackHi = 400.0;   // bar
+        private const double TFullLo = -50.0, TFullHi = 300.0;         // ℃
+        private const double FFallbackLo = 0.0, FFallbackHi = 20.0;    // L/min
+
+        private double _pLo = PFallbackLo, _pHi = PFallbackHi;
+        private double _fLo = FFallbackLo, _fHi = FFallbackHi;
+        private bool _axisLoaded;
+
+        private void OnAxisChanged()
+        {
+            LoadAxisRange();
+            if (IsLoaded) Redraw();
+        }
+
+        private void LoadAxisRange()
+        {            _axisLoaded = true;
+            _pLo = PFallbackLo; _pHi = PFallbackHi;
+            _fLo = FFallbackLo; _fHi = FFallbackHi;
+            try
+            {
+                string path = System.IO.Path.Combine(AppContext.BaseDirectory, "config", "acq_params.json");
+                if (!System.IO.File.Exists(path)) return;
+                using var doc = JsonDocument.Parse(System.IO.File.ReadAllText(path));
+                if (!doc.RootElement.TryGetProperty("channels", out var ch) ||
+                    ch.ValueKind != JsonValueKind.Object) return;
+
+                if (ch.TryGetProperty("pressure", out var p) && p.ValueKind == JsonValueKind.Object)
+                {
+                    double lo = ReadNum(p, "min", _pLo), hi = ReadNum(p, "max", _pHi);
+                    if (hi > lo) { _pLo = lo; _pHi = hi; }
+                }
+                if (ch.TryGetProperty("flow", out var f) && f.ValueKind == JsonValueKind.Object)
+                {
+                    double lo = ReadNum(f, "min", _fLo), hi = ReadNum(f, "max", _fHi);
+                    if (hi > lo) { _fLo = lo; _fHi = hi; }
+                }
+            }
+            catch
+            {
+                _pLo = PFallbackLo; _pHi = PFallbackHi;
+                _fLo = FFallbackLo; _fHi = FFallbackHi;
+            }
+        }
+
+        private static double ReadNum(JsonElement obj, string name, double fallback)
+        {
+            return obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number &&
+                   v.TryGetDouble(out double d) && double.IsFinite(d) ? d : fallback;
+        }
 
         private void AxisChanged(object sender, RoutedEventArgs e)
         {
+            if (_suppress) return;
+            SaveState();
             if (IsLoaded) Redraw();
         }
 
@@ -119,6 +219,7 @@ namespace WpfAppUI.Views
             // XAML sets the default radio before the page is loaded; that is not a pick.
             if (_suppress || !IsLoaded) return;
             _userPick = true;
+            SaveState();
             if (!IsLive && !_loadedHist) LoadHistory();
             Redraw();
         }
@@ -130,6 +231,13 @@ namespace WpfAppUI.Views
             Redraw();
         }
 
+        private void BtnMini_Click(object sender, RoutedEventArgs e)
+        {
+            s_mini = !s_mini;
+            MiniPanel.Visibility = s_mini ? Visibility.Visible : Visibility.Collapsed;
+            if (s_mini) { ApplyMiniHeight(); Redraw(); }
+        }
+
         // ---------------------------------------------------------------- paint
         private void Redraw()
         {
@@ -139,281 +247,347 @@ namespace WpfAppUI.Views
             bool mbUp = vm != null && vm.ModbusOk;
             bool linked = plcUp || mbUp;
 
-            // A live curve is only legitimate when an acquisition path is up AND a
-            // non-zero sample has arrived. Otherwise the canned history/sim curve
-            // stays on screen and the hint states why.
-            bool hasSignal = false;
-            if (vm != null)
-            {
-                var snap = vm.GetTrendSnapshot();
-                int from = Math.Max(0, snap.Length - 6);
-                for (int i = from; i < snap.Length; ++i)
-                {
-                    var pt = snap[i];
-                    // NaN = 模块那一拍没数/通道无效（断线），不算"有信号"。
-                    double sum = 0;
-                    if (double.IsFinite(pt.Pressure)) sum += Math.Abs(pt.Pressure);
-                    if (double.IsFinite(pt.Temperature)) sum += Math.Abs(pt.Temperature);
-                    if (double.IsFinite(pt.Flow)) sum += Math.Abs(pt.Flow);
-                    if (sum > 1e-6)
-                    {
-                        hasSignal = true;
-                        break;
-                    }
-                }
-            }
+            bool hasSignal = HasSignal(vm);
 
-            if (vm != null && !_userPick && !IsLive)
+            // 有真实数据且链路在线，才自动从"历史/模拟"切到"实时"（操作员手动选过就不动他）。
+            if (vm != null && !_userPick && !IsLive && hasSignal && linked)
             {
-                // 有信号还不够：链路必须真在线才允许自动切"实时采集"，否则拔网线后
-                // 残留的旧值会把页面顶到实时曲线，看上去像"还连着真机"。
-                if (hasSignal && linked)
-                {
-                    _suppress = true;
-                    RbLive.IsChecked = true;
-                    _suppress = false;
-                    _autoLive = true;
-                }
-                else
-                {
-                    SrcInfo.Text = Lang.Map(!linked
-                        ? "未连接下位机，当前显示历史 / 模拟曲线"
-                        : mbUp
-                            ? "已连接以太网模块，尚未收到有效数据，当前显示历史 / 模拟曲线"
-                            : "PLC 通讯正常、以太网模块无应答，当前显示历史 / 模拟曲线");
-                }
+                _suppress = true;
+                RbLive.IsChecked = true;
+                _suppress = false;
+                SaveState();
             }
 
             double w = ChartCanvas.ActualWidth;
             double h = ChartCanvas.ActualHeight;
-            if (w < 80 || h < 60) return;
 
             List<TrendPoint> series = IsLive && vm != null ? new List<TrendPoint>(vm.GetTrendSnapshot()) : _hist;
-            if (series.Count < 2)
+
+            if (w >= 80 && h >= 60)
             {
-                ChartCanvas.Children.Clear();
-                EmptyHint.Visibility = Visibility.Visible;
-                EmptyHint.Text = Lang.Map(IsLive
-                    ? "实时采集暂无数据。开始试验或等待 500 ms 采样后自动出现。"
-                    : "未读取到曲线数据。点“重新读取”从 DLL 取历史/模拟曲线。");
-                return;
+                if (series.Count < 2)
+                {
+                    ChartCanvas.Children.Clear();
+                    EmptyHint.Visibility = Visibility.Visible;
+                    EmptyHint.Text = IsLive
+                        ? "实时采集暂无数据，等待 500 ms 采样。"
+                        : "未读取到历史曲线。点「重新读取」从 DLL 取历史/模拟曲线。";
+                }
+                else
+                {
+                    EmptyHint.Visibility = Visibility.Collapsed;
+                    ChartCanvas.Children.Clear();
+                    if (RbAll?.IsChecked == true) DrawStacked(series, w, h);
+                    else DrawSingle(series, w, h);
+                }
             }
-            EmptyHint.Visibility = Visibility.Collapsed;
-            ChartCanvas.Children.Clear();
 
-            const double left = 64, right = 14, top = 12, bottom = 28;
-            double plotW = w - left - right;
-            double plotH = h - top - bottom;
+            DrawMinis(series);
+            UpdateTexts(vm, series, linked, mbUp);
+        }
 
-            bool all = RbAll?.IsChecked == true;
+        private static bool HasSignal(MainViewModel? vm)
+        {
+            if (vm == null) return false;
+            var snap = vm.GetTrendSnapshot();
+            int from = Math.Max(0, snap.Length - 6);
+            for (int i = from; i < snap.Length; ++i)
+            {
+                var pt = snap[i];
+                double sum = 0;
+                if (double.IsFinite(pt.Pressure)) sum += Math.Abs(pt.Pressure);
+                if (double.IsFinite(pt.Temperature)) sum += Math.Abs(pt.Temperature);
+                if (double.IsFinite(pt.Flow)) sum += Math.Abs(pt.Flow);
+                if (pt.Modules != null)
+                {
+                    foreach (var kv in pt.Modules)
+                        if (double.IsFinite(kv.Value)) sum += Math.Abs(kv.Value);
+                }
+                if (sum > 1e-6) return true;
+            }
+            return false;
+        }
 
-            // Which channel and unit
-            int chan = RbT?.IsChecked == true ? 1 : RbF?.IsChecked == true ? 2 : 0;
-            string unit = chan == 1 ? "℃" : chan == 2 ? "L/min" : "bar";
-            // Per channel extent, used both for the single-channel axis and for the
-            // normalised "all" overlay.
-            double pmin = double.MaxValue, pmax = double.MinValue;
-            double tmin = double.MaxValue, tmax = double.MinValue;
-            double fmin = double.MaxValue, fmax = double.MinValue;
+        private void UpdateTexts(MainViewModel? vm, List<TrendPoint> series, bool linked, bool mbUp)
+        {
+            string src = vm?.TrendSource ?? "";
+            if (IsLive)
+            {
+                string via = vm?.MockModbus == true
+                    ? "内置 MOCK 从站（演示数据）"
+                    : linked ? "实时采集" : "实时采集（下位机未在线，显示最后一帧）";
+                SrcInfo.Text = "　|　" + via + (string.IsNullOrEmpty(src) ? "" : "　|　" + src);
+
+                int win = vm?.TimeWindowSec ?? 120;
+                Foot.Text = string.Format(CultureInfo.InvariantCulture,
+                    "live  {0} pts  window {1} s  simulate={2}  mock={3}  |  {4}",
+                    series.Count, win, vm?.Simulate == true ? "true" : "false",
+                    vm?.MockModbus == true ? "true" : "false",
+                    string.IsNullOrEmpty(src) ? "数据源未知" : src);
+            }
+            else
+            {
+                SrcInfo.Text = "　|　" + (string.IsNullOrEmpty(src) ? "历史 / 模拟（DLL）" : "历史来源：" + src);
+                Foot.Text = string.Format(CultureInfo.InvariantCulture,
+                    "{0}  points   source={1}   {2}",
+                    series.Count, _histSource, System.IO.Path.GetFileName(_histFile));
+                if (!linked && mbUp) Foot.Text += "   （以太网模块已连上，切到「实时采集」看当前值）";
+            }
+        }
+
+        // ---- 取某一通道在数据里的实际范围（自适应用）----
+        private static bool DataRange(List<TrendPoint> series, Func<TrendPoint, double> sel,
+                                      out double mn, out double mx)
+        {
+            mn = double.MaxValue; mx = double.MinValue;
             foreach (var p in series)
             {
-                if (double.IsFinite(p.Pressure))
-                {
-                    if (p.Pressure < pmin) pmin = p.Pressure;
-                    if (p.Pressure > pmax) pmax = p.Pressure;
-                }
-                if (double.IsFinite(p.Temperature))
-                {
-                    if (p.Temperature < tmin) tmin = p.Temperature;
-                    if (p.Temperature > tmax) tmax = p.Temperature;
-                }
-                if (double.IsFinite(p.Flow))
-                {
-                    if (p.Flow < fmin) fmin = p.Flow;
-                    if (p.Flow > fmax) fmax = p.Flow;
-                }
+                double v = sel(p);
+                if (!double.IsFinite(v)) continue;
+                if (v < mn) mn = v;
+                if (v > mx) mx = v;
             }
-            // 整条通道都是 NaN（比如温度模块 8 路全断线）：给一个 0..1 的空坐标，
-            // 后面画不出点就只剩网格，顶部显示 "--"，不要用一个假值撑起坐标轴。
-            if (pmin > pmax) { pmin = 0; pmax = 0; }
-            if (tmin > tmax) { tmin = 0; tmax = 0; }
-            if (fmin > fmax) { fmin = 0; fmax = 0; }
-            static void Pad(ref double lo, ref double hi)
-            {
-                if (Math.Abs(hi - lo) < 1e-6) { hi = lo + 1; }
-                double pad = (hi - lo) * 0.08;
-                lo -= pad; hi += pad;
-            }
-            // Y 轴默认钉在工程量程上：设备没跑起来时压力只在 0.00x bar 抖，按数据
-            // 自适应会把这点噪声放大成满屏锯齿（看上去像在跑）。勾"Y 轴自适应"才伸缩。
+            if (mn > mx) { mn = 0; mx = 1; return false; }
+            if (mx - mn < 1e-9) { mx += 0.5; mn -= 0.5; }
+            double pad = (mx - mn) * 0.08;
+            mn -= pad; mx += pad;
+            return true;
+        }
+
+        private void RangeFor(int chan, List<TrendPoint> series, out double mn, out double mx)
+        {
+            Func<TrendPoint, double> sel = chan == 1 ? p => p.Temperature
+                : chan == 2 ? p => p.Flow : p => p.Pressure;
+
             if (CbAuto?.IsChecked == true)
             {
-                Pad(ref pmin, ref pmax);
-                Pad(ref tmin, ref tmax);
-                Pad(ref fmin, ref fmax);
+                DataRange(series, sel, out mn, out mx);
+                return;
             }
-            else
+            switch (chan)
             {
-                pmin = PFullLo; pmax = PFullHi;
-                tmin = TFullLo; tmax = TFullHi;
-                fmin = FFullLo; fmax = FFullHi;
+                case 1: mn = TFullLo; mx = TFullHi; break;
+                case 2: mn = _fLo; mx = _fHi; break;
+                default: mn = _pLo; mx = _pHi; break;
             }
+        }
 
-            double min, max;
-            Func<TrendPoint, double> pick;
+        private void SeriesWindow(List<TrendPoint> series, out long startTs, out long spanMs)
+        {
+            long firstTs = series[0].Ts;
+            long lastTs = series[series.Count - 1].Ts;
+            spanMs = Math.Max(1, lastTs - firstTs);
+            var vm = DataContext as MainViewModel;
+            if (IsLive && vm != null) spanMs = Math.Max(10, vm.TimeWindowSec) * 1000L;
+            startTs = IsLive ? lastTs - spanMs : firstTs;
+        }
 
-            if (all)
-            {
-                min = 0; max = 1;
-                Func<TrendPoint, double> norm = RbT?.IsChecked == true ? p => p.Temperature
-                    : RbF?.IsChecked == true ? p => p.Flow : p => p.Pressure;
-                pick = norm;   // unused in the all branch below
-            }
-            else
-            {
-                pick = chan == 1 ? p => p.Temperature : chan == 2 ? p => p.Flow : p => p.Pressure;
-                min = chan == 1 ? tmin : chan == 2 ? fmin : pmin;
-                max = chan == 1 ? tmax : chan == 2 ? fmax : pmax;
-            }
-
-            // Grid + Y labels
+        /// <summary>画网格 + 左侧刻度 + 底部时间刻度。</summary>
+        private void DrawFrame(Canvas c, double left, double top, double plotW, double plotH,
+                               double mn, double mx, string fmt, long spanMs, bool yLabels)
+        {
             for (int i = 0; i <= 4; i++)
             {
                 double y = top + plotH * i / 4.0;
-                ChartCanvas.Children.Add(new Line
+                c.Children.Add(new Line
                 {
                     X1 = left, X2 = left + plotW, Y1 = y, Y2 = y,
                     Stroke = GridBrush, StrokeThickness = 1
                 });
-                double v = max - (max - min) * i / 4.0;
+                if (!yLabels) continue;
+                double v = mx - (mx - mn) * i / 4.0;
                 var label = new TextBlock
                 {
-                    Text = all ? (100 - i * 25) + "%" : FormatTick(v, chan),
+                    Text = v.ToString(fmt, CultureInfo.InvariantCulture),
                     FontSize = 11,
-                    Foreground = GridBrush,
+                    Foreground = AxisBrush,
                     Width = 58,
                     TextAlignment = TextAlignment.Right
                 };
                 Canvas.SetLeft(label, 0);
                 Canvas.SetTop(label, y - 8);
-                ChartCanvas.Children.Add(label);
+                c.Children.Add(label);
             }
-
-            long firstTs = series[0].Ts;
-            long lastTs = series[series.Count - 1].Ts;
-            long spanMs = Math.Max(1, lastTs - firstTs);
-            if (IsLive && vm != null) spanMs = Math.Max(10, vm.TimeWindowSec) * 1000L;
-
-            // X labels: elapsed seconds
             for (int i = 0; i <= 4; i++)
             {
                 double x = left + plotW * i / 4.0;
                 long sec = spanMs / 1000 * i / 4;
                 var t = new TextBlock
                 {
-                    Text = sec.ToString() + "s",
+                    Text = sec.ToString(CultureInfo.InvariantCulture) + "s",
                     FontSize = 11,
-                    Foreground = GridBrush,
+                    Foreground = AxisBrush,
                     Width = 44,
                     TextAlignment = TextAlignment.Center
                 };
                 Canvas.SetLeft(t, x - 22);
                 Canvas.SetTop(t, top + plotH + 4);
-                ChartCanvas.Children.Add(t);
-            }
-
-            void Draw(Func<TrendPoint, double> sel, Brush brush, string? name)
-            {
-                long startTs = IsLive ? lastTs - spanMs : firstTs;
-                double span = (max - min) == 0 ? 1.0 : (max - min);
-                var segs = new List<List<Point>>();
-                var cur = new List<Point>();
-                foreach (var p in series)
-                {
-                    if (p.Ts < startTs) continue;
-                    double v = sel(p);
-                    if (!double.IsFinite(v))
-                    {
-                        // 这一拍模块没数/通道无效：断开折线，不要把前后两点连起来假装连续。
-                        if (cur.Count >= 2) segs.Add(cur);
-                        cur = new List<Point>();
-                        continue;
-                    }
-                    double nx = (p.Ts - startTs) / (double)spanMs;
-                    double ny = Math.Clamp((v - min) / span, -0.05, 1.05);
-                    cur.Add(new Point(left + nx * plotW, top + plotH * (1 - ny)));
-                }
-                if (cur.Count >= 2) segs.Add(cur);
-                foreach (var pts in segs)
-                {
-                    var poly = new Polyline { Stroke = brush, StrokeThickness = 1.8, SnapsToDevicePixels = true };
-                    poly.Points = new PointCollection(pts);   // one object, not a point per Add
-                    ChartCanvas.Children.Add(poly);
-                }
-                if (segs.Count == 0) return;
-
-                if (name != null)
-                {
-                    var legend = new TextBlock
-                    {
-                        Text = name, FontSize = 12, Foreground = brush, FontWeight = FontWeights.SemiBold
-                    };
-                    Canvas.SetLeft(legend, left + 8);
-                    Canvas.SetTop(legend, top + 4 + (name == "压力" ? 0 : name == "温度" ? 20 : 40));
-                    ChartCanvas.Children.Add(legend);
-                }
-            }
-
-            if (all)
-            {
-                Draw(p => (p.Pressure - pmin) / (pmax - pmin), PressureBrush, Lang.Map("压力"));
-                Draw(p => (p.Temperature - tmin) / (tmax - tmin), TempBrush, Lang.Map("温度"));
-                Draw(p => (p.Flow - fmin) / (fmax - fmin), FlowBrush, Lang.Map("流量"));
-            }
-            else
-            {
-                Draw(pick, chan == 1 ? TempBrush : chan == 2 ? FlowBrush : PressureBrush, null);
-                var axis = new TextBlock
-                {
-                    Text = unit, FontSize = 12, Foreground = GridBrush
-                };
-                Canvas.SetLeft(axis, 4);
-                Canvas.SetTop(axis, top - 2);
-                ChartCanvas.Children.Add(axis);
-            }
-
-            if (!IsLive)
-            {
-                Foot.Text = string.Format(CultureInfo.InvariantCulture,
-                    "{0}  points   source={1}   {2}",
-                    series.Count, _histSource, System.IO.Path.GetFileName(_histFile));
-            }
-            else
-            {
-                int win = vm?.TimeWindowSec ?? 120;
-                if (vm?.MockModbus == true)
-                {
-                    SrcInfo.Text = Lang.Map("实时采集：内置 MOCK 从站数据（正弦波，非真机读数）");
-                }
-                else
-                {
-                    SrcInfo.Text = _autoLive && !_userPick
-                        ? Lang.Map("已检测到下位机数据，自动显示实时曲线（500 ms 采样）")
-                        : string.Format(CultureInfo.InvariantCulture,
-                            "{0} {1} {2}", Lang.Map("实时采集"), series.Count, Lang.Map("点，采样间隔 500 ms"));
-                }
-                Foot.Text = string.Format(CultureInfo.InvariantCulture,
-                    "live  {0} pts  window {1} s  simulate={2}  mock={3}", series.Count, win,
-                    vm?.Simulate == true ? "true" : "false",
-                    vm?.MockModbus == true ? "true" : "false");
+                c.Children.Add(t);
             }
         }
 
-        private static string FormatTick(double v, int chan)
+        private void PlotLine(Canvas c, List<TrendPoint> series, Func<TrendPoint, double> sel, Brush brush,
+                              double left, double top, double plotW, double plotH,
+                              double mn, double mx, long startTs, long spanMs)
         {
-            if (chan == 1) return v.ToString("0", CultureInfo.InvariantCulture);
-            if (chan == 2) return v.ToString("0.0", CultureInfo.InvariantCulture);
-            return v.ToString("0.##", CultureInfo.InvariantCulture);
+            double span = (mx - mn) == 0 ? 1.0 : (mx - mn);
+            var segs = new List<List<Point>>();
+            var cur = new List<Point>();
+            foreach (var p in series)
+            {
+                if (p.Ts < startTs) continue;
+                double v = sel(p);
+                if (!double.IsFinite(v))
+                {
+                    if (cur.Count >= 2) segs.Add(cur);
+                    cur = new List<Point>();
+                    continue;
+                }
+                double nx = (p.Ts - startTs) / (double)spanMs;
+                // 超出量程的读数不夹在边框上：让它按真实比例跑出画布，由 ClipToBounds 裁掉，
+                // 这样"读数超出量程"一眼就能看出来，而不是变成一条贴着顶边的直线。
+                double ny = (v - mn) / span;
+                cur.Add(new Point(left + nx * plotW, top + plotH * (1 - ny)));
+            }
+            if (cur.Count >= 2) segs.Add(cur);
+            foreach (var pts in segs)
+            {
+                var poly = new Polyline { Stroke = brush, StrokeThickness = 1.6, SnapsToDevicePixels = true };
+                poly.Points = new PointCollection(pts);
+                c.Children.Add(poly);
+            }
         }
+
+        private void DrawSingle(List<TrendPoint> series, double w, double h)
+        {
+            const double left = 64, right = 14, top = 16, bottom = 28;
+            double plotW = w - left - right;
+            double plotH = h - top - bottom;
+            if (plotW < 20 || plotH < 20) return;
+
+            int chan = RbT?.IsChecked == true ? 1 : RbF?.IsChecked == true ? 2 : 0;
+            string unit = chan == 1 ? "℃" : chan == 2 ? "L/min" : "bar";
+            Func<TrendPoint, double> sel = chan == 1 ? p => p.Temperature
+                : chan == 2 ? p => p.Flow : p => p.Pressure;
+            Brush brush = chan == 1 ? TempBrush : chan == 2 ? FlowBrush : PressureBrush;
+
+            RangeFor(chan, series, out double mn, out double mx);
+            SeriesWindow(series, out long startTs, out long spanMs);
+
+            DrawFrame(ChartCanvas, left, top, plotW, plotH, mn, mx,
+                      chan == 1 ? "0" : chan == 2 ? "0.0" : "0.##", spanMs, true);
+            PlotLine(ChartCanvas, series, sel, brush, left, top, plotW, plotH, mn, mx, startTs, spanMs);
+
+            var axis = new TextBlock { Text = unit, FontSize = 12, Foreground = AxisBrush };
+            Canvas.SetLeft(axis, 4);
+            Canvas.SetTop(axis, top - 14);
+            ChartCanvas.Children.Add(axis);
+        }
+
+        /// <summary>
+        /// 「全部」= 上压力 / 中流量 / 下温度三条横向分格，各自独立纵轴。
+        /// 旧的归一化叠加（三条都压到 0~100%）看不出哪个通道真的在动，已经删掉。
+        /// </summary>
+        private void DrawStacked(List<TrendPoint> series, double w, double h)
+        {
+            const double left = 64, right = 14, top = 8, bottom = 26, gap = 8;
+            double plotW = w - left - right;
+            double plotH = h - top - bottom;
+            double bandH = (plotH - gap * 2) / 3.0;
+            if (plotW < 20 || bandH < 24) return;
+
+            SeriesWindow(series, out long startTs, out long spanMs);
+
+            var bands = new (int chan, string name, Func<TrendPoint, double> sel, Brush brush, string unit)[]
+            {
+                (0, "压力", p => p.Pressure, PressureBrush, "bar"),
+                (2, "流量", p => p.Flow, FlowBrush, "L/min"),
+                (1, "温度", p => p.Temperature, TempBrush, "℃"),
+            };
+
+            for (int i = 0; i < bands.Length; i++)
+            {
+                double bandTop = top + i * (bandH + gap);
+                RangeFor(bands[i].chan, series, out double mn, out double mx);
+
+                DrawFrame(ChartCanvas, left, bandTop, plotW, bandH, mn, mx,
+                          bands[i].chan == 1 ? "0" : bands[i].chan == 2 ? "0.0" : "0.##", spanMs, true);
+                PlotLine(ChartCanvas, series, bands[i].sel, bands[i].brush, left, bandTop, plotW, bandH,
+                         mn, mx, startTs, spanMs);
+
+                var tag = new TextBlock
+                {
+                    Text = bands[i].name + " (" + bands[i].unit + ")",
+                    FontSize = 11,
+                    Foreground = bands[i].brush,
+                    FontWeight = FontWeights.SemiBold
+                };
+                Canvas.SetLeft(tag, left + 6);
+                Canvas.SetTop(tag, bandTop + 2);
+                ChartCanvas.Children.Add(tag);
+            }
+        }
+
+        /// <summary>小看板：三块独立小曲线，各自按自身数据范围画（固定 120 秒窗口）。</summary>
+        private void DrawMinis(List<TrendPoint> series)
+        {
+            if (MiniPanel is null || MiniPanel.Visibility != Visibility.Visible) return;
+
+            DrawMini(MiniP, series, p => p.Pressure, PressureBrush, 0);
+            DrawMini(MiniF, series, p => p.Flow, FlowBrush, 2);
+            DrawMini(MiniT, series, p => p.Temperature, TempBrush, 1);
+        }
+
+        private void DrawMini(Canvas? c, List<TrendPoint> series, Func<TrendPoint, double> sel, Brush brush, int chan)
+        {
+            if (c is null) return;
+            c.Children.Clear();
+            double w = c.ActualWidth, h = c.ActualHeight;
+            if (w < 20 || h < 20 || series.Count < 2) return;
+
+            double mn, mx;
+            // 小看板永远按数据自适应：它的作用是"看这三路现在长什么样"，不是量程尺。
+            if (!DataRange(series, sel, out mn, out mx)) { mn = 0; mx = 1; }
+
+            SeriesWindow(series, out long startTs, out long spanMs);
+
+            const double pad = 4;
+            double plotW = w - pad * 2, plotH = h - pad * 2;
+            for (int i = 0; i <= 2; i++)
+            {
+                double y = pad + plotH * i / 2.0;
+                c.Children.Add(new Line
+                {
+                    X1 = pad, X2 = pad + plotW, Y1 = y, Y2 = y,
+                    Stroke = GridBrush, StrokeThickness = 1
+                });
+            }
+            PlotLine(c, series, sel, brush, pad, pad, plotW, plotH, mn, mx, startTs, spanMs);
+
+            var lo = new TextBlock
+            {
+                Text = mn.ToString(chan == 1 ? "0" : "0.##", CultureInfo.InvariantCulture),
+                FontSize = 9, Foreground = AxisBrush
+            };
+            Canvas.SetLeft(lo, pad + 2);
+            Canvas.SetTop(lo, pad + plotH - 12);
+            c.Children.Add(lo);
+
+            var hi = new TextBlock
+            {
+                Text = mx.ToString(chan == 1 ? "0" : "0.##", CultureInfo.InvariantCulture),
+                FontSize = 9, Foreground = AxisBrush
+            };
+            Canvas.SetLeft(hi, pad + 2);
+            Canvas.SetTop(hi, pad);
+            c.Children.Add(hi);
+        }
+    }
+
+    /// <summary>采集参数页保存后广播一次：曲线页重读量程并立即重画（不切页、不重启）。</summary>
+    internal static class AxisSync
+    {
+        public static event Action? Changed;
+        public static void Raise() => Changed?.Invoke();
     }
 }

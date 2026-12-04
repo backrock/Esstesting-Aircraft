@@ -8,6 +8,17 @@
             <TextBlock Foreground="{StaticResource TextGray}" TextWrapping="Wrap" Margin="0,0,0,12"
                        Text="对应旧 LabVIEW「参数」页（旧 .NET 上位机没有这一页，压力/流量是 LabVIEW 单独采集的）。保存后写入 config\acq_params.json，重启程序生效。"/>
 
+            <GroupBox Header="数据源（曲线取哪一路）" Margin="0,0,0,12">
+                <StackPanel Margin="8">
+                    <RadioButton x:Name="RbSrcAgg" GroupName="SrcMode" Content="从站汇总口 127.0.0.1:502（APP 已算好的 24 个工程量）"
+                                 IsChecked="True" Margin="0,2,0,4"/>
+                    <RadioButton x:Name="RbSrcDirect" GroupName="SrcMode" Content="直连 .11 / .12 两张模块（自己按 4~20 mA 标定）"
+                                 Margin="0,0,0,4"/>
+                    <TextBlock Foreground="{StaticResource TextGray}" TextWrapping="Wrap" FontSize="11"
+                               Text="直连模式会停掉汇总口，压力/流量改读 .11、温度改读 .12；标定就是下面那两组原值。改完重启程序生效。"/>
+                </StackPanel>
+            </GroupBox>
+
             <GroupBox Header="模拟量模块（压力 / 流量）">
                 <Grid Margin="8">
                     <Grid.ColumnDefinitions>

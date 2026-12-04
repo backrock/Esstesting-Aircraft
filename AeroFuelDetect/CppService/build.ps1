@@ -54,25 +54,12 @@ if ($sdkVer -and (Test-Path "$kitRoot\Lib\$sdkVer\um\$Arch")) {
     throw "Windows 10 SDK ($Arch) not found under $kitRoot"
 }
 
-$engineSrc = @(
-    'src\core\core_engine.cpp',
-    'src\core\core_api.cpp',
-    'src\business\action_map.cpp',
-    'src\business\command_router.cpp',
-    'src\business\detect_flow.cpp',
-    'src\device\fuel_device.cpp',
-    'src\device\modbus_hub.cpp',
-    'src\platform\serial_port.cpp',
-    'src\platform\modbus_tcp.cpp',
-    'src\platform\modbus_mock.cpp',
-    'src\protocol\hostlink.cpp',
-    'src\protocol\modbus_rtu.cpp',
-    'src\storage\csv_writer.cpp',
-    'src\util\fileio.cpp',
-    'src\util\inifile.cpp',
-    'src\util\json_min.cpp',
-    'src\util\logger.cpp'
-) | ForEach-Object { Join-Path $root $_ }
+# Scan src\ recursively so newly added .cpp files are picked up automatically
+# (a hand-maintained list silently dropped report/auto/device_bus and broke the link).
+$engineSrc = Get-ChildItem -LiteralPath (Join-Path $root 'src') -Recurse -Filter *.cpp -File |
+    Where-Object { $_.Name -notin @('main.cpp', 'selftest.cpp') } |
+    Sort-Object FullName |
+    Select-Object -ExpandProperty FullName
 
 # The headless EXE carries its own copy of the engine (no import-lib plumbing);
 # the DLL is the one WPF loads and calls in-process.

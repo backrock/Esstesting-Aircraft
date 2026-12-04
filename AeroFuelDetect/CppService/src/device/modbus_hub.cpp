@@ -45,6 +45,7 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
         st.cfg.count = static_cast<int>(d.get("count").asInt(8));
         st.cfg.connectTimeoutMs = static_cast<int>(d.get("connect_timeout_ms").asInt(800));
         st.cfg.enabled = d.get("enabled").asBool(true);
+        st.cfg.fallback = d.get("fallback").asBool(false);
 
         const jsonx::Value& chs = d.get("channels");
         for (size_t c = 0; c < chs.size(); ++c) {
@@ -85,6 +86,9 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
         }
         devices_.push_back(std::move(st));
     }
+    // service.json 也可以直接指定数据源（acq_params.json 里的同名字段优先级更高）。
+    if (!devices_.empty()) SetSourceMode(cfg.get("source_mode").asString("aggregator"));
+
     if (enabled_ && devices_.empty()) {
         err = "modbus_tcp enabled but no devices configured";
         return false;
@@ -146,6 +150,23 @@ void ModbusHub::RefreshMockWords() {
     }
 }
 
+void ModbusHub::SetSourceMode(const std::string& mode) {
+    // 注意：不加锁——调用它的两个地方（Init / ApplyOverrides）都在启动阶段，
+    // 且 ApplyOverrides 自己已经持锁，这里再加一次会死锁。
+    for (auto& d : devices_) {
+        if (mode == "direct") {
+            // 直连模式：汇总口停掉，两张模块从"备用"升成主用，自己算标定。
+            if (d.cfg.role == "aggregator") { d.cfg.enabled = false; }
+            else { d.cfg.fallback = false; }
+        } else {
+            if (d.cfg.role == "aggregator") { d.cfg.enabled = true; }
+            else { d.cfg.fallback = true; }
+        }
+    }
+    util::Logger::Instance().Info(std::string("modbus source mode = ") +
+                                  (mode == "direct" ? "direct (.11/.12)" : "aggregator (slave20)"));
+}
+
 void ModbusHub::ApplyOverrides(const jsonx::Value& ov) {
     std::lock_guard<std::mutex> lk(mu_);
     const jsonx::Value& odevs = ov.get("devices");
@@ -173,6 +194,11 @@ void ModbusHub::ApplyOverrides(const jsonx::Value& ov) {
     for (const auto& kv : chs.members()) {
         const jsonx::Value& c = kv.second;
         for (auto& d : devices_) {
+            // 采集参数页只管两张直连模块（.11 模拟量 / .12 热电阻）的两点标定。
+            // 从站 APP 汇总口（role=aggregator）的 24 个字是 APP 已经算好的工程量，
+            // 换算方式只由 service.json 的 divide 决定——这里绝不能拿 4000/20000 的
+            // 4~20 mA 标定去覆盖它，否则 APP 的 -99 会被换算成 -9.95 这种假数。
+            if (d.cfg.role != "analog" && d.cfg.role != "pt100") continue;
             for (auto& ch : d.cfg.channels) {
                 if (ch.name != kv.first) continue;
                 if (c.has("min")) ch.engLow = c.get("min").asDouble(ch.engLow);
@@ -197,6 +223,11 @@ void ModbusHub::ApplyOverrides(const jsonx::Value& ov) {
             }
         }
     }
+
+    // 数据源开关（采集参数页）：改的是"用 APP 汇总口还是直连两张模块"，
+    // 属于链路选择，和标定一样在启动时应用，改完重启程序生效。
+    const std::string mode = ov.get("source_mode").asString("");
+    if (mode == "aggregator" || mode == "direct") SetSourceMode(mode);
 }
 
 unsigned int ModbusHub::RawFromEng(const MbChannelConfig& ch, double eng) {    double raw = 0.0;
@@ -248,8 +279,30 @@ void ModbusHub::DropDevice(MbDeviceState& d) {
 
 void ModbusHub::PollOnce() {
     if (mockMode_) RefreshMockWords();
+
+    // 主源优先：从站 APP 的汇总口（24 字）在线时，备用模块（.11/.12 直连）完全不轮询，
+    // 既省一次 TCP 连接，也不会和从站 APP 抢 MT3A 的两个客户端名额。
+    bool primaryUp = false;
+    for (const auto& d : devices_) {
+        if (d.cfg.enabled && !d.cfg.fallback && d.online) { primaryUp = true; break; }
+    }
+    const long long now = NowMs();
+
     for (auto& d : devices_) {
         if (!d.cfg.enabled) continue;
+
+        if (d.cfg.fallback && primaryUp) {
+            if (d.online) {
+                DropDevice(d);
+                d.online = false;
+                d.error = "standby (primary online)";
+                util::Logger::Instance().Info("modbus " + d.cfg.key + " -> standby (primary source online)");
+            }
+            continue;
+        }
+        // 主源掉线时按 5 s 退避重试，别让每个采集周期都卡满一次连接超时。
+        if (!d.cfg.fallback && !d.online && now < d.retryAfterMs) continue;
+
         const bool wasOnline = d.online;
         if (!d.client.Connected()) {
             std::string cerr;
@@ -257,6 +310,7 @@ void ModbusHub::PollOnce() {
                 ++d.errCount;
                 d.online = false;
                 d.error = cerr;
+                if (!d.cfg.fallback) d.retryAfterMs = NowMs() + 5000;
                 DropDevice(d);
                 if (wasOnline) util::Logger::Instance().Warn("modbus " + d.cfg.key + " offline: " + cerr);
                 continue;
@@ -270,12 +324,14 @@ void ModbusHub::PollOnce() {
             d.online = false;
             d.error = rerr;
             if (!d.client.Connected()) d.client.Close();
+            if (!d.cfg.fallback) d.retryAfterMs = NowMs() + 5000;
             DropDevice(d);
             if (wasOnline) util::Logger::Instance().Warn("modbus " + d.cfg.key + " read failed: " + rerr);
             continue;
         }
         d.online = true;
         d.error.clear();
+        d.retryAfterMs = 0;
         d.updatedMs = NowMs();
         ++d.okCount;
 
@@ -283,13 +339,10 @@ void ModbusHub::PollOnce() {
         std::set<std::string> bad;
         for (const auto& ch : d.cfg.channels) {
             const unsigned int w = words[static_cast<size_t>(ch.index)];
-            // 0x8000 是模块自己报的"探头开路 / 该通道没接线"。这种通道不进 values：
-            // 以前按 int16 换算成 -327.68 塞进去，界面和 CSV 就当真实温度在用。
-            if ((w & 0xFFFFu) == 0x8000u) {
-                bad.insert(ch.name);
-                if (!ch.alias.empty()) bad.insert(ch.alias);
-                continue;
-            }
+            // 现场口径（2026-12-04）：从站 APP 发什么就显示什么，不再替对方判断通道
+            // 是否开路。0x8000 原来是"探头开路"的过滤条件，会把通道从 values 里删掉、
+            // 界面显示"-- 通道未接"；现在改成原样换算，读数异常由数值本身暴露，
+            // 现场要看原始字就去采集参数页的 raw 数组。
             const double v = Scale(ch, w);
             add[ch.name] = v;
             if (!ch.alias.empty()) add[ch.alias] = v;
@@ -387,7 +440,7 @@ std::string ModbusHub::DeviceJson(const MbDeviceState& d) {
         for (const auto& ch : d.cfg.channels) {
             const unsigned int w = d.raw[static_cast<size_t>(ch.index)];
             eng.set(ch.name, Scale(ch, w));
-            if ((w & 0xFFFFu) == 0x8000u) bad.push(jsonx::Value(ch.name));
+            // 不再把 0x8000 标成 invalid：界面按原值显示，由现场自行判断线路。
         }
     }
     o.set("eng", eng);

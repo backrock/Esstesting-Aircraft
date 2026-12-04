@@ -21,6 +21,8 @@ namespace WpfAppUI.Views
     {
         private sealed class Doc
         {
+            /// <summary>"aggregator" = 从站 APP 汇总口（默认）；"direct" = 直连 .11/.12。</summary>
+            public string source_mode { get; set; } = "aggregator";
             public DevDoc[] devices { get; set; } = Array.Empty<DevDoc>();
             public System.Collections.Generic.Dictionary<string, CalDoc> channels { get; set; } = new();
         }
@@ -60,6 +62,7 @@ namespace WpfAppUI.Views
                 if (!File.Exists(FilePath)) { ApplyDefaults(); return; }
                 var doc = JsonSerializer.Deserialize<Doc>(File.ReadAllText(FilePath, Encoding.UTF8));
                 if (doc is null) { ApplyDefaults(); return; }
+                ApplySourceMode(doc.source_mode);
 
                 foreach (var d in doc.devices)
                 {
@@ -95,12 +98,20 @@ namespace WpfAppUI.Views
 
         private void ApplyDefaults()
         {
+            ApplySourceMode("aggregator");
             AnalogIp.Text = "192.168.1.11"; AnalogPort.Text = "502"; AnalogUnit.Text = "1";
             AnalogFc.Text = "4"; AnalogStart.Text = "0"; AnalogCount.Text = "16";
             PtIp.Text = "192.168.1.12"; PtPort.Text = "502"; PtUnit.Text = "1";
             PtFc.Text = "4"; PtStart.Text = "0"; PtCount.Text = "8";
-            PressureMin.Text = "0"; PressureMax.Text = "40"; PressureRaw1.Text = "0"; PressureRaw2.Text = "0";
-            FlowMin.Text = "0"; FlowMax.Text = "2000"; FlowRaw1.Text = "0"; FlowRaw2.Text = "0";
+            PressureMin.Text = "0"; PressureMax.Text = "400"; PressureRaw1.Text = "4000"; PressureRaw2.Text = "20000";
+            FlowMin.Text = "0"; FlowMax.Text = "20"; FlowRaw1.Text = "4000"; FlowRaw2.Text = "20000";
+        }
+
+        private void ApplySourceMode(string? mode)
+        {
+            bool direct = string.Equals(mode, "direct", StringComparison.OrdinalIgnoreCase);
+            RbSrcDirect.IsChecked = direct;
+            RbSrcAgg.IsChecked = !direct;
         }
 
         private void BtnSave_Click(object sender, RoutedEventArgs e)
@@ -108,6 +119,7 @@ namespace WpfAppUI.Views
             try
             {
                 var doc = new Doc();
+                doc.source_mode = RbSrcDirect.IsChecked == true ? "direct" : "aggregator";
                 var list = new System.Collections.Generic.List<DevDoc>
                 {
                     new DevDoc
@@ -139,9 +151,14 @@ namespace WpfAppUI.Views
                 var json = JsonSerializer.Serialize(doc, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(FilePath, json, new UTF8Encoding(false));
 
-                ResultText.Text = "已保存到 " + FilePath + "（重启程序后生效）。";
+                ResultText.Text = "已保存到 " + FilePath +
+                    "\n· 数据源（从站汇总 / 直连模块）：引擎启动时读取，改完要重启程序。"
+                    + "\n· 曲线 Y 轴量程（min/max）：切回曲线页立即生效，不用重启。"
+                    + "\n· 传感器两点标定（原值1/原值2）：引擎启动时读取，改完要重启程序。";
                 if (DataContext is MainViewModel vm)
                     vm.AppendLog("采集参数已保存：analog " + AnalogIp.Text + " / pt100 " + PtIp.Text);
+                // 曲线页立刻用新量程重画，不用切页、不用重启。
+                AxisSync.Raise();
             }
             catch (Exception ex)
             {
@@ -170,7 +187,8 @@ namespace WpfAppUI.Views
                         var key = Str(d, "key");
                         var ip = Str(d, "ip");
                         var online = Bool(d, "online");
-                        sb.AppendLine($"{key,-8} {ip,-16} {(online ? "在线" : "离线/无应答")}" +
+                        string tag = Str(d, "role") == "aggregator" ? "[主源]" : "[备用]";
+                        sb.AppendLine($"{tag} {key,-8} {ip,-16} {(online ? "在线" : "离线/无应答")}" +
                                       $"  ok={Num(d, "ok_count")} err={Num(d, "err_count")}" +
                                       (Str(d, "error") is { Length: > 0 } er ? "  err:" + er : ""));
                         if (d.TryGetProperty("raw", out var raw) && raw.ValueKind == JsonValueKind.Array)
