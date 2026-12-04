@@ -6,68 +6,58 @@ param(
     [int]$Seconds = 0
 )
 
-# Fills one of the old sub-report templates (RYTestReport1..4.xlsx) from the CSV
-# produced by one automated flow run.
-#
-#   Sheets(2) = 原始数据 : the data block is pasted at A2 (header row dropped,
-#                          same as the old CSVTo2DArray which started at line 1)
-#   Sheets(1) = 报告     : D2 = 样品编号, D3 = 日期, D4 = 测试秒数 (8E only)
-#
-# The old forms wrote exactly these cells (Form8B:1248-1249, Form8C:805-806,
-# Form8D:804-805, Form8E:988-990). Nothing is written back to the template.
-
 $ErrorActionPreference = 'Stop'
-trap {
-    Write-Output ("FAILED at line " + $_.InvocationInfo.ScriptLineNumber + " : " + $_.Exception.Message)
-    exit 1
-}
-
-if (-not (Test-Path -LiteralPath $Csv)) { Write-Output "missing csv: $Csv"; exit 2 }
-if (-not (Test-Path -LiteralPath $Template)) { Write-Output "missing template: $Template"; exit 2 }
-
-$lines = [System.IO.File]::ReadAllLines($Csv, [System.Text.Encoding]::UTF8) |
-         Where-Object { $_.Trim() -ne '' }
-if ($lines.Count -le 1) { Write-Output "csv has no data rows: $Csv"; exit 3 }
-
-# 第一行是表头，不贴（旧工程 CSVTo2DArray 也是从第 1 行开始取）
-$dataLines = $lines[1..($lines.Count - 1)]
-$rowCount = $dataLines.Count
-$cols = ($dataLines[0] -split ',').Count
-if ($rowCount -le 0 -or $cols -le 0) { Write-Output "csv shape invalid"; exit 3 }
-
-$arr = New-Object 'object[,]' $rowCount, $cols
-for ($i = 0; $i -lt $rowCount; $i++) {
-    $parts = $dataLines[$i] -split ','
-    for ($j = 0; $j -lt $cols; $j++) {
-        $arr[$i, $j] = if ($j -lt $parts.Count) { $parts[$j].Trim() } else { "" }
-    }
-}
-
 $xl = $null
 $book = $null
+$sheet1 = $null
+$sheet2 = $null
 try {
+    if (-not (Test-Path -LiteralPath $Csv -PathType Leaf)) { throw "missing csv: $Csv" }
+    if (-not (Test-Path -LiteralPath $Template -PathType Leaf)) { throw "missing template: $Template" }
+
+    # Import-Csv respects quoted commas and escaped quotes in alarm text.
+    $rows = @(Import-Csv -LiteralPath $Csv -Encoding UTF8)
+    if ($rows.Count -eq 0) { throw "csv has no data rows: $Csv" }
+    $headers = @($rows[0].PSObject.Properties.Name)
+    if ($headers.Count -eq 0) { throw "csv has no columns" }
+    $rowCount = $rows.Count
+    $colCount = $headers.Count
+    $data = New-Object 'object[,]' $rowCount, $colCount
+    for ($i = 0; $i -lt $rowCount; $i++) {
+        for ($j = 0; $j -lt $colCount; $j++) {
+            $value = $rows[$i].PSObject.Properties[$headers[$j]].Value
+            $data[$i, $j] = if ($null -eq $value) { "" } else { [string]$value }
+        }
+    }
+
     $xl = New-Object -ComObject Excel.Application
     $xl.Visible = $false
     $xl.DisplayAlerts = $false
     $book = $xl.Workbooks.Open($Template)
+    $sheet2 = $book.Sheets.Item(2)
+    $sheet2.Range("A2").Resize($rowCount, $colCount).Value2 = $data
+    $sheet1 = $book.Sheets.Item(1)
+    if ($SampleNo -ne "") { $sheet1.Range("D2").Value2 = $SampleNo }
+    $sheet1.Range("D3").Value2 = (Get-Date).ToString("yyyy/MM/dd")
+    if ($Seconds -gt 0) { $sheet1.Range("D4").Value2 = $Seconds }
 
-    $s2 = $book.Sheets.Item(2)
-    $s2.Range("A2").Resize($rowCount, $cols).Value2 = $arr
-
-    $s1 = $book.Sheets.Item(1)
-    if ($SampleNo -ne "") { $s1.Range("D2").Value2 = $SampleNo }
-    $s1.Range("D3").Value2 = (Get-Date).ToString("yyyy/MM/dd")
-    if ($Seconds -gt 0) { $s1.Range("D4").Value2 = $Seconds }
-
-    # 51 = xlOpenXMLWorkbook (.xlsx)
+    $outDir = Split-Path -Parent $Out
+    if ($outDir -and -not (Test-Path -LiteralPath $outDir)) { New-Item -ItemType Directory -Path $outDir | Out-Null }
     $book.SaveAs($Out, 51)
-    Write-Output ("saved: " + $Out + "  rows=" + $rowCount + "  cols=" + $cols)
+    Write-Output "saved: $Out rows=$rowCount cols=$colCount"
+}
+catch {
+    [Console]::Error.WriteLine("report generation failed: " + $_.Exception.Message)
+    exit 1
 }
 finally {
-    if ($book) { $book.Close($false) }
-    if ($xl) { $xl.Quit() }
-    [System.Runtime.InteropServices.Marshal]::ReleaseComObject($xl) | Out-Null
+    if ($book) { try { $book.Close($false) } catch { } }
+    if ($xl) {
+        try { $xl.Quit() } catch { }
+        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl)
+    }
+    if ($sheet1) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($sheet1) }
+    if ($sheet2) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($sheet2) }
     [GC]::Collect()
     [GC]::WaitForPendingFinalizers()
 }
-exit 0
