@@ -22,8 +22,6 @@ struct DetectData {
     double t1 = 0.0, t2 = 0.0, pressure = 0.0, temperature = 0.0, flow = 0.0;
     std::map<std::string, double> channels;
     std::vector<std::string> invalidChannels;
-    bool alarm = false;
-    std::string alarmInfo;
     bool plcOk = false;
     std::string plcEndCode, plcMessage, rawFrame, regText, seqText;
     bool modbusOk = false;
@@ -67,6 +65,9 @@ public:
     int ReportStage() const { std::lock_guard<std::mutex> lk(mu_); return reportStage_; }
     std::string StartReportCsv(const std::string& tag = std::string());
     std::string StopReportCsv();
+    // 把连续 CSV / 会话 CSV / 报告 CSV 内存里还没落盘的行写完。
+    // 试验结束、程序退出前调用；平时靠“攒够一批”自动落盘。
+    void FlushCsv();
     bool ReportActive() const { std::lock_guard<std::mutex> lk(mu_); return reportOn_; }
     std::string ReportCsvPath() const { std::lock_guard<std::mutex> lk(mu_); return reportPath_; }
     void SetDataCallback(DataCb cb) { dataCb_ = std::move(cb); }
@@ -81,20 +82,17 @@ private:
     std::atomic<int> testMinutes_{5};
     void BuildData(const device::DeviceSnapshot& s, DetectData& out);
     void MergeModbus(DetectData& out);
-    void EvaluateAlarm(DetectData& out);
     void EmitLog(const std::string& text);
     static std::string FormatDouble(double v, int decimals);
     void EnsureContinuousCsv();
     static std::string TodayTag();
-    static bool LooksOpenCircuit(double v);
     device::FuelDevice* dev_ = nullptr;
     device::DevBus* bus_ = nullptr;
     device::ModbusHub* modbus_ = nullptr;
     jsonx::Value cfg_;
     int intervalMs_ = 500;
     std::string dataDir_ = "data";
-    double alarmPressureMax_ = 1e9, alarmPressureMin_ = -1e9, alarmTempMax_ = 1e9, alarmFlowMax_ = 1e9;
-    bool alarmEnabled_ = true, alarmSkipUncalibrated_ = true, t1FromPt100_ = false;
+    bool t1FromPt100_ = false;
     long long maxCsvBytes_ = 50LL * 1024 * 1024;
     std::string dayTag_;
     std::thread thread_;
@@ -116,7 +114,6 @@ private:
     DataCb dataCb_;
     LogCb logCb_;
     StatusCb statusCb_;
-    bool lastAlarm_ = false;
     int plcFailStreak_ = 0;
     long long lastPlcFailLogMs_ = 0;
 };

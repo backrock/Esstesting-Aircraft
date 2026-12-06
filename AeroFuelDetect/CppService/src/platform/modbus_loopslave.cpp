@@ -1,4 +1,4 @@
-#include "modbus_mock.h"
+#include "modbus_loopslave.h"
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <cstring>
@@ -22,15 +22,15 @@ SOCKET Sock(unsigned long long h) { return static_cast<SOCKET>(h); }
 
 } // namespace
 
-MockServer::~MockServer() { Stop(); }
+LoopbackSlave::~LoopbackSlave() { Stop(); }
 
-bool MockServer::Start(unsigned short port, std::string* err) {
+bool LoopbackSlave::Start(unsigned short port, std::string* err) {
     if (running_.load()) return true;
     if (!WsaInit(err)) return false;
 
     SOCKET ls = socket(AF_INET, SOCK_STREAM, 0);
     if (ls == INVALID_SOCKET) {
-        if (err) *err = "mock socket() failed";
+        if (err) *err = "loopback socket() failed";
         return false;
     }
     int reuse = 1;
@@ -43,12 +43,12 @@ bool MockServer::Start(unsigned short port, std::string* err) {
     addr.sin_port = htons(port);
 
     if (bind(ls, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR) {
-        if (err) *err = "mock bind() failed on port " + std::to_string(port);
+        if (err) *err = "loopback bind() failed on port " + std::to_string(port);
         closesocket(ls);
         return false;
     }
     if (listen(ls, 4) == SOCKET_ERROR) {
-        if (err) *err = "mock listen() failed";
+        if (err) *err = "loopback listen() failed";
         closesocket(ls);
         return false;
     }
@@ -58,11 +58,11 @@ bool MockServer::Start(unsigned short port, std::string* err) {
     port_ = static_cast<unsigned short>(ntohs(actual.sin_port));
     ls_ = static_cast<unsigned long long>(ls);
     running_ = true;
-    thread_ = std::thread(&MockServer::Loop, this);
+    thread_ = std::thread(&LoopbackSlave::Loop, this);
     return true;
 }
 
-void MockServer::Stop() {
+void LoopbackSlave::Stop() {
     running_ = false;
     if (ls_ != ~0ULL) {
         closesocket(Sock(ls_));
@@ -74,12 +74,12 @@ void MockServer::Stop() {
     if (thread_.joinable() && std::this_thread::get_id() != thread_.get_id()) thread_.join();
 }
 
-void MockServer::SetUnitWords(int unit, const std::vector<unsigned int>& words) {
+void LoopbackSlave::SetUnitWords(int unit, const std::vector<unsigned int>& words) {
     std::lock_guard<std::mutex> lk(mu_);
     unitWords_[unit] = words;
 }
 
-void MockServer::Loop() {
+void LoopbackSlave::Loop() {
     while (running_.load()) {
         fd_set rfds;
         FD_ZERO(&rfds);
@@ -92,11 +92,11 @@ void MockServer::Loop() {
         if (c == INVALID_SOCKET) continue;
         // One connection per module: the hub keeps its socket open, so serving a
         // single client at a time would starve the other modules.
-        std::thread(&MockServer::Serve, this, static_cast<unsigned long long>(c)).detach();
+        std::thread(&LoopbackSlave::Serve, this, static_cast<unsigned long long>(c)).detach();
     }
 }
 
-void MockServer::Serve(unsigned long long cs) {
+void LoopbackSlave::Serve(unsigned long long cs) {
     SOCKET s = Sock(cs);
     active_.fetch_add(1);
     while (running_.load()) {
@@ -173,6 +173,9 @@ void MockServer::Serve(unsigned long long cs) {
 }
 
 } // namespace mbnet
+
+
+
 
 
 

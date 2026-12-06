@@ -48,6 +48,8 @@ bool CsvWriter::Open(const std::string& path, const std::string& header, std::st
     bytes_ = existing > 0 ? existing : 0;
     path_ = path;
     rows_ = 0;
+    pending_.clear();
+    pendingRows_ = 0;
     if (needHeader) {
         if (std::fputs(header.c_str(), fp_) < 0 || std::fputc('\n', fp_) == EOF || std::fflush(fp_) != 0) {
             err = "cannot write CSV header: " + path;
@@ -59,9 +61,25 @@ bool CsvWriter::Open(const std::string& path, const std::string& header, std::st
     return true;
 }
 
+bool CsvWriter::FlushLocked() {
+    if (!fp_ || pending_.empty()) return true;
+    const bool ok = std::fwrite(pending_.data(), 1, pending_.size(), fp_) == pending_.size() &&
+                    std::fflush(fp_) == 0;
+    if (ok) bytes_ += static_cast<long long>(pending_.size());
+    pending_.clear();
+    pendingRows_ = 0;
+    return ok;
+}
+
+bool CsvWriter::Flush() {
+    std::lock_guard<std::recursive_mutex> lk(mu_);
+    return FlushLocked();
+}
+
 void CsvWriter::Close() {
     std::lock_guard<std::recursive_mutex> lk(mu_);
-    if (fp_) { std::fflush(fp_); std::fclose(fp_); fp_ = nullptr; }
+    FlushLocked();
+    if (fp_) { std::fclose(fp_); fp_ = nullptr; }
 }
 
 bool CsvWriter::IsOpen() const { std::lock_guard<std::recursive_mutex> lk(mu_); return fp_ != nullptr; }
@@ -74,10 +92,11 @@ bool CsvWriter::WriteRow(const std::vector<std::string>& fields) {
     if (!fp_) return false;
     std::ostringstream os;
     for (size_t i = 0; i < fields.size(); ++i) { if (i) os << ','; os << Escape(fields[i]); }
-    const std::string row = os.str();
-    if (std::fputs(row.c_str(), fp_) < 0 || std::fputc('\n', fp_) == EOF || std::fflush(fp_) != 0) return false;
-    bytes_ += static_cast<long long>(row.size()) + 1;
+    pending_ += os.str();
+    pending_ += '\n';
     ++rows_;
+    ++pendingRows_;
+    if (flushRows_ == 0 || pendingRows_ >= flushRows_) return FlushLocked();
     return true;
 }
 

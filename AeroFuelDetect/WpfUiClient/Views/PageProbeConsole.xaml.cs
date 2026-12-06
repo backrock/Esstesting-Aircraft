@@ -33,7 +33,7 @@ namespace WpfAppUI.Views
         {
             var exe = FindServiceExe();
             if (exe is null) { Output.Text = "找不到 CppService.exe（先编译 CppService）"; return; }
-            var logs = Path.Combine(Path.GetDirectoryName(exe)!, "logs");
+            var logs = Path.Combine(Path.GetDirectoryName(exe)!, "Engine", "logs");
             if (Directory.Exists(logs)) Process.Start(new ProcessStartInfo("explorer.exe", logs) { UseShellExecute = true });
             else Output.Text = "日志目录还不存在：" + logs;
         }
@@ -55,7 +55,6 @@ namespace WpfAppUI.Views
             }
 
             _running = true;
-            ButtonPanel.IsEnabled = false;
             RunTitle.Text = "执行中：" + title + "   (" + args + ")";
             Output.Clear();
             Output.AppendText("> CppService.exe " + args + "\r\n\r\n");
@@ -101,7 +100,6 @@ namespace WpfAppUI.Views
             finally
             {
                 _running = false;
-                ButtonPanel.IsEnabled = true;
             }
         }
 
@@ -116,8 +114,8 @@ namespace WpfAppUI.Views
             s.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
         /// <summary>
-        /// 从 WPF 输出目录向上找 CppService\bin\CppService.exe，避免写死相对层数
-        /// （Debug/Release、x64/AnyCPU 变了就找不到）。
+        /// Find the colocated diagnostic executable first, then fall back to the
+        /// legacy CppService\bin location for older output folders.
         /// </summary>
         private static string? FindServiceExe()
         {
@@ -126,7 +124,9 @@ namespace WpfAppUI.Views
                 var dir = new DirectoryInfo(AppContext.BaseDirectory);
                 for (int i = 0; i < 10 && dir is not null; i++)
                 {
-                    var candidate = Path.Combine(dir.FullName, "CppService", "bin", "CppService.exe");
+                    var candidate = Path.Combine(dir.FullName, "CppService.exe");
+                    if (File.Exists(candidate)) return candidate;
+                    candidate = Path.Combine(dir.FullName, "CppService", "bin", "CppService.exe");
                     if (File.Exists(candidate)) return candidate;
                     dir = dir.Parent;
                 }

@@ -4,7 +4,7 @@
 // There is no service process and no IPC: the WPF client loads CommonLib.dll and
 // calls Core_* directly. Everything below runs inside the WPF process:
 //   - serial ports, Host Link / FINS frames, Modbus RTU
-//   - test session state (acquisition thread), alarms
+//   - test session state (acquisition thread)
 //   - CSV writing, logging
 //   - 设备线程（DevBus）：串口句柄的唯一所有者，见 device/device_bus.h
 //   - 自动化流程执行器（FlowRunner）：见 auto/flow_runner.h
@@ -12,14 +12,17 @@
 #include <map>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
+#include "auto/auto_session.h"
 #include "auto/flow_loader.h"
 #include "auto/flow_runner.h"
 #include "business/action_map.h"
 #include "business/command_router.h"
 #include "business/detect_flow.h"
+#include "config/ini_store.h"
 #include "device/device_bus.h"
 #include "device/fuel_device.h"
 #include "device/modbus_hub.h"
@@ -49,26 +52,26 @@ public:
     // Writes the given keys back into IniSetting.ini ([Parameter], GBK) and reloads
     // the in-memory copy. This is what old Form1C BAOCHUN3 did when 保存 was pressed.
     bool SaveIniValues(const std::vector<std::pair<std::string, std::string>>& kvs, std::string& err);
-    // Trend series for the chart page. source: "history" reads the migrated
-    // legacy CSVs (Assets\Legacy\Samples); "sim" (or history with no usable rows)
-    // returns a generated 6 minute curve so the UI can be demonstrated without
-    // hardware and without a real test record.
+    // Trend series for the chart page. "history" prefers finalized report CSVs,
+    // then session/legacy data; "sim" (or history with no usable rows) returns a
+    // generated 6 minute curve for demonstration without a real test record.
     std::string TrendJson(const std::string& source);
-    const std::map<std::string, std::string>& Ini() const { return ini_; }
+    // Load one user-selected CSV (report/legacy or session format).
+    std::string TrendFileJson(const std::wstring& filePath);
+    const std::map<std::string, std::string>& Ini() const { return ini_.Values(); }
 
     device::FuelDevice& Device() { return dev_; }
     device::ModbusHub& Modbus() { return modbus_; }
     DetectFlow& Flow() { return flow_; }
     CommandRouter& Router() { return router_; }
     device::DevBus& Bus() { return bus_; }
-    autoflow::FlowRunner& AutoRun() { return autoRun_; }
-    const autoflow::FlowCatalog& AutoCatalog() const { return autoCat_; }
 
     // ---- 自动化流程（独立模块 src/auto/）----
     bool StartAutoFlow(const std::string& flowId, std::string& err);
+    bool ReloadAutoCatalog(std::string& err);
     // 外部强制停止：只置标志，立即返回（不发帧、不排队）。
     void StopAutoFlow();
-    // {"phase":...,"flowId":...,"step":...,"flows":[{"id","title","enabled"}]}
+    // Includes active step state and each configured flow's stepDetails for UI progress.
     jsonx::Value AutoState() const;
 
 private:
@@ -93,21 +96,16 @@ private:
 
     // 设备线程必须比 dev_ 活得短：声明在 dev_ 之后，析构顺序反过来。
     device::DevBus bus_;
-    autoflow::FlowRunner autoRun_;
-    autoflow::FlowCatalog autoCat_;
-    business::ActionMap autoActions_;      // 与 CommandRouter 同一份动作表（只读复用）
-    mutable std::mutex autoMu_;
+    // 自动化整块（流程表 + 执行器 + 本次运行身份）在 auto/auto_session；
+    // 这里只留"发令"和动作/通道/日志三个 hook。
+    autoflow::AutoSession auto_;
+    // 与 CommandRouter 同一份动作表（只读复用）
+    business::ActionMap autoActions_;
 
-    std::map<std::string, std::string> ini_;
-    std::string iniPath_;
+    // IniSetting.ini 的持有者与"表单口径"组装都在 config/ini_store，核心只转调。
+    config::IniStore ini_;
 
-    // ---- 流程级落盘与报告 ----
-    // 每条流程跑完（正常结束/手动停止/异常）都收数据 CSV 并出一份 xlsx。
-    // 报告生成走子进程，不占流程线程；失败只记日志，不改变流程结论。
-    void BuildAutoReport(int phase, const std::string& reason);
-    std::string autoFlowId_;        // 当前流程 id，StartAutoFlow 时写入
-    std::string autoDataCsv_;       // 本次流程的数据 CSV（rpt 宽表）
-    std::string autoReportPath_;    // 最近一次生成的报告
-    std::string autoReportErr_;     // 报告失败原因（空 = 成功或还没跑）
-    bool autoSessionOpened_ = false; // 本次流程是否真的开过试验会话（有 START_TEST）
+    // 2026-12-06：流程级落盘状态（当前流程 id、数据 CSV 名）已随自动化整块
+    // 搬进 autoflow::AutoSession；报告仍只由界面按钮生成。此处不再保留。
 };
+

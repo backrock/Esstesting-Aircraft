@@ -39,7 +39,7 @@ set_target_properties(CommonLib PROPERTIES OUTPUT_NAME "CommonLib")
 set_target_properties(CppService PROPERTIES OUTPUT_NAME "CppService")
 
 # Keep all binaries in one folder so CommonLib.dll sits next to the WPF exe.
-set(OUTPUT_DIR ${CMAKE_BINARY_DIR}/bin)
+get_filename_component(OUTPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 set_target_properties(CommonLib CppService PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${OUTPUT_DIR}
     LIBRARY_OUTPUT_DIRECTORY ${OUTPUT_DIR}

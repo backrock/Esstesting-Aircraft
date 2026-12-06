@@ -6,6 +6,7 @@
 namespace autoflow {
 struct FlowStep {
     std::string name;
+    std::string description;
     int waitMs = 0;
     std::string waitIni;
     double waitScale = 1.0;

@@ -3,7 +3,6 @@
 #include <cmath>
 #include <cstdio>
 #include "device/fuel_device.h"   // device::NowMs()
-#include "platform/modbus_mock.h"
 #include "util/logger.h"
 
 namespace device {
@@ -26,9 +25,6 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
     enabled_ = cfg.get("enabled").asBool(false);
     pollMs_ = static_cast<int>(cfg.get("poll_ms").asInt(400));
     if (pollMs_ < 100) pollMs_ = 100;
-    mockMode_ = cfg.get("mock").asBool(false);
-    mockPort_ = static_cast<int>(cfg.get("mock_port").asInt(15020));
-    if (mockMode_) mock_.reset(new mbnet::MockServer());
 
     const jsonx::Value& arr = cfg.get("devices");
     for (size_t i = 0; i < arr.size(); ++i) {
@@ -101,25 +97,6 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
 
 void ModbusHub::Start() {
     if (!enabled_ || running_.load() || devices_.empty()) return;
-    if (mockMode_ && mock_.get()) {
-        std::string me;
-        if (!mock_->Start(static_cast<unsigned short>(mockPort_), &me)) {
-            util::Logger::Instance().Warn("modbus mock slave failed: " + me + " - falling back to real IPs");
-            mockMode_ = false;
-        } else {
-            // Point every module at the loopback slave so the UI has live values
-            // on a bench without the 192.168.1.x network. Each module gets its own
-            // unit id there, because on site they are separate IPs with unit 1.
-            int unit = 0;
-            for (auto& d : devices_) {
-                d.cfg.ip = "127.0.0.1";
-                d.cfg.port = static_cast<int>(mock_->Port());
-                if (d.cfg.enabled) d.cfg.unit = ++unit;
-            }
-            util::Logger::Instance().Warn("modbus MOCK MODE: data comes from the loopback slave on 127.0.0.1:" +
-                                          std::to_string(mock_->Port()) + " (set \"mock\": false on site)");
-        }
-    }
     running_ = true;
     thread_ = std::thread(&ModbusHub::Loop, this);
 }
@@ -128,26 +105,8 @@ void ModbusHub::Stop() {
     running_ = false;
     if (thread_.joinable() && std::this_thread::get_id() != thread_.get_id()) thread_.join();
     for (auto& d : devices_) d.client.Close();
-    if (mock_) mock_->Stop();
     std::lock_guard<std::mutex> lk(mu_);
     for (auto& d : devices_) d.online = false;
-}
-
-void ModbusHub::RefreshMockWords() {
-    if (!mock_.get()) return;
-    const double sec = static_cast<double>(NowMs() % 600000) / 1000.0;   // 10 min cycle
-    for (auto& d : devices_) {
-        if (!d.cfg.enabled || d.cfg.channels.empty()) continue;
-        std::vector<unsigned int> w(static_cast<size_t>(d.cfg.count), 0u);
-        for (const auto& ch : d.cfg.channels) {
-            double eng = 0.0;
-            if (ch.name.rfind("pt", 0) == 0) eng = 25.0 + 3.0 * std::sin(sec / 7.0 + ch.index * 0.8);
-            else if (ch.name == "pressure") eng = 120.0 + 40.0 * std::sin(sec / 5.0);
-            else if (ch.name == "flow") eng = 3000.0 + 1200.0 * std::sin(sec / 9.0);
-            w[static_cast<size_t>(ch.index)] = RawFromEng(ch, eng);
-        }
-        mock_->SetUnitWords(d.cfg.unit, w);
-    }
 }
 
 void ModbusHub::SetSourceMode(const std::string& mode) {
@@ -219,7 +178,7 @@ void ModbusHub::ApplyOverrides(const jsonx::Value& ov) {
                                               ": raw " + std::to_string(ch.rawLow) + ".." + std::to_string(ch.rawHigh) +
                                               " -> " + std::to_string(ch.engLow) + ".." + std::to_string(ch.engHigh) +
                                               (ch.divideMode ? " (未标定: fallback /100)"
-                                                             : (hasSpan ? " (两点标定, acq_params)" : " (两点标定, service.json)")));
+                                                             : (hasSpan ? " (两点标定, acq_params)" : " (两点标定, modbus.json)")));
             }
         }
     }
@@ -278,8 +237,6 @@ void ModbusHub::DropDevice(MbDeviceState& d) {
 }
 
 void ModbusHub::PollOnce() {
-    if (mockMode_) RefreshMockWords();
-
     // 主源优先：从站 APP 的汇总口（24 字）在线时，备用模块（.11/.12 直连）完全不轮询，
     // 既省一次 TCP 连接，也不会和从站 APP 抢 MT3A 的两个客户端名额。
     bool primaryUp = false;
@@ -336,13 +293,11 @@ void ModbusHub::PollOnce() {
         ++d.okCount;
 
         std::map<std::string, double> add;
-        std::set<std::string> bad;
         for (const auto& ch : d.cfg.channels) {
             const unsigned int w = words[static_cast<size_t>(ch.index)];
-            // 现场口径（2026-12-04）：从站 APP 发什么就显示什么，不再替对方判断通道
-            // 是否开路。0x8000 原来是"探头开路"的过滤条件，会把通道从 values 里删掉、
-            // 界面显示"-- 通道未接"；现在改成原样换算，读数异常由数值本身暴露，
-            // 现场要看原始字就去采集参数页的 raw 数组。
+            // 2026-12-05：0x8000（开路哨兵）不再标记无效，按原值发布。
+            // 现场要求「设备读出来是什么就是什么，32768 ÷100 = 327.68 该显示就显示」，
+            // 由界面/报告自己判断，服务端不做有效性裁决。
             const double v = Scale(ch, w);
             add[ch.name] = v;
             if (!ch.alias.empty()) add[ch.alias] = v;
@@ -355,17 +310,11 @@ void ModbusHub::PollOnce() {
                 values_[kv.first] = kv.second;
                 valueTs_[kv.first] = ts;
             }
-            // Refresh invalidity for this device only; keep other devices' entries.
+            // 这一轮读成功：清掉本模块之前（掉线时由 DropDevice 打的）无效标记，
+            // 恢复后界面要能重新显示数值。0x8000 的哨兵值本身不再打标记。
             for (const auto& ch : d.cfg.channels) {
                 invalid_.erase(ch.name);
                 if (!ch.alias.empty()) invalid_.erase(ch.alias);
-            }
-            // 无效通道连值一起删掉：快照的 values 里没有这个键，界面才能显示 "--"
-            // 而不是拿 -327.68 去画曲线。
-            for (const auto& n : bad) {
-                values_.erase(n);
-                valueTs_.erase(n);
-                invalid_.insert(n);
             }
         }
         if (!wasOnline) {
@@ -452,7 +401,6 @@ jsonx::Value ModbusHub::JsonValue() const {
     jsonx::Value root = jsonx::Value::MakeObject();
     root.set("enabled", enabled_);
     root.set("poll_ms", pollMs_);
-    root.set("mock", mockMode_);
     root.set("ok", AnyOnline());
 
     jsonx::Value vals = jsonx::Value::MakeObject();

@@ -1,5 +1,5 @@
 #pragma once
-// 读 config\auto_flows.json。文件不存在或 enabled=false 都视为"没有自动化"，不影响任何现有功能。
+// 读 config\auto_flows.json。文件不存在视为"没有自动化"，不影响任何现有功能。
 #include <string>
 #include <vector>
 
@@ -8,9 +8,8 @@
 
 namespace autoflow {
 
-// 文件级开关：root.enabled（默认 false）
+// 流程清单；不再有文件级总开关，只有每条流程自己的 enabled。
 struct FlowCatalog {
-    bool enabled = false;
     std::vector<FlowDef> flows;
 };
 

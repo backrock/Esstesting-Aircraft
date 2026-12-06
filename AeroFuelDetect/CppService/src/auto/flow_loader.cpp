@@ -1,7 +1,11 @@
 #include "auto/flow_loader.h"
 
+#include <cctype>
+#include <cmath>
 #include <cstdio>
+#include <utility>
 
+#include "auto/builtin_flows.h"
 #include "util/fileio.h"
 
 namespace autoflow {
@@ -29,85 +33,28 @@ bool ReadAll(const std::string& path, std::string& out) {
     return true;
 }
 
-FlowStep ParseStep(const jsonx::Value& v) {
-    FlowStep s;
-    s.name = v.get("name").asString();
-    s.waitMs = static_cast<int>(v.get("waitMs").asInt(0));
-    s.waitIni = v.get("waitIni").asString();
-    s.waitScale = v.get("waitScale").asDouble(1.0);
-    s.act = v.get("act").asString();
-    s.batch = v.get("batch").asBool(false);
-    if (v.has("value")) {
-        s.valueSet = true;
-        s.value = static_cast<unsigned int>(v.get("value").asInt(1));
-    }
-
-    if (v.has("words") && v.get("words").isArray()) {
-        const auto& w = v.get("words");
-        for (size_t i = 0; i < w.size(); ++i) {
-            s.words.push_back(static_cast<unsigned int>(w.at(i).asInt(0)));
-        }
-        if (!s.words.empty()) s.batch = true;
-    }
-
-    if (v.has("expect") && v.get("expect").isObject()) {
-        const auto& e = v.get("expect");
-        s.hasExpect = true;
-        s.channel = e.get("channel").asString();
-        s.minV = e.get("min").asDouble(0.0);
-        s.maxV = e.get("max").asDouble(0.0);
-        s.expectTimeoutMs = static_cast<int>(e.get("timeoutMs").asInt(0));
-        if (e.has("timeoutMs") == false && v.has("expectTimeoutMs")) {
-            s.expectTimeoutMs = static_cast<int>(v.get("expectTimeoutMs").asInt(0));
-        }
-    }
-    return s;
-}
-
 } // namespace
 
 bool LoadCatalog(const std::string& path, FlowCatalog& out, std::string& err) {
-    out = FlowCatalog{};
-    if (!util::FileExistsUtf8(path)) {
-        err = "auto_flows.json not found: " + path;
-        return false;
-    }
+    err.clear();
+    // 2026-12-06：5 条流程写死在 builtin_flows.cpp，配置文件只许覆盖固定等待时间。
+    // 文件不存在 / JSON 坏 / 结构被改，都退回内置版本，不报错、不影响运行。
+    out = BuildBuiltinFlows();
+    if (!util::FileExistsUtf8(path)) return true;
     std::string text;
     if (!ReadAll(path, text)) {
-        err = "cannot read: " + path;
-        return false;
+        err = "auto_flows.json unreadable, builtin waits kept";
+        return true;
     }
     jsonx::Value root;
     std::string perr;
     if (!jsonx::parse(text, root, &perr) || !root.isObject()) {
-        err = "bad json: " + perr;
-        return false;
+        err = "auto_flows.json ignored (bad json): " + perr;
+        return true;
     }
-    out.enabled = root.get("enabled").asBool(false);
-    if (!root.has("flows") || !root.get("flows").isArray()) {
-        err = "no \"flows\" array";
-        return false;
-    }
-    const auto& arr = root.get("flows");
-    for (size_t i = 0; i < arr.size(); ++i) {
-        const auto& f = arr.at(i);
-        if (!f.isObject()) continue;
-        FlowDef d;
-        d.id = f.get("id").asString();
-        d.title = f.get("title").asString();
-        d.enabled = f.get("enabled").asBool(true);
-        d.stopBudgetMs = static_cast<int>(f.get("stopBudgetMs").asInt(3000));
-        if (f.has("onStop") && f.get("onStop").isArray()) {
-            d.onStop.clear();
-            const auto& a = f.get("onStop");
-            for (size_t k = 0; k < a.size(); ++k) d.onStop.push_back(a.at(k).asString());
-        }
-        if (f.has("steps") && f.get("steps").isArray()) {
-            const auto& a = f.get("steps");
-            for (size_t k = 0; k < a.size(); ++k) d.steps.push_back(ParseStep(a.at(k)));
-        }
-        if (!d.id.empty()) out.flows.push_back(std::move(d));
-    }
+    std::string applied;
+    const int n = ApplyWaitOverrides(root, out, applied);
+    if (n > 0) err = "waits applied (" + std::to_string(n) + "): " + applied;
     return true;
 }
 
@@ -130,3 +77,4 @@ std::string ListFlowIds(const FlowCatalog& cat) {
 }
 
 } // namespace autoflow
+

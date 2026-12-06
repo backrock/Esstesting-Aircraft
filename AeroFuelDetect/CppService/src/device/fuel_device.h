@@ -58,14 +58,6 @@ struct PlcWordConfig {
     int decimals = 1;
 };
 
-struct AlarmConfig {
-    bool enabled = true;
-    double pressureMax = 1e9;
-    double pressureMin = -1e9;
-    double temperatureMax = 1e9;
-    double flowMax = 1e9;
-};
-
 struct PlcOpResult {
     bool ok = false;
     std::string tx;
@@ -160,7 +152,6 @@ private:
     unsigned int blockStart_ = 0;          // DM address of plcPolls_[0]
     unsigned int statusOutAddr_ = 0x0026;  // absolute DM address of the output-state word
     unsigned int statusLimitAddr_ = 0x0024;
-    AlarmConfig alarm_;
 
     modbus::RtuMaster aiBus_;
     bool aiOpen_ = false;

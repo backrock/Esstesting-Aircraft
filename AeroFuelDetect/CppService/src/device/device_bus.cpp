@@ -118,6 +118,13 @@ void DevBus::Loop() {
         auto res = std::make_shared<DevResult>();
         res->tag = r.tag;
         if (!dev_) { res->why = "no device"; call->Complete(res); continue; }
+        if (r.kind != ReqKind::Poll) {
+            std::lock_guard<std::mutex> lk(infoMu_);
+            busyKind_ = r.kind == ReqKind::Read ? "读寄存器"
+                      : r.kind == ReqKind::Write ? "写寄存器" : "批量写";
+            busyTag_ = r.tag;
+            busy_ = true;
+        }
         switch (r.kind) {
         case ReqKind::Poll:
             res->ok = dev_->Poll(res->snap);
@@ -136,8 +143,21 @@ void DevBus::Loop() {
             res->ok = res->plc.ok; res->why = res->plc.message;
             break;
         }
+        if (r.kind != ReqKind::Poll) {
+            std::lock_guard<std::mutex> lk(infoMu_);
+            busy_ = false;
+            busyKind_.clear();
+            busyTag_.clear();
+        }
         call->Complete(res);
     }
+}
+
+std::string DevBus::BusyInfo() const {
+    std::lock_guard<std::mutex> lk(infoMu_);
+    if (!busy_.load()) return "";
+    if (busyTag_.empty()) return busyKind_;
+    return busyKind_ + "：" + busyTag_;
 }
 
 std::shared_ptr<DevCall> DevBus::Post(const DevRequest& r) {

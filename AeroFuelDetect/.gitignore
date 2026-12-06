@@ -7,3 +7,9 @@ bin/
 obj/
 *.user
 *.suo
+/config/
+/data/
+/logs/
+/*.exp
+/*.deps.json
+/WpfAppUI.runtimeconfig*.json

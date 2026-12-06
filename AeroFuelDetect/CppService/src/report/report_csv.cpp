@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <mutex>
 
 #include "../util/fileio.h"
 
@@ -154,22 +155,85 @@ std::string ToCsvLine(const RptRow& row) {
     return line;
 }
 
+// 2026-12-06：报告 CSV 不再一行一次 fopen/fclose。
+// 句柄常开，行先攒在内存，攒够 100 行落一次盘；换路径（下一场试验）时
+// 自动把上一份写完再开新文件。FlushCsv()/CloseCsv() 见头文件。
+namespace {
+
+struct RptSink {
+    std::mutex mu;
+    std::string path;
+    FILE* fp = nullptr;
+    std::string pending;
+    size_t pendingRows = 0;
+};
+
+RptSink g_sink;
+
+// 调用方必须持 g_sink.mu。
+bool FlushLocked(std::string& err) {
+    if (!g_sink.fp || g_sink.pending.empty()) return true;
+    const bool ok = std::fwrite(g_sink.pending.data(), 1, g_sink.pending.size(), g_sink.fp) ==
+                        g_sink.pending.size() &&
+                    std::fflush(g_sink.fp) == 0;
+    g_sink.pending.clear();
+    g_sink.pendingRows = 0;
+    if (!ok) { err = "write failed: " + g_sink.path; return false; }
+    return true;
+}
+
+// 调用方必须持 g_sink.mu。
+void CloseLocked() {
+    std::string ignored;
+    FlushLocked(ignored);
+    if (g_sink.fp) { std::fclose(g_sink.fp); g_sink.fp = nullptr; }
+    g_sink.path.clear();
+}
+
+} // namespace
+
 bool Append(const std::string& path, const RptRow& row, std::string& err) {
-    FILE* fp = util::FopenUtf8(path, "ab");
-    if (!fp) { err = "cannot open for append: " + path; return false; }
-
-    long size = 0;
-    std::fseek(fp, 0, SEEK_END);
-    size = std::ftell(fp);
-
-    bool ok = true;
-    if (size <= 0) {
-        ok = std::fprintf(fp, "%s\r\n", CsvHeader()) > 0;
+    std::lock_guard<std::mutex> lk(g_sink.mu);
+    if (!g_sink.fp || g_sink.path != path) {
+        CloseLocked();
+        const size_t slash = path.find_last_of("\\/");
+        if (slash != std::string::npos) util::EnsureDirUtf8(path.substr(0, slash));
+        FILE* fp = util::FopenUtf8(path, "ab");
+        if (!fp) { err = "cannot open for append: " + path; return false; }
+        std::fseek(fp, 0, SEEK_END);
+        const long size = std::ftell(fp);
+        bool okHead = true;
+        if (size <= 0) {
+            okHead = std::fprintf(fp, "%s\r\n", CsvHeader()) > 0;
+            std::fflush(fp);
+        }
+        if (!okHead) {
+            std::fclose(fp);
+            err = "cannot write report CSV header: " + path;
+            return false;
+        }
+        g_sink.fp = fp;
+        g_sink.path = path;
+        g_sink.pending.clear();
+        g_sink.pendingRows = 0;
     }
-    if (ok) ok = std::fprintf(fp, "%s\r\n", ToCsvLine(row).c_str()) > 0;
-    std::fclose(fp);
-    if (!ok) err = "write failed: " + path;
-    return ok;
+    g_sink.pending += ToCsvLine(row);
+    g_sink.pending += "\r\n";
+    ++g_sink.pendingRows;
+    if (g_sink.pendingRows >= 100) return FlushLocked(err);
+    return true;
+}
+
+void FlushCsv() {
+    std::string ignored;
+    std::lock_guard<std::mutex> lk(g_sink.mu);
+    FlushLocked(ignored);
+}
+
+void CloseCsv() {
+    std::lock_guard<std::mutex> lk(g_sink.mu);
+    CloseLocked();
 }
 
 } // namespace report
+

@@ -2,6 +2,8 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace WpfAppUI.Interop
 {
@@ -14,6 +16,67 @@ namespace WpfAppUI.Interop
     public static class CoreApi
     {
         private const int BufSize = 1024 * 1024;   // snapshot + log ring fit easily
+        private static readonly object CallQueueLock = new();
+        private static Task _lastQueuedCall = Task.CompletedTask;
+        private static readonly object CommandLock = new();
+        private static bool _commandActive;
+        private static bool _safetyCommandActive;
+
+        /// <summary>
+        /// Admits at most one ordinary UI command and one safety command. Rejected
+        /// commands never enter the native-call queue; one safety command may be
+        /// admitted while an ordinary command is active.
+        /// </summary>
+        public static IDisposable? TryAcquireCommandSlot(bool safetyCommand = false)
+        {
+            lock (CommandLock)
+            {
+                if (safetyCommand)
+                {
+                    if (_safetyCommandActive) return null;
+                    _safetyCommandActive = true;
+                }
+                else
+                {
+                    if (_commandActive || _safetyCommandActive) return null;
+                    _commandActive = true;
+                }
+                return new CommandSlot(safetyCommand);
+            }
+        }
+
+        private sealed class CommandSlot : IDisposable
+        {
+            private readonly bool _safetyCommand;
+            private int _disposed;
+
+            public CommandSlot(bool safetyCommand) => _safetyCommand = safetyCommand;
+
+            public void Dispose()
+            {
+                if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+                lock (CommandLock)
+                {
+                    if (_safetyCommand) _safetyCommandActive = false;
+                    else _commandActive = false;
+                }
+            }
+        }
+
+        /// <summary>Runs native API calls in request order, away from the WPF dispatcher.</summary>
+        public static Task<T> RunAsync<T>(Func<T> call)
+        {
+            lock (CallQueueLock)
+            {
+                var next = _lastQueuedCall.ContinueWith(
+                    _ => call(),
+                    CancellationToken.None,
+                    TaskContinuationOptions.None,
+                    TaskScheduler.Default);
+                _lastQueuedCall = next;
+                return next;
+            }
+        }
 
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int Core_Start(string cfgPath);
@@ -43,9 +106,14 @@ namespace WpfAppUI.Interop
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int Core_GetIni(StringBuilder outJson, int outCap);
 
-        // {source:"history"|"sim", file, count, unit{}, points[{t,p,ti,f}]}
+        // {source:"report"|"session"|"legacy"|"sim", file, count, unit{}, points[{t,p,ti,f}]}
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int Core_GetTrend(string source, StringBuilder outJson, int outCap);
+
+        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi, ExactSpelling = true)]
+        private static extern int Core_GetTrendFile(
+            [MarshalAs(UnmanagedType.LPWStr)] string filePath, StringBuilder outJson, int outCap);
 
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int Core_Action(string act, string? argsJson, StringBuilder outJson, int outCap);
@@ -100,9 +168,13 @@ namespace WpfAppUI.Interop
         public static JsonElement? Config() => Parse(Core_GetConfig);
         public static JsonElement? Ini() => Parse((sb, cap) => Core_GetIni(sb, cap));
 
-        /// <summary>Chart series from the DLL: legacy CSV when it has signal, else simulated.</summary>
+        /// <summary>Automatic chart series from reports/session/legacy CSVs, else simulated.</summary>
         public static JsonElement? Trend(string source)
             => Parse((sb, cap) => Core_GetTrend(source, sb, cap));
+
+        /// <summary>Chart series from one explicitly selected CSV file.</summary>
+        public static JsonElement? TrendFile(string filePath)
+            => Parse((sb, cap) => Core_GetTrendFile(filePath, sb, cap));
 
         public static (string[] Lines, long Cursor) Logs(long since)
         {
@@ -154,7 +226,7 @@ namespace WpfAppUI.Interop
 
         /// <summary>
         /// 用 CSV 生成 Excel 报告（Excel COM，需几秒）。csvPath 为空 => 取最新一份。
-        /// 会阻塞调用线程：界面请把它放到 Task.Run 里。
+        /// 会阻塞调用线程：界面请把它放到后台线程。
         /// </summary>
         public static bool MakeReport(string? csvPath, out string xlsxPath, out string detail)
             => CallPath(sb => Core_MakeReport(csvPath, sb, BufSize), out xlsxPath, out detail);
@@ -172,10 +244,15 @@ namespace WpfAppUI.Interop
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern void Core_AutoStop();
 
+        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int Core_AutoReload(StringBuilder outJson, int outCap);
+
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int Core_AutoState(StringBuilder outJson, int outCap);
 
-        /// <summary>{"enabled","busy","run":{phase,step,stepCount,stepName,elapsedMs},"flows":[...]}</summary>
+        /// <summary>
+        /// Includes run phase/step state and per-flow stepDetails used by the automation progress view.
+        /// </summary>
         /// <remarks>Core_AutoState 返回的是整包 {"ok":true,...}，没有 data 子对象，所以自己解。</remarks>
         public static JsonElement? AutoState()
         {
@@ -203,11 +280,17 @@ namespace WpfAppUI.Interop
                 return true;
             }
             detail = ExtractError(sb.ToString());
-            if (string.IsNullOrEmpty(detail)) detail = rc == 5 ? "设备忙" : $"调用失败 rc={rc}";
+            if (string.IsNullOrEmpty(detail)) detail = rc == 5 ? "设备忙" : FailureText(sb.ToString(), rc, "调用失败");
             return false;
         }
 
         private static string ExtractError(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return "";
+            return ExtractString(json, "message") is { Length: > 0 } m ? m : ExtractString(json, "error");
+        }
+
+        private static string ExtractString(string json, string name)
         {
             if (string.IsNullOrWhiteSpace(json)) return "";
             try
@@ -215,7 +298,7 @@ namespace WpfAppUI.Interop
                 using var doc = JsonDocument.Parse(json);
                 var root = doc.RootElement;
                 if (root.ValueKind == JsonValueKind.Object &&
-                    root.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String)
+                    root.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.String)
                     return e.GetString() ?? "";
             }
             catch (JsonException)
@@ -224,8 +307,47 @@ namespace WpfAppUI.Interop
             return "";
         }
 
+        /// <summary>
+        /// C++ 侧统一错误码：{ok:false, code:"E_...", message:"..."}。优先显示 message，再带 code；
+        /// 拿不到结构化内容时退回 rc。
+        /// </summary>
+        private static string FailureText(string json, int rc, string fallbackPrefix)
+        {
+            var msg = ExtractError(json);
+            var code = ExtractString(json, "code");
+            if (!string.IsNullOrEmpty(msg))
+                return string.IsNullOrEmpty(code) ? msg : $"{msg} [{code}]";
+            return string.IsNullOrEmpty(code) ? $"{fallbackPrefix} rc={rc}" : $"{fallbackPrefix} rc={rc} [{code}]";
+        }
+
         /// <summary>外部强制停止：立即返回，收尾由 auto 线程完成，进度用 AutoState 轮询。</summary>
         public static void AutoStop() => Core_AutoStop();
+
+        public static bool AutoReload(out string detail)
+        {
+            var sb = new StringBuilder(BufSize);
+            var rc = Core_AutoReload(sb, BufSize);
+            if (rc != 0)
+            {
+                detail = ExtractError(sb.ToString());
+                if (string.IsNullOrEmpty(detail)) detail = FailureText(sb.ToString(), rc, "流程重载失败");
+                return false;
+            }
+            try
+            {
+                using var doc = JsonDocument.Parse(sb.ToString());
+                var root = doc.RootElement;
+                var ok = root.TryGetProperty("ok", out var result) && result.ValueKind == JsonValueKind.True;
+                detail = ok ? "" : ExtractError(sb.ToString());
+                if (!ok && string.IsNullOrEmpty(detail)) detail = "流程重载失败。";
+                return ok;
+            }
+            catch (JsonException)
+            {
+                detail = "流程重载返回了无效响应。";
+                return false;
+            }
+        }
 
         /// <summary>Writes positioning keys into IniSetting.ini ([Parameter], GBK).</summary>
         public static bool SaveIni(System.Collections.Generic.IDictionary<string, string> keys, out string detail)
@@ -266,7 +388,7 @@ namespace WpfAppUI.Interop
             var sb = new StringBuilder(BufSize);
             var rc = call(sb);
             var data = rc == 0 ? UnwrapData(sb.ToString()) : null;
-            detail = rc != 0 ? $"调用失败 rc={rc}" : ExtractDetail(data);
+            detail = rc != 0 ? FailureText(sb.ToString(), rc, "调用失败") : ExtractDetail(data);
             return rc == 0 && data is not null;
         }
 
@@ -277,7 +399,7 @@ namespace WpfAppUI.Interop
             var rc = call(sb);
             var data = rc == 0 ? UnwrapData(sb.ToString()) : null;
             path = "";
-            detail = rc != 0 ? $"调用失败 rc={rc}" : ExtractDetail(data);
+            detail = rc != 0 ? FailureText(sb.ToString(), rc, "调用失败") : ExtractDetail(data);
             if (rc != 0 || data is null) return false;
             if (data.Value.ValueKind == JsonValueKind.Object &&
                 data.Value.TryGetProperty("path", out var p) && p.ValueKind == JsonValueKind.String)
@@ -291,7 +413,7 @@ namespace WpfAppUI.Interop
             var sb = new StringBuilder(BufSize);
             var rc = call(sb, BufSize, argsJson);
             var data = rc == 0 ? UnwrapData(sb.ToString()) : null;
-            detail = rc != 0 ? $"{act} 调用失败 rc={rc}" : ExtractDetail(data);
+            detail = rc != 0 ? FailureText(sb.ToString(), rc, $"{act} 调用失败") : ExtractDetail(data);
             return rc == 0 && data is not null && !IsFalse(data, "ok");
         }
 

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using WpfAppUI.Interop;
@@ -19,6 +20,8 @@ namespace WpfAppUI.Views
     /// </summary>
     public partial class PageAcqParams : Page
     {
+        private bool _refreshing;
+
         private sealed class Doc
         {
             /// <summary>"aggregator" = 从站 APP 汇总口（默认）；"direct" = 直连 .11/.12。</summary>
@@ -47,12 +50,12 @@ namespace WpfAppUI.Views
         }
 
         private static readonly string FilePath =
-            Path.Combine(AppContext.BaseDirectory, "config", "acq_params.json");
+            Path.Combine(AppContext.BaseDirectory, "Modbus", "config", "acq_params.json");
 
         public PageAcqParams()
         {
             InitializeComponent();
-            Loaded += (_, _) => { LoadFile(); RefreshStatus(); };
+            Loaded += async (_, _) => { LoadFile(); await RefreshStatusAsync(); };
         }
 
         private void LoadFile()
@@ -92,7 +95,7 @@ namespace WpfAppUI.Views
             }
             catch (Exception ex)
             {
-                ResultText.Text = "读取 config\\acq_params.json 失败：" + ex.Message;
+                ResultText.Text = "读取 Modbus\\config\\acq_params.json 失败：" + ex.Message;
             }
         }
 
@@ -166,13 +169,16 @@ namespace WpfAppUI.Views
             }
         }
 
-        private void BtnRefresh_Click(object sender, RoutedEventArgs e) => RefreshStatus();
+        private async void BtnRefresh_Click(object sender, RoutedEventArgs e) => await RefreshStatusAsync();
 
-        private void RefreshStatus()
+        private async Task RefreshStatusAsync()
         {
+            if (_refreshing) return;
+            _refreshing = true;
             try
             {
-                var snap = CoreApi.Snapshot();
+                var snap = await CoreApi.RunAsync(CoreApi.Snapshot);
+                if (!IsLoaded) return;
                 if (snap is null) { StatusText.Text = "引擎未运行或没有快照。"; return; }
                 if (!snap.Value.TryGetProperty("modbus", out var mb) || mb.ValueKind != JsonValueKind.Object)
                 {
@@ -202,6 +208,10 @@ namespace WpfAppUI.Views
             catch (Exception ex)
             {
                 StatusText.Text = "读取快照失败：" + ex.Message;
+            }
+            finally
+            {
+                _refreshing = false;
             }
         }
 

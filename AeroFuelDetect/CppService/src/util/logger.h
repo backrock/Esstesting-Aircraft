@@ -1,9 +1,19 @@
 #pragma once
 // Thread-safe file logger. Also keeps an in-memory ring for recent lines so the
 // UI "system log" panel can be primed after a reconnect.
+//
+// 2026-12-06（二次改造）：文件句柄一次打开、常驻不关，日志行直接写进去，
+// 不再在内存里排队：
+//   - 调用方（采集线程 / 设备线程 / UI 线程）持锁 fputs 一行，立刻离开；
+//   - 只有 CRT 自带的几 KB 缓冲，不在进程里堆队列，磁盘慢也不会吃内存；
+//   - WARN / ERROR 立刻 fflush；其余最多 1 秒或 64 KB 由后台线程刷一次；
+//   - 日志跨天或超过体积上限时自动换下一份文件；
+//   - Shutdown()/Flush() 会把未刷的内容写完（程序退出前必须调）。
 #include <string>
 #include <mutex>
 #include <vector>
+#include <thread>
+#include <condition_variable>
 #include <cstdio>
 
 namespace util {
@@ -17,8 +27,12 @@ public:
     static Logger& Instance();
 
     // dir: target directory; filePrefix: e.g. "service". Creates the directory.
+    // Opens the log file and starts the flusher thread.
     void Init(const std::string& dir, const std::string& filePrefix, bool consoleEcho = true);
+    // Flushes what is buffered, closes the file, stops the flusher thread.
     void Shutdown();
+    // Force everything written so far to hit the disk before returning.
+    void Flush();
 
     void Info(const std::string& msg);
     void Warn(const std::string& msg);
@@ -40,17 +54,31 @@ public:
 
 private:
     Logger() = default;
+    ~Logger();
     void Write(const char* level, const std::string& msg);
-    void RollIfNeeded(); // new file per day, locked while writing
 
-    mutable std::mutex mu_;
+    // ---- 以下只在持锁时调用 ----
+    void RollIfNeeded();                       // open / reopen per day or size cap
+
+    // ---- 后台刷盘线程 ----
+    void FlusherLoop();
+
+    mutable std::mutex mu_;                    // 保护文件句柄、计数、recent_
+    std::condition_variable cv_;               // 唤醒刷盘线程 / 退出
+    std::thread flusher_;
+    bool started_ = false;
+    bool stopping_ = false;
+    bool dirty_ = false;
+
+    // 文件状态：只有持锁的调用方碰。
     FILE* fp_ = nullptr;
     std::string currentDay_;
     std::string dir_;
     std::string prefix_;
     bool consoleEcho_ = true;
     bool traceFrames_ = true;
-    long long bytes_ = 0;                 // bytes in the current part
+    long long bytes_ = 0;                      // 本文件已写入字节
+    long long unflushed_ = 0;                  // 上次 fflush 之后写入的字节
     long long maxBytes_ = 20LL * 1024 * 1024;
     std::vector<std::string> recent_;
     size_t recentCap_ = 400;

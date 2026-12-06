@@ -11,12 +11,18 @@
                    HorizontalAlignment="Center" Margin="0,0,0,16"/>
         <StackPanel Grid.Row="1" MaxWidth="520" HorizontalAlignment="Center">
             <Button Content="动力软管组件 2" Tag="hose2" Margin="4" MinHeight="44" Click="Pick"/>
-            <Button Content="动力火焰穿透" Tag="penetration" Margin="4" MinHeight="44" Click="Pick"/>
-            <Button Content="航空座椅垫" Tag="seat" Margin="4" MinHeight="44" Click="Pick"/>
-            <Button Content="镁合金座椅" Tag="mgSeat" Margin="4" MinHeight="44" Click="Pick"/>
-            <Button Content="货舱衬垫" Tag="cargo" Margin="4" MinHeight="44" Click="Pick"/>
-            <Button Content="隔音隔热抗烧穿" Tag="insulation" Margin="4" MinHeight="44" Click="Pick"/>
-            <Button Content="动力软管组件" Tag="hose" Margin="4" MinHeight="44" Click="Pick"/>
+            <Button Content="动力火焰穿透" Tag="penetration" Margin="4" MinHeight="44" Click="Pick"
+                    IsEnabled="False" ToolTip="旧工程里此入口是空页"/>
+            <Button Content="航空座椅垫" Tag="seat" Margin="4" MinHeight="44" Click="Pick"
+                    IsEnabled="False" ToolTip="旧工程里此入口是空页"/>
+            <Button Content="镁合金座椅" Tag="mgSeat" Margin="4" MinHeight="44" Click="Pick"
+                    IsEnabled="False" ToolTip="旧工程里此入口是空页"/>
+            <Button Content="货舱衬垫" Tag="cargo" Margin="4" MinHeight="44" Click="Pick"
+                    IsEnabled="False" ToolTip="旧工程里此入口是空页"/>
+            <Button Content="隔音隔热抗烧穿" Tag="insulation" Margin="4" MinHeight="44" Click="Pick"
+                    IsEnabled="False" ToolTip="旧工程里此入口是空页"/>
+            <Button Content="动力软管组件" Tag="hose" Margin="4" MinHeight="44" Click="Pick"
+                    IsEnabled="False" ToolTip="旧工程里此入口是空页"/>
             <Button Content="返回" Margin="4,16,4,4" MinHeight="44" Click="GoBack"/>
         </StackPanel>
     </Grid>

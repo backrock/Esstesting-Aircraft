@@ -7,22 +7,20 @@
 - `AeroFuelDetect/WpfUiClient/`：WPF 用户界面，通过 P/Invoke 调用 C++ 导出接口。
 - `AeroFuelDetect/Doc/`：代码结构、协议、现场验证和自动流程安全门文档。
 
-当前自动流程配置为 fail-closed；启用前仍须完成硬件安全前置条件的实现和现场验证。
+自动流程开关可在配置页启用，但只允许在 `simulate=true` 仿真模式下运行。C++ 引擎在硬件模式下拒绝自动流程，直到硬件安全前置条件实现并完成现场验证。
 
 ## 构建与自检
 
 ```powershell
-cd AeroFuelDetect\CppService
-.\build.ps1
+cd AeroFuelDetect
+.\build_all.ps1
 .\bin\CppService.exe --selftest
 .\bin\CppService.exe --frames
-
-cd ..\WpfUiClient
-dotnet build WpfAppUI.csproj -c Debug -p:Platform=x64
+.\bin\WpfAppUI.exe
 ```
 
 ## 运行
 
-运行 WPF 应用即可；它从 exe 目录下的 `config\service.json` 加载配置。`simulate=true` 时使用仿真后端，不访问设备。连接真实设备前，须核对 PLC 和采集配置、量程标定以及现场安全条件。
+当前构建只生成 x64 Debug。`CppService.exe`、`WpfAppUI.exe`、`CommonLib.dll`、Debug 符号和 .NET/Debug CRT 依赖集中在 `AeroFuelDetect\bin\`；配置、运行数据、日志和报告位于该目录下的 `config\`、`data\`、`logs\`、`RYREPT*\`。运行 WPF 应用时，它从 exe 同目录的 `config\service.json` 加载配置。`simulate=true` 时使用仿真后端，不访问设备。连接真实设备前，须核对 PLC 和采集配置、量程标定以及现场安全条件。
 
 项目说明见 `AeroFuelDetect/Doc/代码结构手册.md`、`AeroFuelDetect/Doc/自动流程复审修复记录.md` 和协议文档。

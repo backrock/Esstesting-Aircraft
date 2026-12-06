@@ -19,8 +19,6 @@
 #include "platform/modbus_tcp.h"
 #include "util/json_min.h"
 
-#include "platform/modbus_mock.h"
-
 namespace device {
 
 struct MbChannelConfig {
@@ -38,7 +36,7 @@ struct MbChannelConfig {
     int decimals = 2;
     // Has a real raw span (two-point calibration or a configured raw_low/raw_high).
     // divideMode-only channels keep their engineering value but are flagged
-    // uncalibrated so limit alarms can be suppressed.
+    // uncalibrated so they are not treated as a calibrated measurement.
     bool calibrated = true;
 };
 
@@ -93,33 +91,27 @@ public:
     int DeviceCount() const { return static_cast<int>(devices_.size()); }
     const std::vector<MbDeviceState>& Devices() const { return devices_; }
     bool Enabled() const { return enabled_; }
-    bool MockMode() const { return mockMode_; }
 
     std::map<std::string, double> Values() const;         // last known engineering values
     bool Get(const std::string& name, double& out) const;
     bool AnyOnline() const;
     // True when the channel has a real span (two-point calibration or a configured
-    // raw_low/raw_high). A divide-only channel (no span) is NOT calibrated and must
-    // not drive limit alarms.
+    // raw_low/raw_high). A divide-only channel (no span) is NOT calibrated.
     bool IsCalibrated(const std::string& name) const;
     // Register word is an "input open / not wired" code (0x8000). The engineering
-    // value stays visible for diagnosis but must not be trusted or alarmed on.
+    // value stays visible for diagnosis but must not be trusted.
     bool IsInvalid(const std::string& name) const;
     std::string Json() const;                            // for the snapshot
     jsonx::Value JsonValue() const;
 
 private:
     void Loop();
-    void RefreshMockWords();
     void DropDevice(MbDeviceState& d);   // 断链：把该模块上一次的读数作废，防止旧值继续冒充在线数据
     static double Scale(const MbChannelConfig& ch, unsigned int raw);
     static unsigned int RawFromEng(const MbChannelConfig& ch, double eng);
     static std::string DeviceJson(const MbDeviceState& d);
 
     bool enabled_ = false;
-    bool mockMode_ = false;              // no hardware: serve the loopback slave
-    int mockPort_ = 15020;
-    std::unique_ptr<mbnet::MockServer> mock_;
     int pollMs_ = 400;
     std::vector<MbDeviceState> devices_;
     std::atomic<bool> running_{false};

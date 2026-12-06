@@ -56,6 +56,7 @@ namespace WpfAppUI.Localization
             ["nav.erp"] = ("AI-SQL-ERP 接口", "AI-SQL-ERP interface"),
             ["nav.status"] = ("状态监视", "Status monitor"),
             ["nav.trend"] = ("曲线", "Trend"),
+            ["nav.trendZoom"] = ("曲线（缩放平移）", "Trend (zoom/pan)"),
             ["nav.operation"] = ("试验操作", "Test operation"),
             ["nav.grpTest"] = ("① 试验业务", "Test business"),
             ["nav.grpParam"] = ("参数与标定", "Parameters & calibration"),
@@ -163,7 +164,6 @@ namespace WpfAppUI.Localization
             ["已运行"] = "Elapsed",
             ["剩余"] = "Remaining",
             ["状态"] = "State",
-            ["报警"] = "Alarm",
             ["温度｜7 路热电偶 + 进/出水"] = "Temperature | 7 thermocouples + water in/out",
             ["进水温度"] = "Water in",
             ["出水温度"] = "Water out",
@@ -392,3 +392,4 @@ namespace WpfAppUI.Localization
         }
     }
 }
+

@@ -3,6 +3,8 @@
 > 状态：**只做方案，不动代码**。等下面第 11 节的 5 个点拍板后，再按"先说明改动点、再动手"的顺序实施。
 > 依据：本工程现有源码（`D:\esstesting\燃油检测\Esstesting-Aircraft\AeroFuelDetect`）、旧工程档案《旧工程自动控制流程（原样记录）.md》、模板 `Assets\Legacy\检测报告.xlsx` 实测结构。
 > 日期：2026-12-01
+>
+> **2026-12-06 现状变更**：报告只由界面按钮手动生成。本稿里"自动化流程结束自动出报告"和命令行 `--report-gen` / `--report` 两条路**都已删除**，`BuildAutoReport` 与报告临时线程不再存在。自动化只落数据 CSV（并攒批落盘）。
 
 ---
 
@@ -61,7 +63,7 @@
 
 | # | 步骤 | 动作 / 等待 | 门控（必须同时满足） | 超时 | 超时处理 |
 |---|---|---|---|---|---|
-| 0 | ARM | 校验 ini 范围、dry-run 通过一次 | `write_enabled`、PLC 在线、无报警、旧 VB 未运行 | 30 s | 拒绝启动 |
+| 0 | ARM | 校验 ini 范围、dry-run 通过一次 | `write_enabled`、PLC 在线、旧 VB 未运行 | 30 s | 拒绝启动 |
 | 1 | 等稳定 | 只读，开始记数据 | — | 300 s | — |
 | 2 | 进温度校准 | 写 `D0096=0001` | A 级 + 上一步完成 | 5 s | Abort |
 | 3 | 等到位 | 只读 | `ackTemp`（DM0024 第 3 字符=1） | 90 s | Abort |
@@ -101,7 +103,7 @@
 |---|---|---|
 | 业务心跳 | `AutoSequence` 的 `lastTickMs` 超过 1.5 s 未更新 | 强制 Abort（说明状态机自己卡死/异常） |
 | PLC 通讯 | 连续 3 次 `plcOk=false` | Abort |
-| 过程报警 | `DetectData.alarm == true`（压力/温度/流量/通讯丢失） | Abort（可配白名单通道忽略） |
+| 过程量越限 | 已取消：不做上下限判定，只记录并显示原始值 | — |
 | 步骤超时 | 当前步 `now - stepEnterMs > step.timeoutMs` | Abort |
 | 输出在线时长 | 燃烧器 `max_on=600 s`、`OUT1/2/3` 各 `max_on=120 s`、子过程 `max_on=900 s` | 强制写 0000 并 Abort |
 | 人工抢占 | 运行中有任何手动 `act` 到达 | **Pause**（暂停当下，不 Abort），记审计；由人决定继续/中止 |
@@ -123,7 +125,7 @@
 - PLC 在线、`endCode=0000`；
 - 旧 VB 程序未运行（串口被占用检测，避免两个程序抢 COM2）；
 - `SCANSHUC10 ∈ [1,60]`、`SCANSHUA14 ∈ [1,7200]`、`SCANSHUA15 ∈ [1,7200]`（**旧工程零校验，写 0 就等于"立刻点火"**，这个漏洞必须堵）；
-- 无未复位的报警；
+- 无未复位的动作状态（输出位已全部回 0）；
 - dry-run 通过：上次 `--auto-dry-run` 的 12 步门控全部"可满足"（只读不下发）。
 
 ### 6.4 中止序列（Abort 时按固定顺序执行，每步间隔 3 s，单步失败记日志继续下一项）
@@ -231,7 +233,7 @@ WpfUiClient\Report\ReportBuilder.cs            // 模板灌数据（§8）
 | `command_router.cpp` `ExecuteAct()` 入口 | `if (auto_.Running() && auto_.OnManualAct(name)) return ...;` | `Running()` 恒 false，一条 `if` 就过 |
 | `selftest.cpp` | 加 2 条断言：默认配置下自动化必须 Disabled；动作白名单外的名字必须被拒 | 不影响 90 条现有断言 |
 
-**明确不改的**：`detect_flow.*`（采集/CSV/报警）、`fuel_device.*`（设备/写门）、`action_map.*`（地址表）、WPF 现有 19 个页面。
+**明确不改的**：`detect_flow.*`（采集/CSV）、`fuel_device.*`（设备/写门）、`action_map.*`（地址表）、WPF 现有 19 个页面。
 
 **新增 CLI（测试区，不进主功能界面）**
 
@@ -297,3 +299,5 @@ date,t_s,tc1,tc2,tc3,tc4,tc5,tc6,tc7,tw_in,tw_out,flow_w,heat_w,heat_flux,p_kpa,
 - 调 Excel/Word COM 生成报告；
 - 用界面 `hhmmss` 秒脉冲驱动状态机；
 - 报告里填任何"没有传感器就编一个数"的字段。
+
+

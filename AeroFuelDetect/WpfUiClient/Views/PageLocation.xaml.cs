@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using WpfAppUI.Interop;
@@ -30,39 +31,61 @@ namespace WpfAppUI.Views
 
         // ---- three locate buttons: one mode word each, nothing else ----
 
-        private void BtnLocateTemp_Click(object sender, RoutedEventArgs e) => Locate("MODE_TEMP_CAL", "温度校准定位", "D0096");
-        private void BtnLocateHeat_Click(object sender, RoutedEventArgs e) => Locate("MODE_HEAT_CAL", "热流校准定位", "D0097");
-        private void BtnLocateSample_Click(object sender, RoutedEventArgs e) => Locate("MODE_SAMPLE_TEST", "样品测试定位", "D0098");
+        private async void BtnLocateTemp_Click(object sender, RoutedEventArgs e) => await LocateAsync((Button)sender, "MODE_TEMP_CAL", "温度校准定位", "D0096");
+        private async void BtnLocateHeat_Click(object sender, RoutedEventArgs e) => await LocateAsync((Button)sender, "MODE_HEAT_CAL", "热流校准定位", "D0097");
+        private async void BtnLocateSample_Click(object sender, RoutedEventArgs e) => await LocateAsync((Button)sender, "MODE_SAMPLE_TEST", "样品测试定位", "D0098");
 
-        private void Locate(string action, string name, string register)
+        private Task LocateAsync(Button button, string action, string name, string register)
         {
             var vm = Vm;
-            if (vm is null) return;
-            var ok = CoreApi.Action(action, null, out var detail);
-            var text = ok
-                ? $"{name}：{register}=0001 已下发。{detail}"
-                : $"{name}失败（{register}=0001 未发出）：{detail}";
-            vm.AppendLog(text);
-            Show(text, ok);
+            if (vm is null) return Task.CompletedTask;
+            return UiCommandRunner.RunAsync(button, vm, async () =>
+            {
+                var result = await CoreApi.RunAsync(() =>
+                {
+                    var ok = CoreApi.Action(action, null, out var detail);
+                    return (ok, detail);
+                });
+                if (!IsLoaded) return;
+                var (ok, detail) = result;
+                var text = ok
+                    ? $"{name}：{register}=0001 已下发。{detail}"
+                    : $"{name}失败（{register}=0001 未发出）：{detail}";
+                vm.AppendLog(text);
+                Show(text, ok);
+            });
         }
 
-        private void BtnOrigin_Click(object sender, RoutedEventArgs e)
+        private async void BtnOrigin_Click(object sender, RoutedEventArgs e)
         {
             var vm = Vm;
             if (vm is null) return;
-            var ok = CoreApi.Action("STOP_TEST", null, out var detail);
-            var text = ok ? $"回原点 / 停止：D001F=0001 已下发。{detail}" : $"回原点失败：{detail}";
-            vm.AppendLog(text);
-            Show(text, ok);
+            await UiCommandRunner.RunAsync((Button)sender, vm, async () =>
+            {
+                var result = await CoreApi.RunAsync(() =>
+                {
+                    var ok = CoreApi.Action("STOP_TEST", null, out var detail);
+                    return (ok, detail);
+                });
+                if (!IsLoaded) return;
+                var (ok, detail) = result;
+                var text = ok ? $"回原点 / 停止：D001F=0001 已下发。{detail}" : $"回原点失败：{detail}";
+                vm.AppendLog(text);
+                Show(text, ok);
+            }, safetyCommand: true);
         }
 
         // ---- 保存: 8 words to D006E + write the coordinates back to ini ----
 
-        private void BtnSave_Click(object sender, RoutedEventArgs e)
+        private async void BtnSave_Click(object sender, RoutedEventArgs e)
         {
             var vm = Vm;
             if (vm is null) return;
+            await UiCommandRunner.RunAsync((Button)sender, vm, () => SaveAsync(vm));
+        }
 
+        private async Task SaveAsync(MainViewModel vm)
+        {
             if (!TryWord(vm.D_Data1, out var w1, out var bad) || !TryWord(vm.D_Data2, out var w2, out bad) ||
                 !TryWord(vm.D_Data3, out var w3, out bad) || !TryWord(vm.D_Data4, out var w4, out bad) ||
                 !TryWord(vm.D_Data5, out var w5, out bad) || !TryWord(vm.D_Data6, out var w6, out bad) ||
@@ -85,7 +108,13 @@ namespace WpfAppUI.Views
                 w5.ToString(), w6.ToString(), w7.ToString(), "0"
             };
 
-            var sent = CoreApi.SendPosition(values, out var detail);
+            var sendResult = await CoreApi.RunAsync(() =>
+            {
+                var sent = CoreApi.SendPosition(values, out var detail);
+                return (sent, detail);
+            });
+            if (!IsLoaded) return;
+            var (sent, detail) = sendResult;
             var text = sent
                 ? $"保存：D006E..D0075 已下发 [{string.Join(",", values)}]。{detail}"
                 : $"保存失败（坐标未下发）：{detail}";
@@ -103,8 +132,12 @@ namespace WpfAppUI.Views
                     ["SCANSHUC17"] = w7.ToString(),
                     ["SCANSHUC18"] = heat.ToString()
                 };
-                var iniOk = CoreApi.SaveIni(keys, out var iniDetail);
-                text += iniOk ? " IniSetting.ini 已回写。" : " 但 ini 回写失败：" + iniDetail;
+                var saveResult = await CoreApi.RunAsync(() =>
+                {
+                    var saved = CoreApi.SaveIni(keys, out var iniDetail);
+                    return (saved, iniDetail);
+                });
+                text += saveResult.saved ? " IniSetting.ini 已回写。" : " 但 ini 回写失败：" + saveResult.iniDetail;
             }
 
             vm.AppendLog(text);

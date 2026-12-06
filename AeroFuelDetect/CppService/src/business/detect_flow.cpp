@@ -6,6 +6,7 @@
 #include "report/report_csv.h"
 #include "util/fileio.h"
 #include "util/logger.h"
+#include "util/paths.h"
 
 using util::Logger;
 
@@ -22,8 +23,7 @@ bool LimitDigitIsOne(unsigned int raw, int posFromLeft) {
 
 static const char* kCsvHeader =
     "idx,timestamp_ms,local_time,elapsed_ms,run,t1_c,t2_c,pressure,flow,"
-    "alarm,alarm_text,plc_ok,plc_end_code,reg_text,seq";
-static constexpr int kPlcAlarmTicks = 3;
+    "plc_ok,plc_end_code,reg_text,seq";
 static constexpr long long kPlcFailLogEveryMs = 5000;
 
 std::string DetectData::ToJson() const {
@@ -32,7 +32,6 @@ std::string DetectData::ToJson() const {
     v.set("elapsed_ms", static_cast<long long>(elapsedMs)); v.set("test_minutes", testMinutes);
     v.set("remaining_ms", static_cast<long long>(remainingMs)); v.set("run", running); v.set("running", running);
     v.set("t1", t1); v.set("t2", t2); v.set("pressure", pressure); v.set("temperature", temperature); v.set("flow", flow);
-    v.set("isAlarm", alarm); v.set("alarm", alarm); v.set("alarmInfo", alarmInfo); v.set("alarm_text", alarmInfo);
     v.set("plc_ok", plcOk); v.set("plc_end_code", plcEndCode); v.set("raw_frame", rawFrame); v.set("reg_text", regText);
     v.set("seq", seqText); v.set("seq_text", seqText); v.set("status_limit_raw", static_cast<int>(statusLimitRaw));
     v.set("status_out_raw", static_cast<int>(statusOutRaw)); v.set("ack_temp", ackTemp); v.set("ack_heat", ackHeat);
@@ -56,22 +55,18 @@ bool DetectFlow::Init(device::FuelDevice* dev, const jsonx::Value& cfg, std::str
     dev_ = dev; cfg_ = cfg;
     intervalMs_ = static_cast<int>(cfg.get("sample_interval_ms").asInt(500));
     if (intervalMs_ < 50) intervalMs_ = 50;
-    dataDir_ = cfg.get("data_dir").asString("data");
-    const jsonx::Value& al = cfg.get("alarm");
-    alarmEnabled_ = al.get("enabled").asBool(true);
-    alarmPressureMax_ = al.get("pressure_max").asDouble(1e9); alarmPressureMin_ = al.get("pressure_min").asDouble(-1e9);
-    alarmTempMax_ = al.get("temperature_max").asDouble(1e9); alarmFlowMax_ = al.get("flow_max").asDouble(1e9);
+    // 数据目录由调度在启动时注入运行视图；兜底值同样写死在 util::paths。
+    dataDir_ = cfg.get("data_dir").asString(util::EngineDataDir());
     const jsonx::Value& cc = cfg.get("csv");
     if (cc.has("max_mb")) { const double mb = cc.get("max_mb").asDouble(50.0); maxCsvBytes_ = mb <= 0 ? 0 : static_cast<long long>(mb * 1024.0 * 1024.0); }
     const jsonx::Value& rep = cfg.get("report");
     repPressCh_ = rep.get("pressure_channel").asString("pressure"); repTempCh_ = rep.get("temp_channel").asString("pt1");
     repFlowCh_ = rep.get("flow_channel").asString("flow");
     EnsureContinuousCsv();
-    Logger::Instance().Info("DetectFlow init: interval=" + std::to_string(intervalMs_) + "ms alarm=" + (alarmEnabled_ ? "on" : "off") + " t1_source=plc");
+    Logger::Instance().Info("DetectFlow init: interval=" + std::to_string(intervalMs_) + "ms t1_source=plc");
     return true;
 }
 
-bool DetectFlow::LooksOpenCircuit(double v) { return v != v || v <= -300.0 || v >= 1500.0; }
 std::string DetectFlow::TodayTag() {
     std::string day = storage::LocalTimeStamp(false).substr(0, 10); day.erase(std::remove(day.begin(), day.end(), '-'), day.end()); return day;
 }
@@ -108,19 +103,6 @@ void DetectFlow::EmitLog(const std::string& text) {
     if (cb) cb(text); else Logger::Instance().Info(text);
 }
 
-void DetectFlow::EvaluateAlarm(DetectData& out) {
-    out.alarm = false; out.alarmInfo.clear(); if (!alarmEnabled_) return;
-    std::ostringstream os;
-    auto ch = [&](const char* n, double d) { auto i = out.channels.find(n); return i == out.channels.end() ? d : i->second; };
-    auto unusable = [&](const char* n) { return std::find(out.invalidChannels.begin(), out.invalidChannels.end(), std::string(n)) != out.invalidChannels.end(); };
-    const double p = ch("pressure", out.pressure), t = ch("t1", out.t1), f = ch("flow", out.flow);
-    if (!unusable("pressure")) { if (p > alarmPressureMax_) os << "pressure high (" << p << ">" << alarmPressureMax_ << ") "; if (p < alarmPressureMin_) os << "pressure low (" << p << "<" << alarmPressureMin_ << ") "; }
-    if (!unusable("t1") && !LooksOpenCircuit(t) && t > alarmTempMax_) os << "temperature high (" << t << ">" << alarmTempMax_ << ") ";
-    if (!unusable("flow") && f > alarmFlowMax_) os << "flow high (" << f << ">" << alarmFlowMax_ << ") ";
-    if (!out.plcOk && plcFailStreak_ >= kPlcAlarmTicks) os << "PLC communication lost ";
-    out.alarmInfo = os.str(); out.alarm = !out.alarmInfo.empty();
-}
-
 void DetectFlow::BuildData(const device::DeviceSnapshot& s, DetectData& out) {
     out.timestamp=s.ts; out.t1=s.t1; out.t2=s.t2; out.temperature=s.t1;
     out.pressure=s.channels.count("pressure")?s.channels.at("pressure"):0.0; out.flow=s.channels.count("flow")?s.channels.at("flow"):0.0;
@@ -135,9 +117,8 @@ void DetectFlow::BuildData(const device::DeviceSnapshot& s, DetectData& out) {
 
 void DetectFlow::MergeModbus(DetectData& out) {
     if (!modbus_) return; out.modbus=modbus_->JsonValue(); out.modbusOk=modbus_->AnyOnline();
-    auto isTemp=[](const std::string& n){return n.compare(0,2,"pt")==0||n.compare(0,1,"t")==0;};
-    for(auto& kv:out.channels) if(isTemp(kv.first)&&kv.second!=0.0&&LooksOpenCircuit(kv.second)){kv.second=0.0;out.invalidChannels.push_back(kv.first);}
-    if(out.t1!=0.0&&LooksOpenCircuit(out.t1)){out.invalidChannels.push_back("t1");out.t1=0.0;out.temperature=0.0;}
+    // 2026-12-05：开路哨兵值（0x8000）不再判有效性、不再归零。
+    // 设备读出来是什么就显示什么（÷100 之后是 327.68）；诊断也正好能看到它是哨兵而不是真温度。
     std::sort(out.invalidChannels.begin(),out.invalidChannels.end());out.invalidChannels.erase(std::unique(out.invalidChannels.begin(),out.invalidChannels.end()),out.invalidChannels.end());
 }
 void DetectFlow::AnnotateModbus(device::DeviceSnapshot& snap) const {
@@ -160,13 +141,10 @@ bool DetectFlow::SampleOnce(DetectData& out) {
     {
         std::lock_guard<std::mutex> lk(mu_);
         const std::string reason=data.plcMessage.empty()?"unknown":data.plcMessage;
-        if(!data.plcOk){++plcFailStreak_;if(data.timestamp-lastPlcFailLogMs_>=kPlcFailLogEveryMs){lastPlcFailLogMs_=data.timestamp;log="PLC read failed ("+std::to_string(plcFailStreak_)+" ticks): "+reason;}}
-        else if(plcFailStreak_>0){log="PLC read recovered after "+std::to_string(plcFailStreak_)+" failed ticks";plcFailStreak_=0;}
-        EvaluateAlarm(data);
-        if(data.alarm&&!lastAlarm_)log="ALARM: "+data.alarmInfo;else if(!data.alarm&&lastAlarm_)log="alarm cleared";
-        lastAlarm_=data.alarm;
+        if(data.plcOk){ if(plcFailStreak_>0){log="PLC read recovered after "+std::to_string(plcFailStreak_)+" failed ticks";plcFailStreak_=0;} }
+        else {++plcFailStreak_;if(data.timestamp-lastPlcFailLogMs_>=kPlcFailLogEveryMs){lastPlcFailLogMs_=data.timestamp;log="PLC read failed ("+std::to_string(plcFailStreak_)+" ticks): "+reason;}}
         ++idx_;char idxBuf[32];std::snprintf(idxBuf,sizeof(idxBuf),"%lld",static_cast<long long>(idx_));
-        std::vector<std::string> row={idxBuf,std::to_string(data.timestamp),storage::LocalTimeStamp(true),std::to_string(data.elapsedMs),data.running?"1":"0",FormatDouble(data.t1,3),FormatDouble(data.t2,3),FormatDouble(data.pressure,4),FormatDouble(data.flow,3),data.alarm?"1":"0",data.alarmInfo,data.plcOk?"1":"0",data.plcEndCode,data.regText,data.seqText};
+        std::vector<std::string> row={idxBuf,std::to_string(data.timestamp),storage::LocalTimeStamp(true),std::to_string(data.elapsedMs),data.running?"1":"0",FormatDouble(data.t1,3),FormatDouble(data.t2,3),FormatDouble(data.pressure,4),FormatDouble(data.flow,3),data.plcOk?"1":"0",data.plcEndCode,data.regText,data.seqText};
         EnsureContinuousCsv();continuous_.WriteRow(row);if(testActive_.load()&&session_.IsOpen())session_.WriteRow(row);
         if(reportOn_){static const std::map<std::string,std::string> empty;const auto& ini=ini_?*ini_:empty;auto rr=report::FromSnapshot(snap,ini,static_cast<int>(reportIdx_),reportMinDeltaC_);rr.stage=reportStage_;++reportIdx_;std::string e;if(!report::Append(reportPath_,rr,e)){reportOn_=false;log="report CSV failed: "+e;}}
         last_=data;
@@ -197,11 +175,22 @@ void DetectFlow::StopTest() {
         if(!testActive_.load())return;
         testActive_=false;testStartMs_=0;
         message="test session stopped, rows="+std::to_string(session_.RowCount())+" file="+session_.Path();
-        session_.Close();reportOn_=false;
+        // 2026-12-06：报告 CSV 是攒批落盘，会话结束必须显式关一次，
+        // 否则缓冲区里的行还在内存里，出 xlsx 时读到的是半截文件。
+        // 这里不受 testActive_ 影响：只 armed、没开测试的场次也要收干净。
+        session_.Close();reportOn_=false;report::CloseCsv();
     }
     EmitLog(message);
 }
-void DetectFlow::Reset(){std::lock_guard<std::mutex> lk(mu_);idx_=0;testStartMs_=0;EmitLog("reset: counters cleared (no PLC command issued)");}
+void DetectFlow::Reset(){
+    // 2026-12-05：不能在持 mu_ 时调 EmitLog —— EmitLog 内部也要拿同一把非递归 mu_，
+    // 同线程二次加锁会把整个引擎（apiMu_ 也被调用方握着）一起卡死。
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        idx_=0;testStartMs_=0;
+    }
+    EmitLog("reset: counters cleared (no PLC command issued)");
+}
 DetectData DetectFlow::LastData()const{std::lock_guard<std::mutex> lk(mu_);return last_;}
 std::string DetectFlow::SessionCsvPath()const{std::lock_guard<std::mutex> lk(mu_);return session_.Path();}
 std::string DetectFlow::ContinuousCsvPath()const{std::lock_guard<std::mutex> lk(mu_);return continuous_.Path();}
@@ -210,6 +199,7 @@ std::string DetectFlow::StartReportCsv(const std::string& tag) {
     {
         std::lock_guard<std::mutex> lk(mu_);
         reportOn_=false;reportIdx_=0;reportStage_=0;
+        report::CloseCsv();   // 上一场的行先落盘再开新文件
         std::string stamp=storage::LocalTimeStamp(false);for(char& c:stamp)if(c==' '||c==':')c='_';
         path=dataDir_+"\\rpt_"+(tag.empty()?std::string():tag+"_")+stamp+".csv";
         FILE* fp=util::FopenUtf8(path,"wb");
@@ -220,5 +210,7 @@ std::string DetectFlow::StartReportCsv(const std::string& tag) {
     if(!error.empty()){EmitLog(error);return {};}
     EmitLog("report CSV recording: "+path);return path;
 }
-std::string DetectFlow::StopReportCsv(){std::string path;{std::lock_guard<std::mutex> lk(mu_);path=reportPath_;reportOn_=false;}if(!path.empty())EmitLog("report CSV closed: "+path);return path;}
+std::string DetectFlow::StopReportCsv(){std::string path;{std::lock_guard<std::mutex> lk(mu_);path=reportPath_;reportOn_=false;report::CloseCsv();}if(!path.empty())EmitLog("report CSV closed: "+path);return path;}
+void DetectFlow::FlushCsv(){std::lock_guard<std::mutex> lk(mu_);continuous_.Flush();session_.Flush();report::FlushCsv();}
+
 

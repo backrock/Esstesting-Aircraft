@@ -18,6 +18,8 @@ namespace WpfAppUI.Navigation
         public string Label = "";
         public string View = "";
         public string Query = "";
+        // 旧工程里点进去是空页的入口：菜单保留但置灰，点不动。
+        public bool Enabled = true;
         public List<NavNode> Children = new();
 
         public NavNode(string label, string view = "", string query = "")
@@ -118,7 +120,9 @@ namespace WpfAppUI.Navigation
             "PagePlaceholder" => new PagePlaceholder(),
             "PageStatus" => new PageStatus(),
             "PageTrend" => new PageTrend(),
+            "PageTrendZoom" => new PageTrendZoom(),
             "PageAutoTest" => new PageAutoTest(),
+            "PageAutoConfig" => new PageAutoConfig(),
             "PageOperation" => new PageOperation(),
             "PageProbeConsole" => new PageProbeConsole(),
             _ => null
@@ -164,14 +168,20 @@ namespace WpfAppUI.Navigation
             {
                 case "PageStatus": parts.Add(Lang.Key("nav.status")); break;
                 case "PageTrend":
+                case "PageTrendZoom":
                     parts.Add(Lang.Key("nav.root"));
                     parts.Add(Lang.Key("nav.grpCurve"));
-                    parts.Add(Lang.Key("nav.trend"));
+                    parts.Add(Lang.Key(CurrentView == "PageTrendZoom" ? "nav.trendZoom" : "nav.trend"));
                     break;
                 case "PageAutoTest":
                     parts.Add(Lang.Key("nav.root"));
-                    parts.Add(Lang.Key("nav.grpTest"));
-                    parts.Add("自动化测试");
+                    parts.Add("自动化流程");
+                    parts.Add("流程运行");
+                    break;
+                case "PageAutoConfig":
+                    parts.Add(Lang.Key("nav.root"));
+                    parts.Add("自动化流程");
+                    parts.Add("流程配置");
                     break;
                 case "PageOperation": parts.Add(Lang.Key("nav.operation")); break;
                 case "PageProbeConsole": parts.Add(Lang.Key("nav.grpLab")); parts.Add("探针台"); break;
@@ -266,32 +276,25 @@ namespace WpfAppUI.Navigation
 
             var flame = new NavNode(Lang.Key("nav.flame"), "PageForm6");
             flame.Children.Add(hose2);
-            flame.Children.Add(new NavNode(Lang.Key("nav.penetration"), "PageForm1A", "item=penetration"));
-            flame.Children.Add(new NavNode(Lang.Key("nav.seat"), "PageForm1A", "item=seat"));
-            flame.Children.Add(new NavNode(Lang.Key("nav.mgSeat"), "PageForm1A", "item=mgSeat"));
-            flame.Children.Add(new NavNode(Lang.Key("nav.cargo"), "PageForm1A", "item=cargo"));
-            flame.Children.Add(new NavNode(Lang.Key("nav.insulation"), "PageForm1A", "item=insulation"));
-            flame.Children.Add(new NavNode(Lang.Key("nav.hose"), "PageForm1A", "item=hose"));
+            // 旧工程里只有"动力软管组件 2"有实际内容，其余入口点进去都是空的，
+            // 菜单保留原位但置灰（不做假页面）。
+            flame.Children.Add(new NavNode(Lang.Key("nav.penetration"), "PageForm1A", "item=penetration") { Enabled = false });
+            flame.Children.Add(new NavNode(Lang.Key("nav.seat"), "PageForm1A", "item=seat") { Enabled = false });
+            flame.Children.Add(new NavNode(Lang.Key("nav.mgSeat"), "PageForm1A", "item=mgSeat") { Enabled = false });
+            flame.Children.Add(new NavNode(Lang.Key("nav.cargo"), "PageForm1A", "item=cargo") { Enabled = false });
+            flame.Children.Add(new NavNode(Lang.Key("nav.insulation"), "PageForm1A", "item=insulation") { Enabled = false });
+            flame.Children.Add(new NavNode(Lang.Key("nav.hose"), "PageForm1A", "item=hose") { Enabled = false });
 
             var testGroup = new NavNode(Lang.Key("nav.grpTest"));
             testGroup.Children.Add(flame);
+            // 气体分析/燃气燃烧共用同一页（同一组 O2/CO 读数），菜单只留一个入口。
             testGroup.Children.Add(new NavNode(Lang.Key("nav.gas"), "PageGasAnalysis", "mode=2"));
-            testGroup.Children.Add(new NavNode(Lang.Key("nav.gasBurn"), "PageGasAnalysis", "mode=3"));
-            // 自动化测试：5 条流程的执行入口 + 强制停止按钮（流程定义在 C++ 侧配置里）。
-            testGroup.Children.Add(new NavNode("自动化测试", "PageAutoTest"));
             testGroup.Children.Add(new NavNode(Lang.Key("nav.status"), "PageStatus"));
-            testGroup.Children.Add(new NavNode(Lang.Key("nav.report"), "PageForm8", "tab=5"));
+            // 报告查询不再单独占一条菜单：PageForm8 的 8F 页签就是它，
+            // 单独入口会和"参数与标定"里的 8A~8E 重复一整套页签。
 
-            // 参数与标定：旧功能按页签区分。根上原来那份 nav.sample(tab=4) 与
-            // hose2 的 PageForm1D 同名不同页，这里改名“样品测试参数”消除歧义。
-            // 2026-12-03：整组从树顶降到①试验业务里，跟试验流程放在一起。
-            var paramGroup = new NavNode(Lang.Key("nav.grpParam"));
-            paramGroup.Children.Add(new NavNode(Lang.Key("nav.param"), "PageForm8", "tab=0"));
-            paramGroup.Children.Add(new NavNode(Lang.Key("nav.tempCal"), "PageForm8", "tab=1"));
-            paramGroup.Children.Add(new NavNode(Lang.Key("nav.heatCal"), "PageForm8", "tab=2"));
-            paramGroup.Children.Add(new NavNode(Lang.Key("nav.energyCal"), "PageForm8", "tab=3"));
-            paramGroup.Children.Add(new NavNode(Lang.Key("nav.sampleParams"), "PageForm8", "tab=4"));
-
+            // 参数与标定：原来 5 个页签各占一条菜单，现在收成一条入口，进去自己切页签。
+            var paramGroup = new NavNode(Lang.Key("nav.grpParam"), "PageForm8", "tab=0");
             testGroup.Children.Add(paramGroup);
 
             // ② 曲线与采集：曲线是观测窗口，采集参数是它自己的配置页（PT100 /
@@ -299,6 +302,9 @@ namespace WpfAppUI.Navigation
             // 因为它决定的是曲线画什么、怎么换算，跟试验参数无关。
             var curveGroup = new NavNode(Lang.Key("nav.grpCurve"));
             curveGroup.Children.Add(new NavNode(Lang.Key("nav.trend"), "PageTrend"));
+            // 缩放平移版用 LiveCharts 的 ZoomMode，控件不同所以单独一页；
+            // 等验证稳定后由它替代普通曲线页。页面内是压力/流量/温度三个页签。
+            curveGroup.Children.Add(new NavNode(Lang.Key("nav.trendZoom"), "PageTrendZoom"));
             curveGroup.Children.Add(new NavNode(Lang.Key("nav.acqParams"), "PageAcqParams"));
 
             // ③ 调试诊断：状态回看、动作测试。全部常驻显示（开发/测试版）。
@@ -309,7 +315,12 @@ namespace WpfAppUI.Navigation
             var labGroup = new NavNode(Lang.Key("nav.grpLab"));
             labGroup.Children.Add(new NavNode("探针台", "PageProbeConsole"));
 
-            var list = new List<NavNode> { testGroup, curveGroup, debugGroup, labGroup };
+            // 自动化流程放在"参数与标定"和"曲线与采集"之间：配置 → 跑流程 → 看曲线。
+            var automationGroup = new NavNode("自动化流程");
+            automationGroup.Children.Add(new NavNode("流程运行", "PageAutoTest"));
+            automationGroup.Children.Add(new NavNode("流程配置", "PageAutoConfig"));
+
+            var list = new List<NavNode> { testGroup, automationGroup, curveGroup, debugGroup, labGroup };
 
             // 总览放在最上面，作为根页；原来 PageAForm4 就是根节点页。
             list.Insert(0, new NavNode(Lang.Key("nav.overview"), "PageAForm4"));

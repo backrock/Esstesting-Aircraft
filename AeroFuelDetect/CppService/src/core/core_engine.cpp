@@ -1,3 +1,4 @@
+#include "config/config_bundle.h"
 #include "core_engine.h"
 #include <windows.h>
 #include <cstdio>
@@ -12,350 +13,48 @@
 #include "util/fileio.h"
 #include "util/inifile.h"
 #include "util/logger.h"
+#include "util/paths.h"
 #include "report/report_build.h"
+#include "trend/trend_store.h"
 
 namespace {
 
-std::string ToUtf8W(const std::wstring& w) {
-    if (w.empty()) return std::string();
-    const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()),
-                                      nullptr, 0, nullptr, nullptr);
-    std::string s(static_cast<size_t>(n > 0 ? n : 0), '\0');
-    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()),
-                                   &s[0], n, nullptr, nullptr);
-    return s;
-}
 
-std::wstring ToWide(const std::string& s) {
-    if (s.empty()) return std::wstring();
-    const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(static_cast<size_t>(n > 0 ? n : 0), L'\0');
-    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), &w[0], n);
-    return w;
-}
-
-// Directory of the loaded DLL (not the host exe), so config/logs/data always sit
-// next to CommonLib.dll inside the WPF output folder.
-std::string ModuleDir() {
-    wchar_t buf[MAX_PATH] = {0};
-    HMODULE mod = GetModuleHandleW(L"CommonLib.dll");
-    if (!mod) mod = GetModuleHandleW(nullptr);
-    GetModuleFileNameW(mod, buf, MAX_PATH);
-    const std::string path = ToUtf8W(buf);
-    const size_t slash = path.find_last_of("\\/");
-    return slash == std::string::npos ? std::string(".") : path.substr(0, slash);
-}
-
-bool IsRelative(const std::string& p) {
-    if (p.empty()) return true;
-    if (p.size() > 1 && (p[1] == ':')) return false;      // "D:\..."
-    if (p.rfind("\\\\", 0) == 0) return false;            // UNC
-    return p[0] != '\\' && p[0] != '/';
-}
-
-std::string Join(const std::string& a, const std::string& b) {
-    if (a.empty()) return b;
-    if (b.empty()) return a;
-    const char last = a.back();
-    if (last == '\\' || last == '/') return a + b;
-    return a + "\\" + b;
-}
-
-std::string ParentDir(const std::string& path) {
-    const size_t slash = path.find_last_of("\\/");
-    return slash == std::string::npos ? std::string(".") : path.substr(0, slash);
-}
-
-std::string ReadText(const std::string& path, bool& ok) {
-    ok = false;
-    FILE* fp = util::FopenUtf8(path, "rb");
-    if (!fp) return std::string();
-    std::string text;
-    char buf[4096];
-    size_t n = 0;
-    while ((n = std::fread(buf, 1, sizeof(buf), fp)) > 0) text.append(buf, n);
-    std::fclose(fp);
-    ok = true;
-    return text;
-}
-
+// 2026-12-06：运行期配置按"谁的东西谁管"分成三份，各有各的目录：
+//   Engine\config\core.json      调度自己的（日志/数据目录/报告/节拍/自动化）
+//   Serial\config\serial.json    COM2 串口、PLC、模拟量、动作表
+//   Modbus\config\modbus.json    Modbus TCP 三台模块
+// 现在还在一个进程里跑，所以启动时把三份读进来合成一个运行视图；
+// 以后拆进程，各自只读自己那一份，这段合并直接删掉即可。
 std::string ResolveConfigPath(const std::string& hint) {
     if (!hint.empty()) {
         bool ok = false;
-        ReadText(hint, ok);
+        util::ReadTextUtf8(hint, ok);
         if (ok) return hint;
     }
-    const std::string dir = ModuleDir();
+    const std::string dir = util::ModuleDir();
     const std::string candidates[] = {
-        Join(dir, "config\\service.json"),
-        Join(dir, "service.json"),
-        "config\\service.json",
+        util::JoinPath(dir, "Engine\\config\\core.json"),
+        util::JoinPath(dir, "core.json"),
+        "Engine\\config\\core.json",
     };
     for (const std::string& c : candidates) {
         bool ok = false;
-        ReadText(c, ok);
+        util::ReadTextUtf8(c, ok);
         if (ok) return c;
     }
-    return Join(dir, "config\\service.json");
+    return util::JoinPath(dir, "Engine\\config\\core.json");
 }
 
-// IniSetting.ini lives next to the DLL (copied into config\ by both build.ps1
-// and the WPF csproj), the same way the old bench kept it beside the exe.
-std::string ResolveIniPath(const jsonx::Value& cfg) {
-    std::string p = cfg.get("ini_file").asString("config\\IniSetting.ini");
-    if (IsRelative(p)) p = Join(ModuleDir(), p);
-    return p;
-}
+// 把一份子配置的顶层键合并进运行视图（逻辑在 config/config_bundle）。
 
-bool LooksNumeric(const std::string& s) {
-    if (s.empty()) return false;
-    for (char c : s) {
-        if (!(std::isdigit(static_cast<unsigned char>(c)) || c == '-' || c == '+' || c == '.')) return false;
-    }
-    return true;
-}
-
-// ---------------- trend helpers (legacy CSV + synthetic curve) ----------------
-struct HistRow { double t = 0, p = 0, ti = 0, f = 0; };
-
-void CollectCsvW(const std::wstring& dir, int depth, std::vector<std::string>& out) {
-    if (depth > 3) return;
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return;
-    do {
-        const std::wstring name = fd.cFileName;
-        if (name == L"." || name == L"..") continue;
-        const std::wstring full = dir + L"\\" + name;
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            CollectCsvW(full, depth + 1, out);
-        } else if (full.size() > 4 && _wcsicmp(full.c_str() + full.size() - 4, L".csv") == 0) {
-            out.push_back(ToUtf8W(full));
-        }
-    } while (FindNextFileW(h, &fd));
-    FindClose(h);
-}
-
-std::vector<std::string> TrimSplit(const std::string& line) {
-    std::vector<std::string> out;
-    std::string cur;
-    for (char c : line) {
-        if (c == ',') { out.push_back(cur); cur.clear(); }
-        else if (c != '\r' && c != '\n' && c != '"') cur.push_back(c);
-    }
-    out.push_back(cur);
-    for (auto& f : out) {
-        while (!f.empty() && (f.front() == ' ' || f.front() == '\t')) f.erase(f.begin());
-        while (!f.empty() && (f.back() == ' ' || f.back() == '\t')) f.pop_back();
-    }
-    return out;
-}
-
-// Legacy RYdata CSV: TDATE, Time, T1..T7, T进口水温, T出口水温, 水L/min, W,
-// KW/M2, KPA, T液体温度, 液体流量L/min  -> pressure kPa, thermocouple average,
-// liquid flow. Only rows that actually carry a signal are kept.
-bool ParseLegacyCsv(const std::string& path, std::vector<HistRow>& rows) {
-    bool ok = false;
-    const std::string text = ReadText(path, ok);
-    if (!ok || text.empty()) return false;
-
-    std::vector<HistRow> all;
-    size_t pos = 0;
-    int lineNo = 0;
-    while (pos < text.size()) {
-        size_t eol = text.find('\n', pos);
-        if (eol == std::string::npos) eol = text.size();
-        const std::string line = text.substr(pos, eol - pos);
-        pos = eol + 1;
-        if (++lineNo == 1) continue;                     // header
-        const auto f = TrimSplit(line);
-        if (f.size() < 17) continue;
-        HistRow r;
-        r.t = std::atof(f[1].c_str());
-        double sum = 0, cnt = 0;
-        for (int i = 2; i <= 8; ++i) {
-            const double v = std::atof(f[i].c_str());
-            if (std::fabs(v) > 1e-6) { sum += v; cnt += 1; }
-        }
-        r.ti = cnt > 0 ? sum / cnt : std::atof(f[15].c_str());
-        r.p = std::atof(f[14].c_str());                  // kPa
-        r.f = std::atof(f[16].c_str());                  // L/min
-        all.push_back(r);
-    }
-
-    int live = 0;
-    for (const auto& r : all) {
-        if (std::fabs(r.p) + std::fabs(r.ti) + std::fabs(r.f) > 1e-6) ++live;
-    }
-    if (live < 30) return false;                          // placeholder recording
-    rows.swap(all);
-    return !rows.empty();
-}
-
-// Session CSV written by the acquisition loop during a real run:
-// idx,timestamp_ms,local_time,elapsed_ms,run,t1_c,t2_c,pressure,flow,alarm,...
-// Pressure is already bar, so no kPa conversion applies.
-bool ParseSessionCsv(const std::string& path, std::vector<HistRow>& rows, int minLive, bool onlyRun) {
-    bool ok = false;
-    const std::string text = ReadText(path, ok);
-    if (!ok || text.empty()) return false;
-
-    int iTs = -1, iT1 = -1, iP = -1, iF = -1, iOk = -1, iRun = -1;
-    std::vector<HistRow> all;
-    std::vector<long long> stamped;                 // wall clock per kept row
-    size_t pos = 0;
-    while (pos < text.size()) {
-        size_t eol = text.find('\n', pos);
-        if (eol == std::string::npos) eol = text.size();
-        const std::string line = text.substr(pos, eol - pos);
-        pos = eol + 1;
-        const auto f = TrimSplit(line);
-
-        // The header line starts with "idx". Older files repeat it after every
-        // restart, so every occurrence only refreshes the column map.
-        if (!f.empty() && f[0] == "idx") {
-            iTs = iT1 = iP = iF = iOk = iRun = -1;
-            for (size_t i = 0; i < f.size(); ++i) {
-                if (f[i] == "timestamp_ms") iTs = static_cast<int>(i);
-                else if (f[i] == "t1_c") iT1 = static_cast<int>(i);
-                else if (f[i] == "pressure") iP = static_cast<int>(i);
-                else if (f[i] == "flow") iF = static_cast<int>(i);
-                else if (f[i] == "plc_ok") iOk = static_cast<int>(i);
-                else if (f[i] == "run") iRun = static_cast<int>(i);
-            }
-            if (iTs < 0 || iT1 < 0 || iP < 0 || iF < 0) return false;  // not ours
-            continue;
-        }
-        if (iTs < 0) continue;                                        // preamble junk
-        const int maxIdx = std::max(std::max(iTs, iT1), std::max(iP, iF));
-        if (static_cast<int>(f.size()) <= maxIdx) continue;
-        HistRow r;
-        r.ti = std::atof(f[iT1].c_str());
-        r.p = std::atof(f[iP].c_str());
-        r.f = std::atof(f[iF].c_str());
-        // Rows written outside a test carry zeroed channels; they would draw a
-        // flat 0 line at the start/end of the run, so skip them. A lost PLC also
-        // leaves t1_c at 0 while stale pressure/flow values stay behind, so the
-        // thermocouple reading is the validity gate.
-        if (std::fabs(r.p) + std::fabs(r.ti) + std::fabs(r.f) <= 1e-6) continue;
-        if (!(r.ti > 1.0)) continue;
-        // Stale channels survive a lost PLC link; the plc_ok flag marks those rows.
-        if (iOk >= 0 && static_cast<int>(f.size()) > iOk && f[iOk] != "1") continue;
-        // In a continuous file, only the rows taken while a test was running belong
-        // to "the last test"; idle rows would flatten the curve with unrelated data.
-        if (onlyRun && iRun >= 0 && static_cast<int>(f.size()) > iRun && f[iRun] != "1") continue;
-        all.push_back(r);
-        stamped.push_back(static_cast<long long>(std::atof(f[iTs].c_str())));
-    }
-    if (static_cast<int>(all.size()) < minLive) return false;
-
-    // The x axis is derived from the wall clock: elapsed_ms stays 0 outside a
-    // test, so it cannot be used for the continuous acquisition file.
-    const long long t0 = stamped.front();
-    for (size_t i = 0; i < all.size(); ++i) {
-        all[i].t = static_cast<double>(stamped[i] - t0) / 1000.0;
-    }
-    rows.swap(all);
-    return !rows.empty();
-}
-
-std::string BaseNameOf(const std::string& path) {
-    const size_t p = path.find_last_of("\\/");
-    return p == std::string::npos ? path : path.substr(p + 1);
-}
-
-bool StartsWithNoCase(const std::string& s, const char* prefix) {
-    const size_t n = std::strlen(prefix);
-    return s.size() >= n && _strnicmp(s.c_str(), prefix, n) == 0;
-}
-
-std::string ToLowerAscii(std::string s) {
-    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
-
-unsigned long long FileWriteTime(const std::string& path) {
-    WIN32_FILE_ATTRIBUTE_DATA fa{};
-    if (!GetFileAttributesExW(ToWide(path).c_str(), GetFileExInfoStandard, &fa)) return 0;
-    return (static_cast<unsigned long long>(fa.ftLastWriteTime.dwHighDateTime) << 32) |
-           fa.ftLastWriteTime.dwLowDateTime;
-}
-
-void SessionDirCandidates(std::vector<std::string>& dirs) {
-    const std::string base = ModuleDir();
-    dirs.push_back(Join(base, "data"));
-    dirs.push_back(Join(ParentDir(base), "bin\\data"));
-    dirs.push_back(Join(ParentDir(base), "data"));
-}
-
-// Newest test_*.csv first, then newest acq_*.csv: a finished run beats raw
-// continuous acquisition, which beats a benchmark recording.
-bool CollectSessionRows(std::vector<HistRow>& rows, std::string& usedFile) {
-    std::vector<std::string> dirs;
-    SessionDirCandidates(dirs);
-    std::vector<std::string> files;
-    for (const auto& d : dirs) {
-        const std::wstring w = ToWide(d);
-        if (!w.empty()) CollectCsvW(w, 0, files);
-    }
-    std::sort(files.begin(), files.end(), [](const std::string& a, const std::string& b) {
-        return FileWriteTime(a) > FileWriteTime(b);
-    });
-
-    for (const char* prefix : {"test_", "acq_"}) {
-        // An aborted test leaves a handful of rows; raw acquisition needs a bit
-        // more before it is worth showing as a curve, otherwise the synthetic
-        // six-minute curve is the better placeholder.
-        const int minLive = StartsWithNoCase(prefix, "test_") ? 10 : 30;
-        const bool onlyRun = !StartsWithNoCase(prefix, "test_");
-        for (const auto& f : files) {
-            if (!StartsWithNoCase(BaseNameOf(f), prefix)) continue;
-            std::vector<HistRow> parsed;
-            if (ParseSessionCsv(f, parsed, minLive, onlyRun)) {
-                rows.swap(parsed);
-                usedFile = f;
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-std::vector<HistRow> SimulateTrend() {
-    std::vector<HistRow> rows;
-    const double pi = 3.14159265358979;
-    for (int i = 0; i <= 360; ++i) {
-        const double t = static_cast<double>(i);
-        auto noise = [&](double amp) {
-            const double x = std::sin(i * 12.9898) * 43758.5453;
-            return (x - std::floor(x) - 0.5) * 2.0 * amp;
-        };
-        HistRow r;
-        r.t = t;
-        // chamber temperature: ambient -> ramp -> hold around 980 C
-        if (t < 5) r.ti = 25;
-        else if (t < 150) r.ti = 25 + 955 * std::pow((t - 5) / 145.0, 0.8);
-        else if (t < 300) r.ti = 980 + 18 * std::sin(t / 9.0) + noise(6);
-        else r.ti = 980 - (t - 300) * 9 + noise(10);
-        // fuel pressure 0 -> 1.0 bar
-        r.p = t < 20 ? 0.05 * t : std::min(1.0, 1.0 + 0.02 * std::sin(t / 14.0)) + noise(0.02);
-        // liquid flow 0 -> 7.75 L/min
-        r.f = t < 60 ? 7.75 * (t / 60.0) : 7.75 + noise(0.12);
-        (void)pi;
-        rows.push_back(r);
-    }
-    return rows;
-}
-
-void TrendDirCandidates(std::vector<std::string>& dirs) {
-    const std::string base = ModuleDir();
-    dirs.push_back(Join(base, "Assets\\Legacy\\Samples"));
-    dirs.push_back(Join(ParentDir(base), "Assets\\Legacy\\Samples"));
-    dirs.push_back(Join(base, "..\\Assets\\Legacy\\Samples"));
-    dirs.push_back(Join(base, "Assets\\Samples"));
+// IniSetting.ini 属于调度（试验参数）；位置写死在 util::IniSettingPath()。
+std::string ResolveIniPath() {
+    return util::IniSettingPath();
 }
 
 } // namespace
+
 
 CoreEngine& CoreEngine::Instance() {
     static CoreEngine engine;   // lives as long as the DLL stays loaded
@@ -369,26 +68,17 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
     if (running_.load()) return true;
 
     const std::string cfgPath = ResolveConfigPath(cfgPathHint);
-    bool cfgOk = false;
-    const std::string text = ReadText(cfgPath, cfgOk);
-    if (!cfgOk) {
-        err = "config not found: " + cfgPath;
-        return false;
-    }
     jsonx::Value cfg;
-    std::string parseErr;
-    if (!jsonx::parse(text, cfg, &parseErr)) {
-        err = "config JSON error: " + parseErr;
+    std::string cfgErr;
+    if (!config::LoadBundle(cfgPath, cfg, cfgErr)) {
+        err = cfgErr;
         return false;
     }
 
-    // Relative log/data directories are resolved against the DLL folder (i.e. the
-    // WPF output folder) so a changed working directory cannot scatter the files.
-    const std::string baseDir = ModuleDir();
-    const std::string logDir = cfg.get("log_dir").asString("logs");
-    const std::string dataDir = cfg.get("data_dir").asString("data");
-    const std::string logAbs = IsRelative(logDir) ? Join(baseDir, logDir) : logDir;
-    const std::string dataAbs = IsRelative(dataDir) ? Join(baseDir, dataDir) : dataDir;
+    // 日志/数据目录是调度自己的落盘位置，四目录布局写死在 util::paths，
+    // 不再从 core.json 读，也不受当前工作目录影响。
+    const std::string logAbs = util::EngineLogDir();
+    const std::string dataAbs = util::EngineDataDir();
     util::EnsureDirUtf8(logAbs);
     util::EnsureDirUtf8(dataAbs);
     util::Logger::Instance().Init(logAbs, "core", true);
@@ -407,10 +97,10 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
     using util::Logger;
     Logger::Instance().Info("================ core start (in-process) ================");
     Logger::Instance().Info("config: " + cfgPath);
-    Logger::Instance().Info("module dir: " + ModuleDir());
+    Logger::Instance().Info("module dir: " + util::ModuleDir());
     Logger::Instance().Info("log dir   : " + logAbs);
     Logger::Instance().Info("data dir  : " + dataAbs);
-    Logger::Instance().Info("ini file  : " + Join(baseDir, "config\\IniSetting.ini"));
+    Logger::Instance().Info("ini file  : " + ResolveIniPath());
     Logger::Instance().Info("COM ports visible: " + platform::EnumeratePorts());
 
     if (!dev_.LoadConfig(cfg, err)) {
@@ -428,23 +118,22 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
 
     // IniSetting.ini: sample id, date, 5 minute run length, positioning
     // coordinates, heat capacity coefficient 227 - all of it read, not guessed.
-    const std::string iniPath = ResolveIniPath(cfg);
-    iniPath_ = iniPath;
-    ini_.clear();
+    // 常驻内存，只在启动时读一次；保存走 IniStore::Save（内存先改、再落盘）。
+    const std::string iniPath = ResolveIniPath();
     std::string iniErr;
-    if (util::LoadIni(iniPath, ini_, &iniErr)) {
-        Logger::Instance().Info("IniSetting loaded: " + iniPath + " keys=" + std::to_string(ini_.size()));
+    if (ini_.Load(iniPath, iniErr)) {
+        Logger::Instance().Info("IniSetting loaded: " + iniPath + " keys=" + std::to_string(ini_.Values().size()));
         // SCANSHUC10 is the planned run length the operator typed on Form1B (5 min).
-        const int testMin = util::IniInt(ini_, "SCANSHUC10", 5);
+        const int testMin = ini_.Int("SCANSHUC10", 5);
         flow_.SetTestMinutes(testMin > 0 ? testMin : 5);
         Logger::Instance().Info("test length from IniSetting SCANSHUC10: " + std::to_string(testMin) + " min");
     } else {
         Logger::Instance().Warn("IniSetting not loaded: " + iniErr);
     }
-    router_.SetIni(&ini_);
+    router_.SetIni(&ini_.Values());
     // Report CSV (what the 开始试验 / 停止 buttons record) reads the same ini and
     // the water delta threshold from config report.min_delta_c.
-    flow_.SetIni(&ini_);
+    flow_.SetIni(&ini_.Values());
     flow_.SetReportMinDelta(static_cast<double>(cfg.get("report").get("min_delta_c").asInt(0)));
 
     router_.Init(&dev_, &flow_);
@@ -467,29 +156,15 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
     autoActions_.LoadDefaults();
     if (cfg.get("actions").isObject()) autoActions_.Override(cfg.get("actions"));
     // 流程表：config\auto_flows.json，与 service.json 同目录。
+    // 内置 5 条流程 + 等待覆盖的组装、ini 换算都在 autoflow::AutoSession。
     {
-        const std::string catPath = Join(ParentDir(cfgPath), "auto_flows.json");
-        if (util::FileExistsUtf8(catPath)) {
-            std::string catErr;
-            if (autoflow::LoadCatalog(catPath, autoCat_, catErr)) {
-                // 旧工程把时长写在 IniSetting.ini（SCANSHUC10 = 分钟，CANSHUA14/15 = 秒），
-                // 这里统一折算成毫秒；ini 缺键就保留 JSON 里的 waitMs，不猜。
-                for (autoflow::FlowDef& f : autoCat_.flows) {
-                    for (autoflow::FlowStep& s : f.steps) {
-                        if (s.waitIni.empty()) continue;
-                        const int raw = util::IniInt(ini_, s.waitIni, -1);
-                        if (raw <= 0) continue;
-                        s.waitMs = static_cast<int>(raw * s.waitScale * 1000.0);
-                    }
-                }
-                Logger::Instance().Info("auto flows enabled=" +
-                                        std::string(autoCat_.enabled ? "true" : "false") + " ids=[" +
-                                        autoflow::ListFlowIds(autoCat_) + "]");
-            } else {
-                Logger::Instance().Warn("auto_flows.json ignored: " + catErr);
-            }
+        const std::string autoPath = util::JoinPath(util::ParentDirOf(cfgPath), "auto_flows.json");
+        std::string catErr;
+        if (auto_.Load(autoPath, ini_.Values(), catErr)) {
+            Logger::Instance().Info("auto flows loaded ids=[" + auto_.FlowIds() + "]" +
+                                    (catErr.empty() ? "" : " (" + catErr + ")"));
         } else {
-            Logger::Instance().Info("no auto_flows.json - automation disabled");
+            Logger::Instance().Warn("auto_flows.json ignored: " + catErr);
         }
     }
     WireAutoHooks();
@@ -506,12 +181,12 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
         // the module addresses and the pressure / flow / PT100 calibration.
         {
             bool okOv = false;
-            const std::string ovText = ReadText(Join(ModuleDir(), "config\\acq_params.json"), okOv);
+            const std::string ovText = util::ReadTextUtf8(util::JoinPath(util::ModuleDir(), "Modbus\\config\\acq_params.json"), okOv);
             jsonx::Value ov;
             std::string perr;
             if (okOv && !ovText.empty() && jsonx::parse(ovText, ov, &perr) && ov.isObject()) {
                 modbus_.ApplyOverrides(ov);
-                Logger::Instance().Info("acq_params.json applied on top of service.json");
+                Logger::Instance().Info("acq_params.json applied on top of modbus.json");
             }
         }
         flow_.SetModbus(&modbus_);
@@ -540,13 +215,17 @@ void CoreEngine::Stop() {
     running_ = false;
     util::Logger::Instance().Info("core stop requested");
     // 停机顺序不能换：停自动化并 join → 清空设备请求 → 关串口。
-    autoRun_.StopAndJoin();
+    auto_.StopAndJoin();
     bus_.Stop();
     modbus_.Stop();
     flow_.AcquireStop();
     flow_.StopTest();
+    // 2026-12-06：CSV 改为攒批落盘，停机时先把内存里的行写完再收尾。
+    flow_.FlushCsv();
     dev_.Close();
     util::Logger::Instance().Info("================ core stop ================");
+    // 日志是后台线程攒批写的：最后这条之后必须排空，否则退出时丢最后几行。
+    util::Logger::Instance().Shutdown();
 }
 
 std::string CoreEngine::Call(const std::string& requestJson) {
@@ -568,164 +247,33 @@ bool CoreEngine::SaveIniValues(const std::vector<std::pair<std::string, std::str
                                std::string& err) {
     using util::Logger;
     std::lock_guard<std::mutex> lk(apiMu_);
-    if (iniPath_.empty()) {
-        err = "IniSetting.ini path unknown (engine not started)";
+    // 内存先改、再落盘；写盘失败不回滚内存，只报错并记日志（下次启动以文件为准）。
+    if (!ini_.Save(kvs, err)) {
+        Logger::Instance().Error("IniSetting save failed: " + err);
         return false;
     }
-    std::string e;
-    if (!util::SaveIniValues(iniPath_, kvs, &e)) {
-        err = e;
-        Logger::Instance().Error("IniSetting save failed: " + e);
-        return false;
-    }
-    std::map<std::string, std::string> reload;
-    std::string loadErr;
-    if (util::LoadIni(iniPath_, reload, &loadErr)) ini_ = reload;
-    Logger::Instance().Info("IniSetting saved: " + std::to_string(kvs.size()) + " key(s) -> " + iniPath_);
+    Logger::Instance().Info("IniSetting saved: " + std::to_string(kvs.size()) + " key(s) -> " + ini_.Path());
     return true;
 }
 
 std::string CoreEngine::IniJson() {
     std::lock_guard<std::mutex> lk(apiMu_);
+    // count / values / basic / position / test 的组装在 config::IniStore::View。
     jsonx::Value root = jsonx::Value::MakeObject();
-    jsonx::Value values = jsonx::Value::MakeObject();
-    for (const auto& kv : ini_) {
-        if (LooksNumeric(kv.second)) {
-            values.set(kv.first, std::atof(kv.second.c_str()));
-        } else {
-            values.set(kv.first, kv.second);
-        }
-    }
     root.set("ok", true);
-    jsonx::Value data = jsonx::Value::MakeObject();
-    data.set("count", static_cast<int>(ini_.size()));
-    data.set("values", values);
-
-    // Named values for the WPF pages, so the forms do not re-implement the key
-    // names: basic = Form1B, position = Form1C, test = Form1D.
-    jsonx::Value basic = jsonx::Value::MakeObject();
-    basic.set("sample_id", util::IniString(ini_, "SCANSHUC1"));
-    basic.set("hose_model", util::IniString(ini_, "SCANSHUC2", ""));
-    basic.set("temp_c", util::IniDouble(ini_, "SCANSHUC4", 0.0));
-    basic.set("humidity_pct", util::IniDouble(ini_, "SCANSHUC5", 0.0));
-    basic.set("date", util::IniString(ini_, "SCANSHUC9", ""));
-    basic.set("test_minutes", static_cast<int>(util::IniInt(ini_, "SCANSHUC10", 5)));
-
-    jsonx::Value position = jsonx::Value::MakeObject();
-    const char* posKeys[8] = {"SCANSHUC11", "SCANSHUC12", "SCANSHUC13", "SCANSHUC14",
-                              "SCANSHUC15", "SCANSHUC16", "SCANSHUC17", "SCANSHUC18"};
-    const char* posNames[8] = {"temp_cal_h", "temp_cal_d", "heat_cal_h", "heat_cal_d",
-                               "sample_h", "sample_d", "safe_move", "heat_capacity"};
-    for (int i = 0; i < 8; ++i)
-        position.set(posNames[i], static_cast<int>(util::IniInt(ini_, posKeys[i], 0)));
-
-    jsonx::Value test = jsonx::Value::MakeObject();
-    test.set("air_velocity", util::IniDouble(ini_, "SCANSHUC21", 0.0));
-    test.set("hose_diameter", util::IniDouble(ini_, "SCANSHUC22", 0.0));
-    test.set("vibration", util::IniDouble(ini_, "SCANSHUC23", 0.0));
-    test.set("vibration2", util::IniDouble(ini_, "SCANSHUC24", 0.0));
-    test.set("vibration3", util::IniDouble(ini_, "SCANSHUC25", 0.0));
-    test.set("pressure_mpa", util::IniDouble(ini_, "SCANSHUC26", 0.0));
-    test.set("flow_lmin", util::IniDouble(ini_, "SCANSHUC27", 0.0));
-    test.set("water_in_c", util::IniDouble(ini_, "SCANSHUC28", 0.0));
-    test.set("water_rate", util::IniDouble(ini_, "SCANSHUC29", 0.0));
-
-    data.set("basic", basic);
-    data.set("position", position);
-    data.set("test", test);
-    root.set("data", data);
+    root.set("data", ini_.View());
     return root.dump(false, true);
 }
 
 std::string CoreEngine::TrendJson(const std::string& source) {
+    // 只做转调：找文件、认表头、拼点集都在 src/trend/trend_store.cpp。
     std::lock_guard<std::mutex> lk(apiMu_);
+    return trend::LoadLatest(source);
+}
 
-    std::vector<HistRow> rows;
-    std::string usedFile;
-    bool sessionOk = false;
-    bool legacyOk = false;
-
-    if (source != "sim") {
-        // 1) session CSV of a real run (<bin>\data\test_*.csv, else acq_*.csv)
-        sessionOk = CollectSessionRows(rows, usedFile);
-
-        // 2) legacy bench recording (RYdata*.csv), used only as a fallback
-        if (!sessionOk) {
-            std::vector<std::string> dirs;
-            TrendDirCandidates(dirs);
-            std::vector<std::string> files;
-            for (const auto& d : dirs) {
-                const std::wstring w = ToWide(d);
-                if (!w.empty()) CollectCsvW(w, 0, files);
-            }
-            // Smallest files in the legacy bench are empty shells; try the biggest first.
-            std::sort(files.begin(), files.end(), [](const std::string& a, const std::string& b) {
-                WIN32_FILE_ATTRIBUTE_DATA fa{}, fb{};
-                GetFileAttributesExW(ToWide(a).c_str(), GetFileExInfoStandard, &fa);
-                GetFileAttributesExW(ToWide(b).c_str(), GetFileExInfoStandard, &fb);
-                return fa.nFileSizeLow > fb.nFileSizeLow;
-            });
-            for (size_t i = 0; i < files.size() && i < 8 && !legacyOk; ++i) {
-                std::vector<HistRow> parsed;
-                if (ParseLegacyCsv(files[i], parsed)) {
-                    rows.swap(parsed);
-                    usedFile = files[i];
-                    legacyOk = true;
-                }
-            }
-        }
-    }
-
-    const bool simulated = !(sessionOk || legacyOk);
-    if (simulated) {
-        rows = SimulateTrend();
-        usedFile.clear();
-    }
-
-    // Continuous acquisition runs for a whole shift; the chart only needs its tail,
-    // otherwise a 6 hour file turns the time axis into unreadable numbers.
-    if (sessionOk && StartsWithNoCase(BaseNameOf(usedFile), "acq_") && rows.size() > 2) {
-        const double tmax = rows.back().t;
-        size_t start = 0;
-        while (start < rows.size() && rows[start].t < tmax - 600.0) ++start;
-        if (start > 0 && start + 1 < rows.size()) rows.erase(rows.begin(), rows.begin() + static_cast<long>(start));
-    }
-
-    // Uniformly thin very long recordings so the JSON stays small.
-    if (rows.size() > 2000) {
-        std::vector<HistRow> thin;
-        thin.reserve(2000);
-        const double step = static_cast<double>(rows.size() - 1) / 1999.0;
-        for (int i = 0; i < 2000; ++i) thin.push_back(rows[static_cast<size_t>(i * step)]);
-        rows.swap(thin);
-    }
-
-    jsonx::Value root = jsonx::Value::MakeObject();
-    root.set("ok", true);
-    jsonx::Value data = jsonx::Value::MakeObject();
-    data.set("source", simulated ? "sim" : (sessionOk ? "session" : "legacy"));
-    data.set("file", usedFile);
-    data.set("count", static_cast<int>(rows.size()));
-    jsonx::Value unit = jsonx::Value::MakeObject();
-    unit.set("pressure", "bar");
-    unit.set("temperature", "C");
-    unit.set("flow", "L/min");
-    data.set("unit", unit);
-
-    jsonx::Value points = jsonx::Value::MakeArray();
-    for (const auto& r : rows) {
-        jsonx::Value p = jsonx::Value::MakeObject();
-        p.set("t", std::round(r.t * 100.0) / 100.0);
-        // legacy CSV pressure is kPa; the session CSV, live path and chart all use bar
-        const double bar = sessionOk ? r.p : r.p / 100.0;
-        p.set("p", std::round(bar * 1000.0) / 1000.0);
-        p.set("ti", std::round(r.ti * 100.0) / 100.0);
-        p.set("f", std::round(r.f * 100.0) / 100.0);
-        points.push(p);
-    }
-    data.set("points", points);
-    root.set("data", data);
-    return root.dump(false, true);
+std::string CoreEngine::TrendFileJson(const std::wstring& filePath) {
+    std::lock_guard<std::mutex> lk(apiMu_);
+    return trend::LoadFile(filePath);
 }
 
 // ======================= 自动化流程（src/auto/ 接线）=======================
@@ -760,9 +308,17 @@ void CoreEngine::WireAutoHooks() {
     // 停止的第一步：把排队里的 OPS / POLL 全作废，避免"停了还在发老动作"。
     h.cancelPending = [this] { bus_.CancelPending(); };
     h.log = [this](const std::string& t) { AutoLog(t); };
-    // 流程线程收尾前回调：收数据 CSV、出本次流程的报告。
-    h.onFinish = [this](int phase, const std::string& why) { BuildAutoReport(phase, why); };
-    autoRun_.Init(h);
+    // 流程线程收尾：只把这一场的试验会话和 CSV 收干净，不再自动出 xlsx。
+    // 2026-12-06：报告统一由界面按钮触发（Core_GenerateReport → report::BuildExcel）。
+    h.onFinish = [this](int phase, const std::string& why) {
+        flow_.StopTest();
+        flow_.FlushCsv();
+        // 本次流程的数据 CSV 名记在 AutoSession 里，界面按它显示"本次流程数据"。
+        auto_.NoteRunCsv(flow_.ReportCsvPath());
+        AutoLog("AUTO flow finished (phase " + std::to_string(phase) +
+                (why.empty() ? "" : ", " + why) + "), data csv closed; report stays manual");
+    };
+    auto_.Init(h);
 }
 
 autoflow::ActResult CoreEngine::RunAutoAction(const autoflow::FlowStep& step, bool safety) {
@@ -778,8 +334,7 @@ autoflow::ActResult CoreEngine::RunAutoAction(const autoflow::FlowStep& step, bo
     if (sp->kind == business::ActionKind::Local) {
         if (upper == "START_TEST") {
             // 带流程名开会话：data\test_<FLOW>_<时间>.csv + data\rpt_<FLOW>_<时间>.csv
-            flow_.StartTest(autoFlowId_);
-            autoSessionOpened_ = !autoFlowId_.empty();
+            flow_.StartTest(auto_.CurrentFlowId());
         } else if (upper == "RESET") {
             flow_.Reset();
         } else if (upper == "STOP_TEST") {
@@ -842,112 +397,37 @@ void CoreEngine::AutoLog(const std::string& text) {
 
 bool CoreEngine::StartAutoFlow(const std::string& flowId, std::string& err) {
     if (!running_.load()) { err = "core not started"; return false; }
-    if (!autoCat_.enabled) { err = "automation disabled (config\\auto_flows.json)"; return false; }
-    const autoflow::FlowDef* def = autoflow::FindFlow(autoCat_, flowId);
-    if (!def) { err = "flow not found: " + flowId; return false; }
-    if (!def->enabled) { err = "flow disabled: " + flowId; return false; }
-    if (autoRun_.Busy()) { err = "设备忙"; return false; }
-    // 每次开始清掉上一次的产物记录，报告/CSV 都按"本次"回填界面。
-    {
-        std::lock_guard<std::mutex> lk(autoMu_);
-        autoFlowId_ = flowId;
-        autoDataCsv_.clear();
-        autoReportPath_.clear();
-        autoReportErr_.clear();
-        autoSessionOpened_ = false;
-    }
-    return autoRun_.Start(*def, err);
+    // 自动化流程是操作员手动点"开始"才跑的一条流程，本身不含点火/喷油这类动作，
+    // 所以不再要求 simulate=true，也不再挂一个总开关：谁需要就跑，设备忙就拒。
+    // 设备忙不忙只由设备线程说了算：它在执行读写/批量写时置位，别处只读这个值。
+    if (bus_.Busy()) { err = "设备忙：" + bus_.BusyInfo(); return false; }
+    // 流程表有没有这条、启用没启用、是不是已有一条在跑，都由 AutoSession 判断。
+    return auto_.Start(flowId, err);
+}
+
+bool CoreEngine::ReloadAutoCatalog(std::string& err) {
+    if (!running_.load()) { err = "core not started"; return false; }
+    return auto_.Reload(auto_.Path(), ini_.Values(), err);
 }
 
 void CoreEngine::StopAutoFlow() {
-    if (!autoRun_.Busy()) return;
+    if (!auto_.Busy()) return;
     AutoLog("AUTO stop requested by user");
-    autoRun_.RequestStop();
+    auto_.RequestStop();
 }
 
-// 流程线程的最后一步：把本次流程的数据收成一份 CSV，再按流程出一份 xlsx。
-// 三种收尾都出报告：正常结束（3）、手动停止（4）、异常（5，文件名带 _ABORT）。
-// 报告失败只记日志、把原因回填界面，不影响流程结论，也不阻塞线程池。
-void CoreEngine::BuildAutoReport(int phase, const std::string& reason) {
-    std::string flowId;
-    bool opened = false;
-    {
-        std::lock_guard<std::mutex> lk(autoMu_);
-        flowId = autoFlowId_;
-        opened = autoSessionOpened_;
-    }
-    // 兜底：手动停止 / 异常时流程没走到收尾寄存器，这里把会话和报告 CSV 一起收掉。
-    flow_.StopTest();
-    const std::string csv = flow_.ReportCsvPath();
-    const bool aborted = (phase == 4 || phase == 5);   // Stopped / FatalStop
-
-    if (!opened || flowId.empty()) {
-        AutoLog("AUTO report skipped: flow never opened a test session (" + flowId + ")");
-        std::lock_guard<std::mutex> lk(autoMu_);
-        autoReportErr_ = "no test session";
-        return;
-    }
-    if (csv.empty()) {
-        AutoLog("AUTO report skipped: no report CSV (" + flowId + ")");
-        std::lock_guard<std::mutex> lk(autoMu_);
-        autoReportErr_ = "no report csv";
-        return;
-    }
-
-    // 8E 旧工程把测试秒数写到 Sheets(1) D4，值取 ini CANSHUA15（默认 180）。
-    int seconds = 0;
-    if (flowId == "SAMPLE_TEST") {
-        seconds = util::IniInt(ini_, "CANSHUA15", 0);
-        if (seconds <= 0) seconds = util::IniInt(ini_, "SCANSHUA15", 180);
-    }
-
-    AutoLog("AUTO report building: flow=" + flowId + " phase=" + std::to_string(phase) +
-            " csv=" + csv + (aborted ? " (aborted)" : ""));
-    std::string out, err;
-    const int rc = report::BuildAutoReport(ModuleDir(), flowId, csv, std::string(), seconds, aborted, out, err);
-    {
-        std::lock_guard<std::mutex> lk(autoMu_);
-        // 报告生成期间已经开了下一条流程：只留日志，不覆盖新流程的界面字段。
-        if (autoFlowId_ != flowId) return;
-        autoDataCsv_ = csv;
-        if (rc == 0) {
-            autoReportPath_ = out;
-            autoReportErr_.clear();
-        } else {
-            autoReportErr_ = err;
-        }
-    }
-    if (rc == 0)
-        AutoLog("AUTO report ready: " + out);
-    else
-        AutoLog("AUTO report failed: " + err);
-}
+// 2026-12-06：BuildAutoReport / ReapReportThreads / JoinReportThreads 已整体删除。
+// 流程结束只关会话与 CSV（见 WireAutoHooks 的 onFinish），报告只由界面按钮生成。
 
 jsonx::Value CoreEngine::AutoState() const {
+    // 自动化自己的状态（busy / run / flowId / dataCsv / flows）由 AutoSession 拼；
+    // 核心只补它自己知道的两件事：这是不是仿真、设备线程忙不忙。
     jsonx::Value v = jsonx::Value::MakeObject();
     v.set("ok", true);
-    v.set("enabled", autoCat_.enabled);
-    v.set("busy", autoRun_.Busy());
-    v.set("run", autoRun_.State());
-    {
-        std::lock_guard<std::mutex> lk(autoMu_);
-        v.set("flowId", autoFlowId_);
-        v.set("dataCsv", autoDataCsv_);
-        v.set("reportPath", autoReportPath_);
-        v.set("reportError", autoReportErr_);
-    }
-    jsonx::Value arr = jsonx::Value::MakeArray();
-    for (const autoflow::FlowDef& f : autoCat_.flows) {
-        jsonx::Value o = jsonx::Value::MakeObject();
-        o.set("id", f.id);
-        o.set("title", f.title);
-        o.set("enabled", f.enabled);
-        o.set("steps", static_cast<int>(f.steps.size()));
-        arr.push(o);
-    }
-    v.set("flows", arr);
+    v.set("simulation", dev_.Simulate());
+    const jsonx::Value autoState = auto_.State();
+    for (const auto& kv : autoState.members()) v.set(kv.first, kv.second);
+    v.set("deviceBusy", bus_.Busy());
+    v.set("deviceBusyInfo", bus_.BusyInfo());
     return v;
 }
-
-
-

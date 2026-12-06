@@ -1,13 +1,15 @@
 using System;
 using System.Globalization;
 using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows;
 using WpfAppUI.ViewModels;
 
 namespace WpfAppUI.Interop
 {
     /// <summary>
     /// Pulls live data out of CommonLib.dll into the shared view model.
-    /// The UI is a pure consumer: it polls the DLL twice a second, it does not
+    /// The UI is a pure consumer: it polls the DLL every three seconds, it does not
     /// subscribe to anything and it never computes a register or a frame.
     /// </summary>
     public static class CoreBridge
@@ -15,26 +17,37 @@ namespace WpfAppUI.Interop
         private static long _logCursor;
         private static bool _catalogLogged;
         private static bool _started;
-        private static int _stateTick;
         private static MainViewModel? _vm;
+        private static bool _pulling;
+        private static long _lastSampleTimestamp;
 
         public static bool Started => _started;
 
-        public static bool Start(MainViewModel vm)
+        public static async Task StartAsync(MainViewModel vm)
         {
-            if (_started) return true;
-            if (!CoreApi.Start("", out var err))
+            if (_started) return;
+
+            var result = await CoreApi.RunAsync(() =>
             {
-                vm.AppendLog("核心启动失败：" + err);
-                return false;
+                if (!CoreApi.Start("", out var error))
+                    return (Started: false, Error: error, State: (JsonElement?)null,
+                            Config: (JsonElement?)null, Ini: (JsonElement?)null);
+                return (Started: true, Error: "", State: CoreApi.State(),
+                        Config: CoreApi.Config(), Ini: CoreApi.Ini());
+            });
+
+            if (!result.Started)
+            {
+                vm.AppendLog("核心启动失败：" + result.Error);
+                return;
             }
+
             _started = true;
             _vm = vm;
             vm.AppendLog("CommonLib 已加载：进程内直接调用（无服务进程 / 无命名管道 / 无订阅发布）");
-            if (CoreApi.State() is { } st) ApplyState(vm, st, true);
-            if (CoreApi.Config() is { } cfg) ApplyState(vm, cfg, false);
-            if (CoreApi.Ini() is { } ini) ApplyIni(vm, ini);
-            return true;
+            if (result.State is { } st) ApplyState(vm, st, true);
+            if (result.Config is { } cfg) ApplyState(vm, cfg, false);
+            if (result.Ini is { } ini) ApplyIni(vm, ini);
         }
 
         /// <summary>
@@ -83,6 +96,12 @@ namespace WpfAppUI.Interop
                 vm.BC6 = GetNumText(t, "pressure_mpa");
                 vm.BC7 = GetNumText(t, "flow_lmin");
                 vm.BC8 = GetNumText(t, "water_in_c");
+                if (double.TryParse(vm.BC8, NumberStyles.Float, CultureInfo.InvariantCulture, out var savedWaterTemp) &&
+                    (savedWaterTemp <= -300.0 || savedWaterTemp >= 1500.0))
+                {
+                    vm.BC8 = "";
+                    vm.AppendLog("忽略 IniSetting.ini 中无效的水温值（可能是热电偶开路码）；请核对后重新填写。");
+                }
             }
             var count = (int)GetDouble(ini, "count", 0);
             vm.OnIniChanged();       // after every block, not between them
@@ -96,23 +115,35 @@ namespace WpfAppUI.Interop
             _started = false;
         }
 
-        /// <summary>One UI tick: snapshot + log ring, state every fourth tick.</summary>
-        public static void Pull(MainViewModel vm)
+        /// <summary>One UI tick: native reads run off-thread; only view-model updates run on the UI thread.</summary>
+        public static async Task PullAsync(MainViewModel vm)
         {
-            if (!_started) return;
-
-            if (CoreApi.Snapshot() is { } snap) ApplySnapshot(vm, snap);
-
-            if (++_stateTick % 4 == 0 && CoreApi.State() is { } st)
+            if (!_started || _pulling) return;
+            _pulling = true;
+            try
             {
-                ApplyState(vm, st, false);
+                var since = _logCursor;
+                var result = await CoreApi.RunAsync(() =>
+                {
+                    var snapshot = CoreApi.Snapshot();
+                    var state = CoreApi.State();
+                    var (lines, cursor) = CoreApi.Logs(since);
+                    return (Snapshot: snapshot, State: state, Lines: lines, Cursor: cursor);
+                });
+
+                if (result.Snapshot is { } snap) ApplySnapshot(vm, snap);
+
+                if (result.State is { } st) ApplyState(vm, st, false);
+
+                if (result.Cursor != _logCursor)
+                {
+                    foreach (var line in result.Lines) vm.AppendLog(line);
+                    _logCursor = result.Cursor;
+                }
             }
-
-            var (lines, cursor) = CoreApi.Logs(_logCursor);
-            if (cursor != _logCursor)
+            finally
             {
-                foreach (var line in lines) vm.AppendLog(line);
-                _logCursor = cursor;
+                _pulling = false;
             }
         }
 
@@ -122,12 +153,8 @@ namespace WpfAppUI.Interop
             vm.T2 = GetDouble(c, "t2", vm.T2);
             vm.Pressure = GetDouble(c, "pressure", vm.Pressure);
             vm.Flow = GetDouble(c, "flow", vm.Flow);
-            vm.Alarm = GetBool(c, "alarm", GetBool(c, "isAlarm", false));
-            vm.MockModbus = c.TryGetProperty("modbus", out var mb) && mb.ValueKind == JsonValueKind.Object
-                            && mb.TryGetProperty("mock", out var mk) && mk.ValueKind == JsonValueKind.True;
             vm.PlcOk = GetBool(c, "plc_ok", false);
             vm.ModbusOk = GetBool(c, "modbus_ok", false);
-            vm.AlarmText = GetString(c, "alarm_text", GetString(c, "alarmInfo", ""));
             vm.Label2T0 = GetString(c, "raw_frame", vm.Label2T0);
             vm.Label2T1 = GetString(c, "reg_text", vm.Label2T1);
             vm.PlcEndCode = GetString(c, "plc_end_code", vm.PlcEndCode);
@@ -217,7 +244,11 @@ namespace WpfAppUI.Interop
             vm.ElapsedMs = (long)GetDouble(c, "elapsed_ms", vm.ElapsedMs);
             vm.RemainingMs = (long)GetDouble(c, "remaining_ms", vm.RemainingMs);
 
-            if (vm.LabelRUN1 == 1)
+            if (vm.LabelRUN1 != 1)
+            {
+                _lastSampleTimestamp = 0;
+            }
+            else if (vm.PlcOk && ts > _lastSampleTimestamp)
             {
                 var when = DateTimeOffset.FromUnixTimeMilliseconds(ts).LocalDateTime;
                 var row = new SampleRow
@@ -230,10 +261,13 @@ namespace WpfAppUI.Interop
                     WaterIn = vm.WaterIn, WaterOut = vm.WaterOut,
                     TestSeconds = (int)(vm.ElapsedMs / 1000),
                     WaterRate = vm.WaterRate, HeatRate = vm.HeatRate, HeatFlux = vm.HeatFlux,
-                    Pressure = vm.Pressure, FluidTemp = vm.FluidTemp, Flow = vm.Flow,
-                    State = vm.Alarm ? "报警" : "运行"
+                    Pressure = double.IsFinite(vm.TrendP) ? vm.TrendP : double.NaN,
+                    FluidTemp = vm.PlcOk ? vm.FluidTemp : double.NaN,
+                    Flow = double.IsFinite(vm.TrendF) ? vm.TrendF : double.NaN,
+                    State = "运行"
                 };
                 vm.AddSampleRow(row);
+                _lastSampleTimestamp = ts;
             }
         }
 
@@ -295,7 +329,11 @@ namespace WpfAppUI.Interop
         public static void NoteAction(string act, bool ok)
         {
             if (_vm is null || !ok) return;
-            _vm.ArmModeWatch(act);
+            var vm = _vm;
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is null || dispatcher.HasShutdownStarted) return;
+            if (dispatcher.CheckAccess()) vm.ArmModeWatch(act);
+            else dispatcher.BeginInvoke(new Action(() => vm.ArmModeWatch(act)));
         }
 
         // ---------------- tolerant JSON helpers ----------------

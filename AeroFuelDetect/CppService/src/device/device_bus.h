@@ -80,6 +80,11 @@ public:
     bool Running() const { return running_.load(); }
     size_t Pending() const;
 
+    // 设备忙的唯一权威：由设备线程在执行请求期间置位/复位，其他线程只读。
+    // 轮询（Poll）不算忙，只有读写/批量写这类真正的设备操作才算。
+    bool Busy() const { return busy_.load(); }
+    std::string BusyInfo() const;       // "读寄存器 压力采集" 之类的可读描述
+
 private:
     static constexpr size_t kMaxQueuedRequests = 256;
     void Loop();
@@ -89,6 +94,10 @@ private:
     FuelDevice* dev_ = nullptr;
     std::thread th_;
     std::atomic<bool> running_{false};
+    std::atomic<bool> busy_{false};
+    mutable std::mutex infoMu_;
+    std::string busyKind_;
+    std::string busyTag_;
     mutable std::mutex mu_;
     std::condition_variable cvReady_;
     std::deque<std::shared_ptr<DevCall>> safety_;

@@ -32,6 +32,12 @@ namespace WpfAppUI.ViewModels
         public double PressureKpa => Pressure * 100.0; // 表格按 kPa 显示（旧 Form1D 列名）
         public double FluidTemp { get; set; }          // 流体温度 ℃
         public double Flow { get; set; }               // 流体流量 L/min
+        public string PressureKpaDisplay => double.IsFinite(PressureKpa)
+            ? PressureKpa.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string FluidTempDisplay => double.IsFinite(FluidTemp)
+            ? FluidTemp.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string FlowDisplay => double.IsFinite(Flow)
+            ? Flow.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string State { get; set; } = "";
     }
 
@@ -67,22 +73,16 @@ namespace WpfAppUI.ViewModels
         public string Label2T1 { get => _label2T1; set => Set(ref _label2T1, value); }
 
         private double _t1;
-        public double T1 { get => _t1; set => Set(ref _t1, value); }
+        public double T1 { get => _t1; set { if (Set(ref _t1, value)) OnPropertyChanged(nameof(T1Display)); } }
 
         private double _t2;
-        public double T2 { get => _t2; set => Set(ref _t2, value); }
+        public double T2 { get => _t2; set { if (Set(ref _t2, value)) OnPropertyChanged(nameof(T2Display)); } }
 
         private double _pressure;
         public double Pressure { get => _pressure; set => Set(ref _pressure, value); }
 
         private double _flow;
         public double Flow { get => _flow; set => Set(ref _flow, value); }
-
-        private bool _alarm;
-        public bool Alarm { get => _alarm; set => Set(ref _alarm, value); }
-
-        private string _alarmText = "";
-        public string AlarmText { get => _alarmText; set => Set(ref _alarmText, value); }
 
         private string _plcEndCode = "";
         public string PlcEndCode { get => _plcEndCode; set => Set(ref _plcEndCode, value); }
@@ -151,17 +151,17 @@ namespace WpfAppUI.ViewModels
             : ElapsedMs > 0 ? "00:00" : $"{TestMinutes:00}:00";
 
         // ---------------- Form1D extra process values ----------------
-        private double _t3; public double T3 { get => _t3; set => Set(ref _t3, value); }
-        private double _t4; public double T4 { get => _t4; set => Set(ref _t4, value); }
-        private double _t5; public double T5 { get => _t5; set => Set(ref _t5, value); }
-        private double _t6; public double T6 { get => _t6; set => Set(ref _t6, value); }
-        private double _t7; public double T7 { get => _t7; set => Set(ref _t7, value); }
+        private double _t3; public double T3 { get => _t3; set { if (Set(ref _t3, value)) OnPropertyChanged(nameof(T3Display)); } }
+        private double _t4; public double T4 { get => _t4; set { if (Set(ref _t4, value)) OnPropertyChanged(nameof(T4Display)); } }
+        private double _t5; public double T5 { get => _t5; set { if (Set(ref _t5, value)) OnPropertyChanged(nameof(T5Display)); } }
+        private double _t6; public double T6 { get => _t6; set { if (Set(ref _t6, value)) OnPropertyChanged(nameof(T6Display)); } }
+        private double _t7; public double T7 { get => _t7; set { if (Set(ref _t7, value)) OnPropertyChanged(nameof(T7Display)); } }
         private double _t8; public double T8 { get => _t8; set => Set(ref _t8, value); }
-        private double _waterIn; public double WaterIn { get => _waterIn; set => Set(ref _waterIn, value); }
-        private double _waterOut; public double WaterOut { get => _waterOut; set => Set(ref _waterOut, value); }
+        private double _waterIn; public double WaterIn { get => _waterIn; set { if (Set(ref _waterIn, value)) OnPropertyChanged(nameof(WaterInDisplay)); } }
+        private double _waterOut; public double WaterOut { get => _waterOut; set { if (Set(ref _waterOut, value)) OnPropertyChanged(nameof(WaterOutDisplay)); } }
         private double _airVelocity; public double AirVelocity { get => _airVelocity; set => Set(ref _airVelocity, value); }
         private double _heatFlux; public double HeatFlux { get => _heatFlux; set => Set(ref _heatFlux, value); }
-        private double _heatRate; public double HeatRate { get => _heatRate; set => Set(ref _heatRate, value); }
+        private double _heatRate; public double HeatRate { get => _heatRate; set { if (Set(ref _heatRate, value)) OnPropertyChanged(nameof(HeatRateDisplay)); } }
         private double _fluidTemp; public double FluidTemp { get => _fluidTemp; set => Set(ref _fluidTemp, value); }
         // 中段“水流速率 L/min”与表格第 11 列共用这一个值，来自 ini SCANSHUC29。
         private double _waterRate; public double WaterRate { get => _waterRate; set => Set(ref _waterRate, value); }
@@ -212,11 +212,6 @@ namespace WpfAppUI.ViewModels
         // "live" just because a snapshot arrived.
         private bool _simulate = true;
         public bool Simulate { get => _simulate; set => Set(ref _simulate, value); }
-
-        // The Modbus TCP layer can serve its own loopback slave. Its sine waves look
-        // plausible, so the UI must label them as mock rather than real readings.
-        private bool _mockModbus;
-        public bool MockModbus { get => _mockModbus; set => Set(ref _mockModbus, value); }
 
         // ---------------- 回读提示（只读：界面只改文字和颜色，绝不下发） ----------------
         // DM0024 的三个到位灯，判据与旧程序一致（十六进制串左数第 3/2/1 位 == 1）。
@@ -291,7 +286,24 @@ namespace WpfAppUI.ViewModels
         // Link state of the two acquisition paths. The trend page uses these to
         // decide whether a live curve is legitimate or must stay on history/sim.
         private bool _plcOk;
-        public bool PlcOk { get => _plcOk; set => Set(ref _plcOk, value); }
+        public bool PlcOk
+        {
+            get => _plcOk;
+            set
+            {
+                if (!Set(ref _plcOk, value)) return;
+                OnPropertyChanged(nameof(T1Display));
+                OnPropertyChanged(nameof(T2Display));
+                OnPropertyChanged(nameof(T3Display));
+                OnPropertyChanged(nameof(T4Display));
+                OnPropertyChanged(nameof(T5Display));
+                OnPropertyChanged(nameof(T6Display));
+                OnPropertyChanged(nameof(T7Display));
+                OnPropertyChanged(nameof(WaterInDisplay));
+                OnPropertyChanged(nameof(WaterOutDisplay));
+                OnPropertyChanged(nameof(HeatRateDisplay));
+            }
+        }
 
         private bool _modbusOk;
         public bool ModbusOk { get => _modbusOk; set => Set(ref _modbusOk, value); }
@@ -306,24 +318,52 @@ namespace WpfAppUI.ViewModels
         public double TrendP
         {
             get => _trendP;
-            set { if (Set(ref _trendP, value)) OnPropertyChanged(nameof(TrendPText)); }
+            set
+            {
+                if (!Set(ref _trendP, value)) return;
+                OnPropertyChanged(nameof(TrendPText));
+                OnPropertyChanged(nameof(PressureDisplay));
+            }
         }
 
         public double TrendT
         {
             get => _trendT;
-            set { if (Set(ref _trendT, value)) OnPropertyChanged(nameof(TrendTText)); }
+            set
+            {
+                if (!Set(ref _trendT, value)) return;
+                OnPropertyChanged(nameof(TrendTText));
+                OnPropertyChanged(nameof(FluidTempDisplay));
+            }
         }
 
         public double TrendF
         {
             get => _trendF;
-            set { if (Set(ref _trendF, value)) OnPropertyChanged(nameof(TrendFText)); }
+            set
+            {
+                if (!Set(ref _trendF, value)) return;
+                OnPropertyChanged(nameof(TrendFText));
+                OnPropertyChanged(nameof(FlowDisplay));
+            }
         }
 
         public string TrendPText => double.IsFinite(_trendP) ? _trendP.ToString("F3") + " bar" : "-- 无数据";
         public string TrendTText => double.IsFinite(_trendT) ? _trendT.ToString("F1") + " ℃" : "-- 无数据";
         public string TrendFText => double.IsFinite(_trendF) ? _trendF.ToString("F2") + " L/min" : "-- 无数据";
+        public string T1Display => PlcOk ? T1.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string T2Display => PlcOk ? T2.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string T3Display => PlcOk ? T3.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string T4Display => PlcOk ? T4.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string T5Display => PlcOk ? T5.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string T6Display => PlcOk ? T6.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string T7Display => PlcOk ? T7.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string WaterInDisplay => PlcOk ? WaterIn.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string WaterOutDisplay => PlcOk ? WaterOut.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string HeatRateDisplay => PlcOk ? HeatRate.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string PressureDisplay => double.IsFinite(_trendP) ? _trendP.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string FluidTempDisplay => double.IsFinite(_trendT) ? _trendT.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string FlowDisplay => double.IsFinite(_trendF) ? _trendF.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) : "--";
 
         // 数据到底来自哪一路：从站 APP 汇总口（127.0.0.1:502 / 24 字）还是备用直连模块。
         // 由 CoreBridge 从快照 modbus.devices 里算出来，曲线页直接显示，不再靠猜。

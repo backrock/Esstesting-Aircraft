@@ -7,11 +7,13 @@
 #include <iostream>
 #include <mutex>
 #include <thread>
+#include "auto/flow_loader.h"
 #include "business/action_map.h"
 #include "business/detect_flow.h"
+#include "config/config_bundle.h"
 #include "device/fuel_device.h"
 #include "device/modbus_hub.h"
-#include "platform/modbus_mock.h"
+#include "platform/modbus_loopslave.h"
 #include "protocol/hostlink.h"
 #include "protocol/modbus_rtu.h"
 #include "util/fileio.h"
@@ -295,18 +297,73 @@ int RunSelfTest(const std::string& configPath) {
         Check(util::RemoveUtf8(p), "RemoveUtf8 deletes it");
     }
 
+    // ---- 2026-12-06: 5 条流程写死在代码里，auto_flows.json 只许覆盖固定等待时间。
+    {
+        const std::string path = "auto_flow_hex_selftest_" +
+            std::to_string(GetCurrentProcessId()) + ".json";
+        const auto writeFixture = [&path](const std::string& text) {
+            FILE* fp = util::FopenUtf8(path, "wb");
+            if (!fp) return false;
+            const bool ok = std::fwrite(text.data(), 1, text.size(), fp) == text.size();
+            std::fclose(fp);
+            return ok;
+        };
+        // 文件不在也必须有 5 条内置流程（自动化不依赖配置文件）。
+        autoflow::FlowCatalog noFile;
+        std::string noFileErr;
+        const bool noFileOk = autoflow::LoadCatalog(path, noFile, noFileErr);
+        Check(noFileOk && noFile.flows.size() == 5 &&
+              autoflow::FindFlow(noFile, "MAIN") != nullptr,
+              "builtin flows exist even without auto_flows.json", noFileErr);
+
+        // 只覆盖等待：MAIN 第 2 步（预热 300 s）改成 1234，结构/动作/启用状态全不动。
+        const std::string valid =
+            "{\"enabled\":false,\"flows\":[{\"id\":\"MAIN\",\"title\":\"hacked\",\"enabled\":false,"
+            "\"steps\":[{\"waitMs\":9},{\"waitMs\":1234},{\"act\":\"HACKED\"}]}]}";
+        autoflow::FlowCatalog catalog;
+        std::string err;
+        const bool wrote = writeFixture(valid);
+        const bool loaded = wrote && autoflow::LoadCatalog(path, catalog, err);
+        const auto* flow = loaded ? autoflow::FindFlow(catalog, "MAIN") : nullptr;
+        Check(loaded && flow && flow->steps.size() == 18,
+              "flow structure stays builtin (18 steps) whatever the file says", err);
+        Check(loaded && flow && flow->steps[1].waitMs == 1234,
+              "waitMs override applies to the fixed-wait step");
+        Check(loaded && flow && flow->steps[0].waitMs == 0 && flow->steps[0].act == "START_TEST",
+              "action steps ignore waitMs override");
+        Check(loaded && flow && flow->steps[2].act == "MODE_TEMP_CAL" && flow->enabled,
+              "action names and enabled flag cannot be changed by the file");
+
+        // 取 ini 的等待不许被文件覆盖。
+        const std::string iniFixture =
+            "{\"flows\":[{\"id\":\"SAMPLE_TEST\",\"steps\":[{},{\"waitMs\":1}]}]}";
+        autoflow::FlowCatalog iniCatalog;
+        std::string iniErr;
+        const bool iniWrote = writeFixture(iniFixture);
+        const bool iniLoaded = iniWrote && autoflow::LoadCatalog(path, iniCatalog, iniErr);
+        const auto* sample = iniLoaded ? autoflow::FindFlow(iniCatalog, "SAMPLE_TEST") : nullptr;
+        Check(iniLoaded && sample && sample->steps[1].waitIni == "CANSHUA14" &&
+              sample->steps[1].waitMs == 0,
+              "ini-driven wait is not overridable from the file");
+
+        // 坏 JSON 只当没有覆盖，内置流程照跑。
+        const bool badWrote = writeFixture("{not json");
+        autoflow::FlowCatalog badCatalog;
+        std::string badErr;
+        const bool badLoaded = badWrote && autoflow::LoadCatalog(path, badCatalog, badErr);
+        Check(badLoaded && badCatalog.flows.size() == 5,
+              "bad json falls back to builtin flows", badErr);
+
+        Check(!util::FileExistsUtf8(path) || util::RemoveUtf8(path),
+              "automation flow self-test fixture removed");
+    }
+
     // ---- Config file loads (if present)
     if (!configPath.empty()) {
-        FILE* fp = util::FopenUtf8(configPath, "rb");
-        if (fp) {
-            std::string text;
-            char buf[4096];
-            size_t n = 0;
-            while ((n = std::fread(buf, 1, sizeof(buf), fp)) > 0) text.append(buf, n);
-            std::fclose(fp);
-            jsonx::Value cfg;
-            std::string err;
-            Check(jsonx::parse(text, cfg, &err), "service.json parses", err);
+        jsonx::Value cfg;
+        std::string err;
+        if (config::LoadBundle(configPath, cfg, err)) {
+            Check(true, "core.json + serial.json + modbus.json merge", "");
             device::FuelDevice dev;
             std::string e;
             Check(dev.LoadConfig(cfg, e), "FuelDevice.LoadConfig ok", e);
@@ -314,16 +371,16 @@ int RunSelfTest(const std::string& configPath) {
                       << " write_enabled=" << (dev.WriteEnabled() ? "true" : "false")
                       << " addr=" << dev.PlcAddressEncoding() << "\n";
         } else {
-            std::cout << "[SKIP] config file not found: " << configPath << "\n";
+            Check(false, "config bundle loads", err);
         }
     }
 
     // ---- Modbus TCP: loopback slave, MBAP framing, raw->engineering scaling
     {
-        mbnet::MockServer srv;
+        mbnet::LoopbackSlave srv;
         std::string se;
         const bool started = srv.Start(0, &se);
-        Check(started, "mock Modbus TCP slave starts on 127.0.0.1 (ephemeral port)", se);
+        Check(started, "loopback slave starts on 127.0.0.1 (ephemeral port)", se);
         if (started) {
             std::vector<unsigned int> pt(8);
             for (int i = 0; i < 8; ++i) pt[i] = 2500u + static_cast<unsigned int>(i) * 10u;  // 25.00, 25.10 ...
@@ -356,7 +413,7 @@ int RunSelfTest(const std::string& configPath) {
 
             device::ModbusHub hub;
             std::string e;
-            Check(hub.Init(mbv, e), "ModbusHub.Init accepts the service.json modbus_tcp shape", e);
+            Check(hub.Init(mbv, e), "ModbusHub.Init accepts the modbus.json modbus_tcp shape", e);
             hub.PollOnce();
 
             auto closeEnough = [](double a, double b) { return std::fabs(a - b) < 0.011; };
@@ -370,11 +427,20 @@ int RunSelfTest(const std::string& configPath) {
             Check(hub.Get("flow", v) && closeEnough(v, 3600.0), "analog raw 8000 -> 3600 L/min (0..20000 -> 0..9000)",
                   "v=" + std::to_string(v));
             Check(hub.AnyOnline(), "hub reports at least one online module");
-            Check(srv.Requests() >= 2, "mock slave served both read requests",
+            Check(srv.Requests() >= 2, "loopback slave served both read requests",
                   "requests=" + std::to_string(srv.Requests()));
             Check(hub.Json().find("exception 0x") != std::string::npos,
                   "unknown unit gets a Modbus exception record, socket stays alive", hub.Json());
             Check(hub.Get("ghost", v) == false, "exception channel publishes no value");
+
+            pt[1] = 0x8000u;
+            srv.SetUnitWords(1, pt);
+            hub.PollOnce();
+            // 2026-12-05：开路哨兵不再判有效性，按原值发布（现场要求"读到什么显示什么"）。
+            Check(!hub.IsInvalid("pt2"), "PT100 open-circuit sentinel is published without an invalid flag");
+            Check(hub.Get("pt2", v) && closeEnough(v, -327.68),
+                  "PT100 sentinel engineering value published as-is",
+                  "v=" + std::to_string(v));
 
             // Signed decode: -1234 -> -12.34 C
             std::vector<unsigned int> neg(8, 0);
@@ -396,17 +462,13 @@ int RunSelfTest(const std::string& configPath) {
 void PrintFrameCookbook(const std::string& configPath) {
     device::FuelDevice dev;
     jsonx::Value cfg;
-    FILE* fp = util::FopenUtf8(configPath, "rb");
-    if (fp) {
-        std::string text;
-        char buf[4096];
-        size_t n = 0;
-        while ((n = std::fread(buf, 1, sizeof(buf), fp)) > 0) text.append(buf, n);
-        std::fclose(fp);
-        std::string e;
-        jsonx::parse(text, cfg, nullptr);
-        dev.LoadConfig(cfg, e);
+    // 三份配置合成后才有 plc / actions（Engine + Serial + Modbus）。
+    std::string e, cfgErr;
+    if (!config::LoadBundle(configPath, cfg, cfgErr)) {
+        std::cerr << cfgErr << "\n";
+        return;
     }
+    dev.LoadConfig(cfg, e);
 
     business::ActionMap am;
     am.Override(cfg.get("actions"));
@@ -448,4 +510,6 @@ void PrintFrameCookbook(const std::string& configPath) {
         std::cout << "⚠ config 里仍残留 sequence 表，但代码已不读取它（不会执行）\n";
     }
 }
+
+
 

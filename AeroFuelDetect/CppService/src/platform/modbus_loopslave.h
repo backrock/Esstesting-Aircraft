@@ -1,6 +1,6 @@
 #pragma once
-// Loopback Modbus TCP slave, used by the self test and by anyone who wants to
-// run the UI without the real modules. It answers FC 03/04 with canned words.
+// Loopback Modbus TCP slave: used by the self test only (--selftest). The
+// shipped product only reads the real modules. Answers FC 03/04 with canned words.
 #include <atomic>
 #include <map>
 #include <mutex>
@@ -10,12 +10,12 @@
 
 namespace mbnet {
 
-class MockServer {
+class LoopbackSlave {
 public:
-    MockServer() = default;
-    ~MockServer();
-    MockServer(const MockServer&) = delete;
-    MockServer& operator=(const MockServer&) = delete;
+    LoopbackSlave() = default;
+    ~LoopbackSlave();
+    LoopbackSlave(const LoopbackSlave&) = delete;
+    LoopbackSlave& operator=(const LoopbackSlave&) = delete;
 
     // Binds 127.0.0.1:port (0 = pick a free port, read back via Port()).
     bool Start(unsigned short port, std::string* err);
@@ -41,4 +41,6 @@ private:
 };
 
 } // namespace mbnet
+
+
 

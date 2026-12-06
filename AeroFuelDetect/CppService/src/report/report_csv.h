@@ -61,6 +61,13 @@ RptRow FromSnapshot(const device::DeviceSnapshot& snap,
 std::string ToCsvLine(const RptRow& row);
 
 // Writes the header when the file is new, then one row. UTF-8, comma separated.
+// 2026-12-06：句柄保持打开，行先攒在内存里，攒够 200 行写一次盘；
+// 路径变化（换一场试验）时自动把上一份写完再开新文件。
 bool Append(const std::string& path, const RptRow& row, std::string& err);
+
+// 把内存里剩下的行写完（试验结束 / 程序退出前必须调）。
+void FlushCsv();
+// 写完并关闭当前报告 CSV 的句柄。
+void CloseCsv();
 
 } // namespace report

@@ -6,6 +6,7 @@
 #include <cstring>
 #include <sstream>
 #include "util/logger.h"
+#include "util/paths.h"
 
 namespace device {
 
@@ -35,8 +36,9 @@ bool FuelDevice::LoadConfig(const jsonx::Value& root, std::string& err) {
     simulate_ = root.get("simulate").asBool(true);
     writeEnabled_ = root.get("write_enabled").asBool(true);
     sampleIntervalMs_ = static_cast<int>(root.get("sample_interval_ms").asInt(500));
-    logDir_ = root.get("log_dir").asString("logs");
-    dataDir_ = root.get("data_dir").asString("data");
+    // 设备自己的落盘位置随四目录布局写死，不在配置里重复写。
+    logDir_ = util::EngineLogDir();
+    dataDir_ = util::EngineDataDir();
 
     const jsonx::Value& plc = root.get("plc");
     plcCfg_.serial = ParseSerial(plc, "COM2");
@@ -119,13 +121,6 @@ bool FuelDevice::LoadConfig(const jsonx::Value& root, std::string& err) {
         cc.enabled = c.get("enabled").asBool(true);
         channels_.push_back(cc);
     }
-
-    const jsonx::Value& al = root.get("alarm");
-    alarm_.enabled = al.get("enabled").asBool(true);
-    alarm_.pressureMax = al.get("pressure_max").asDouble(1e9);
-    alarm_.pressureMin = al.get("pressure_min").asDouble(-1e9);
-    alarm_.temperatureMax = al.get("temperature_max").asDouble(1e9);
-    alarm_.flowMax = al.get("flow_max").asDouble(1e9);
 
     if (simulate_)
         Logger::Instance().Info("CONFIG: simulate=true -> no physical serial I/O will be performed");

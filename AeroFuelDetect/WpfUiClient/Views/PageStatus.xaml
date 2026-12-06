@@ -43,9 +43,6 @@
                     <TextBlock Grid.Column="2" Text="流量：" VerticalAlignment="Center" Margin="20,0,0,0"/>
                     <TextBlock Grid.Column="3" Text="{Binding Flow,StringFormat={}{0:F2}}" FontSize="16"
                                Foreground="{StaticResource AccentBlue}" VerticalAlignment="Center"/>
-
-                    <TextBlock Grid.Column="4" Text="{Binding AlarmText}" Margin="20,0,0,0"
-                               Foreground="{StaticResource DangerRed}" VerticalAlignment="Center"/>
                 </Grid>
             </GroupBox>
 

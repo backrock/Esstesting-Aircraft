@@ -107,7 +107,7 @@
                         <Button Content="停止" Click="StopTest"/>
                     </StackPanel>
                     <TextBlock Margin="0,10,0,0" Foreground="{StaticResource TextGray}" TextWrapping="Wrap"
-                               Text="开始 / 停止与“试验操作（原 Form1D）”走同一个 DLL 入口 Core_StartTest / Core_StopTest，采集、CSV、报警、计时完全一致；差别只在旧工程里 Form8E 另外写 D001E 燃烧器组与 D0022 子过程。"/>
+                               Text="开始 / 停止与“试验操作（原 Form1D）”走同一个 DLL 入口 Core_StartTest / Core_StopTest，采集、CSV、计时完全一致；差别只在旧工程里 Form8E 另外写 D001E 燃烧器组与 D0022 子过程。"/>
                 </StackPanel>
             </TabItem>
 
@@ -125,3 +125,4 @@
         </StackPanel>
     </Grid>
 </Page>
+

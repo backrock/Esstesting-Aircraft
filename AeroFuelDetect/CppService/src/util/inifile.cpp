@@ -2,9 +2,11 @@
 #include <windows.h>
 #include <cstdio>
 #include <cstdlib>
+#include <cerrno>
 #include <cctype>
 #include <vector>
 #include "fileio.h"
+#include "paths.h"
 
 namespace util {
 namespace {
@@ -50,7 +52,13 @@ std::string ToGbk(const std::string& utf8) {
 bool LoadIni(const std::string& path, std::map<std::string, std::string>& out, std::string* err) {
     FILE* fp = FopenUtf8(path, "rb");
     if (!fp) {
-        if (err) *err = "ini not found: " + path;
+        // 文件在、但打不开 = 被别的程序锁住（Excel / 记事本 / 还留着旧进程），
+        // 和"文件不存在"要分开报，否则现场根本查不出原因。
+        if (err) {
+            *err = FileExistsUtf8(path)
+                       ? "ini read failed (locked by another program? errno=" + std::to_string(errno) + "): " + path
+                       : "ini not found: " + path;
+        }
         return false;
     }
     std::string raw;
@@ -117,7 +125,13 @@ bool SaveIniValues(const std::string& path,
 
     FILE* fp = FopenUtf8(path, "rb");
     if (!fp) {
-        if (err) *err = "ini not found: " + path;
+        // 文件在、但打不开 = 被别的程序锁住（Excel / 记事本 / 还留着旧进程），
+        // 和"文件不存在"要分开报，否则现场根本查不出原因。
+        if (err) {
+            *err = FileExistsUtf8(path)
+                       ? "ini read failed (locked by another program? errno=" + std::to_string(errno) + "): " + path
+                       : "ini not found: " + path;
+        }
         return false;
     }
     std::string raw;
@@ -188,14 +202,44 @@ bool SaveIniValues(const std::string& path,
         out += "\r\n";
     }
 
-    fp = FopenUtf8(path, "wb");
+    // 2026-12-06：改成"写临时文件 → 刷盘 → 原子替换"，并把每一步的返回值都看住。
+    //   原来直接 "wb" 覆盖原文件，而且 fwrite/fclose 的返回值没人检查：磁盘满、
+    //   目录只读、文件被 Excel/记事本锁住时函数照样返回 true，界面显示"已保存"，
+    //   文件其实是空的或写了一半，下次启动读到的就是坏配置。
+    const std::string gbk = ToGbk(out);
+    const std::string tmpPath = path + ".tmp";
+    fp = FopenUtf8(tmpPath, "wb");
     if (!fp) {
-        if (err) *err = "ini not writable: " + path;
+        if (err) *err = "ini not writable (tmp open failed, errno=" + std::to_string(errno) + "): " + path;
         return false;
     }
-    const std::string gbk = ToGbk(out);
-    std::fwrite(gbk.data(), 1, gbk.size(), fp);
-    std::fclose(fp);
+    const size_t wrote = std::fwrite(gbk.data(), 1, gbk.size(), fp);
+    if (wrote != gbk.size()) {
+        if (err) *err = "ini write incomplete (" + std::to_string(wrote) + "/" + std::to_string(gbk.size()) +
+                        " bytes, errno=" + std::to_string(errno) + "), disk full or quota: " + path;
+        std::fclose(fp);
+        RemoveUtf8(tmpPath);
+        return false;
+    }
+    if (std::fflush(fp) != 0) {
+        if (err) *err = "ini flush failed (errno=" + std::to_string(errno) + "): " + path;
+        std::fclose(fp);
+        RemoveUtf8(tmpPath);
+        return false;
+    }
+    if (std::fclose(fp) != 0) {
+        if (err) *err = "ini close failed (errno=" + std::to_string(errno) + "): " + path;
+        RemoveUtf8(tmpPath);
+        return false;
+    }
+    // 替换是原子的：要么整份新文件生效，要么还是原来那份，不会出现半截 ini。
+    if (!MoveFileExW(ToWide(tmpPath).c_str(), ToWide(path).c_str(),
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        const DWORD e = GetLastError();
+        if (err) *err = "ini replace failed (win32=" + std::to_string(static_cast<unsigned long>(e)) + "): " + path;
+        RemoveUtf8(tmpPath);
+        return false;
+    }
     return true;
 }
 

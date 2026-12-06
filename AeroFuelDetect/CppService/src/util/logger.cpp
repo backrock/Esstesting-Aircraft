@@ -34,6 +34,8 @@ Logger& Logger::Instance() {
     return inst;
 }
 
+Logger::~Logger() { Shutdown(); }
+
 void Logger::Init(const std::string& dir, const std::string& filePrefix, bool consoleEcho) {
     std::lock_guard<std::mutex> lk(mu_);
     dir_ = dir;
@@ -42,16 +44,51 @@ void Logger::Init(const std::string& dir, const std::string& filePrefix, bool co
     // EnsureDirUtf8 instead of std::filesystem: the log dir also sits under the
     // Chinese project path, where the narrow filesystem call silently does nothing.
     EnsureDirUtf8(dir_);
-    RollIfNeeded();
-}
-
-void Logger::Shutdown() {
-    std::lock_guard<std::mutex> lk(mu_);
+    // 换目录/前缀：关掉旧句柄，强制按新参数重新打开。
     if (fp_) {
         std::fflush(fp_);
         std::fclose(fp_);
         fp_ = nullptr;
     }
+    currentDay_.clear();
+    unflushed_ = 0;
+    dirty_ = false;
+    RollIfNeeded();                       // 句柄一次打开，之后一直开着
+    if (started_) return;
+    started_ = true;
+    stopping_ = false;
+    flusher_ = std::thread(&Logger::FlusherLoop, this);
+}
+
+void Logger::Shutdown() {
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (!started_) {
+            if (fp_) { std::fflush(fp_); std::fclose(fp_); fp_ = nullptr; }
+            return;
+        }
+        stopping_ = true;
+    }
+    cv_.notify_all();
+    if (flusher_.joinable()) flusher_.join();
+    std::lock_guard<std::mutex> lk(mu_);
+    started_ = false;
+    stopping_ = false;
+    if (fp_) {
+        std::fflush(fp_);
+        std::fclose(fp_);
+        fp_ = nullptr;
+    }
+    dirty_ = false;
+    unflushed_ = 0;
+}
+
+void Logger::Flush() {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (!fp_) return;
+    std::fflush(fp_);
+    dirty_ = false;
+    unflushed_ = 0;
 }
 
 static std::string nowDayString() {
@@ -77,6 +114,7 @@ static std::string nowStamp() {
     return std::string(buf);
 }
 
+// 持锁调用：打开或按天/体积换文件。
 void Logger::RollIfNeeded() {
     const std::string day = nowDayString();
     // Reopen when the day changes OR when the current part reached the size cap.
@@ -86,6 +124,8 @@ void Logger::RollIfNeeded() {
         std::fclose(fp_);
         fp_ = nullptr;
     }
+    dirty_ = false;
+    unflushed_ = 0;
     currentDay_ = day;
     if (dir_.empty()) return;
     // Pick the first part of today that still has room: core_20261201.log,
@@ -113,23 +153,57 @@ void Logger::RollIfNeeded() {
         bytes_ = size;
         std::fprintf(fp_, "# --- session start %s (part %d) ---\n", nowStamp().c_str(), part);
         std::fflush(fp_);
+        bytes_ += 60;                      // 上面那行的大致长度，只用于体积上限判断
+    }
+}
+
+// 后台线程：只负责把 CRT 缓冲刷到硬盘，不持有日志内容。
+void Logger::FlusherLoop() {
+    std::unique_lock<std::mutex> lk(mu_);
+    for (;;) {
+        cv_.wait_for(lk, std::chrono::milliseconds(500));
+        if (stopping_) break;
+        if (fp_ && dirty_) {
+            std::fflush(fp_);
+            dirty_ = false;
+            unflushed_ = 0;
+        }
+    }
+    if (fp_) {
+        std::fflush(fp_);
+        dirty_ = false;
+        unflushed_ = 0;
     }
 }
 
 void Logger::Write(const char* level, const std::string& msg) {
-    std::lock_guard<std::mutex> lk(mu_);
-    RollIfNeeded();
     const std::string line = nowStamp() + " [" + level + "] " + msg;
-    if (fp_) {
-        std::fputs(line.c_str(), fp_);
-        std::fputc('\n', fp_);
-        bytes_ += static_cast<long long>(line.size()) + 1;
-        std::fflush(fp_); // flush per line: a crash must not lose the trace
-    }
+    std::lock_guard<std::mutex> lk(mu_);
     recent_.push_back(std::string(level) + " " + msg);
-    if (recent_.size() > recentCap_) recent_.erase(recent_.begin(), recent_.begin() + (recent_.size() - recentCap_) / 2);
+    if (recent_.size() > recentCap_)
+        recent_.erase(recent_.begin(), recent_.begin() + (recent_.size() - recentCap_) / 2);
+    if (!started_) {
+        // 还没 Init（极少数命令行探针）：只回显，不落盘。
+        if (consoleEcho_) { std::cout << line << '\n'; std::cout.flush(); }
+        return;
+    }
+    RollIfNeeded();
+    if (!fp_) return;
+    std::fputs(line.c_str(), fp_);
+    std::fputc('\n', fp_);
+    const long long n = static_cast<long long>(line.size()) + 1;
+    bytes_ += n;
+    unflushed_ += n;
+    dirty_ = true;
+    // 告警和错误必须立刻可见；普通行最多攒 64 KB 或 0.5 s（由刷盘线程负责）。
+    if (level[0] == 'E' || level[0] == 'W' || unflushed_ >= (64LL << 10)) {
+        std::fflush(fp_);
+        dirty_ = false;
+        unflushed_ = 0;
+    }
     if (consoleEcho_) {
-        std::cout << line << std::endl;
+        std::cout << line << '\n';
+        std::cout.flush();
     }
 }
 

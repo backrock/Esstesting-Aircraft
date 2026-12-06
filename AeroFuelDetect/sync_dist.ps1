@@ -1,5 +1,5 @@
 ﻿# sync_dist.ps1 - 把 WPF 的两个输出目录同步到同一份最新代码：
-#   1) WpfUiClient\bin\x64\Debug\net10.0-windows   框架依赖版，日常开发/现场调试用
+#   1) AeroFuelDetect\bin\                     框架依赖版，日常开发/现场调试用
 #   2) dist\win-x64                                自包含版，拷到工控机免安装直接用
 #
 # 用法（在任意目录执行）：
@@ -7,7 +7,7 @@
 #   加 -SkipBuild 只做复制、不重新编译
 #
 # 说明：
-#   * CommonLib.dll 取自 CppService\bin\（当前是 Debug /MDd 版）。若它依赖
+#   * CommonLib.dll 取自 AeroFuelDetect\bin\（当前是 x64 Debug /MDd 版）。若它依赖
 #     MSVCP140D.dll 这类调试运行库，脚本会自动把 4 个 D 版 CRT 拷进两个目录，
 #     否则工控机会出现"进程在、界面不出来"。
 #   * 只增加/覆盖文件，不删除 dist 里已有的 data\ logs\ 使用说明.txt 等。
@@ -19,9 +19,9 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $root   = $PSScriptRoot
-$cppBin = Join-Path $root 'CppService\bin'
+$cppBin = Join-Path $root 'bin'
 $wpf    = Join-Path $root 'WpfUiClient'
-$binOut = Join-Path $wpf 'bin\x64\Debug\net10.0-windows'
+$binOut = Join-Path $root 'bin'
 $dist   = Join-Path $root 'dist\win-x64'
 $dotnet = 'C:\Program Files\dotnet\dotnet.exe'
 if (-not (Test-Path $dotnet)) { $dotnet = (Get-Command dotnet).Source }
@@ -113,8 +113,9 @@ if (Test-Path $tpl) {
 $svc = Join-Path $cppBin 'CppService.exe'
 if (Test-Path $svc) {
     Copy-Item -LiteralPath $svc -Destination $dist -Force
-    Copy-Item -LiteralPath (Join-Path $cppBin '现场探针.cmd') -Destination $dist -Force
-    Write-Host "  CppService.exe + 现场探针.cmd -> dist"
+    $probe = Join-Path $cppBin '现场探针.cmd'
+    if (Test-Path $probe) { Copy-Item -LiteralPath $probe -Destination $dist -Force }
+    Write-Host "  CppService.exe (+ optional 现场探针.cmd) -> dist"
 }
 
 # ---------------------------------------------------------------- 6. 验收

@@ -3,13 +3,23 @@
 //
 // The WPF process loads this DLL and calls it directly - there is no server
 // process, no named pipe and no publish/subscribe. The DLL itself owns the serial
-// ports, the PLC protocol, the test state machine, alarms, CSV and logging.
+// ports, the PLC protocol, the test state machine, CSV and logging.
 //
 // Threading: every exported function is safe to call from the UI thread; the
 // acquisition thread inside the DLL keeps running on its own.
 //
-// Return codes: 0 = success, 1 = not started, 2 = output buffer too small,
-//               3 = bad argument, 4 = internal error (see Core_LastError).
+// Return codes are one stable set shared with the WPF client; every failure also
+// writes {"ok":false,"code":"E_...","message":"..."} into outJson when the buffer
+// allows, and always sets Core_LastError(). The numeric values never change.
+//   0 CORE_OK             success
+//   1 CORE_ERR_RUNTIME    engine not started / start failed
+//   2 CORE_ERR_BUFFER     outJson too small
+//   3 CORE_ERR_ARG        bad argument (bad JSON, empty id, ...)
+//   4 CORE_ERR_IO         file / process / internal failure
+//   5 CORE_ERR_DEVICE_BUSY bench already running another flow
+//   6 CORE_ERR_TIMEOUT    device or script did not answer in time
+//   7 CORE_ERR_OFFLINE    device / port not connected
+//   8 CORE_ERR_REJECTED   device refused the request (write disabled, 0x8000, ...)
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -20,7 +30,7 @@ extern "C" {
 #define CORE_API
 #endif
 
-// Starts the engine. cfgPath may be "" => <dll dir>\config\service.json.
+// Starts the engine. cfgPath may be "" => <dll dir>\Engine\config\core.json (serial/modbus merged).
 CORE_API int         Core_Start(const char* cfgPath);
 CORE_API void        Core_Stop(void);
 CORE_API int         Core_IsRunning(void);
@@ -36,9 +46,10 @@ CORE_API int Core_GetConfig(char* outJson, int outCap);
 CORE_API int Core_GetLogs(long long sinceId, char* outJson, int outCap);
 // Raw IniSetting.ini contents: {\"ok\":true,\"data\":{\"count\":N,\"values\":{...}}}
 CORE_API int Core_GetIni(char* outJson, int outCap);
-// Chart series. source: "history" (legacy RYdata CSV, falls back to a generated
-// curve when the migrated files carry no signal) or "sim".
+// Automatically discovered chart series ("history") or generated demo ("sim").
 CORE_API int Core_GetTrend(const char* source, char* outJson, int outCap);
+// Chart series for one user-selected CSV path (UTF-16 on Windows).
+CORE_API int Core_GetTrendFile(const wchar_t* filePath, char* outJson, int outCap);
 
 // One named action ("OUT1_ON", "STOP_TEST", "MODE_TEMP_CAL", ...).
 // argsJson may be NULL or an object, e.g. {"value":"0001"}.
@@ -52,7 +63,9 @@ CORE_API int Core_StopTest(char* outJson, int outCap);
 CORE_API int  Core_AutoStart(const char* flowId, char* outJson, int outCap);
 // 外部强制停止：立即返回，收尾在 auto 线程里做；进度用 Core_AutoState 轮询。
 CORE_API void Core_AutoStop(void);
-// {"ok":true,"enabled":..,"busy":..,"run":{...},"flows":[{"id","title","enabled","steps"}]}
+// Reloads config\auto_flows.json while no automation is running.
+CORE_API int  Core_AutoReload(char* outJson, int outCap);
+// {"ok":true,"simulation":..,"busy":..,"run":{...},"flows":[...]}
 CORE_API int  Core_AutoState(char* outJson, int outCap);
 
 // Positioning: valuesJson is an array of 8 words, DECIMAL strings (the old Form1C
@@ -72,10 +85,12 @@ CORE_API int Core_StopReport(char* outJson, int outCap);
 CORE_API int Core_SetReportStage(int stage, char* outJson, int outCap);
 // Builds the Excel report from csvPath ("" => newest data\rpt_*.csv) through
 // config\make_report.ps1 + Excel COM. Blocks until the file is written.
-// Reply: {"ok":true,"data":{"path":"...\\RYREPT2\\<stamp>.xlsx"}}
+// Reply: {"ok":true,"data":{"path":"...\\Ui\\data\\RYREPT2\\<stamp>.xlsx"}}
 CORE_API int Core_MakeReport(const char* csvPath, char* outJson, int outCap);
 
 #ifdef __cplusplus
 }
 #endif
+
+
 

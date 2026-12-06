@@ -24,63 +24,94 @@ namespace WpfAppUI.Views
             Loaded += (_, _) => { var it = Nav.Get("item"); _item = string.IsNullOrEmpty(it) ? "hose" : it; };
         }
 
-        private void Act(string act, string label)
+        private Task<bool> ActAsync(Button button, string act, string label, bool safetyCommand = false)
         {
-            if (DataContext is not MainViewModel vm) return;
-            var ok = CoreApi.Action(act, null, out var detail);
-            vm.AppendLog(ok ? $"{label}：{detail}" : $"{label} 失败：{detail}");
+            var vm = DataContext as MainViewModel;
+            if (vm is null) return Task.FromResult(false);
+            return UiCommandRunner.RunAsync(button, vm, async () =>
+            {
+                var result = await CoreApi.RunAsync(() =>
+                {
+                    var ok = CoreApi.Action(act, null, out var detail);
+                    return (ok, detail);
+                });
+                if (!IsLoaded) return;
+                var (ok, detail) = result;
+                vm.AppendLog(ok ? $"{label}：{detail}" : $"{label} 失败：{detail}");
+            }, safetyCommand);
         }
 
-        private void GasOn(object s, RoutedEventArgs e) => Act("OUT1_ON", "供气 开");
-        private void GasOff(object s, RoutedEventArgs e) => Act("OUT1_OFF", "供气 关");
-        private void IgniteOn(object s, RoutedEventArgs e) => Act("OUT2_ON", "点火 开");
-        private void IgniteOff(object s, RoutedEventArgs e) => Act("OUT2_OFF", "点火 关");
-        private void OilOn(object s, RoutedEventArgs e) => Act("OUT3_ON", "喷油 开");
-        private void OilOff(object s, RoutedEventArgs e) => Act("OUT3_OFF", "喷油 关");
-        private void Origin(object s, RoutedEventArgs e) => Act("STOP_TEST", "回原点");
+        private async void GasOn(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT1_ON", "供气 开");
+        private async void GasOff(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT1_OFF", "供气 关", true);
+        private async void IgniteOn(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT2_ON", "点火 开");
+        private async void IgniteOff(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT2_OFF", "点火 关", true);
+        private async void OilOn(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT3_ON", "喷油 开");
+        private async void OilOff(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT3_OFF", "喷油 关", true);
+        private async void Origin(object s, RoutedEventArgs e) => await ActAsync((Button)s, "STOP_TEST", "回原点", true);
 
-        private void StartTest(object s, RoutedEventArgs e)
+        private async void StartTest(object s, RoutedEventArgs e)
         {
             if (DataContext is not MainViewModel vm) return;
-            vm.Rows.Clear();
-            var ok = CoreApi.StartTest(out var detail);
-            vm.AppendLog(ok ? $"开始试验：{detail}" : $"开始试验失败：{detail}");
-
-            // 报告 CSV 与试验同起同停：这里只让 DLL 开一个新文件，不发任何 PLC 指令。
-            if (CoreApi.StartReport(out var csv, out var rdetail))
-                vm.AppendLog("报告 CSV 记录中：" + csv);
-            else
-                vm.AppendLog("报告 CSV 没开起来：" + rdetail);
+            await UiCommandRunner.RunAsync((Button)s, vm, async () =>
+            {
+                vm.Rows.Clear();
+                var result = await CoreApi.RunAsync(() =>
+                {
+                    var testStarted = CoreApi.StartTest(out var testDetail);
+                    var reportStarted = CoreApi.StartReport(out var csv, out var reportDetail);
+                    return (testStarted, testDetail, reportStarted, csv, reportDetail);
+                });
+                if (!IsLoaded) return;
+                vm.AppendLog(result.testStarted ? $"开始试验：{result.testDetail}" : $"开始试验失败：{result.testDetail}");
+                if (result.reportStarted)
+                    vm.AppendLog("报告 CSV 记录中：" + result.csv);
+                else
+                    vm.AppendLog("报告 CSV 没开起来：" + result.reportDetail);
+            });
         }
 
         private async void StopTest(object s, RoutedEventArgs e)
         {
             if (DataContext is not MainViewModel vm) return;
-            var ok = CoreApi.StopTest(out var detail);
-            vm.AppendLog(ok ? $"停止试验：{detail}" : $"停止试验失败：{detail}");
-
-            if (!CoreApi.StopReport(out var csv, out var rdetail))
+            await UiCommandRunner.RunAsync((Button)s, vm, async () =>
             {
-                vm.AppendLog("报告 CSV 停止失败：" + rdetail);
-                return;
-            }
-            vm.AppendLog("报告 CSV 已关闭：" + csv);
-            if (csv.Length == 0) return;
+                var stop = await CoreApi.RunAsync(() =>
+                {
+                    var ok = CoreApi.StopTest(out var detail);
+                    return (ok, detail);
+                });
+                if (!IsLoaded) return;
+                var (ok, detail) = stop;
+                vm.AppendLog(ok ? $"停止试验：{detail}" : $"停止试验失败：{detail}");
 
-            // Excel COM 要几秒，放后台线程；界面不卡。填表规则与旧 Form1D 的
-            // Button1_Click 一致（Sheets(2) 贴原始数据，Sheets(1) 逐格填，另存新文件）。
-            vm.AppendLog("正在生成 Excel 报告…");
-            var result = await Task.Run(() =>
-            {
-                var mok = CoreApi.MakeReport(csv, out var xlsx, out var mdetail);
-                return (mok, xlsx, mdetail);
-            });
-            vm.AppendLog(result.mok
-                ? "Excel 报告已生成：" + result.xlsx
-                : "Excel 报告生成失败：" + result.mdetail);
+                var report = await CoreApi.RunAsync(() =>
+                {
+                    var stopped = CoreApi.StopReport(out var csv, out var reportDetail);
+                    return (stopped, csv, reportDetail);
+                });
+                if (!report.stopped)
+                {
+                    vm.AppendLog("报告 CSV 停止失败：" + report.reportDetail);
+                    return;
+                }
+                vm.AppendLog("报告 CSV 已关闭：" + report.csv);
+                if (report.csv.Length == 0) return;
 
-            // 继续留一份记录，操作员接着手动操作也能随时再存。
-            RestartRecord(vm);
+                // Excel COM 要几秒，放后台线程；界面不卡。填表规则与旧 Form1D 的
+                // Button1_Click 一致（Sheets(2) 贴原始数据，Sheets(1) 逐格填，另存新文件）。
+                vm.AppendLog("正在生成 Excel 报告…");
+                var result = await Task.Run(() =>
+                {
+                    var mok = CoreApi.MakeReport(report.csv, out var xlsx, out var mdetail);
+                    return (mok, xlsx, mdetail);
+                });
+                vm.AppendLog(result.mok
+                    ? "Excel 报告已生成：" + result.xlsx
+                    : "Excel 报告生成失败：" + result.mdetail);
+
+                // 继续留一份记录，操作员接着手动操作也能随时再存。
+                await RestartRecordAsync(vm);
+            }, safetyCommand: true);
         }
 
         /// <summary>
@@ -90,48 +121,65 @@ namespace WpfAppUI.Views
         private async void SaveRecord(object s, RoutedEventArgs e)
         {
             if (DataContext is not MainViewModel vm) return;
-            if (!CoreApi.StopReport(out var csv, out var rdetail))
+            await UiCommandRunner.RunAsync((Button)s, vm, async () =>
             {
-                vm.AppendLog("收起记录失败：" + rdetail);
-                return;
-            }
-            if (csv.Length == 0)
-            {
-                vm.AppendLog("当前没有在记录，先点「开始试验」。");
-                return;
-            }
-            vm.AppendLog("记录已收起：" + csv);
+                var report = await CoreApi.RunAsync(() =>
+                {
+                    var stopped = CoreApi.StopReport(out var csv, out var reportDetail);
+                    return (stopped, csv, reportDetail);
+                });
+                if (!report.stopped)
+                {
+                    vm.AppendLog("收起记录失败：" + report.reportDetail);
+                    return;
+                }
+                if (report.csv.Length == 0)
+                {
+                    vm.AppendLog("当前没有在记录，先点「开始试验」。");
+                    return;
+                }
+                vm.AppendLog("记录已收起：" + report.csv);
 
-            vm.AppendLog("正在生成 Excel 报告…");
-            var result = await Task.Run(() =>
-            {
-                var mok = CoreApi.MakeReport(csv, out var xlsx, out var mdetail);
-                return (mok, xlsx, mdetail);
+                vm.AppendLog("正在生成 Excel 报告…");
+                var result = await Task.Run(() =>
+                {
+                    var mok = CoreApi.MakeReport(report.csv, out var xlsx, out var mdetail);
+                    return (mok, xlsx, mdetail);
+                });
+                vm.AppendLog(result.mok
+                    ? "Excel 报告已生成：" + result.xlsx
+                    : "Excel 报告生成失败：" + result.mdetail);
+
+                await RestartRecordAsync(vm);
             });
-            vm.AppendLog(result.mok
-                ? "Excel 报告已生成：" + result.xlsx
-                : "Excel 报告生成失败：" + result.mdetail);
-
-            RestartRecord(vm);
         }
 
         /// <summary>开一份新的 rpt CSV，操作员接着操作时数据不会丢。</summary>
-        private static void RestartRecord(MainViewModel vm)
+        private async Task RestartRecordAsync(MainViewModel vm)
         {
-            if (CoreApi.StartReport(out var next, out var ndetail))
-                vm.AppendLog("新记录已开始：" + next);
+            var result = await CoreApi.RunAsync(() =>
+            {
+                var started = CoreApi.StartReport(out var next, out var detail);
+                return (started, next, detail);
+            });
+            if (result.started)
+                vm.AppendLog("新记录已开始：" + result.next);
             else
-                vm.AppendLog("续开记录失败：" + ndetail);
+                vm.AppendLog("续开记录失败：" + result.detail);
         }
 
         /// <summary>
         /// 上段「试验边界条件」保存：8 个输入框 → IniSetting.ini [Parameter] SCANSHUC21..28。
         /// 与旧 Form1C 的 BAOCHUN3 一样，只有按保存才写盘；试验界面本身不发 PLC 指令。
         /// </summary>
-        private void BtnSaveConditions_Click(object s, RoutedEventArgs e)
+        private async void BtnSaveConditions_Click(object s, RoutedEventArgs e)
         {
             if (DataContext is not MainViewModel vm) return;
+            await UiCommandRunner.RunAsync((Button)s, vm, () => SaveConditionsAsync(vm));
+        }
 
+        private async Task SaveConditionsAsync(MainViewModel vm)
+        {
             var boxes = new[] { Bc1, Bc2, Bc3, Bc4, Bc5, Bc6, Bc7, Bc8 };
             var names = new[]
             {
@@ -152,17 +200,23 @@ namespace WpfAppUI.Views
                 kvs["SCANSHUC" + (21 + i)] = text;
             }
 
-            if (CoreApi.SaveIni(kvs, out var detail))
+            var result = await CoreApi.RunAsync(() =>
+            {
+                var saved = CoreApi.SaveIni(kvs, out var detail);
+                return (saved, detail);
+            });
+            if (!IsLoaded) return;
+            if (result.saved)
             {
                 CondResult.Foreground = System.Windows.Media.Brushes.DimGray;
                 CondResult.Text = "已保存 " + kvs.Count + " 项到 IniSetting.ini。";
-                vm.AppendLog("试验边界条件已保存：" + detail);
+                vm.AppendLog("试验边界条件已保存：" + result.detail);
             }
             else
             {
                 CondResult.Foreground = System.Windows.Media.Brushes.Firebrick;
-                CondResult.Text = "保存失败：" + detail;
-                vm.AppendLog("试验边界条件保存失败：" + detail);
+                CondResult.Text = "保存失败：" + result.detail;
+                vm.AppendLog("试验边界条件保存失败：" + result.detail);
             }
         }
 

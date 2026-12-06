@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using WpfAppUI.Interop;
 using WpfAppUI.ViewModels;
 
@@ -18,7 +20,7 @@ namespace WpfAppUI.Views
     ///
     /// Two data sources:
     ///   live  - the 500 ms acquisition ring buffer inside the view model;
-    ///   hist  - the DLL export Core_GetTrend (migrated RYdata CSVs / generated curve).
+    ///   hist  - a CSV selected by the operator and parsed by the DLL.
     /// 通道选择、数据源、Y 轴自适应、小看板开合 这四个状态放在静态字段里：导航每
     /// 次都会 new 一个新页面，不记住的话来回点一次菜单就全丢（曲线"变没了"、量程
     /// 看着不生效，现场只能重启）。
@@ -29,9 +31,16 @@ namespace WpfAppUI.Views
         private readonly List<TrendPoint> _hist = new();
         private string _histSource = "";
         private string _histFile = "";
+        private string _histError = "";
         private bool _loadedHist;
+        private bool _loadingHist;
         private bool _userPick;        // the operator clicked a data-source radio
         private bool _suppress;        // a source radio is being set by code
+        private long _lastPaintTs = long.MinValue;
+        private int _lastPaintCount = -1;
+        private bool _lastPaintPlc, _lastPaintModbus;
+        private int _lastPaintWindow = -1;
+        private string _lastPaintSource = "";
 
         // ---- 跨页面存活的状态（每次导航都会新建 PageTrend，靠它们恢复）----
         private static int s_chan;          // 0 压力 / 1 温度 / 2 流量 / 3 全部
@@ -40,6 +49,22 @@ namespace WpfAppUI.Views
         private static bool s_auto;
         private static bool s_mini;
         private static double s_miniH = 130.0;   // 小看板每块曲线的高度，拖拽手柄改它，切页保持
+        private static string s_selectedHistoryPath = "";
+        internal static string SelectedHistoryPath => s_selectedHistoryPath;
+        internal static bool IsLiveSelected => s_live;
+
+        internal static void RememberSourceSelection(bool live, string? historyPath = null)
+        {
+            s_live = live;
+            s_userPick = true;
+            if (!string.IsNullOrWhiteSpace(historyPath))
+                s_selectedHistoryPath = historyPath;
+        }
+
+        internal static void RememberAutomaticLiveSelection() => s_live = true;
+
+        internal static bool ShouldAutoSelectLive(MainViewModel? vm) =>
+            vm is not null && !s_userPick && !s_live && HasSignal(vm) && (vm.PlcOk || vm.ModbusOk);
 
         private static readonly Brush PressureBrush = new SolidColorBrush(Color.FromRgb(0x42, 0x85, 0xF4));
         private static readonly Brush TempBrush = new SolidColorBrush(Color.FromRgb(0xF2, 0x5C, 0x5C));
@@ -50,16 +75,16 @@ namespace WpfAppUI.Views
         public PageTrend()
         {
             InitializeComponent();
-            _repaint = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
-            _repaint.Tick += (_, _) => Redraw();
+            _repaint = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            _repaint.Tick += (_, _) => RedrawIfChanged();
             RestoreState();
             AxisSync.Changed += OnAxisChanged;
-            Loaded += (_, _) =>
+            Loaded += async (_, _) =>
             {
                 if (!_axisLoaded) LoadAxisRange();
                 _repaint.Start();
                 SizeChanged += OnSizeChanged;
-                if (!_loadedHist) LoadHistory();
+                if (!_loadedHist) await LoadHistoryAsync(s_selectedHistoryPath);
                 Redraw();
             };
             Unloaded += (_, _) => { _repaint.Stop(); SizeChanged -= OnSizeChanged; AxisSync.Changed -= OnAxisChanged; };
@@ -114,36 +139,97 @@ namespace WpfAppUI.Views
 
         private void OnSizeChanged(object sender, SizeChangedEventArgs e) => Redraw();
 
+        private void RedrawIfChanged()
+        {
+            var vm = DataContext as MainViewModel;
+            var points = IsLive && vm != null ? vm.GetTrendSnapshot() : Array.Empty<TrendPoint>();
+            var lastTs = points.Length == 0 ? long.MinValue : points[^1].Ts;
+            bool plc = vm?.PlcOk == true;
+            bool modbus = vm?.ModbusOk == true;
+            int window = vm?.TimeWindowSec ?? 120;
+            string source = vm?.TrendSource ?? "";
+            if (lastTs == _lastPaintTs && points.Length == _lastPaintCount &&
+                plc == _lastPaintPlc && modbus == _lastPaintModbus &&
+                window == _lastPaintWindow && source == _lastPaintSource)
+                return;
+
+            _lastPaintTs = lastTs;
+            _lastPaintCount = points.Length;
+            _lastPaintPlc = plc;
+            _lastPaintModbus = modbus;
+            _lastPaintWindow = window;
+            _lastPaintSource = source;
+            Redraw();
+        }
+
         // ---------------------------------------------------------------- data
         private bool IsLive => RbLive?.IsChecked == true;
 
-        private void LoadHistory()
+        private async Task LoadHistoryAsync(string? filePath)
         {
+            if (_loadingHist) return;
+            _loadingHist = true;
             _loadedHist = true;
-            _hist.Clear();
-            var data = CoreApi.Trend("history");
-            if (data is null)
+            BtnChooseHistory.IsEnabled = false;
+            try
             {
-                SrcInfo.Text = "DLL 未启动，无法读取历史/模拟曲线";
-                return;
-            }
+                if (string.IsNullOrWhiteSpace(filePath))
+                {
+                    _hist.Clear();
+                    _histSource = "";
+                    _histFile = "";
+                    _histError = "";
+                    SrcInfo.Text = "　|　请选择历史 CSV 文件";
+                    return;
+                }
 
-            _histSource = data.Value.TryGetProperty("source", out var s) ? s.GetString() ?? "" : "";
-            _histFile = data.Value.TryGetProperty("file", out var f) ? f.GetString() ?? "" : "";
+                var data = await CoreApi.RunAsync(() => CoreApi.TrendFile(filePath));
+                if (!IsLoaded) return;
+                if (data is null ||
+                    !data.Value.TryGetProperty("points", out var pts) ||
+                    pts.ValueKind != JsonValueKind.Array ||
+                    pts.GetArrayLength() < 2)
+                {
+                    var previous = string.IsNullOrEmpty(_histFile)
+                        ? ""
+                        : "；仍显示上次加载的 " + System.IO.Path.GetFileName(_histFile);
+                    _histError = "文件格式不支持或有效数据不足" + previous;
+                    SrcInfo.Text = "　|　" + _histError;
+                    return;
+                }
 
-            if (data.Value.TryGetProperty("points", out var pts) && pts.ValueKind == JsonValueKind.Array)
-            {
+                var loaded = new List<TrendPoint>(pts.GetArrayLength());
                 foreach (var p in pts.EnumerateArray())
                 {
-                    long ts = (long)(p.GetProperty("t").GetDouble() * 1000.0);
-                    _hist.Add(new TrendPoint
+                    loaded.Add(new TrendPoint
                     {
-                        Ts = ts,
+                        Ts = (long)(p.GetProperty("t").GetDouble() * 1000.0),
                         Pressure = p.GetProperty("p").GetDouble(),
                         Temperature = p.GetProperty("ti").GetDouble(),
                         Flow = p.GetProperty("f").GetDouble()
                     });
                 }
+
+                _hist.Clear();
+                _hist.AddRange(loaded);
+                _histSource = data.Value.TryGetProperty("source", out var s) ? s.GetString() ?? "" : "";
+                _histFile = filePath;
+                _histError = "";
+                s_selectedHistoryPath = filePath;
+                s_live = false;
+            }
+            catch (Exception ex)
+            {
+                var previous = string.IsNullOrEmpty(_histFile)
+                    ? ""
+                    : "；仍显示上次加载的 " + System.IO.Path.GetFileName(_histFile);
+                _histError = "读取历史文件失败：" + ex.Message + previous;
+                SrcInfo.Text = "　|　" + _histError;
+            }
+            finally
+            {
+                _loadingHist = false;
+                BtnChooseHistory.IsEnabled = true;
             }
         }
 
@@ -177,7 +263,7 @@ namespace WpfAppUI.Views
             _fLo = FFallbackLo; _fHi = FFallbackHi;
             try
             {
-                string path = System.IO.Path.Combine(AppContext.BaseDirectory, "config", "acq_params.json");
+                string path = System.IO.Path.Combine(AppContext.BaseDirectory, "Modbus", "config", "acq_params.json");
                 if (!System.IO.File.Exists(path)) return;
                 using var doc = JsonDocument.Parse(System.IO.File.ReadAllText(path));
                 if (!doc.RootElement.TryGetProperty("channels", out var ch) ||
@@ -214,20 +300,39 @@ namespace WpfAppUI.Views
             if (IsLoaded) Redraw();
         }
 
-        private void SourceChanged(object sender, RoutedEventArgs e)
+        private async void SourceChanged(object sender, RoutedEventArgs e)
         {
             // XAML sets the default radio before the page is loaded; that is not a pick.
             if (_suppress || !IsLoaded) return;
             _userPick = true;
             SaveState();
-            if (!IsLive && !_loadedHist) LoadHistory();
+            if (!IsLive && !_loadedHist) await LoadHistoryAsync(s_selectedHistoryPath);
             Redraw();
         }
 
-        private void BtnReload_Click(object sender, RoutedEventArgs e)
+        private async void BtnChooseHistory_Click(object sender, RoutedEventArgs e)
         {
-            if (IsLive) { Redraw(); return; }
-            LoadHistory();
+            var dialog = new OpenFileDialog
+            {
+                Title = "选择历史曲线 CSV 文件",
+                Filter = "CSV 文件 (*.csv)|*.csv|所有文件 (*.*)|*.*",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            await SelectHistoryFileAsync(dialog.FileName);
+        }
+
+        internal async Task SelectHistoryFileAsync(string filePath)
+        {
+            _suppress = true;
+            RbHist.IsChecked = true;
+            _suppress = false;
+            _userPick = true;
+            SaveState();
+            _loadedHist = false;
+            await LoadHistoryAsync(filePath);
             Redraw();
         }
 
@@ -261,7 +366,26 @@ namespace WpfAppUI.Views
             double w = ChartCanvas.ActualWidth;
             double h = ChartCanvas.ActualHeight;
 
-            List<TrendPoint> series = IsLive && vm != null ? new List<TrendPoint>(vm.GetTrendSnapshot()) : _hist;
+            List<TrendPoint> series;
+            if (IsLive && vm != null)
+            {
+                var points = vm.GetTrendSnapshot();
+                if (points.Length > 0)
+                {
+                    long windowStart = points[^1].Ts - Math.Max(10, vm.TimeWindowSec) * 1000L;
+                    series = new List<TrendPoint>(points.Length);
+                    foreach (var point in points)
+                        if (point.Ts >= windowStart) series.Add(point);
+                }
+                else
+                {
+                    series = new List<TrendPoint>();
+                }
+            }
+            else
+            {
+                series = _hist;
+            }
 
             if (w >= 80 && h >= 60)
             {
@@ -271,7 +395,9 @@ namespace WpfAppUI.Views
                     EmptyHint.Visibility = Visibility.Visible;
                     EmptyHint.Text = IsLive
                         ? "实时采集暂无数据，等待 500 ms 采样。"
-                        : "未读取到历史曲线。点「重新读取」从 DLL 取历史/模拟曲线。";
+                        : string.IsNullOrEmpty(_histError)
+                            ? "请点「选择历史文件」载入 CSV 曲线。"
+                            : _histError;
                 }
                 else
                 {
@@ -313,21 +439,20 @@ namespace WpfAppUI.Views
             string src = vm?.TrendSource ?? "";
             if (IsLive)
             {
-                string via = vm?.MockModbus == true
-                    ? "内置 MOCK 从站（演示数据）"
-                    : linked ? "实时采集" : "实时采集（下位机未在线，显示最后一帧）";
+                string via = linked ? "实时采集" : "实时采集（下位机未在线，显示最后一帧）";
                 SrcInfo.Text = "　|　" + via + (string.IsNullOrEmpty(src) ? "" : "　|　" + src);
 
                 int win = vm?.TimeWindowSec ?? 120;
                 Foot.Text = string.Format(CultureInfo.InvariantCulture,
-                    "live  {0} pts  window {1} s  simulate={2}  mock={3}  |  {4}",
+                    "live  {0} pts  window {1} s  simulate={2}  |  {3}",
                     series.Count, win, vm?.Simulate == true ? "true" : "false",
-                    vm?.MockModbus == true ? "true" : "false",
                     string.IsNullOrEmpty(src) ? "数据源未知" : src);
             }
             else
             {
-                SrcInfo.Text = "　|　" + (string.IsNullOrEmpty(src) ? "历史 / 模拟（DLL）" : "历史来源：" + src);
+                SrcInfo.Text = "　|　" + (!string.IsNullOrEmpty(_histError)
+                    ? _histError
+                    : string.IsNullOrEmpty(src) ? "请选择历史 CSV 文件" : "历史来源：" + src);
                 Foot.Text = string.Format(CultureInfo.InvariantCulture,
                     "{0}  points   source={1}   {2}",
                     series.Count, _histSource, System.IO.Path.GetFileName(_histFile));
@@ -411,10 +536,9 @@ namespace WpfAppUI.Views
             for (int i = 0; i <= 4; i++)
             {
                 double x = left + plotW * i / 4.0;
-                long sec = spanMs / 1000 * i / 4;
                 var t = new TextBlock
                 {
-                    Text = sec.ToString(CultureInfo.InvariantCulture) + "s",
+                    Text = TimeTickLabel(spanMs, i),
                     FontSize = 11,
                     Foreground = AxisBrush,
                     Width = 44,
@@ -424,6 +548,13 @@ namespace WpfAppUI.Views
                 Canvas.SetTop(t, top + plotH + 4);
                 c.Children.Add(t);
             }
+        }
+
+        internal static string TimeTickLabel(long spanMs, int index)
+        {
+            double seconds = spanMs * (index / 4.0) / 1000.0;
+            string format = spanMs % 4000 == 0 ? "0" : "0.#";
+            return seconds.ToString(format, CultureInfo.InvariantCulture) + "s";
         }
 
         private void PlotLine(Canvas c, List<TrendPoint> series, Func<TrendPoint, double> sel, Brush brush,
