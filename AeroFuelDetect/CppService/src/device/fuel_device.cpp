@@ -1,4 +1,5 @@
-#include "fuel_device.h"
+﻿#include "fuel_device.h"
+#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -53,39 +54,8 @@ bool FuelDevice::LoadConfig(const jsonx::Value& root, std::string& err) {
     const std::string mode = plc.get("proto").asString("fins_fa");
     plcCfg_.mode = (mode == "cmode") ? omron::ProtoMode::CMode : omron::ProtoMode::FinsFa;
 
-    plcPolls_.clear();
-    const jsonx::Value& polls = plc.get("polls");
-    for (size_t i = 0; i < polls.size(); ++i) {
-        const jsonx::Value& p = polls.at(i);
-        PlcPollConfig pc;
-        pc.name = p.get("name").asString("poll" + std::to_string(i));
-        pc.cmd = p.get("cmd").asString("RD");
-        pc.addr = static_cast<unsigned int>(p.get("addr").asInt(0));
-        pc.count = static_cast<unsigned int>(p.get("count").asInt(1));
-        if (pc.count == 0) pc.count = 1;
-        if (pc.count > 50) pc.count = 50;     // one FA frame carries 50 words
-        plcPolls_.push_back(pc);
-    }
-    if (plcPolls_.empty()) plcPolls_.push_back({"block", "RD", 0x0000, 50});
-    blockStart_ = plcPolls_.front().addr;
-
-    plcWords_.clear();
-    const jsonx::Value& wcfg = plc.get("words");
-    for (size_t i = 0; i < wcfg.size(); ++i) {
-        const jsonx::Value& w = wcfg.at(i);
-        PlcWordConfig wc;
-        wc.name = w.get("name").asString("w" + std::to_string(i));
-        wc.index = static_cast<unsigned int>(w.get("index").asInt(static_cast<int>(i)));
-        wc.scale = w.get("scale").asDouble(0.1);
-        wc.offset = w.get("offset").asDouble(0.0);
-        wc.unit = w.get("unit").asString("C");
-        wc.decimals = static_cast<int>(w.get("decimals").asInt(1));
-        plcWords_.push_back(wc);
-    }
-
-    const jsonx::Value& sw = plc.get("status_words");
-    if (sw.has("output")) statusOutAddr_ = static_cast<unsigned int>(sw.get("output").asInt(0x0026));
-    if (sw.has("limit")) statusLimitAddr_ = static_cast<unsigned int>(sw.get("limit").asInt(0x0024));
+    // PLC read block is fixed: DM0000..DM0049, one FA frame, 50 words.
+    // No address, count or word-index config is kept here anymore.
 
     const jsonx::Value& analog = root.get("analog");
     analogBusCfg_ = ParseSerial(analog, "COM1");
@@ -123,7 +93,7 @@ bool FuelDevice::LoadConfig(const jsonx::Value& root, std::string& err) {
     }
 
     if (simulate_)
-        Logger::Instance().Info("CONFIG: simulate=true -> no physical serial I/O will be performed");
+        Logger::SerialLog().Info("CONFIG: simulate=true -> no physical serial I/O will be performed");
     (void)err;
     return true;
 }
@@ -131,19 +101,19 @@ bool FuelDevice::LoadConfig(const jsonx::Value& root, std::string& err) {
 bool FuelDevice::Open() {
     std::lock_guard<std::mutex> lk(mu_);
     if (simulate_) {
-        Logger::Instance().Info("FuelDevice open (simulation backend)");
+        Logger::SerialLog().Info("FuelDevice open (simulation backend)");
         return true;
     }
     std::string e;
     lastOpenAttemptMs_ = NowMs();
     if (!plc_.Open(plcCfg_, e)) {
         lastOpenError_ = e;
-        Logger::Instance().Error("PLC open failed: " + e +
+        Logger::SerialLog().Error("PLC open failed: " + e +
                                  " (the polling loop keeps retrying; check COM2 exists and is not held by the old program)");
         return false;
     }
     lastOpenError_.clear();
-    plc_.SetTraceCallback([](const std::string& s) { Logger::Instance().Trace("[PLC] " + s); });
+    plc_.SetTraceCallback([](const std::string& s) { Logger::SerialLog().Trace("[PLC] " + s); });
 
     // The RS485 bus is only opened when at least one module is enabled; opening
     // COM1 for five disabled modules used to fail the whole device and mask the
@@ -157,14 +127,14 @@ bool FuelDevice::Open() {
         rc.serial = analogBusCfg_;
         rc.responseTimeoutMs = analogBusCfg_.readTimeoutMs;
         if (!aiBus_.Open(rc, e)) {
-            Logger::Instance().Error("Analog bus open failed: " + e + " (PLC path keeps running)");
+            Logger::SerialLog().Error("Analog bus open failed: " + e + " (PLC path keeps running)");
         } else {
-            aiBus_.SetTraceCallback([](const std::string& s) { Logger::Instance().Trace("[AI] " + s); });
+            aiBus_.SetTraceCallback([](const std::string& s) { Logger::SerialLog().Trace("[AI] " + s); });
             aiOpen_ = true;
         }
     } else {
         aiOpen_ = false;
-        Logger::Instance().Info("Analog bus skipped: every RS485 module is enabled:false");
+        Logger::SerialLog().Info("Analog bus skipped: every RS485 module is enabled:false");
     }
     return true;
 }
@@ -182,12 +152,12 @@ bool FuelDevice::EnsurePlcOpen(std::string& err) {
     if (!plc_.Open(plcCfg_, e)) {
         lastOpenError_ = e;
         err = e;
-        Logger::Instance().Warn("PLC reopen failed: " + e);
+        Logger::SerialLog().Warn("PLC reopen failed: " + e);
         return false;
     }
     lastOpenError_.clear();
-    plc_.SetTraceCallback([](const std::string& s) { Logger::Instance().Trace("[PLC] " + s); });
-    Logger::Instance().Info("PLC reopened ok (COM2) - link recovered without restarting the program");
+    plc_.SetTraceCallback([](const std::string& s) { Logger::SerialLog().Trace("[PLC] " + s); });
+    Logger::SerialLog().Info("PLC reopened ok (COM2) - link recovered without restarting the program");
     return true;
 }
 
@@ -233,8 +203,29 @@ double FuelDevice::ChannelValue(const ChannelConfig& ch,
     return ch.engLow + t * (ch.engHigh - ch.engLow);
 }
 
+void FuelDevice::SimulateApplyLimitWrite(unsigned int addr) {
+    unsigned int target = simLimit_;
+    std::string what;
+    switch (addr) {
+        case 0x0096: target = 2010; what = "温度到位（第3位=1）"; break;  // 旧工程 WEI1 = Mid(DT24,3,1)
+        case 0x0097: target = 2100; what = "热流到位（第2位=1）"; break;  // 旧工程 WEI2 = Mid(DT24,2,1)
+        case 0x0098: target = 1000; what = "样品到位（第1位=1）"; break;  // 旧工程 WEI3 = Mid(DT24,1,1)
+        case 0x001F: target = 7;    what = "回原点，到位状态清零"; break;   // STOP_TEST
+        default: return;
+    }
+    simLimitTarget_ = target;
+    simLimitChangeMs_ = NowMs() + 1500;   // 模拟 PLC 执行机构的动作时间
+    Logger::SerialLog().Info("SIM 定位写 D" + omron::FormatAddress(addr, plcCfg_.encoding) +
+                           " -> 1.5s 后 DM0024 置 " + std::to_string(target) + "（" + what + "）");
+}
+
 void FuelDevice::SimulatePoll(DeviceSnapshot& out) {
     const double t = static_cast<double>(out.ts) / 1000.0;
+    // 定位写指令的到位回执：到点后把状态字换成目标值，模拟 PLC 的到位点亮。
+    if (simLimit_ != simLimitTarget_ && out.ts >= simLimitChangeMs_) {
+        simLimit_ = simLimitTarget_;
+        Logger::SerialLog().Info("SIM DM0024 -> " + std::to_string(simLimit_) + "（到位回执生效）");
+    }
     out.valid = true;
     out.t1 = 25.0 + 2.2 * std::sin(t / 7.0);
     out.t2 = 24.3 + 1.6 * std::sin(t / 9.0 + 0.7);
@@ -245,30 +236,27 @@ void FuelDevice::SimulatePoll(DeviceSnapshot& out) {
     out.rawChannels["t1"] = static_cast<int>(out.t1 * 10);
     out.rawChannels["t2"] = static_cast<int>(out.t2 * 10);
 
-    // Synthesize a plausible PLC register image so the whole UI/CSV pipeline can
+    // Synthesize a plausible PLC register image so the whole UI pipeline can
     // be exercised before the hardware and DM layout are confirmed.
     // Layout copied from Form1D.cs: words 0..9 = T1..T10 in 0.1 degC,
     // word 24 = limit bits, word 26 = output states.
     out.plcOk = true;
     out.plcEndCode = "0000";
     out.plcMessage = "simulated";
-    out.plcWords.assign(50, 0);
-    out.plcWords[0] = static_cast<unsigned int>(std::lround(out.t1 * 10.0));
-    out.plcWords[1] = static_cast<unsigned int>(std::lround(out.t2 * 10.0));
-    for (int i = 2; i < 10; ++i)
+    out.plcWords[W_T1] = static_cast<unsigned int>(std::lround(out.t1 * 10.0));
+    out.plcWords[W_T2] = static_cast<unsigned int>(std::lround(out.t2 * 10.0));
+    for (int i = W_T3; i <= W_T10; ++i)
         out.plcWords[i] = static_cast<unsigned int>(std::lround((24.0 + 1.5 * std::sin(t / 8.0 + i)) * 10.0));
-    out.plcWords[12] = 281;   // inlet water temperature
-    out.plcWords[14] = 336;
-    out.plcWords[16] = 274;
-    out.plcWords[24] = 0x0007;  // limit bits all set
-    out.plcWords[26] = 0x0003;  // OUT1 + OUT2 on
-    out.statusOutRaw = out.plcWords[26];
-    out.statusLimitRaw = out.plcWords[24];
+    out.plcWords[W_WATER_IN] = 2221;    // 22.21 ℃，与现场实测同量级
+    out.plcWords[W_WATER_OUT] = 2212;   // 22.12 ℃
+    out.plcWords[W_LIMIT_STATUS] = simLimit_;     // 7 = 未定位；2010/2100/1000 按旧工程取位各亮一灯
+    out.plcWords[W_OUT_STATUS] = 2211;    // 十进制加权：个位1=风机通，十位1=点火通，百位2=循环油门断，千位2=zdxfczz 断
+    out.statusOutRaw = out.plcWords[W_OUT_STATUS];
+    out.statusLimitRaw = out.plcWords[W_LIMIT_STATUS];
     out.out1 = out.out2 = true;
     out.out3 = false;
-    out.limit1 = out.limit2 = out.limit3 = true;
-    out.plcTx = omron::BuildFinsReadFrame(plcCfg_.unit, blockStart_,
-                                         static_cast<unsigned int>(out.plcWords.size()));
+    out.plcTx = omron::BuildFinsReadFrame(plcCfg_.unit, 0,
+                                         static_cast<unsigned int>(W_COUNT));
     {
         // 227-char response shape: '@' + 22 char header + 50 * 4 char words + FCS + '*' + CR
         std::string body = "@00FA000000000010000000";
@@ -276,7 +264,7 @@ void FuelDevice::SimulatePoll(DeviceSnapshot& out) {
         out.plcRx = body + omron::ComputeFcs(body) + "*\r";
     }
     std::ostringstream regs;
-    for (size_t i = 0; i < out.plcWords.size() && i < 8; ++i) {
+    for (size_t i = 0; i < W_COUNT && i < 8; ++i) {
         char buf[32];
         std::snprintf(buf, sizeof(buf), "D%04X=%04X", static_cast<unsigned>(0x10 + i), out.plcWords[i]);
         if (i) regs << ' ';
@@ -327,7 +315,7 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
     out.t1 = out.channels.count("t1") ? out.channels["t1"] : 0.0;
     out.t2 = out.channels.count("t2") ? out.channels["t2"] : 0.0;
 
-    // PLC polling: the first block drives the raw frame shown on the status page.
+    // PLC polling: one fixed block, DM0000..DM0049.
     bool plcReady = true;
     if (!simulate_) {
         std::string oe;
@@ -339,61 +327,75 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
             out.error = "plc: " + oe;
         }
     }
-    std::ostringstream regs;
-    bool first = true;
-    if (plcReady) for (const auto& p : plcPolls_) {
-        omron::HostLinkResult r = plc_.ReadDM(p.addr, p.count);
-        if (first) {
-            out.plcOk = r.ok;
-            out.plcTx = r.tx;
-            out.plcRx = r.rx;
-            out.plcEndCode = r.endCode;
-            out.plcMessage = r.message;
-            out.plcWords = plc_.LastWords();
-            first = false;
-        }
+    if (plcReady) {
+        omron::HostLinkResult r = plc_.ReadDM(0, static_cast<unsigned int>(W_COUNT));
+        out.plcOk = r.ok;
+        out.plcTx = r.tx;
+        out.plcRx = r.rx;
+        out.plcEndCode = r.endCode;
+        out.plcMessage = r.message;
+        const auto& src = plc_.LastWords();
+        // 清零按整个数组的字节数，不是 50 字节。
+        std::memset(out.plcWords, 0, sizeof(out.plcWords));
+        // 整块原样拷贝 50 字，不按“已知/未知”筛选，也不解释未知偏移。
+        const size_t n = std::min(src.size(), static_cast<size_t>(W_COUNT));
+        if (n) std::memcpy(out.plcWords, src.data(), n * sizeof(unsigned int));
         if (r.ok) {
-            const auto& words = plc_.LastWords();
-            for (size_t i = 0; i < words.size(); ++i) {
+            std::ostringstream regs;
+            for (size_t i = 0; i < W_COUNT; ++i) {
                 char buf[40];
-                std::snprintf(buf, sizeof(buf), "D%s=%04X",
-                              omron::FormatAddress(p.addr + static_cast<unsigned>(i), plcCfg_.encoding).c_str(),
-                              words[i]);
-                if (regs.tellp() > 0) regs << ' ';
+                std::snprintf(buf, sizeof(buf), "D%04X=%04X",
+                              static_cast<unsigned>(i), out.plcWords[i]);
+                if (i) regs << ' ';
                 regs << buf;
             }
+            out.plcRegText = regs.str();
         }
     }
-    out.plcRegText = regs.str();
 
-    // Map the polled DM block exactly like the original software does in Form1D.cs:
-    // thermocouples are value * 0.1 degC, D0024 = limit bits, D0026 = output states.
+    // Hard-coded word map. These are block offsets, not PLC addresses.
+    // T1..T10: x0.1; water/liquid: x0.01 (same as the old Form1D labels).
     if (out.plcOk) {
-        for (const auto& wc : plcWords_) {
-            if (wc.index >= out.plcWords.size()) continue;
-            const double v = static_cast<double>(out.plcWords[wc.index]) * wc.scale + wc.offset;
-            out.channels[wc.name] = v;
-            out.rawChannels[wc.name] = static_cast<int>(out.plcWords[wc.index]);
-        }
-        auto relIndex = [&](unsigned int absAddr) -> int {
-            if (absAddr < blockStart_) return -1;
-            const int i = static_cast<int>(absAddr - blockStart_);
-            return (i >= 0 && i < static_cast<int>(out.plcWords.size())) ? i : -1;
-        };
-        const int oi = relIndex(statusOutAddr_);
-        if (oi >= 0) {
-            out.statusOutRaw = out.plcWords[oi];
-            out.out1 = (out.statusOutRaw & 0x1u) != 0;
-            out.out2 = (out.statusOutRaw & 0x2u) != 0;
-            out.out3 = (out.statusOutRaw & 0x4u) != 0;
-        }
-        const int li = relIndex(statusLimitAddr_);
-        if (li >= 0) {
-            out.statusLimitRaw = out.plcWords[li];
-            out.limit1 = (out.statusLimitRaw & 0x1u) != 0;
-            out.limit2 = (out.statusLimitRaw & 0x2u) != 0;
-            out.limit3 = (out.statusLimitRaw & 0x4u) != 0;
-        }
+        const auto& w = out.plcWords;
+
+        out.channels["t1"] = w[W_T1] * 0.1;
+        out.channels["t2"] = w[W_T2] * 0.1;
+        out.channels["t3"] = w[W_T3] * 0.1;
+        out.channels["t4"] = w[W_T4] * 0.1;
+        out.channels["t5"] = w[W_T5] * 0.1;
+        out.channels["t6"] = w[W_T6] * 0.1;
+        out.channels["t7"] = w[W_T7] * 0.1;
+        out.channels["t8"] = w[W_T8] * 0.1;
+        out.channels["t9"] = w[W_T9] * 0.1;
+        out.channels["t10"] = w[W_T10] * 0.1;
+
+        out.rawChannels["t1"] = static_cast<int>(w[W_T1]);
+        out.rawChannels["t2"] = static_cast<int>(w[W_T2]);
+        out.rawChannels["t3"] = static_cast<int>(w[W_T3]);
+        out.rawChannels["t4"] = static_cast<int>(w[W_T4]);
+        out.rawChannels["t5"] = static_cast<int>(w[W_T5]);
+        out.rawChannels["t6"] = static_cast<int>(w[W_T6]);
+        out.rawChannels["t7"] = static_cast<int>(w[W_T7]);
+        out.rawChannels["t8"] = static_cast<int>(w[W_T8]);
+        out.rawChannels["t9"] = static_cast<int>(w[W_T9]);
+        out.rawChannels["t10"] = static_cast<int>(w[W_T10]);
+
+        // 进水 / 出水温度：照旧工程 Form1D 的 LabelDT12 / LabelDT14，x0.01 ℃。
+        // 现场实测 DM12=2221 -> 22.21 ℃、DM14=2212 -> 22.12 ℃。
+        out.channels["t_water_in"] = w[W_WATER_IN] * 0.01;
+        out.channels["t_water_out"] = w[W_WATER_OUT] * 0.01;
+
+        out.statusOutRaw = w[W_OUT_STATUS];
+        out.statusLimitRaw = w[W_LIMIT_STATUS];
+        // 001A 是十进制加权字，四路各占一位，1=通 / 2=断：个位 101.04 风机、
+        // 十位 101.05 点火、百位 101.06 循环油门、千位 101.07 zdxfczz。
+        // 必须按十进制取位，不能按二进制位掩码（2222 是四路全断，不是 bit1）。
+        out.out1 = (out.statusOutRaw / 1u) % 10u == 1u;
+        out.out2 = (out.statusOutRaw / 10u) % 10u == 1u;
+        out.out3 = (out.statusOutRaw / 100u) % 10u == 1u;
+        // 到位判据只保留一份实现：business\detect_flow.cpp 的 LimitDigitIsOne()
+        // 直接吃 statusLimitRaw，这里不再重复取位，免得改一处漏一处。
+
         if (out.channels.count("t1")) out.t1 = out.channels["t1"];
         if (out.channels.count("t2")) out.t2 = out.channels["t2"];
     }
@@ -411,7 +413,14 @@ PlcOpResult FuelDevice::WriteRegisters(unsigned int addr, const std::vector<unsi
     PlcOpResult out;
     if (!writeEnabled_) {
         out.message = "write disabled by config (write_enabled=false)";
-        Logger::Instance().Warn("PLC write blocked: " + out.message);
+        Logger::SerialLog().Warn("PLC write blocked: " + out.message);
+        return out;
+    }
+    // 协议边界先于任何串口/模拟动作：地址、字数、字值不合规时连帧都不组。
+    std::string bad;
+    if (!omron::ValidateDmWrite(addr, words, bad)) {
+        out.message = bad;
+        Logger::SerialLog().Warn("PLC write blocked: " + bad);
         return out;
     }
     if (simulate_) {
@@ -420,7 +429,8 @@ PlcOpResult FuelDevice::WriteRegisters(unsigned int addr, const std::vector<unsi
         out.rx = "(simulated)";
         out.endCode = "0000";
         out.message = "simulated write accepted";
-        Logger::Instance().Info("SIM write D" + omron::FormatAddress(addr, plcCfg_.encoding) + " <- " + out.tx);
+        Logger::SerialLog().Info("SIM write D" + omron::FormatAddress(addr, plcCfg_.encoding) + " <- " + out.tx);
+        SimulateApplyLimitWrite(addr);
         return out;
     }
     // A click must never disappear silently: if COM2 is not open the frame is not
@@ -429,7 +439,7 @@ PlcOpResult FuelDevice::WriteRegisters(unsigned int addr, const std::vector<unsi
     if (!EnsurePlcOpen(oe)) {
         out.message = "PLC 串口 COM2 未打开（" + oe + "），指令未下发";
         out.endCode = "----";
-        Logger::Instance().Error("PLC write skipped: " + out.message);
+        Logger::SerialLog().Error("PLC write skipped: " + out.message);
         return out;
     }
     omron::HostLinkResult r = plc_.WriteDM(addr, words);
@@ -439,10 +449,10 @@ PlcOpResult FuelDevice::WriteRegisters(unsigned int addr, const std::vector<unsi
     out.endCode = r.endCode;
     out.message = r.message;
     if (r.ok)
-        Logger::Instance().Info("PLC write ok: D" + omron::FormatAddress(addr, plcCfg_.encoding) +
+        Logger::SerialLog().Info("PLC write ok: D" + omron::FormatAddress(addr, plcCfg_.encoding) +
                                 " words=" + std::to_string(words.size()));
     else
-        Logger::Instance().Error("PLC write FAILED: " + r.message + " tx=" + util::frameToText(r.tx));
+        Logger::SerialLog().Error("PLC write FAILED: " + r.message + " tx=" + util::frameToText(r.tx));
     return out;
 }
 

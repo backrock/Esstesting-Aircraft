@@ -101,9 +101,10 @@ if ($exeRc -eq 0) {
     # 2026-12-06：运行期配置按所有者分四个目录，构建只检查、不生成、不覆盖：
     #   Engine\config  Serial\config  Modbus\config  Ui\config
     $required = @(
-        'Engine\config\core.json', 'Engine\config\auto_flows.json', 'Engine\config\IniSetting.ini',
+        'Engine\config\core.json',
         'Serial\config\serial.json',
         'Modbus\config\modbus.json', 'Modbus\config\acq_params.json',
+        'Ui\config\IniSetting.ini',
         'Ui\config\make_report.ps1', 'Ui\config\make_report_sub.ps1'
     )
     $missing = @()

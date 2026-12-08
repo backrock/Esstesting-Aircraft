@@ -113,19 +113,16 @@ namespace WpfAppUI.Navigation
             "PageForm1A" => new PageForm1A(),
             "PageForm1B" => new PageForm1B(),
             "PageForm1D" => new PageForm1D(),
+            "PageThermoCal" => new PageThermoCal(),
+            "PageHeatCal" => new PageHeatCal(),
             "PageLocation" => new PageLocation(),
             "PageAcqParams" => new PageAcqParams(),
             "PageForm8" => new PageForm8(),
-            "PageGasAnalysis" => new PageGasAnalysis(),
             "PagePlaceholder" => new PagePlaceholder(),
             "PageStatus" => new PageStatus(),
             "PageTrend" => new PageTrend(),
             "PageTrendZoom" => new PageTrendZoom(),
-            "PageAutoTest" => new PageAutoTest(),
-            "PageAutoConfig" => new PageAutoConfig(),
-            "PageOperation" => new PageOperation(),
-            "PageProbeConsole" => new PageProbeConsole(),
-            _ => null
+            "PageProbeConsole" => new PageProbeConsole(),            _ => null
         };
 
         /// <summary>Walk up from the page to the Frame that hosts it.</summary>
@@ -173,17 +170,6 @@ namespace WpfAppUI.Navigation
                     parts.Add(Lang.Key("nav.grpCurve"));
                     parts.Add(Lang.Key(CurrentView == "PageTrendZoom" ? "nav.trendZoom" : "nav.trend"));
                     break;
-                case "PageAutoTest":
-                    parts.Add(Lang.Key("nav.root"));
-                    parts.Add("自动化流程");
-                    parts.Add("流程运行");
-                    break;
-                case "PageAutoConfig":
-                    parts.Add(Lang.Key("nav.root"));
-                    parts.Add("自动化流程");
-                    parts.Add("流程配置");
-                    break;
-                case "PageOperation": parts.Add(Lang.Key("nav.operation")); break;
                 case "PageProbeConsole": parts.Add(Lang.Key("nav.grpLab")); parts.Add("探针台"); break;
                 case "PageAForm4": parts.Add(Lang.Key("nav.root")); break;
                 case "PageForm6":
@@ -213,6 +199,18 @@ namespace WpfAppUI.Navigation
                     parts.Add(ItemKey());
                     parts.Add(Lang.Key("nav.sample"));
                     break;
+                case "PageThermoCal":
+                    parts.Add(Lang.Key("nav.root"));
+                    parts.Add(Lang.Key("nav.flame"));
+                    parts.Add(ItemKey());
+                    parts.Add("热电偶校准");
+                    break;
+                case "PageHeatCal":
+                    parts.Add(Lang.Key("nav.root"));
+                    parts.Add(Lang.Key("nav.flame"));
+                    parts.Add(ItemKey());
+                    parts.Add("热流校准");
+                    break;
                 case "PageForm8":
                     parts.Add(Lang.Key("nav.root"));
                     parts.Add(TabLabel(Get("tab")));
@@ -221,10 +219,6 @@ namespace WpfAppUI.Navigation
                     parts.Add(Lang.Key("nav.root"));
                     parts.Add(Lang.Key("nav.grpCurve"));
                     parts.Add(Lang.Key("nav.acqParams"));
-                    break;
-                case "PageGasAnalysis":
-                    parts.Add(Lang.Key("nav.root"));
-                    parts.Add(Get("mode") == "3" ? Lang.Key("nav.gasBurn") : Lang.Key("nav.gas"));
                     break;
                 case "PagePlaceholder":
                     parts.Add(Lang.Key("nav.root"));
@@ -273,54 +267,46 @@ namespace WpfAppUI.Navigation
             hose2.Children.Add(new NavNode(Lang.Key("nav.basic"), "PageForm1B", "item=hose2"));
             hose2.Children.Add(new NavNode(Lang.Key("nav.position"), "PageLocation", "item=hose2"));
             hose2.Children.Add(new NavNode(Lang.Key("nav.sample"), "PageForm1D", "item=hose2"));
+            hose2.Children.Add(new NavNode("热电偶校准", "PageThermoCal", "item=hose2"));
+            hose2.Children.Add(new NavNode("热流校准", "PageHeatCal", "item=hose2"));
 
             var flame = new NavNode(Lang.Key("nav.flame"), "PageForm6");
             flame.Children.Add(hose2);
-            // 旧工程里只有"动力软管组件 2"有实际内容，其余入口点进去都是空的，
-            // 菜单保留原位但置灰（不做假页面）。
-            flame.Children.Add(new NavNode(Lang.Key("nav.penetration"), "PageForm1A", "item=penetration") { Enabled = false });
-            flame.Children.Add(new NavNode(Lang.Key("nav.seat"), "PageForm1A", "item=seat") { Enabled = false });
-            flame.Children.Add(new NavNode(Lang.Key("nav.mgSeat"), "PageForm1A", "item=mgSeat") { Enabled = false });
-            flame.Children.Add(new NavNode(Lang.Key("nav.cargo"), "PageForm1A", "item=cargo") { Enabled = false });
-            flame.Children.Add(new NavNode(Lang.Key("nav.insulation"), "PageForm1A", "item=insulation") { Enabled = false });
-            flame.Children.Add(new NavNode(Lang.Key("nav.hose"), "PageForm1A", "item=hose") { Enabled = false });
+            // 旧工程 Form6 只有"动力软管组件 2"一个真实入口；其余 5 个试验类型
+            // 在旧工程里没有任何 Show 调用，永远点不到，不再保留入口。
 
             var testGroup = new NavNode(Lang.Key("nav.grpTest"));
             testGroup.Children.Add(flame);
-            // 气体分析/燃气燃烧共用同一页（同一组 O2/CO 读数），菜单只留一个入口。
-            testGroup.Children.Add(new NavNode(Lang.Key("nav.gas"), "PageGasAnalysis", "mode=2"));
+            // 旧 form2/Form3（气体分析）只能从 Form1 进入，而 Form1 无任何入口，
+            // 属永久不可达页面，已随页面一起删除。
             testGroup.Children.Add(new NavNode(Lang.Key("nav.status"), "PageStatus"));
             // 报告查询不再单独占一条菜单：PageForm8 的 8F 页签就是它，
             // 单独入口会和"参数与标定"里的 8A~8E 重复一整套页签。
 
-            // 参数与标定：原来 5 个页签各占一条菜单，现在收成一条入口，进去自己切页签。
-            var paramGroup = new NavNode(Lang.Key("nav.grpParam"), "PageForm8", "tab=0");
-            testGroup.Children.Add(paramGroup);
+            // 参数与标定：当前现场入口是“动力软管组件2”（Form1A），
+            // 这条路径下只有 1B 基本信息、1C 位置定位、1D 样品测试和报告查询，
+            // 旧工程没有 8A~8E 参数/校准页。先隐藏该菜单组，代码保留不删，
+            // 等现场确认是否还需要旧“动力软管组件”那条路径再决定去留。
+            // var paramGroup = new NavNode(Lang.Key("nav.grpParam"), "PageForm8", "tab=0");
+            // testGroup.Children.Add(paramGroup);
 
             // ② 曲线与采集：曲线是观测窗口，采集参数是它自己的配置页（PT100 /
             // 模拟量 / 两点标定），两者必须挨着。采集参数从参数与标定里挪出来，
             // 因为它决定的是曲线画什么、怎么换算，跟试验参数无关。
             var curveGroup = new NavNode(Lang.Key("nav.grpCurve"));
             curveGroup.Children.Add(new NavNode(Lang.Key("nav.trend"), "PageTrend"));
-            // 缩放平移版用 LiveCharts 的 ZoomMode，控件不同所以单独一页；
+            // 缩放平移版用 OxyPlot 的 PlotView（X 轴可缩放/平移），控件不同所以单独一页；
             // 等验证稳定后由它替代普通曲线页。页面内是压力/流量/温度三个页签。
             curveGroup.Children.Add(new NavNode(Lang.Key("nav.trendZoom"), "PageTrendZoom"));
             curveGroup.Children.Add(new NavNode(Lang.Key("nav.acqParams"), "PageAcqParams"));
-
-            // ③ 调试诊断：状态回看、动作测试。全部常驻显示（开发/测试版）。
-            var debugGroup = new NavNode(Lang.Key("nav.grpDebug"));
-            debugGroup.Children.Add(new NavNode(Lang.Key("nav.operation"), "PageOperation"));
 
             // ④ 临时测试：探针台（CLI --probe* 的按钮版，行为完全一致）。
             var labGroup = new NavNode(Lang.Key("nav.grpLab"));
             labGroup.Children.Add(new NavNode("探针台", "PageProbeConsole"));
 
-            // 自动化流程放在"参数与标定"和"曲线与采集"之间：配置 → 跑流程 → 看曲线。
-            var automationGroup = new NavNode("自动化流程");
-            automationGroup.Children.Add(new NavNode("流程运行", "PageAutoTest"));
-            automationGroup.Children.Add(new NavNode("流程配置", "PageAutoConfig"));
-
-            var list = new List<NavNode> { testGroup, automationGroup, curveGroup, debugGroup, labGroup };
+            // 自动化流程（PageAutoTest / PageAutoConfig）已停用：流程已收敛到三个试验页，
+            // 旧自动化入口不再显示，页面类保留但无法从菜单进入。
+            var list = new List<NavNode> { testGroup, curveGroup, labGroup };
 
             // 总览放在最上面，作为根页；原来 PageAForm4 就是根节点页。
             list.Insert(0, new NavNode(Lang.Key("nav.overview"), "PageAForm4"));

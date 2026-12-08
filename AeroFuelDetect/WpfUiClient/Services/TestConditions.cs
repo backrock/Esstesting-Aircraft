@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using WpfAppUI.ViewModels;
+
+namespace WpfAppUI.Services
+{
+    /// <summary>
+    /// 试验边界条件九项（IniSetting.ini [Parameter] SCANSHUC21..29）。
+    /// 2026-12-08：这三个试验页（样品测试 / 热电偶校准 / 热流校准）原来各自读 TextBox、
+    /// 各自拼键写 ini，谁后保存谁覆盖。这里收成唯一一份：
+    ///   读 → LoadInto(vm)，写 → Save(vm)，值都走 vm.BC1..BC9，键语义只此一张表。
+    /// 键义按旧工程 Form1D 的 TextBox6..9 顺序：26 流体压力、27 流量、28 温度、29 水流速率。
+    /// </summary>
+    public static class TestConditions
+    {
+        public readonly record struct Field(int Key, string Name, string Unit);
+
+        public static readonly Field[] Fields =
+        {
+            new(21, "试件位置气流速度", "m/s"),
+            new(22, "软管内径", "寸"),
+            new(23, "振动频率", "Hz"),
+            new(24, "振幅", "mm"),
+            new(25, "加速度", "g"),
+            new(26, "流体压力", "MPa"),
+            new(27, "流量", "L/min"),
+            new(28, "温度", "℃"),
+            new(29, "水流速率", "L/min"),
+        };
+
+        public static string KeyOf(int index) => "SCANSHUC" + Fields[index].Key;
+
+        public static string[] Values(MainViewModel vm) => new[]
+        {
+            vm.BC1, vm.BC2, vm.BC3, vm.BC4, vm.BC5, vm.BC6, vm.BC7, vm.BC8, vm.BC9
+        };
+
+        private static void Assign(MainViewModel vm, int index, string value)
+        {
+            value ??= "";
+            switch (index)
+            {
+                case 0: vm.BC1 = value; break;
+                case 1: vm.BC2 = value; break;
+                case 2: vm.BC3 = value; break;
+                case 3: vm.BC4 = value; break;
+                case 4: vm.BC5 = value; break;
+                case 5: vm.BC6 = value; break;
+                case 6: vm.BC7 = value; break;
+                case 7: vm.BC8 = value; break;
+                case 8: vm.BC9 = value; break;
+            }
+        }
+
+        /// <summary>ini → vm.BC1..BC9（BC9 的 setter 会同步表格用的 WaterRate）。</summary>
+        public static void LoadInto(MainViewModel vm)
+        {
+            var ini = IniSettingStore.Load();
+            for (var i = 0; i < Fields.Length; i++)
+                Assign(vm, i, ini.TryGetValue(KeyOf(i), out var s) ? s : "");
+        }
+
+        /// <summary>返回第一条非法输入的中文提示；全部合法返回 null。</summary>
+        public static string Validate(MainViewModel vm)
+        {
+            var vals = Values(vm);
+            for (var i = 0; i < vals.Length; i++)
+            {
+                if (!double.TryParse((vals[i] ?? "").Trim(), NumberStyles.Float,
+                                     CultureInfo.InvariantCulture, out _))
+                    return Fields[i].Name + " 不是有效数字，未保存。";
+            }
+            return null;
+        }
+
+        public static int Save(MainViewModel vm)
+        {
+            var vals = Values(vm);
+            var kvs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < vals.Length; i++)
+                kvs[KeyOf(i)] = (vals[i] ?? "").Trim();
+            IniSettingStore.Save(kvs);
+            return kvs.Count;
+        }
+    }
+}

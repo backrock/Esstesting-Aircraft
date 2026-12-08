@@ -7,9 +7,9 @@
 #include <iostream>
 #include <mutex>
 #include <thread>
-#include "auto/flow_loader.h"
 #include "business/action_map.h"
 #include "business/detect_flow.h"
+#include "business/write_guard.h"
 #include "config/config_bundle.h"
 #include "device/fuel_device.h"
 #include "device/modbus_hub.h"
@@ -127,6 +127,17 @@ int RunSelfTest(const std::string& configPath) {
         Check(w8.size() == 66, "FINS batch x8 frame length = 66", "len=" + std::to_string(w8.size()));
         const std::string w4 = omron::BuildFinsWriteFrame(0, 0x002D, {1, 2, 3, 4});
         CheckEq(w4.substr(20, 10), "002D000004", "FINS batch D002D count field = 000004");
+
+        // Golden frames copied from the old project (AForm4.cs cases 19/9) using the
+        // live IniSetting values: word order and FCS must match byte for byte.
+        const std::string oldPos8 = omron::BuildFinsWriteFrame(
+            0, 0x006E, {4225, 3645, 3073, 4011, 345, 3937, 1800, 0});
+        CheckEq(oldPos8, "@00FA000000000010282006E00000810810E3D0C010FAB01590F61070800007B*\r",
+                "FINS batch D006E x8 == old Form1C frame");
+        const std::string oldPos4 = omron::BuildFinsWriteFrame(
+            0, 0x002D, {50, 50, 2000, 12000});
+        CheckEq(oldPos4, "@00FA000000000010282002D0000040032003207D02EE07D*\r",
+                "FINS batch D002D x4 == old Form8A frame");
     }
 
     // ---- FINS response parsing: 227-char frame carrying 50 words
@@ -172,6 +183,13 @@ int RunSelfTest(const std::string& configPath) {
         CheckEq(v.get("cmd").asString(), "act", "cmd parsed");
         CheckEq(v.get("act").asString(), "OUT1_ON", "act name parsed");
         CheckEq(v.get("value").asString(), "0001", "value parsed as string");
+
+        jsonx::Value dec;
+        Check(jsonx::parse("{\"limit\":\"0024\",\"hex\":\"0x18\"}", dec, &err), "parse numeric string JSON", err);
+        Check(dec.get("limit").asInt(0) == 24, "asInt(\"0024\") = 24, not octal 20",
+              "got=" + std::to_string(dec.get("limit").asInt(0)));
+        Check(dec.get("hex").asInt(0) == 24, "asInt(\"0x18\") = 24",
+              "got=" + std::to_string(dec.get("hex").asInt(0)));
 
         jsonx::Value out = jsonx::Value::MakeObject();
         out.set("text", std::string("温度 25.6C"));
@@ -227,6 +245,28 @@ int RunSelfTest(const std::string& configPath) {
         Check(catalog.find("0020") != std::string::npos, "catalog lists registers");
     }
 
+    // ---- 写入白名单 + 协议边界（2026-12-07）：只允许动作表那 24 个寄存器，
+    //      字数必须匹配整批，地址+字数不得越过 DM 末尾。
+    {
+        Check(business::IsAllowedWrite(0x0015, 1), "write guard allows OUT2_ON D0015 x1");
+        Check(business::IsAllowedWrite(0x006E, 8), "write guard allows SEND_POSITION D006E x8");
+        Check(business::IsAllowedWrite(0x002D, 4), "write guard allows SEND_POSITION_4 D002D x4");
+        Check(!business::IsAllowedWrite(0x006E, 3), "write guard rejects a 3-word position batch");
+        Check(!business::IsAllowedWrite(0x002D, 8), "write guard rejects wrong count at D002D");
+        Check(!business::IsAllowedWrite(0x0020, 8), "write guard rejects unlisted address D0020");
+        Check(!business::IsAllowedWrite(0x0098, 8), "write guard rejects 8-word write at a 1-word action");
+
+        std::string why;
+        Check(omron::ValidateDmWrite(0x006E, std::vector<unsigned int>(8, 0), why),
+              "protocol guard accepts D006E x8");
+        Check(!omron::ValidateDmWrite(0x0000, std::vector<unsigned int>(9, 0), why),
+              "protocol guard rejects more than 8 words");
+        Check(!omron::ValidateDmWrite(0x7FFF, std::vector<unsigned int>{1, 2}, why),
+              "protocol guard rejects addr+count past DM end");
+        Check(!omron::ValidateDmWrite(0x0014, std::vector<unsigned int>{0x10000}, why),
+              "protocol guard rejects a word above 65535");
+    }
+
     // ---- 自动时序已删除（2026-12-01）：这里改为断言"动作表里不再有自动流程入口"，
     //      免得以后有人把 SEQ_START 又加回来，界面上出现一个能自动点火的按钮。
     {
@@ -238,21 +278,22 @@ int RunSelfTest(const std::string& configPath) {
         Check(catalog.find("START_TEST") != std::string::npos, "START_TEST still exists (arms session only)");
     }
 
-    // ---- 回读到位灯（旧程序字符位判据）+ 快照键。这里只是"显示用的只读值"，
-    //      断言它是只读的：DetectData 里没有任何写入口，界面拿它只能变颜色。
+    // ---- 回读到位灯（DM0024 按旧工程 Form1D 的 4 位十进制取位）+ 快照键。这里只是
+    //      "显示用的只读值"，断言它是只读的：DetectData 里没有任何写入口。
     {
-        Check(!LimitDigitIsOne(0x0000, 3), "DM0024=0000 -> 温度未到位");
-        // 0010 / 0100 / 1000 分别让左数第 3 / 2 / 1 位成为 "1"（与 Mid(text,3,1) 等一致）
-        Check(LimitDigitIsOne(0x0010, 3), "DM0024=0010 -> 温度到位（左数第3位=1）");
-        Check(LimitDigitIsOne(0x0100, 2), "DM0024=0100 -> 热流到位（左数第2位=1）");
-        Check(LimitDigitIsOne(0x1000, 1), "DM0024=1000 -> 样品到位（左数第1位=1）");
-        Check(!LimitDigitIsOne(0x0010, 1), "位不对应时不算到位");
-        Check(!LimitDigitIsOne(0x0007, 1) && !LimitDigitIsOne(0x0007, 2) && !LimitDigitIsOne(0x0007, 3),
-              "DM0024=0007（模拟端默认）三个灯都不亮");
+        Check(!LimitDigitIsOne(0, 1), "DM0024=0000 -> 温度未到位");
+        // 旧工程取位：第3位(十位)=温度、第2位(百位)=热流、第1位(千位)=样品
+        Check(LimitDigitIsOne(10, 1), "DM0024=0010 -> 温度到位（第3位=1）");
+        Check(LimitDigitIsOne(100, 2), "DM0024=0100 -> 热流到位（第2位=1）");
+        Check(LimitDigitIsOne(1000, 3), "DM0024=1000 -> 样品到位（第1位=1）");
+        Check(!LimitDigitIsOne(10, 3), "DM0024=0010 对样品位不算到位");
+        Check(!LimitDigitIsOne(1000, 1), "DM0024=1000 对温度位不算到位");
+        Check(!LimitDigitIsOne(7, 1) && !LimitDigitIsOne(7, 2) && !LimitDigitIsOne(7, 3),
+              "DM0024=007（模拟端默认）三个灯都不亮");
 
         DetectData d;
-        d.statusLimitRaw = 0x0010;
-        d.ackTemp = LimitDigitIsOne(d.statusLimitRaw, 3);
+        d.statusLimitRaw = 10;   // 0010 -> 第3位(十位)=1，温度到位
+        d.ackTemp = LimitDigitIsOne(d.statusLimitRaw, 1);
         const std::string j = d.ToJson();
         Check(j.find("\"status_limit_raw\"") != std::string::npos, "snapshot carries status_limit_raw");
         Check(j.find("\"ack_temp\":true") != std::string::npos, "snapshot carries ack_temp");
@@ -295,67 +336,6 @@ int RunSelfTest(const std::string& configPath) {
         }
         CheckEq(content, "ok", "FopenUtf8 reads the same non-ASCII file back");
         Check(util::RemoveUtf8(p), "RemoveUtf8 deletes it");
-    }
-
-    // ---- 2026-12-06: 5 条流程写死在代码里，auto_flows.json 只许覆盖固定等待时间。
-    {
-        const std::string path = "auto_flow_hex_selftest_" +
-            std::to_string(GetCurrentProcessId()) + ".json";
-        const auto writeFixture = [&path](const std::string& text) {
-            FILE* fp = util::FopenUtf8(path, "wb");
-            if (!fp) return false;
-            const bool ok = std::fwrite(text.data(), 1, text.size(), fp) == text.size();
-            std::fclose(fp);
-            return ok;
-        };
-        // 文件不在也必须有 5 条内置流程（自动化不依赖配置文件）。
-        autoflow::FlowCatalog noFile;
-        std::string noFileErr;
-        const bool noFileOk = autoflow::LoadCatalog(path, noFile, noFileErr);
-        Check(noFileOk && noFile.flows.size() == 5 &&
-              autoflow::FindFlow(noFile, "MAIN") != nullptr,
-              "builtin flows exist even without auto_flows.json", noFileErr);
-
-        // 只覆盖等待：MAIN 第 2 步（预热 300 s）改成 1234，结构/动作/启用状态全不动。
-        const std::string valid =
-            "{\"enabled\":false,\"flows\":[{\"id\":\"MAIN\",\"title\":\"hacked\",\"enabled\":false,"
-            "\"steps\":[{\"waitMs\":9},{\"waitMs\":1234},{\"act\":\"HACKED\"}]}]}";
-        autoflow::FlowCatalog catalog;
-        std::string err;
-        const bool wrote = writeFixture(valid);
-        const bool loaded = wrote && autoflow::LoadCatalog(path, catalog, err);
-        const auto* flow = loaded ? autoflow::FindFlow(catalog, "MAIN") : nullptr;
-        Check(loaded && flow && flow->steps.size() == 18,
-              "flow structure stays builtin (18 steps) whatever the file says", err);
-        Check(loaded && flow && flow->steps[1].waitMs == 1234,
-              "waitMs override applies to the fixed-wait step");
-        Check(loaded && flow && flow->steps[0].waitMs == 0 && flow->steps[0].act == "START_TEST",
-              "action steps ignore waitMs override");
-        Check(loaded && flow && flow->steps[2].act == "MODE_TEMP_CAL" && flow->enabled,
-              "action names and enabled flag cannot be changed by the file");
-
-        // 取 ini 的等待不许被文件覆盖。
-        const std::string iniFixture =
-            "{\"flows\":[{\"id\":\"SAMPLE_TEST\",\"steps\":[{},{\"waitMs\":1}]}]}";
-        autoflow::FlowCatalog iniCatalog;
-        std::string iniErr;
-        const bool iniWrote = writeFixture(iniFixture);
-        const bool iniLoaded = iniWrote && autoflow::LoadCatalog(path, iniCatalog, iniErr);
-        const auto* sample = iniLoaded ? autoflow::FindFlow(iniCatalog, "SAMPLE_TEST") : nullptr;
-        Check(iniLoaded && sample && sample->steps[1].waitIni == "CANSHUA14" &&
-              sample->steps[1].waitMs == 0,
-              "ini-driven wait is not overridable from the file");
-
-        // 坏 JSON 只当没有覆盖，内置流程照跑。
-        const bool badWrote = writeFixture("{not json");
-        autoflow::FlowCatalog badCatalog;
-        std::string badErr;
-        const bool badLoaded = badWrote && autoflow::LoadCatalog(path, badCatalog, badErr);
-        Check(badLoaded && badCatalog.flows.size() == 5,
-              "bad json falls back to builtin flows", badErr);
-
-        Check(!util::FileExistsUtf8(path) || util::RemoveUtf8(path),
-              "automation flow self-test fixture removed");
     }
 
     // ---- Config file loads (if present)

@@ -18,6 +18,8 @@
             <Button Content="基本信息" Margin="4" MinHeight="44" Click="Go1B"/>
             <Button Content="位置定位" Margin="4" MinHeight="44" Click="Go1C"/>
             <Button Content="样品测试" Margin="4" MinHeight="44" Click="Go1D"/>
+            <Button Content="热电偶校准" Margin="4" MinHeight="44" Click="GoThermo"/>
+            <Button Content="热流校准" Margin="4" MinHeight="44" Click="GoHeat"/>
             <Button Content="报告查询" Margin="4" MinHeight="44" Click="Go8F"/>
         </StackPanel>
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">

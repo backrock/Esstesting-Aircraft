@@ -30,6 +30,8 @@ namespace WpfAppUI.Views
         private void Go1B(object s, RoutedEventArgs e) => Nav.Go(this, "PageForm1B", "item=" + _item);
         private void Go1C(object s, RoutedEventArgs e) => Nav.Go(this, "PageLocation", "item=" + _item);
         private void Go1D(object s, RoutedEventArgs e) => Nav.Go(this, "PageForm1D", "item=" + _item);
+        private void GoThermo(object s, RoutedEventArgs e) => Nav.Go(this, "PageThermoCal", "item=" + _item);
+        private void GoHeat(object s, RoutedEventArgs e) => Nav.Go(this, "PageHeatCal", "item=" + _item);
         private void Go8F(object s, RoutedEventArgs e)
         {
             // Report query shares the Form8 host (tab 5). Keep it fail-soft: an

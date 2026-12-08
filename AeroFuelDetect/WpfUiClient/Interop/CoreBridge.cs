@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
+using WpfAppUI.Services;
 using WpfAppUI.ViewModels;
 
 namespace WpfAppUI.Interop
@@ -20,6 +21,23 @@ namespace WpfAppUI.Interop
         private static MainViewModel? _vm;
         private static bool _pulling;
         private static long _lastSampleTimestamp;
+        private static bool _wasRunning;
+        private static bool _captureClosed;   // 关火/回原点后锁住，直到下一次 START_TEST
+        private static readonly double[] _sumT = new double[7];
+        private static int _sumN;
+        private static DateTime _lastSampleAt;
+        private static JsonElement? _latestSnapshot;
+        private static DateTime _lastSnapshotPublishedAt;
+        private static DateTime _lastCsvPathAt;
+
+        /// <summary>
+        /// 全局唯一一份实时快照。所有页面、流程、状态灯都从这里取，
+        /// 不允许再各自调用 CoreApi.Snapshot()。
+        /// </summary>
+        public static JsonElement? LatestSnapshot => _latestSnapshot;
+
+        /// <summary>快照发布事件，按 1 秒节流；订阅者只读这份快照，不再单独取数。</summary>
+        public static event Action<JsonElement>? SnapshotUpdated;
 
         public static bool Started => _started;
 
@@ -33,7 +51,7 @@ namespace WpfAppUI.Interop
                     return (Started: false, Error: error, State: (JsonElement?)null,
                             Config: (JsonElement?)null, Ini: (JsonElement?)null);
                 return (Started: true, Error: "", State: CoreApi.State(),
-                        Config: CoreApi.Config(), Ini: CoreApi.Ini());
+                        Config: CoreApi.Config(), Ini: (JsonElement?)Services.IniSettingStore.LoadView());
             });
 
             if (!result.Started)
@@ -42,6 +60,7 @@ namespace WpfAppUI.Interop
                 return;
             }
 
+            // 参数文件归 WPF：C++ 不再持有 IniSetting.ini 的镜像，也不再需要推送。
             _started = true;
             _vm = vm;
             vm.AppendLog("CommonLib 已加载：进程内直接调用（无服务进程 / 无命名管道 / 无订阅发布）");
@@ -87,25 +106,15 @@ namespace WpfAppUI.Interop
                 // “平均热通量 kW/m2”在旧 Form1D 里从未被赋值（TextBox21 恒为 designer 的 "0"），
                 // 也没有可用公式，因此固定为 0，不再借用振动频率（旧代码此处误绑 vibration）。
                 vm.HeatFlux = 0;
-                vm.WaterRate = GetDouble(t, "water_rate", vm.WaterRate);
-                vm.BC1 = GetNumText(t, "air_velocity");
-                vm.BC2 = GetNumText(t, "hose_diameter");
-                vm.BC3 = GetNumText(t, "vibration");
-                vm.BC4 = GetNumText(t, "vibration2");
-                vm.BC5 = GetNumText(t, "vibration3");
-                vm.BC6 = GetNumText(t, "pressure_mpa");
-                vm.BC7 = GetNumText(t, "flow_lmin");
-                vm.BC8 = GetNumText(t, "water_in_c");
-                if (double.TryParse(vm.BC8, NumberStyles.Float, CultureInfo.InvariantCulture, out var savedWaterTemp) &&
-                    (savedWaterTemp <= -300.0 || savedWaterTemp >= 1500.0))
-                {
-                    vm.BC8 = "";
-                    vm.AppendLog("忽略 IniSetting.ini 中无效的水温值（可能是热电偶开路码）；请核对后重新填写。");
-                }
+                // 试验边界条件九项（BC1..BC9）是现场手填，由 WPF 自己显示、自己保存到
+                // Ui\config\IniSetting.ini；这里不再每帧用 C++ 的 ini 快照回写输入框，
+                // 否则现场正在填的数会被 300ms 一次的快照冲掉。
             }
-            var count = (int)GetDouble(ini, "count", 0);
+            // 边界条件只有这一条载入通道：21..29 → BC1..BC9（BC9 顺手同步表格用的 WaterRate）。
+            Services.TestConditions.LoadInto(vm);
             vm.OnIniChanged();       // after every block, not between them
-            vm.AppendLog($"IniSetting.ini 已由 CommonLib 解析：{count} 个键，样品 {vm.SampleId}，时长 {vm.TestMinutes} 分钟");
+            var count = Services.IniSettingStore.Load().Count;
+            vm.AppendLog($"IniSetting.ini 已由 WPF 读取：{count} 个键，样品 {vm.SampleId}，时长 {vm.TestMinutes} 分钟");
         }
 
         public static void Stop()
@@ -131,9 +140,26 @@ namespace WpfAppUI.Interop
                     return (Snapshot: snapshot, State: state, Lines: lines, Cursor: cursor);
                 });
 
-                if (result.Snapshot is { } snap) ApplySnapshot(vm, snap);
+                if (result.Snapshot is { } snap)
+                {
+                    ApplySnapshot(vm, snap);
+                    _latestSnapshot = snap.Clone();
+                    var now = DateTime.UtcNow;
+                    if (_lastSnapshotPublishedAt == default ||
+                        (now - _lastSnapshotPublishedAt).TotalMilliseconds >= 1000)
+                    {
+                        _lastSnapshotPublishedAt = now;
+                        SnapshotUpdated?.Invoke(_latestSnapshot.Value);
+                    }
+                }
 
                 if (result.State is { } st) ApplyState(vm, st, false);
+
+                // run 1→0：不管是手动停止、流程走完 TEST_END，还是异常停止，都按
+                // “开始到停止这一段”生成 Excel；数据行一直在 WPF 这边攒着，C++ 不落文件。
+                var running = vm.LabelRUN1 == 1;
+                if (_wasRunning && !running) Services.ReportAutoSaver.OnRunStopped(vm, "试验停止 / 回原点");
+                _wasRunning = running;
 
                 if (result.Cursor != _logCursor)
                 {
@@ -147,8 +173,16 @@ namespace WpfAppUI.Interop
             }
         }
 
+        private static void StartCaptureReport(MainViewModel vm)
+        {
+            // 到位即“本段开始记录”：数据行由 FlushSecondRow 每秒追加，C++ 不再开任何 CSV。
+            vm.ReportArmed = true;
+            vm.AppendLog("到位，开始按秒记录数据；结束（回原点 / 关火）后自动导出。");
+        }
+
         private static void ApplySnapshot(MainViewModel vm, JsonElement c)
         {
+            var out2Before = vm.Out2;
             vm.T1 = GetDouble(c, "t1", vm.T1);
             vm.T2 = GetDouble(c, "t2", vm.T2);
             vm.Pressure = GetDouble(c, "pressure", vm.Pressure);
@@ -168,8 +202,11 @@ namespace WpfAppUI.Interop
             vm.Out1 = GetBool(c, "out1", vm.Out1);
             vm.Out2 = GetBool(c, "out2", vm.Out2);
             vm.Out3 = GetBool(c, "out3", vm.Out3);
-            vm.StatusLimitText = "DM0024=" + GetHex4(c, "status_limit_raw", "----");
-            vm.StatusOutText = "DM0026=" + GetHex4(c, "status_out_raw", "----");
+            // 状态字按旧工程口径显示：旧工程 LabelDT24/26 是“十进制字符串”，
+            // 到位/输出灯全靠 Mid(十进制串, N, 1) 取位。所以主显示用十进制四位，
+            // 后面括号补十六进制便于和报文对照。
+            vm.StatusLimitText = StatusWordText("DM0024", c, "status_limit_raw");
+            vm.StatusOutText = StatusWordText("DM0026", c, "status_out_raw");
             vm.TickModeWatch();
 
             var ts = (long)GetDouble(c, "timestamp", 0);
@@ -218,7 +255,8 @@ namespace WpfAppUI.Interop
             vm.TrendT = curveT;
             vm.TrendF = curveF;
             vm.AddTrendPoint(ts, curveP, curveT, curveF, modules);
-            vm.SeqText = GetString(c, "seq", vm.SeqText);
+            // 曲线历史由 WPF 自己留档（每秒一行），Excel / 报告都不用它，与串口数据完全分开。
+            Services.TrendCsvStore.Append(ts, curveP, curveT, curveF);
 
             // Form1D: seven thermocouples + water in/out + gas analyser values.
             if (c.TryGetProperty("channels", out var ch) && ch.ValueKind == JsonValueKind.Object)
@@ -229,9 +267,10 @@ namespace WpfAppUI.Interop
                 vm.T6 = GetDouble(ch, "t6", vm.T6);
                 vm.T7 = GetDouble(ch, "t7", vm.T7);
                 vm.T8 = GetDouble(ch, "t8", vm.T8);
+                // 进水 / 出水温度：照旧工程 Form1D 的 LabelDT12 / LabelDT14（D000C / D000E），
+                // 现场实测 2221 / 2212 -> 22.21 / 22.12 ℃。
                 vm.WaterIn = GetDouble(ch, "t_water_in", vm.WaterIn);
                 vm.WaterOut = GetDouble(ch, "t_water_out", vm.WaterOut);
-                vm.FluidTemp = GetDouble(ch, "t_liquid", vm.FluidTemp);
                 vm.O2 = GetDouble(ch, "o2_pct", vm.O2);
                 vm.CO = GetDouble(ch, "co_ppm", vm.CO);
             }
@@ -241,34 +280,79 @@ namespace WpfAppUI.Interop
             var dT = vm.WaterOut - vm.WaterIn;
             vm.HeatRate = Math.Abs(dT) < 1e-9 ? 0 : Math.Round(vm.HeatCapacity * dT, 1);
 
-            vm.ElapsedMs = (long)GetDouble(c, "elapsed_ms", vm.ElapsedMs);
-            vm.RemainingMs = (long)GetDouble(c, "remaining_ms", vm.RemainingMs);
+            // 到位前不显示、不记表；到位后才打开数据窗口。回原点（流程退出 Running）
+            // 或手动关火（点火输出 1→0）立刻关闭，并触发这一段的 Excel 报告。
+            var running = vm.LabelRUN1 == 1;
+            if (running && !_wasRunning) _captureClosed = false;
+            var mode = vm.ActiveReportMode;
+            var flowId = mode == "thermo" ? "TEMP_CAL" : mode == "heat" ? "HEATFLUX_CAL" : "MAIN";
+            var flow = TestFlowEngine.Instance.GetState(flowId);
+            var gatePassed = mode == "sample" ? flow.Step >= 11 : flow.Step >= 5;
+            var capture = running && !_captureClosed &&
+                          flow.Phase == TestFlowPhase.Running && gatePassed;
 
-            if (vm.LabelRUN1 != 1)
+            if (capture && !vm.CaptureActive)
+            {
+                vm.AppendLog($"到位：{flow.StepName}，开始显示并记录数据。");
+                StartCaptureReport(vm);
+            }
+
+            if (vm.CaptureActive && out2Before && !vm.Out2)
+            {
+                _captureClosed = true;
+                capture = false;
+                vm.AppendLog("检测到点火输出已关闭（关火），停止数据加载并按本段数据导出。");
+                ReportAutoSaver.OnRunStopped(vm, "手动关火");
+            }
+            vm.CaptureActive = capture;
+
+            vm.ElapsedMs = (long)GetDouble(c, "elapsed_ms", vm.ElapsedMs);
+
+            if (!vm.CaptureActive)
             {
                 _lastSampleTimestamp = 0;
+                _sumN = 0;
+                Array.Clear(_sumT, 0, _sumT.Length);
             }
             else if (vm.PlcOk && ts > _lastSampleTimestamp)
             {
-                var when = DateTimeOffset.FromUnixTimeMilliseconds(ts).LocalDateTime;
-                var row = new SampleRow
-                {
-                    No = vm.Rows.Count + 1,
-                    Date = when.ToString("yyyy-MM-dd"),
-                    Time = when.ToString("HH:mm:ss.fff"),
-                    T1 = vm.T1, T2 = vm.T2, T3 = vm.T3, T4 = vm.T4,
-                    T5 = vm.T5, T6 = vm.T6, T7 = vm.T7,
-                    WaterIn = vm.WaterIn, WaterOut = vm.WaterOut,
-                    TestSeconds = (int)(vm.ElapsedMs / 1000),
-                    WaterRate = vm.WaterRate, HeatRate = vm.HeatRate, HeatFlux = vm.HeatFlux,
-                    Pressure = double.IsFinite(vm.TrendP) ? vm.TrendP : double.NaN,
-                    FluidTemp = vm.PlcOk ? vm.FluidTemp : double.NaN,
-                    Flow = double.IsFinite(vm.TrendF) ? vm.TrendF : double.NaN,
-                    State = "运行"
-                };
-                vm.AddSampleRow(row);
+                // C++ 侧 300 ms 采一次；这里只累加，满 1 秒由 FlushSecondRow 求平均后追加一行。
+                _sumT[0] += vm.T1; _sumT[1] += vm.T2; _sumT[2] += vm.T3; _sumT[3] += vm.T4;
+                _sumT[4] += vm.T5; _sumT[5] += vm.T6; _sumT[6] += vm.T7;
+                _sumN++;
+                _lastSampleAt = DateTimeOffset.FromUnixTimeMilliseconds(ts).LocalDateTime;
                 _lastSampleTimestamp = ts;
             }
+        }
+
+        /// <summary>每秒调用一次：把这一秒内累到的 T1~T7 求平均，追加一行，并刷新第二行平均值。</summary>
+        public static void FlushSecondRow(MainViewModel vm)
+        {
+            if (!vm.CaptureActive || _sumN <= 0) return;
+            var n = _sumN;
+            var t1 = _sumT[0] / n; var t2 = _sumT[1] / n; var t3 = _sumT[2] / n; var t4 = _sumT[3] / n;
+            var t5 = _sumT[4] / n; var t6 = _sumT[5] / n; var t7 = _sumT[6] / n;
+            vm.SetSecondAverages(t1, t2, t3, t4, t5, t6, t7);
+
+            var when = _lastSampleAt == default ? DateTime.Now : _lastSampleAt;
+            var row = new SampleRow
+            {
+                No = vm.ActiveRows.Count + 1,
+                Date = when.ToString("yyyy-MM-dd"),
+                Time = when.ToString("HH:mm:ss.fff"),
+                T1 = t1, T2 = t2, T3 = t3, T4 = t4, T5 = t5, T6 = t6, T7 = t7,
+                WaterIn = vm.WaterIn, WaterOut = vm.WaterOut,
+                TestSeconds = (int)(vm.ElapsedMs / 1000),
+                WaterRate = vm.WaterRate, HeatRate = vm.HeatRate, HeatFlux = vm.HeatFlux,
+                Pressure = double.IsFinite(vm.TrendP) ? vm.TrendP : double.NaN,
+                FluidTemp = double.IsFinite(vm.TrendT) ? vm.TrendT : double.NaN,
+                Flow = double.IsFinite(vm.TrendF) ? vm.TrendF : double.NaN,
+                State = "运行"
+            };
+            vm.AddSampleRow(row);
+
+            _sumN = 0;
+            Array.Clear(_sumT, 0, _sumT.Length);
         }
 
         /// <summary>
@@ -302,9 +386,14 @@ namespace WpfAppUI.Interop
         private static void ApplyState(MainViewModel vm, JsonElement c, bool full)
         {
             vm.LabelRUN1 = GetBool(c, "run", false) ? 1 : 0;
-            vm.CsvPath = GetString(c, "session_csv", GetString(c, "continuous_csv", vm.CsvPath));
+            // C++ 不再产 CSV；界面显示的“当前曲线文件”就是 WPF 自己每秒落一行的那份。
+            var stamp = DateTime.UtcNow;
+            if ((stamp - _lastCsvPathAt).TotalSeconds >= 5)
+            {
+                _lastCsvPathAt = stamp;
+                vm.CsvPath = Services.TrendCsvStore.Newest();
+            }
             vm.PositionStart = GetString(c, "position_start", vm.PositionStart);
-            vm.SeqText = GetString(c, "seq_text", vm.SeqText);
             if (GetBool(c, "simulate", false)) vm.DeviceState = "仿真模式（未连接硬件）";
             vm.Simulate = GetBool(c, "simulate", vm.Simulate);
 
@@ -370,6 +459,18 @@ namespace WpfAppUI.Interop
             if (p.ValueKind != JsonValueKind.Number) return def;
             var v = (int)p.GetDouble();
             return (v & 0xFFFF).ToString("X4", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// 状态字标签："DM0024=2010（0x07DA）"。旧工程把状态字当十进制串取位，
+        /// 所以主值用十进制四位；括号里的十六进制只用于和报文逐字对照。
+        /// </summary>
+        private static string StatusWordText(string tag, JsonElement e, string name)
+        {
+            if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out var p)) return tag + "=----";
+            if (p.ValueKind != JsonValueKind.Number) return tag + "=----";
+            var v = (int)p.GetDouble() & 0xFFFF;
+            return tag + "=" + v.ToString("D4", CultureInfo.InvariantCulture) + "（0x" + v.ToString("X4", CultureInfo.InvariantCulture) + "）";
         }
 
         private static bool GetBool(JsonElement e, string name, bool def)

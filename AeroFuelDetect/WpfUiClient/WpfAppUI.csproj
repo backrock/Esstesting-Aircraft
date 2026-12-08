@@ -20,7 +20,7 @@
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.2.0" />
+    <PackageReference Include="OxyPlot.Wpf" Version="2.2.0" />
   </ItemGroup>
   <!-- CommonLib.dll is the whole business engine (serial + PLC + state machine +
        CSV + logs). It is loaded in-process: no service exe, no pipe, no pub/sub. -->

@@ -11,8 +11,6 @@ namespace WpfAppUI.Views
 
         private void GoFuelImpact(object s, RoutedEventArgs e) => Nav.Go(this, "PageForm6");
         private void GoForm5(object s, RoutedEventArgs e) => Nav.Go(this, "PagePlaceholder", "slot=material");
-        private void GoForm2(object s, RoutedEventArgs e) => Nav.Go(this, "PageGasAnalysis", "mode=2");
-        private void GoForm3(object s, RoutedEventArgs e) => Nav.Go(this, "PageGasAnalysis", "mode=3");
         private void GoForm8A(object s, RoutedEventArgs e) => Nav.Go(this, "PageForm8", "tab=0");
         private void GoForm8B(object s, RoutedEventArgs e) => Nav.Go(this, "PageForm8", "tab=1");
         private void GoForm8E(object s, RoutedEventArgs e) => Nav.Go(this, "PageForm8", "tab=4");

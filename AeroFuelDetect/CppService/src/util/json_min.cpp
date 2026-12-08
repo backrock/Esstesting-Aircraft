@@ -31,7 +31,11 @@ int64_t Value::asInt(int64_t def) const {
     if (type_ == Type::String) {
         if (str_.empty()) return def;
         char* end = nullptr;
-        const long long v = std::strtoll(str_.c_str(), &end, 0); // accepts 0x prefix
+        // JSON numeric strings are decimal by default: "0024" means 24, not octal 20.
+        // Only an explicit 0x/0X prefix is hexadecimal.
+        const char* s = str_.c_str();
+        const int base = (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) ? 16 : 10;
+        const long long v = std::strtoll(s, &end, base); // accepts 0x prefix
         if (end && *end == '\0') return static_cast<int64_t>(v);
         return def;
     }

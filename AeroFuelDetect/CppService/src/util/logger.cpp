@@ -34,6 +34,16 @@ Logger& Logger::Instance() {
     return inst;
 }
 
+Logger& Logger::SerialLog() {
+    static Logger inst;
+    return inst;
+}
+
+Logger& Logger::ModbusLog() {
+    static Logger inst;
+    return inst;
+}
+
 Logger::~Logger() { Shutdown(); }
 
 void Logger::Init(const std::string& dir, const std::string& filePrefix, bool consoleEcho) {
@@ -176,35 +186,46 @@ void Logger::FlusherLoop() {
     }
 }
 
-void Logger::Write(const char* level, const std::string& msg) {
+// 只有持锁的调用方碰文件；echo 与 mirror 在锁外做，避免两把锁嵌套。
+void Logger::Emit(const char* level, const std::string& msg, bool echo, bool allowMirror) {
     const std::string line = nowStamp() + " [" + level + "] " + msg;
-    std::lock_guard<std::mutex> lk(mu_);
-    recent_.push_back(std::string(level) + " " + msg);
-    if (recent_.size() > recentCap_)
-        recent_.erase(recent_.begin(), recent_.begin() + (recent_.size() - recentCap_) / 2);
-    if (!started_) {
-        // 还没 Init（极少数命令行探针）：只回显，不落盘。
-        if (consoleEcho_) { std::cout << line << '\n'; std::cout.flush(); }
-        return;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        recent_.push_back(std::string(level) + " " + msg);
+        if (recent_.size() > recentCap_)
+            recent_.erase(recent_.begin(), recent_.begin() + (recent_.size() - recentCap_) / 2);
+        if (started_) {
+            RollIfNeeded();
+            if (fp_) {
+                std::fputs(line.c_str(), fp_);
+                std::fputc('\n', fp_);
+                const long long n = static_cast<long long>(line.size()) + 1;
+                bytes_ += n;
+                unflushed_ += n;
+                dirty_ = true;
+                if (level[0] == 'E' || level[0] == 'W' || unflushed_ >= (64LL << 10)) {
+                    std::fflush(fp_);
+                    dirty_ = false;
+                    unflushed_ = 0;
+                }
+            }
+        }
     }
-    RollIfNeeded();
-    if (!fp_) return;
-    std::fputs(line.c_str(), fp_);
-    std::fputc('\n', fp_);
-    const long long n = static_cast<long long>(line.size()) + 1;
-    bytes_ += n;
-    unflushed_ += n;
-    dirty_ = true;
-    // 告警和错误必须立刻可见；普通行最多攒 64 KB 或 0.5 s（由刷盘线程负责）。
-    if (level[0] == 'E' || level[0] == 'W' || unflushed_ >= (64LL << 10)) {
-        std::fflush(fp_);
-        dirty_ = false;
-        unflushed_ = 0;
-    }
-    if (consoleEcho_) {
+    if (echo && consoleEcho_) {
         std::cout << line << '\n';
         std::cout.flush();
     }
+    if (allowMirror && mirror_) mirror_->WriteMirrored(level, msg);
+}
+
+void Logger::Write(const char* level, const std::string& msg) {
+    Emit(level, msg, true, true);
+}
+
+void Logger::WriteMirrored(const char* level, const std::string& msg) {
+    // 汇总端不再二次转发；echo 交给目标自己的 consoleEcho_ 决定，
+    // 这样控制台仍然只有一份全量输出。
+    Emit(level, msg, true, false);
 }
 
 void Logger::Info(const std::string& msg) { Write("INFO", msg); }

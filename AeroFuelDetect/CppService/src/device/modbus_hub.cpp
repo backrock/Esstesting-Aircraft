@@ -1,4 +1,4 @@
-#include "modbus_hub.h"
+﻿#include "modbus_hub.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -78,7 +78,7 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
             st.cfg.channels.push_back(ch);
         }
         if (!st.cfg.enabled) {
-            util::Logger::Instance().Info("modbus device disabled: " + st.cfg.key);
+            util::Logger::ModbusLog().Info("modbus device disabled: " + st.cfg.key);
         }
         devices_.push_back(std::move(st));
     }
@@ -89,7 +89,7 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
         err = "modbus_tcp enabled but no devices configured";
         return false;
     }
-    util::Logger::Instance().Info("modbus tcp: devices=" + std::to_string(devices_.size()) +
+    util::Logger::ModbusLog().Info("modbus tcp: devices=" + std::to_string(devices_.size()) +
                                   " poll=" + std::to_string(pollMs_) + "ms enabled=" +
                                   (enabled_ ? "true" : "false"));
     return true;
@@ -122,7 +122,7 @@ void ModbusHub::SetSourceMode(const std::string& mode) {
             else { d.cfg.fallback = true; }
         }
     }
-    util::Logger::Instance().Info(std::string("modbus source mode = ") +
+    util::Logger::ModbusLog().Info(std::string("modbus source mode = ") +
                                   (mode == "direct" ? "direct (.11/.12)" : "aggregator (slave20)"));
 }
 
@@ -141,7 +141,7 @@ void ModbusHub::ApplyOverrides(const jsonx::Value& ov) {
             if (o.has("start")) d.cfg.start = static_cast<int>(o.get("start").asInt(d.cfg.start));
             if (o.has("count")) d.cfg.count = static_cast<int>(o.get("count").asInt(d.cfg.count));
             if (o.has("enabled")) d.cfg.enabled = o.get("enabled").asBool(d.cfg.enabled);
-            util::Logger::Instance().Info("acq override " + key + ": " + d.cfg.ip + ":" + std::to_string(d.cfg.port) +
+            util::Logger::ModbusLog().Info("acq override " + key + ": " + d.cfg.ip + ":" + std::to_string(d.cfg.port) +
                                           " unit=" + std::to_string(d.cfg.unit) +
                                           " fc=" + std::to_string(d.cfg.function) +
                                           " start=" + std::to_string(d.cfg.start) +
@@ -174,7 +174,7 @@ void ModbusHub::ApplyOverrides(const jsonx::Value& ov) {
                 }
                 ch.divideMode = (ch.rawHigh == ch.rawLow);
                 ch.calibrated = !ch.divideMode;
-                util::Logger::Instance().Info("acq calib " + kv.first +
+                util::Logger::ModbusLog().Info("acq calib " + kv.first +
                                               ": raw " + std::to_string(ch.rawLow) + ".." + std::to_string(ch.rawHigh) +
                                               " -> " + std::to_string(ch.engLow) + ".." + std::to_string(ch.engHigh) +
                                               (ch.divideMode ? " (未标定: fallback /100)"
@@ -218,7 +218,7 @@ double ModbusHub::Scale(const MbChannelConfig& ch, unsigned int raw) {
 }
 
 // 网线拔掉/模块断电时，values_ 里还留着上一次成功读到的数字。以前没人清，
-// MergeModbus 就继续把这些旧值往界面、趋势曲线和 CSV 里灌，界面看上去"线拔了
+// MergeModbus 就继续把这些旧值往界面和趋势曲线里灌，界面看上去"线拔了
 // 还真机在出数"。这里把该模块的通道值归零并标成 invalid，界面据此显示无数据，
 // 而不是拿旧值冒充在线。
 void ModbusHub::DropDevice(MbDeviceState& d) {
@@ -253,7 +253,7 @@ void ModbusHub::PollOnce() {
                 DropDevice(d);
                 d.online = false;
                 d.error = "standby (primary online)";
-                util::Logger::Instance().Info("modbus " + d.cfg.key + " -> standby (primary source online)");
+                util::Logger::ModbusLog().Info("modbus " + d.cfg.key + " -> standby (primary source online)");
             }
             continue;
         }
@@ -269,7 +269,7 @@ void ModbusHub::PollOnce() {
                 d.error = cerr;
                 if (!d.cfg.fallback) d.retryAfterMs = NowMs() + 5000;
                 DropDevice(d);
-                if (wasOnline) util::Logger::Instance().Warn("modbus " + d.cfg.key + " offline: " + cerr);
+                if (wasOnline) util::Logger::ModbusLog().Warn("modbus " + d.cfg.key + " offline: " + cerr);
                 continue;
             }
         }
@@ -283,7 +283,7 @@ void ModbusHub::PollOnce() {
             if (!d.client.Connected()) d.client.Close();
             if (!d.cfg.fallback) d.retryAfterMs = NowMs() + 5000;
             DropDevice(d);
-            if (wasOnline) util::Logger::Instance().Warn("modbus " + d.cfg.key + " read failed: " + rerr);
+            if (wasOnline) util::Logger::ModbusLog().Warn("modbus " + d.cfg.key + " read failed: " + rerr);
             continue;
         }
         d.online = true;
@@ -320,7 +320,7 @@ void ModbusHub::PollOnce() {
         if (!wasOnline) {
             std::string msg = "modbus " + d.cfg.key + " online (" + d.cfg.ip + ":" + std::to_string(d.cfg.port) +
                               ", " + std::to_string(words.size()) + " regs)";
-            util::Logger::Instance().Info(msg);
+            util::Logger::ModbusLog().Info(msg);
         }
     }
 }

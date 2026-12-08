@@ -24,7 +24,17 @@ std::string frameToText(const std::string& bytes);
 
 class Logger {
 public:
+    Logger() = default;
+
     static Logger& Instance();
+
+    // 2026-12-08：模块日志。串口/总线各写自己的文件，同时通过 SetMirror
+    // 汇总到 Instance()，所以 UI 的"系统运行日志"面板照旧能看到全部行。
+    static Logger& SerialLog();
+    static Logger& ModbusLog();
+
+    // 每写一行，再把同样的行投递给 mirror（不递归它的 mirror）。
+    void SetMirror(Logger* mirror) { mirror_ = mirror; }
 
     // dir: target directory; filePrefix: e.g. "service". Creates the directory.
     // Opens the log file and starts the flusher thread.
@@ -53,9 +63,11 @@ public:
     std::vector<std::string> RecentLines(size_t maxCount) const;
 
 private:
-    Logger() = default;
     ~Logger();
     void Write(const char* level, const std::string& msg);
+    // 被 mirror 调用：只落盘/进 recent，不再转发，避免环路。
+    void WriteMirrored(const char* level, const std::string& msg);
+    void Emit(const char* level, const std::string& msg, bool echo, bool allowMirror);
 
     // ---- 以下只在持锁时调用 ----
     void RollIfNeeded();                       // open / reopen per day or size cap
@@ -77,6 +89,7 @@ private:
     std::string prefix_;
     bool consoleEcho_ = true;
     bool traceFrames_ = true;
+    Logger* mirror_ = nullptr;                 // 汇总目标（本实例的行同时投递给它）
     long long bytes_ = 0;                      // 本文件已写入字节
     long long unflushed_ = 0;                  // 上次 fflush 之后写入的字节
     long long maxBytes_ = 20LL * 1024 * 1024;

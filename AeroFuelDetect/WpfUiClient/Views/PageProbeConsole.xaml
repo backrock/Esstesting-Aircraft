@@ -38,8 +38,6 @@
                         Height="30" Margin="0,0,0,4"/>
                 <Button Content="研华 ASCII 识别（$AAM）" Tag="--probe rtu_ascii" Click="OnProbe"
                         Height="30" Margin="0,0,0,4"/>
-                <Button Content="CSV 完整性自检" Tag="--probe csv_integrity" Click="OnProbe"
-                        Height="30" Margin="0,0,0,4"/>
                 <Button Content="DM36/DM38 联锁摘要" Tag="--probe interlock" Click="OnProbe"
                         Height="30" Margin="0,0,0,12"/>
 

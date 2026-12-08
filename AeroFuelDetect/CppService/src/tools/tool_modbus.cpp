@@ -1,4 +1,4 @@
-// tools/tool_modbus.cpp — Modbus TCP / PLC 只读扫描 / CSV 自检的测试入口。
+// tools/tool_modbus.cpp — Modbus TCP / PLC 只读扫描的测试入口。
 #include "tools/tools.h"
 
 namespace afd {
@@ -24,54 +24,6 @@ int ProbeModbus(const std::string& cfgHint) {
     const bool any = hub.AnyOnline();
     std::cout << "# modules online: " << (any ? "yes" : "no (全部无应答)") << "\n";
     return any ? 0 : 4;
-}
-int RunRptCsv(const std::string& cfgHint, int seconds, int intervalMs,
-              const std::string& outPath) {
-    jsonx::Value root;
-    std::string cfgPath;
-    if (!LoadConfigRoot(cfgHint, root, cfgPath)) return 2;
-
-    std::string err;
-    if (!CoreEngine::Instance().Start(cfgPath, err)) {
-        std::cerr << "core start failed: " << err << "\n";
-        return 3;
-    }
-
-    const double minDelta = static_cast<double>(root.get("report").get("min_delta_c").asInt(0));
-    // 数据落点跟引擎一致：<bin>\Engine\data，不往 bin 顶层散。
-    util::EnsureDirUtf8(util::EngineDataDir());
-    const std::string path = outPath.empty()
-                                 ? util::JoinPath(util::EngineDataDir(), "rpt_" + TimeTag() + ".csv")
-                                 : outPath;
-
-    std::cout << "# report CSV (read only)\n";
-    std::cout << "# config : " << cfgPath << "\n";
-    std::cout << "# file   : " << path << "\n";
-    std::cout << "# rows   : " << seconds << " x " << intervalMs << " ms, water delta >= "
-              << minDelta << " degC counts as real\n";
-
-    int rows = 0;
-    for (int s = 0; seconds <= 0 || s < seconds; ++s) {
-        device::DeviceSnapshot snap;
-        CoreEngine::Instance().Device().Poll(snap);
-        CoreEngine::Instance().Flow().AnnotateModbus(snap);
-        report::RptRow row = report::FromSnapshot(snap, CoreEngine::Instance().Ini(), s, minDelta);
-        if (!report::Append(path, row, err)) {
-            std::cerr << err << "\n";
-            break;
-        }
-        ++rows;
-        char line[256];
-        std::snprintf(line, sizeof(line),
-                      "  t=%3d  T1..T7=%.1f %.1f %.1f %.1f %.1f %.1f %.1f  water %.2f/%.2f (%s)  W=%.1f",
-                      s, row.tc[0], row.tc[1], row.tc[2], row.tc[3], row.tc[4], row.tc[5], row.tc[6],
-                      row.waterIn, row.waterOut, row.realWater ? "real" : "fallback", row.heatW);
-        std::cout << line << "\n";
-        if (intervalMs > 0) Sleep(static_cast<DWORD>(intervalMs));
-    }
-
-    std::cout << "# rows written: " << rows << " -> " << path << "\n";
-    return rows > 0 ? 0 : 4;
 }
 int ProbePlcScan(const std::string& cfgHint, unsigned from, unsigned to, int timeoutMs) {
     jsonx::Value root;
@@ -231,87 +183,6 @@ int ProbePlcAi(const std::string& cfgHint, int timeoutMs) {
     L.Emit("# log saved: " + L.path);
     return 0;
 }
-
-// ---------------------------------------------------------------------------
-// 6. CSV integrity: header identical, idx continuous, timestamps monotonic.
-// ---------------------------------------------------------------------------
-int ProbeCsvCheck(const std::string& cfgHint) {
-    jsonx::Value root;
-    std::string cfgPath;
-    if (!LoadConfigRoot(cfgHint, root, cfgPath)) return 2;
-
-    ProbeLog L;
-    L.Open("probe_csvcheck");
-    const std::string dataDir = util::EngineDataDir();
-
-    L.Emit("# CSV integrity check");
-    L.Emit("# dir    : " + dataDir);
-
-    std::vector<std::string> files;
-    for (const auto& f : util::ListDirUtf8(dataDir)) {
-        const size_t slash = f.find_last_of("\\/");
-        const std::string name = slash == std::string::npos ? f : f.substr(slash + 1);
-        if (name.rfind("acq_", 0) == 0 && name.size() > 4 && name.substr(name.size() - 4) == ".csv")
-            files.push_back(f);
-    }
-    if (files.empty()) { L.Emit("* no acq_*.csv in this directory"); return 4; }
-
-    int bad = 0;
-    for (const auto& path : files) {
-        FILE* fp = util::FopenUtf8(path, "rb");
-        if (!fp) { L.Emit("* cannot open: " + path); ++bad; continue; }
-        std::string header;
-        char buf[2048];
-        long long rows = 0, idxGap = 0, tsBack = 0, parseErr = 0, extraHeader = 0;
-        long long lastIdx = -1, lastTs = -1;
-        while (std::fgets(buf, sizeof(buf), fp)) {
-            const std::string line = buf;
-            if (line.size() < 3) continue;
-            if (line.rfind("idx,", 0) == 0) {          // repeated header (older build)
-                if (header.empty()) header = line;
-                else ++extraHeader;
-                continue;
-            }
-            ++rows;
-            // 列布局：0 idx、1 ts、2 local_time、3 elapsed、4 run、5 t1、6 t2、
-            // 7 pressure、8 flow、9 plc_ok、10 plc_end_code、11 reg_text、12 seq。
-            // 旧文件是 15 列，这里只取前两列，多的列忽略。
-            std::vector<std::string> f;
-            size_t start = 0;
-            for (;;) {
-                const size_t c = line.find(',', start);
-                if (c == std::string::npos) { f.push_back(line.substr(start)); break; }
-                f.push_back(line.substr(start, c - start));
-                start = c + 1;
-            }
-            if (f.size() < 10) { ++parseErr; continue; }
-            long long idx = -1, ts = -1;
-            try { idx = std::stoll(f[0]); } catch (...) { ++parseErr; }
-            try { ts = std::stoll(f[1]); } catch (...) {}
-            if (idx >= 0 && lastIdx >= 0 && idx != lastIdx + 1) ++idxGap;
-            if (ts >= 0 && lastTs >= 0 && ts < lastTs) ++tsBack;
-            lastIdx = idx;
-            lastTs = ts;
-        }
-        std::fclose(fp);
-
-        const size_t slash = path.find_last_of("\\/");
-        const std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
-        char line[512];
-        std::snprintf(line, sizeof(line),
-                      "%-30s rows=%-6lld MB=%7.2f idxGap=%-4lld tsBack=%-3lld "
-                      "parseErr=%-3lld dupHeader=%-2lld",
-                      name.c_str(), rows, util::FileSizeUtf8(path) / 1048576.0,
-                      idxGap, tsBack, parseErr, extraHeader);
-        L.Emit(line);
-        if (idxGap > 0 || tsBack > 0 || parseErr > 0) ++bad;
-    }
-    L.Emit("");
-    L.Emit("# files with problems: " + std::to_string(bad) + " / " + std::to_string(files.size()));
-    L.Emit("# log saved: " + L.path);
-    return bad == 0 ? 0 : 4;
-}
-
 // ---------------------------------------------------------------------------
 // 7. Interlock digest: DM36 (limits) / DM38 (output read-back) bit by bit.
 // ---------------------------------------------------------------------------
@@ -363,16 +234,6 @@ int TestMainModbus(const ToolCtx& c) {
     if (arg1 == "--modbus-probe") {
         return ProbeModbus(cfgPath);
     }
-    if (arg1 == "--rpt-csv") {
-        std::string opt, out;
-        int seconds = 60, interval = 1000;
-        if (OptValue(args, "--seconds", opt)) seconds = ParseIntOr(opt, 60);
-        if (OptValue(args, "--interval", opt)) interval = ParseIntOr(opt, 1000);
-        if (OptValue(args, "--out", opt)) out = opt;
-        if (seconds < 0) seconds = 0;
-        if (interval < 100) interval = 100;
-        return RunRptCsv(cfgPath, seconds, interval, out);
-    }
     if (arg1 == "--plc-scan") {
         std::string opt;
         unsigned from = 0, to = 2048;
@@ -400,9 +261,6 @@ int TestMainModbus(const ToolCtx& c) {
         int timeout = 600;
         if (OptValue(args, "--timeout", opt)) timeout = ParseIntOr(opt, 600);
         return ProbePlcAi(cfgPath, timeout);
-    }
-    if (arg1 == "--csv-check") {
-        return ProbeCsvCheck(cfgPath);
     }
     if (arg1 == "--interlock") {
         std::string opt;

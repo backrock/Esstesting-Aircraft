@@ -1,4 +1,4 @@
-#include "serial_port.h"
+﻿#include "serial_port.h"
 #include <windows.h>
 #include <vector>
 #include <sstream>
@@ -92,7 +92,7 @@ bool SerialPort::Open(const SerialConfig& cfg, std::string& err) {
     }
 
     PurgeComm(static_cast<HANDLE>(handle_), PURGE_RXCLEAR | PURGE_TXCLEAR | PURGE_RXABORT | PURGE_TXABORT);
-    util::Logger::Instance().Info("serial open ok: " + Describe(cfg));
+    util::Logger::SerialLog().Info("serial open ok: " + Describe(cfg));
     return true;
 }
 

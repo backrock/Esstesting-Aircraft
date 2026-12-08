@@ -28,6 +28,20 @@ int wmain(int argc, wchar_t** argv) {
         args.push_back(cfgArg);
     }
 
+    // 原始地址/值写入（cmd=write/batch、旧 ALabel10a）默认关闭。
+    // 只有显式带 --allow-raw-write 的台架诊断才打开；正常 UI 不传这个参数。
+    bool allowRawWrite = false;
+    for (auto it = args.begin(); it != args.end();) {
+        if (*it == "--allow-raw-write") {
+            allowRawWrite = true;
+            it = args.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    CoreEngine::Instance().SetAllowRawWrite(allowRawWrite);
+    g_allowRawWrite = allowRawWrite;
+
     ToolCtx ctx;
     ctx.args = args;
     ctx.arg1 = args.empty() ? std::string() : args[0];

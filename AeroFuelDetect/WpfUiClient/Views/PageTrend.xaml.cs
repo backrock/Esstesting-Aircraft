@@ -10,7 +10,6 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Microsoft.Win32;
-using WpfAppUI.Interop;
 using WpfAppUI.ViewModels;
 
 namespace WpfAppUI.Views
@@ -173,46 +172,45 @@ namespace WpfAppUI.Views
             BtnChooseHistory.IsEnabled = false;
             try
             {
+                if (string.IsNullOrWhiteSpace(filePath)) filePath = Services.TrendCsvStore.Newest();
                 if (string.IsNullOrWhiteSpace(filePath))
                 {
                     _hist.Clear();
                     _histSource = "";
                     _histFile = "";
                     _histError = "";
-                    SrcInfo.Text = "　|　请选择历史 CSV 文件";
+                    SrcInfo.Text = "　|　还没有历史曲线（实时数据每秒存一行到 Ui\\data\\RYCURVE）";
                     return;
                 }
 
-                var data = await CoreApi.RunAsync(() => CoreApi.TrendFile(filePath));
-                if (!IsLoaded) return;
-                if (data is null ||
-                    !data.Value.TryGetProperty("points", out var pts) ||
-                    pts.ValueKind != JsonValueKind.Array ||
-                    pts.GetArrayLength() < 2)
+                // 历史曲线归 WPF：curve_*.csv、旧工程 8 列 / 17 列、采集会话文件都由 TrendCsvStore 解析。
+                var loaded = new List<TrendPoint>();
+                var sourceLabel = "";
+                var loadErr = "";
+                await Task.Run(() =>
                 {
-                    var previous = string.IsNullOrEmpty(_histFile)
-                        ? ""
-                        : "；仍显示上次加载的 " + System.IO.Path.GetFileName(_histFile);
-                    _histError = "文件格式不支持或有效数据不足" + previous;
+                    if (Services.TrendCsvStore.TryLoadAny(filePath, out var pts, out var src, out var err))
+                    {
+                        loaded = pts;
+                        sourceLabel = src;
+                    }
+                    else
+                    {
+                        loadErr = err;
+                    }
+                });
+                if (!IsLoaded) return;
+                if (loaded.Count < 2)
+                {
+                    _histError = "读取历史曲线失败：" +
+                                 (string.IsNullOrWhiteSpace(loadErr) ? "文件格式不支持或有效数据不足" : loadErr);
                     SrcInfo.Text = "　|　" + _histError;
                     return;
                 }
 
-                var loaded = new List<TrendPoint>(pts.GetArrayLength());
-                foreach (var p in pts.EnumerateArray())
-                {
-                    loaded.Add(new TrendPoint
-                    {
-                        Ts = (long)(p.GetProperty("t").GetDouble() * 1000.0),
-                        Pressure = p.GetProperty("p").GetDouble(),
-                        Temperature = p.GetProperty("ti").GetDouble(),
-                        Flow = p.GetProperty("f").GetDouble()
-                    });
-                }
-
                 _hist.Clear();
                 _hist.AddRange(loaded);
-                _histSource = data.Value.TryGetProperty("source", out var s) ? s.GetString() ?? "" : "";
+                _histSource = sourceLabel;
                 _histFile = filePath;
                 _histError = "";
                 s_selectedHistoryPath = filePath;
@@ -354,7 +352,7 @@ namespace WpfAppUI.Views
 
             bool hasSignal = HasSignal(vm);
 
-            // 有真实数据且链路在线，才自动从"历史/模拟"切到"实时"（操作员手动选过就不动他）。
+            // 有真实数据且链路在线，才自动从"历史文件"切到"实时采集"（操作员手动选过就不动他）。
             if (vm != null && !_userPick && !IsLive && hasSignal && linked)
             {
                 _suppress = true;

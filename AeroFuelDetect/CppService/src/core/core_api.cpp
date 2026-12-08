@@ -3,9 +3,7 @@
 #define COMMONLIB_EXPORTS 1
 #include "core_api.h"
 #include "core_engine.h"
-#include "../report/report_build.h"
 #include "../util/json_min.h"
-#include <windows.h>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -15,21 +13,6 @@
 namespace {
 
 std::string g_lastError = "not started";
-
-// Folder of this DLL (the WPF client's output dir), where config\ lives.
-// Same lookup the engine uses: handle by module name, so it also works when the
-// DLL is loaded by a host exe living somewhere else.
-std::string DllDir() {
-    wchar_t buf[MAX_PATH] = {0};
-    HMODULE self = GetModuleHandleW(L"CommonLib.dll");
-    if (!self) self = GetModuleHandleW(nullptr);
-    GetModuleFileNameW(self, buf, MAX_PATH);
-    const int n = WideCharToMultiByte(CP_UTF8, 0, buf, -1, nullptr, 0, nullptr, nullptr);
-    std::string path(static_cast<size_t>(n > 0 ? n - 1 : 0), '\0');
-    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, buf, -1, &path[0], n, nullptr, nullptr);
-    const size_t slash = path.find_last_of("\\/");
-    return slash == std::string::npos ? std::string(".") : path.substr(0, slash);
-}
 
 int WriteOut(const std::string& json, char* out, int cap) {
     if (!out || cap <= 1) {
@@ -133,26 +116,6 @@ int Core_GetLogs(long long sinceId, char* outJson, int outCap) {
     return WriteOut(CoreEngine::Instance().LogsJson(sinceId), outJson, outCap);
 }
 
-int Core_GetIni(char* outJson, int outCap) {
-    if (!CoreEngine::Instance().Running()) return Fail(1, "engine is not running (call Core_Start first)", outJson, outCap);
-    return WriteOut(CoreEngine::Instance().IniJson(), outJson, outCap);
-}
-
-int Core_GetTrend(const char* source, char* outJson, int outCap) {
-    if (!CoreEngine::Instance().Running()) return Fail(1, "engine is not running (call Core_Start first)", outJson, outCap);
-    return WriteOut(CoreEngine::Instance().TrendJson(source ? source : "history"), outJson, outCap);
-}
-
-int Core_GetTrendFile(const wchar_t* filePath, char* outJson, int outCap) {
-    if (!CoreEngine::Instance().Running()) return Fail(1, "engine is not running (call Core_Start first)", outJson, outCap);
-    if (!filePath || !*filePath) return Fail(3, "file path is empty", outJson, outCap);
-    const std::string json = CoreEngine::Instance().TrendFileJson(filePath);
-    if (json.empty()) {
-        return Fail(3, "selected CSV is unsupported or contains fewer than two valid samples", outJson, outCap);
-    }
-    return WriteOut(json, outJson, outCap);
-}
-
 int Core_Action(const char* act, const char* argsJson, char* outJson, int outCap) {
     if (!act || !*act) return Fail(3, "action name is empty", outJson, outCap);
     return WriteOut(CoreEngine::Instance().Call(BuildActRequest(act, argsJson, nullptr)), outJson, outCap);
@@ -171,111 +134,6 @@ int Core_SendPosition(const char* valuesJson, char* outJson, int outCap) {
     const std::string extra = "\"values\":" + std::string(valuesJson);
     const std::string req = BuildActRequest("SEND_POSITION", nullptr, extra.c_str());
     return WriteOut(CoreEngine::Instance().Call(req), outJson, outCap);
-}
-
-int Core_SaveIni(const char* keysJson, char* outJson, int outCap) {
-    if (!keysJson || !*keysJson) return Fail(3, "keys JSON is empty", outJson, outCap);
-    jsonx::Value doc;
-    std::string perr;
-    if (!jsonx::parse(std::string(keysJson), doc, &perr) || !doc.isObject()) {
-        return Fail(3, "Core_SaveIni: bad JSON (" + perr + ")", outJson, outCap);
-    }
-    std::vector<std::pair<std::string, std::string>> kvs;
-    for (const auto& kv : doc.members()) {
-        if (kv.second.isNull()) continue;
-        std::string v;
-        if (kv.second.isNumber()) {
-            char buf[32];
-            const double d = kv.second.asDouble(0.0);
-            if (d == static_cast<double>(static_cast<long long>(d)))
-                std::snprintf(buf, sizeof(buf), "%lld", static_cast<long long>(d));
-            else
-                std::snprintf(buf, sizeof(buf), "%g", d);
-            v = buf;
-        } else {
-            v = kv.second.asString("");
-        }
-        if (kv.first.empty() || v.empty()) continue;
-        kvs.emplace_back(kv.first, v);
-    }
-    if (kvs.empty()) return Fail(3, "Core_SaveIni: no valid key/value pairs", outJson, outCap);
-
-    std::string err;
-    if (!CoreEngine::Instance().SaveIniValues(kvs, err)) {
-        return Fail(4, "Core_SaveIni: " + err, outJson, outCap);
-    }
-    const std::string json = "{\"ok\":true,\"data\":{\"saved\":" + std::to_string(kvs.size()) +
-                             ",\"detail\":\"IniSetting.ini updated\"}}";
-    return WriteOut(json, outJson, outCap);
-}
-
-int Core_StartReport(char* outJson, int outCap) {
-    if (!CoreEngine::Instance().Running()) return Fail(1, "engine is not running (call Core_Start first)", outJson, outCap);
-    DetectFlow& flow = CoreEngine::Instance().Flow();
-    const std::string path = flow.StartReportCsv();
-    if (path.empty()) {
-        return Fail(4, "Core_StartReport: cannot create the report CSV (check <bin>\\Engine\\data)", outJson, outCap);
-    }
-    const std::string json = "{\"ok\":true,\"data\":{\"path\":\"" + jsonx::escapeString(path, true) + "\",\"active\":true}}";
-    return WriteOut(json, outJson, outCap);
-}
-
-int Core_StopReport(char* outJson, int outCap) {
-    if (!CoreEngine::Instance().Running()) return Fail(1, "engine is not running (call Core_Start first)", outJson, outCap);
-    DetectFlow& flow = CoreEngine::Instance().Flow();
-    const std::string path = flow.StopReportCsv();
-    const std::string json = "{\"ok\":true,\"data\":{\"path\":\"" + jsonx::escapeString(path, true) + "\",\"active\":false}}";
-    return WriteOut(json, outJson, outCap);
-}
-
-int Core_SetReportStage(int stage, char* outJson, int outCap) {
-    if (!CoreEngine::Instance().Running()) return Fail(1, "engine is not running (call Core_Start first)", outJson, outCap);
-    CoreEngine::Instance().Flow().SetReportStage(stage);
-    const std::string json = "{\"ok\":true,\"data\":{\"stage\":" + std::to_string(stage) + "}}";
-    return WriteOut(json, outJson, outCap);
-}
-
-int Core_MakeReport(const char* csvPath, char* outJson, int outCap) {
-    try {
-        std::string written, err;
-        const int rc = report::BuildExcel(DllDir(), csvPath ? csvPath : "", "", "", written, err);
-        if (rc != 0) {
-            return Fail(4, "Core_MakeReport: " + err, outJson, outCap);
-        }
-        const std::string json = "{\"ok\":true,\"data\":{\"path\":\"" + jsonx::escapeString(written, true) + "\"}}";
-        return WriteOut(json, outJson, outCap);
-    } catch (const std::exception& e) {
-        return Fail(4, std::string("Core_MakeReport exception: ") + e.what(), outJson, outCap);
-    } catch (...) {
-        return Fail(4, "Core_MakeReport unknown exception", outJson, outCap);
-    }
-}
-
-// ---- 自动化流程 ----
-int Core_AutoStart(const char* flowId, char* outJson, int outCap) {
-    if (!flowId || !*flowId) return Fail(3, "flow id is empty", outJson, outCap);
-    if (!CoreEngine::Instance().Running()) return Fail(1, "engine is not running (call Core_Start first)", outJson, outCap);
-    std::string err;
-    if (!CoreEngine::Instance().StartAutoFlow(flowId, err)) {
-        // 5 = 设备忙：界面上只显示这一句，不显示具体步数
-        return Fail(err == "设备忙" ? 5 : 4, "Core_AutoStart: " + err, outJson, outCap);
-    }
-    const std::string json = "{\"ok\":true,\"data\":{\"flowId\":\"" + jsonx::escapeString(flowId, true) + "\"}}";
-    return WriteOut(json, outJson, outCap);
-}
-
-void Core_AutoStop(void) { CoreEngine::Instance().StopAutoFlow(); }
-
-int Core_AutoReload(char* outJson, int outCap) {
-    std::string err;
-    if (!CoreEngine::Instance().ReloadAutoCatalog(err)) {
-        return Fail(4, "Core_AutoReload: " + err, outJson, outCap);
-    }
-    return WriteOut("{\"ok\":true}", outJson, outCap);
-}
-
-int Core_AutoState(char* outJson, int outCap) {
-    return WriteOut(CoreEngine::Instance().AutoState().dump(false, true), outJson, outCap);
 }
 
 } // extern "C"

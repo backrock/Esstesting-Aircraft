@@ -79,6 +79,8 @@
             </Border>
 
             <Frame x:Name="ContentFrame" Grid.Column="1" NavigationUIVisibility="Hidden"
+                   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                    JournalOwnership="OwnsJournal"/>
         </Grid>
 
@@ -96,7 +98,7 @@
                 <!-- 回读条：DM0024 的温/热/样到位灯 + DM0026 输出去回读 + 模式回读提示。
                      全部只读显示；程序不会因为它未到位而补发任何帧。 -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"
-                            ToolTip="回读状态字（只读）：DM0024 温度/热流/样品到位灯用旧程序同一判据（十六进制串左数第 3/2/1 位==1）；DM0026 为 D0014/D0015/D0016 回读。">
+                            ToolTip="回读状态字（只读）：DM0018 是位置加权字，十位==1 温度到位、百位==1 热流计到位、千位==1 样品到位；DM001A 是输出侧加权字，个位==1 风机（供气）通、十位==1 点火通、百位==1 循环油门（喷油）通，其余数值（含 2）都算断。每秒刷新一次。">
                     <TextBlock Text="{Binding StatusLimitText}" FontSize="11"
                                Foreground="{StaticResource TextGray}" VerticalAlignment="Center" Margin="0,0,8,0"/>
 
@@ -143,7 +145,50 @@
                     </Ellipse>
 
                     <TextBlock Text="{Binding StatusOutText}" FontSize="11"
-                               Foreground="{StaticResource TextGray}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                               Foreground="{StaticResource TextGray}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+
+                    <!-- DM0026 三个输出回读灯，与旧工程“供气/点火/喷油”三个按钮同判据 -->
+                    <TextBlock Text="气" FontSize="11" Foreground="{StaticResource TextGray}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="供气输出回读"/>
+                    <Ellipse Width="9" Height="9" Margin="0,0,7,0" VerticalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="#9E9E9E"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Out1}" Value="True">
+                                        <Setter Property="Fill" Value="#2E7D32"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+
+                    <TextBlock Text="点" FontSize="11" Foreground="{StaticResource TextGray}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="点火输出回读"/>
+                    <Ellipse Width="9" Height="9" Margin="0,0,7,0" VerticalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="#9E9E9E"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Out2}" Value="True">
+                                        <Setter Property="Fill" Value="#2E7D32"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+
+                    <TextBlock Text="油" FontSize="11" Foreground="{StaticResource TextGray}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="喷油输出回读"/>
+                    <Ellipse Width="9" Height="9" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="#9E9E9E"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Out3}" Value="True">
+                                        <Setter Property="Fill" Value="#2E7D32"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
 
                     <Border Padding="7,1" CornerRadius="7" BorderThickness="1">
                         <Border.Style>
@@ -188,7 +233,7 @@
                 </StackPanel>
 
                 <TextBlock Grid.Column="2" Margin="16,0,0,0" Foreground="{StaticResource TextGray}"
-                           VerticalAlignment="Center" Text="{Binding CsvPath}"/>
+                           VerticalAlignment="Center" Text="{Binding CsvPath, StringFormat=曲线数据：{0}}"/>
             </Grid>
         </Border>
     </Grid>

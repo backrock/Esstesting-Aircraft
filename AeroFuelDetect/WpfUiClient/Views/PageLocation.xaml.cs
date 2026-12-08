@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,14 +22,100 @@ namespace WpfAppUI.Views
     public partial class PageLocation : Page
     {
         private string _item = "hose";
+        private bool? _lastDmOk;
+        private int _lastDmRaw;
+        private string _lastDmError = "";
 
         public PageLocation()
         {
             InitializeComponent();
-            Loaded += (_, _) => { var it = Nav.Get("item"); _item = string.IsNullOrEmpty(it) ? "hose" : it; };
+            Loaded += (_, _) =>
+            {
+                var it = Nav.Get("item");
+                _item = string.IsNullOrEmpty(it) ? "hose" : it;
+                CoreBridge.SnapshotUpdated += OnSnapshotUpdated;
+                ProbeDm0024("进入页面", force: true);
+            };
+            Unloaded += (_, _) =>
+            {
+                CoreBridge.SnapshotUpdated -= OnSnapshotUpdated;
+            };
         }
 
+        private void OnSnapshotUpdated(JsonElement snapshot)
+            => ProbeDm0024("持续读取", force: false, snapshot);
+
         private MainViewModel? Vm => DataContext as MainViewModel;
+
+        // ---- DM0024 探针：只读全局快照，不发任何写帧 ----
+        // 取位照旧工程 Form1D.Timer1_Tick：4 位十进制串，Mid(str,N,1) 从左取。
+        //   第1位（千位）= 0098 样品定位
+        //   第2位（百位）= 0097 热流定位
+        //   第3位（十位）= 0096 温度定位
+        //   第4位（个位）= 旧工程不取
+        // 原始值、每一位实际值和引擎给的 ack 位全部打出来，不做省略。
+        // 快照统一由 CoreBridge 每秒发布一次，本页不再单独调用 CoreApi.Snapshot。
+        // 值不变不重复打日志；每次人工操作（保存 / 定位 / 回原点）后强制打一条。
+        private void ProbeDm0024(string moment, bool force, JsonElement? snapshot = null)
+        {
+            var vm = Vm;
+            if (vm is null || !IsLoaded) return;
+            var (ok, raw, text) = DescribeDm0024(moment, snapshot ?? CoreBridge.LatestSnapshot);
+            if (ok)
+            {
+                if (force || _lastDmOk != true || _lastDmRaw != raw)
+                {
+                    vm.AppendLog(text);
+                    _lastDmOk = true;
+                    _lastDmRaw = raw;
+                    _lastDmError = "";
+                }
+            }
+            else
+            {
+                if (force || _lastDmOk != false || _lastDmError != text)
+                {
+                    vm.AppendLog(text);
+                    _lastDmOk = false;
+                    _lastDmError = text;
+                }
+            }
+        }
+
+        private static (bool Ok, int Raw, string Text) DescribeDm0024(string moment, JsonElement? snap)
+        {
+            if (snap is null)
+                return (false, 0, $"探针[{moment}] 读取 DM0024 失败：快照为空（PLC 可能未通讯）。");
+
+            var root = snap.Value;
+            if (!root.TryGetProperty("status_limit_raw", out var rawElement) ||
+                rawElement.ValueKind != JsonValueKind.Number)
+                return (false, 0, $"探针[{moment}] 读取 DM0024 失败：快照里没有 status_limit_raw。");
+
+            var raw = rawElement.GetInt32();
+            var low4 = (raw % 10000 + 10000) % 10000;
+            var digits = low4.ToString("D4");
+            var d1 = digits[0];   // 千位 -> 样品
+            var d2 = digits[1];   // 百位 -> 热流
+            var d3 = digits[2];   // 十位 -> 温度
+            var d4 = digits[3];   // 个位 -> 旧工程不取
+
+            string Judge(char c) => c == '1' ? "到位" : "未到位（判据只认1）";
+            string Ack(string name)
+            {
+                if (!root.TryGetProperty(name, out var e)) return "未提供";
+                return e.ValueKind == JsonValueKind.True ? "true" : e.ValueKind == JsonValueKind.False ? "false" : e.ToString();
+            }
+
+            var text = $"探针[{moment}] DM0024 原始值={raw}（十进制）/0x{raw:X4}（十六进制）；"
+                 + $"四位十进制={digits}（旧工程取位）："
+                 + $"第1位={d1}→0098样品定位[{Judge(d1)}]；"
+                 + $"第2位={d2}→0097热流定位[{Judge(d2)}]；"
+                 + $"第3位={d3}→0096温度定位[{Judge(d3)}]；"
+                 + $"第4位={d4}（旧工程不取）；"
+                 + $"引擎ack_temp={Ack("ack_temp")}, ack_heat={Ack("ack_heat")}, ack_sample={Ack("ack_sample")}。";
+            return (true, raw, text);
+        }
 
         // ---- three locate buttons: one mode word each, nothing else ----
 
@@ -53,6 +141,11 @@ namespace WpfAppUI.Views
                     : $"{name}失败（{register}=0001 未发出）：{detail}";
                 vm.AppendLog(text);
                 Show(text, ok);
+
+                if (!ok) return;
+
+                // 下发后强制打一条；持续读取循环不重启，后面只打变化值。
+                ProbeDm0024($"{name} 下发后 0s", force: true);
             });
         }
 
@@ -72,6 +165,7 @@ namespace WpfAppUI.Views
                 var text = ok ? $"回原点 / 停止：D001F=0001 已下发。{detail}" : $"回原点失败：{detail}";
                 vm.AppendLog(text);
                 Show(text, ok);
+                ProbeDm0024("回原点后", force: true);
             }, safetyCommand: true);
         }
 
@@ -97,10 +191,9 @@ namespace WpfAppUI.Views
                 return;
             }
 
-            // Old Form1C BAOCHUN3 clamped the fourth box (热流距离) to 12000 before
-            // it was sent and before it was written to the ini.
-            if (w4 > 12000) { w4 = 12000; vm.D_Data4 = "12000"; }
-
+            // Old Form1C computed D_Data4 from the raw box first and sent it. The
+            // 12000 clamp only refilled the box on the next launch; it is not used
+            // by any control logic, so the ini now stores exactly what was sent.
             var heat = (int)Math.Round(vm.HeatCapacity);
             var values = new[]
             {
@@ -115,33 +208,62 @@ namespace WpfAppUI.Views
             });
             if (!IsLoaded) return;
             var (sent, detail) = sendResult;
-            var text = sent
-                ? $"保存：D006E..D0075 已下发 [{string.Join(",", values)}]。{detail}"
-                : $"保存失败（坐标未下发）：{detail}";
 
-            if (sent)
+            // 坐标是操作员本地维护的工艺参数：PLC 是否在线，都不能把新坐标丢掉。
+            // 先写 Ui\config\IniSetting.ini，再推送引擎内存；下发成功与否只影响后面的探针和提示。
+            var keys = new Dictionary<string, string>
             {
-                var keys = new Dictionary<string, string>
+                ["SCANSHUC11"] = w1.ToString(),
+                ["SCANSHUC12"] = w2.ToString(),
+                ["SCANSHUC13"] = w3.ToString(),
+                ["SCANSHUC14"] = w4.ToString(),
+                ["SCANSHUC15"] = w5.ToString(),
+                ["SCANSHUC16"] = w6.ToString(),
+                ["SCANSHUC17"] = w7.ToString(),
+                ["SCANSHUC18"] = heat.ToString()
+            };
+            var saveResult = await CoreApi.RunAsync(() =>
+            {
+                try
                 {
-                    ["SCANSHUC11"] = w1.ToString(),
-                    ["SCANSHUC12"] = w2.ToString(),
-                    ["SCANSHUC13"] = w3.ToString(),
-                    ["SCANSHUC14"] = w4.ToString(),
-                    ["SCANSHUC15"] = w5.ToString(),
-                    ["SCANSHUC16"] = w6.ToString(),
-                    ["SCANSHUC17"] = w7.ToString(),
-                    ["SCANSHUC18"] = heat.ToString()
-                };
-                var saveResult = await CoreApi.RunAsync(() =>
+                    Services.IniSettingStore.Save(keys);
+                    return (FileSaved: true, Detail: "");
+                }
+                catch (Exception ex)
                 {
-                    var saved = CoreApi.SaveIni(keys, out var iniDetail);
-                    return (saved, iniDetail);
-                });
-                text += saveResult.saved ? " IniSetting.ini 已回写。" : " 但 ini 回写失败：" + saveResult.iniDetail;
-            }
+                    return (FileSaved: false, Detail: ex.Message);
+                }
+            });
+            if (!IsLoaded) return;
+
+            string text;
+            // C++ 的 Core_SendPosition 在“动作已受理”时就返回 true，串口没开时 detail 里才带失败原因。
+            // 这里必须以 detail 为准，否则会出现“已下发”和“指令未下发”同时出现的矛盾提示。
+            var sendFailed = sent && (detail.Contains("失败") ||
+                                      detail.Contains("未打开") ||
+                                      detail.Contains("未下发") ||
+                                      detail.Contains("err="));
+            if (sent && !sendFailed && saveResult.FileSaved)
+                text = $"保存：D006E..D0075 已下发 [{string.Join(",", values)}]；IniSetting.ini 已保存。{detail}";
+            else if (sent && !sendFailed)
+                text = $"保存：D006E..D0075 已下发，但 IniSetting.ini 写入失败：{saveResult.Detail}";
+            else if (saveResult.FileSaved && sent)
+                text = $"保存：坐标已写入 IniSetting.ini；D006E..D0075 下发未成功：{detail}";
+            else if (saveResult.FileSaved)
+                text = $"保存：坐标已写入 IniSetting.ini；下发失败（PLC 未应答）：{detail}";
+            else
+                text = $"保存失败：坐标未下发（{detail}），IniSetting.ini 也未写入（{saveResult.Detail}）。";
 
             vm.AppendLog(text);
-            Show(text, sent);
+            if (!saveResult.FileSaved)
+                vm.AppendLog("IniSetting.ini 写入失败：" + saveResult.Detail);
+            Show(text, saveResult.FileSaved);
+
+            if (sent && !sendFailed)
+            {
+                // 坐标刚写到寄存器，按现场要求立刻读一次 DM0024。
+                ProbeDm0024("保存定位后", force: true);
+            }
         }
 
         private static bool TryWord(string? text, out int value, out string bad)

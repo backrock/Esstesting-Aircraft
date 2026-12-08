@@ -16,11 +16,8 @@
 #include "platform/serial_port.h"
 #include "protocol/hostlink.h"
 #include "protocol/modbus_rtu.h"
-#include "report/report_build.h"
-#include "report/report_csv.h"
 #include "selftest.h"
 #include "util/fileio.h"
-#include "util/inifile.h"
 #include "util/json_min.h"
 #include "util/logger.h"
 #include "util/paths.h"
@@ -86,6 +83,8 @@ struct ProbeLog {
 };
 
 // ---- 串口模块（tool_serial.cpp）----
+// main.cpp 只有在命令行带 --allow-raw-write 时才置 true；原始地址写入全部看这个。
+extern bool g_allowRawWrite;
 int ProbePlcDm(const std::string& cfgHint, unsigned addr, unsigned count, int timeoutMs);
 int ProbeRtu(const std::string& cfgHint, const std::string& portOv, int baudOv,
              int slaveFrom, int slaveTo, int timeoutMs);
@@ -123,11 +122,9 @@ int TestMainSerial(const ToolCtx& c);
 
 // ---- Modbus 模块（tool_modbus.cpp）----
 int ProbeModbus(const std::string& cfgHint);
-int RunRptCsv(const std::string& cfgHint, int seconds, int intervalMs, const std::string& outPath);
 int ProbePlcScan(const std::string& cfgHint, unsigned from, unsigned to, int timeoutMs);
 int ProbePlcIo(const std::string& cfgHint, unsigned from, unsigned to, int timeoutMs);
 int ProbePlcAi(const std::string& cfgHint, int timeoutMs);
-int ProbeCsvCheck(const std::string& cfgHint);
 int ProbeInterlock(const std::string& cfgHint, int timeoutMs);
 
 int TestMainModbus(const ToolCtx& c);

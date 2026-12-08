@@ -39,23 +39,35 @@ struct ChannelConfig {
     bool enabled = true;
 };
 
-struct PlcPollConfig {
-    std::string name;
-    std::string cmd = "RD";
-    unsigned int addr = 0;
-    unsigned int count = 10;
-};
+// One FA frame reads DM0000..DM0049 (50 words, 227-char response), exactly the
+// constant in AForm4.cs. The enum is the block offset, not the PLC address:
+//   W_LIMIT_STATUS = 24 means plcWords[24], i.e. the 25th word in this block.
+// Do not turn it into 0x24 / D0024 address arithmetic.
+enum PlcWordIndex : unsigned int {
+    W_T1 = 0,              // 旧 LabelT1，x0.1 ℃
+    W_T2 = 1,              // 旧 LabelT2，x0.1 ℃
+    W_T3 = 2,              // 旧 LabelT3，x0.1 ℃
+    W_T4 = 3,              // 旧 LabelT4，x0.1 ℃
+    W_T5 = 4,              // 旧 LabelT5，x0.1 ℃
+    W_T6 = 5,              // 旧 LabelT6，x0.1 ℃
+    W_T7 = 6,              // 旧 LabelT7，x0.1 ℃
+    W_T8 = 7,              // 旧 LabelT8，原工程按 x0.00001，现场以实测标定为准
+    W_T9 = 8,              // 旧 LabelT9，x0.1 ℃
+    W_T10 = 9,             // 旧 LabelT10 / TextBox8，x0.1，报告里作液体流量
 
-// Maps one word of the polled DM block to a named engineering value.
-// The original bench reads DM0000..DM0049 in one 50-word FA frame and scales
-// thermocouples as value * 0.1 degC (Form1D.cs Timer1_Tick).
-struct PlcWordConfig {
-    std::string name;              // "t1" .. "t10", "t_water_in", ...
-    unsigned int index = 0;        // word index inside the polled block (0-based)
-    double scale = 1.0;
-    double offset = 0.0;
-    std::string unit = "";
-    int decimals = 1;
+    // 进水 / 出水温度：偏移 12 / 14（D000C / D000E），旧工程 LabelDT12 / LabelDT14，x0.01 ℃。
+    // 现场实测 DM12=2221 -> 22.21 ℃、DM14=2212 -> 22.12 ℃（现场联调记录）。照旧工程取这两路。
+    W_WATER_IN = 12,
+    W_WATER_OUT = 14,
+    // 偏移 16（D0010）旧工程按液温显示，现场未核对温度计，暂不映射。
+    W_RS1 = 17,            // 旧 LabelRS1，热流/冷却水相关原始值
+    W_TA2 = 19,             // 旧 LabelTA2，温度校准页原始值
+
+    W_LIMIT_STATUS = 24,   // 旧 strIncoming2B[24]，到位状态；不是 PLC 地址 D0024
+    W_OUT_STATUS = 26,     // 旧 strIncoming2B[26]，供气/点火/喷油状态；不是 PLC 地址 D0026
+
+    // 其余偏移旧工程没有解释，但整块 50 字原样保存，读到什么就是什么。
+    W_COUNT = 50
 };
 
 struct PlcOpResult {
@@ -83,23 +95,14 @@ struct DeviceSnapshot {
     std::string plcEndCode;
     std::string plcMessage;
     std::string plcRegText;                   // "D006E=0100 D006F=0200 ..."
-    std::vector<unsigned int> plcWords;
+    unsigned int plcWords[W_COUNT]{};
 
-    // Status words read back from the PLC (Form1D.cs reads them from the same block):
-    //   D0024 -> 3 limit/position bits (LabelWEI1..3)
-    //   D0026 -> 3 output states, bit0=D0014, bit1=D0015, bit2=D0016 (Button4..6 colors)
+    // 状态字直接取同一个 50 字块里的固定下标：
+    //   W_LIMIT_STATUS -> 到位状态
+    //   W_OUT_STATUS   -> 供气/点火/喷油输出状态
     unsigned int statusOutRaw = 0;
     unsigned int statusLimitRaw = 0;
     bool out1 = false, out2 = false, out3 = false;
-    bool limit1 = false, limit2 = false, limit3 = false;
-
-    // 以太网模块（192.168.1.11/.12）的工程值：另一条链路，只给报告 CSV 的
-    // "流体压力 kPa / 流体温度 ℃ / 流体流量" 三列用；没取到就是 NaN。
-    // 台账口径见 config report.*_channel。
-    bool modbusOk = false;
-    double modbusPressureBar = std::nan("");
-    double modbusTempC = std::nan("");
-    double modbusFlowLpm = std::nan("");
 };
 
 class FuelDevice {
@@ -119,7 +122,6 @@ public:
     bool WriteEnabled() const { return writeEnabled_; }
     const jsonx::Value& RawConfig() const { return raw_; }
     const std::string& PlcAddressEncoding() const { return addrEncodingText_; }
-    const std::vector<PlcPollConfig>& PlcPolls() const { return plcPolls_; }
 
     // Diagnostics: opens nothing, prints the frame that would be sent for a write.
     static std::string PreviewFrame(int unit, omron::AddrEncoding enc,
@@ -147,16 +149,21 @@ private:
     std::vector<AnalogModuleConfig> analogModules_;
     platform::SerialConfig analogBusCfg_;
     std::vector<ChannelConfig> channels_;
-    std::vector<PlcPollConfig> plcPolls_;
-    std::vector<PlcWordConfig> plcWords_;
-    unsigned int blockStart_ = 0;          // DM address of plcPolls_[0]
-    unsigned int statusOutAddr_ = 0x0026;  // absolute DM address of the output-state word
-    unsigned int statusLimitAddr_ = 0x0024;
 
     modbus::RtuMaster aiBus_;
     bool aiOpen_ = false;
     long long lastOpenAttemptMs_ = 0;
     std::string lastOpenError_;
+
+    // ---- 仅仿真用：模拟 PLC 对定位/回原点的到位回执 ----
+    // 现场 PLC 收到 D0096/D0097/D0098 后自己会把 DM0024 的对应位写成 1。
+    // 仿真端没有 PLC，就在写指令后延迟 1.5 s 把状态字改成对应的 4 位十进制值，
+    // 让"等到位"这一步和到位按钮都能在模拟环境里跑通。
+    unsigned int simLimit_ = 7;            // 当前 DM0024 值（十进制，旧工程按 4 位串取位）
+    unsigned int simLimitTarget_ = 7;      // 目标值
+    long long simLimitChangeMs_ = 0;       // 目标值的生效时刻
+    void SimulateApplyLimitWrite(unsigned int addr);
+
     std::mutex mu_;
 };
 

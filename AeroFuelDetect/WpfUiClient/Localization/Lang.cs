@@ -57,11 +57,9 @@ namespace WpfAppUI.Localization
             ["nav.status"] = ("状态监视", "Status monitor"),
             ["nav.trend"] = ("曲线", "Trend"),
             ["nav.trendZoom"] = ("曲线（缩放平移）", "Trend (zoom/pan)"),
-            ["nav.operation"] = ("试验操作", "Test operation"),
             ["nav.grpTest"] = ("① 试验业务", "Test business"),
             ["nav.grpParam"] = ("参数与标定", "Parameters & calibration"),
             ["nav.grpCurve"] = ("② 曲线与采集", "Curve & acquisition"),
-            ["nav.grpDebug"] = ("③ 调试诊断（调试）", "Debug & diagnostics"),
             ["nav.grpLab"] = ("④ 临时测试（现场）", "Lab / on-site"),
             ["nav.sampleParams"] = ("样品测试参数", "Sample test parameters"),
             ["nav.overview"] = ("试验总览", "Test overview"),
@@ -129,9 +127,6 @@ namespace WpfAppUI.Localization
             ["防火时间："] = "Fire resistance time:",
             ["热容系数："] = "Heat capacity coefficient:",
             ["软管型号："] = "Hose model:",
-            ["CSV 输出："] = "CSV output:",
-            ["参数改动需回写 IniSetting.ini（下一批实现），本页当前只读显示"] =
-                "Edits are written back to IniSetting.ini in the next batch; this page is read-only for now",
 
             // Form1C
             ["位置定位设置（Form1C）"] = "Positioning (Form1C)",
@@ -224,7 +219,6 @@ namespace WpfAppUI.Localization
             ["PLC 原始应答帧："] = "PLC raw response frame:",
             ["寄存器解析值："] = "Decoded registers:",
             ["结束码：{0}"] = "End code: {0}",
-            ["当前时序步骤：{0}"] = "Sequence step: {0}",
             ["当前数据文件：{0}"] = "Current data file: {0}",
             ["系统运行日志"] = "System log",
 
@@ -241,10 +235,6 @@ namespace WpfAppUI.Localization
             ["时间窗(s)"] = "Time window (s)",
             ["温度"] = "Temperature",
             ["等待数据…（CppService 未运行或未连接）"] = "Waiting for data... (engine not running / no link)",
-            ["已连接以太网模块，尚未收到有效数据，当前显示历史 / 模拟曲线"] =
-                "Ethernet modules online, no valid data yet; showing history / simulated curve",
-            ["PLC 通讯正常、以太网模块无应答，当前显示历史 / 模拟曲线"] =
-                "PLC link OK, Ethernet modules not answering; showing history / simulated curve",
 
             // operation page
             ["试验操作"] = "Test operation",

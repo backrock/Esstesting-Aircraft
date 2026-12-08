@@ -20,6 +20,7 @@ namespace WpfAppUI
     public partial class MainWindow : Window
     {
         private readonly DispatcherTimer _pollTimer;
+        private readonly DispatcherTimer _rowTimer;
         private readonly DispatcherTimer _msgTimer;
         private bool _syncing;
         private string _message = string.Empty;
@@ -44,12 +45,20 @@ namespace WpfAppUI
                     await CoreBridge.StartAsync(mainVm);
             };
 
-            _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            // 采集快照 300 ms 一次（C++ 侧也是 300 ms 读 PLC），表格行由 _rowTimer 每秒平均一次。
+            _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
             _pollTimer.Tick += async (_, _) =>
             {
                 if (DataContext is MainViewModel v) await CoreBridge.PullAsync(v);
             };
             _pollTimer.Start();
+
+            _rowTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _rowTimer.Tick += (_, _) =>
+            {
+                if (DataContext is MainViewModel v) CoreBridge.FlushSecondRow(v);
+            };
+            _rowTimer.Start();
 
             _msgTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             _msgTimer.Tick += (_, _) =>
@@ -86,15 +95,13 @@ namespace WpfAppUI
                 ("PageForm8", "tab=0"),
                 ("PageForm8", "tab=5"),
                 ("PageForm8", "tab=4"),
-                ("PageGasAnalysis", "mode=2"),
                 ("PagePlaceholder", "slot=material"),
                 ("PagePlaceholder", "slot=erp"),
                 ("PageAcqParams", ""),
                 ("PageTrend", ""),
                 ("PageTrendZoom", ""),
-                ("PageAutoTest", ""),
-                ("PageAutoConfig", ""),
-                ("PageOperation", ""),
+                ("PageThermoCal", "item=hose2"),
+                ("PageHeatCal", "item=hose2"),
                 ("PageAForm4", "")
             };
 
@@ -138,7 +145,7 @@ namespace WpfAppUI
                     if (i >= steps.Length)
                     {
                         timer.Stop();
-                        VerifyAutomationNavigation(report);
+                        VerifyNavigationSmoke(report);
                         return;
                     }
 
@@ -170,74 +177,10 @@ namespace WpfAppUI
             timer.Start();
         }
 
-        private async void VerifyAutomationNavigation(System.Text.StringBuilder report)
+        private async void VerifyNavigationSmoke(System.Text.StringBuilder report)
         {
             try
             {
-                NavNode? automation = null;
-                NavNode? curve = null;
-                foreach (var node in Nav.Tree())
-                {
-                    if (node.Label == "自动化流程") automation = node;
-                    if (node.Label == Lang.Key("nav.grpCurve")) curve = node;
-                }
-                var menuOk = automation?.Children.Exists(child =>
-                                 child.View == "PageAutoTest" && child.Label == "流程运行") == true &&
-                             automation.Children.Exists(child =>
-                                 child.View == "PageAutoConfig" && child.Label == "流程配置");
-                report.AppendLine(menuOk
-                    ? "OK   Automation menu has run and configuration entries"
-                    : "MISS Automation menu entries");
-                var chartMenuOk = curve?.Children.Exists(child =>
-                    child.View == "PageTrendZoom" && child.Label == Lang.Key("nav.trendZoom")) == true;
-                report.AppendLine(chartMenuOk
-                    ? "OK   LiveCharts2 zoomable trend menu entry (3 channel tabs)"
-                    : "MISS LiveCharts2 zoomable trend menu entry");
-
-                var reload = await CoreApi.RunAsync(() =>
-                {
-                    var ok = CoreApi.AutoReload(out var detail);
-                    return (ok, detail);
-                });
-                report.AppendLine(reload.ok
-                    ? "OK   automation catalog hot reload (no device action)"
-                    : "FAIL automation catalog hot reload: " + reload.detail);
-
-                var state = await CoreApi.RunAsync(CoreApi.AutoState);
-                // 总开关和 simulate 门禁都已去掉：只校验引擎确实吐出了流程清单。
-                bool autoStateOk = state is not null &&
-                    state.Value.TryGetProperty("flows", out var autoFlows) &&
-                    autoFlows.ValueKind == System.Text.Json.JsonValueKind.Array;
-                report.AppendLine(autoStateOk
-                    ? "OK   automation flows exposed (manual start, no global switch, no simulation gate)"
-                    : "FAIL automation state has no flows array");
-
-                bool stepDetailsAvailable = state is not null &&
-                    state.Value.TryGetProperty("flows", out var detailFlows) &&
-                    detailFlows.ValueKind == System.Text.Json.JsonValueKind.Array;
-                if (stepDetailsAvailable)
-                {
-                    foreach (var flow in state!.Value.GetProperty("flows").EnumerateArray())
-                    {
-                        var hasCount = flow.TryGetProperty("steps", out var stepCount) &&
-                                       stepCount.ValueKind == System.Text.Json.JsonValueKind.Number;
-                        var hasDetails = flow.TryGetProperty("stepDetails", out var details) &&
-                                         details.ValueKind == System.Text.Json.JsonValueKind.Array;
-                        stepDetailsAvailable &= hasCount && hasDetails &&
-                                                details.GetArrayLength() == stepCount.GetInt32();
-                        if (!hasDetails) continue;
-                        foreach (var detail in details.EnumerateArray())
-                            stepDetailsAvailable &= detail.ValueKind == System.Text.Json.JsonValueKind.Object &&
-                                                    detail.TryGetProperty("name", out _) &&
-                                                    detail.TryGetProperty("description", out _) &&
-                                                    detail.TryGetProperty("waitMs", out _) &&
-                                                    detail.TryGetProperty("act", out _);
-                    }
-                }
-                report.AppendLine(stepDetailsAvailable
-                    ? "OK   automation progress step details available"
-                    : "FAIL automation progress step details missing");
-
                 var axisTicks = string.Join("|", new[]
                 {
                     PageTrend.TimeTickLabel(6240, 0),
@@ -254,80 +197,64 @@ namespace WpfAppUI
                 string expectedLastTick = "";
                 if (!string.IsNullOrEmpty(historyFile))
                 {
-                    var history = await CoreApi.RunAsync(() => CoreApi.TrendFile(historyFile));
-                    if (history is not null &&
-                        history.Value.TryGetProperty("points", out var points) &&
-                        points.ValueKind == System.Text.Json.JsonValueKind.Array &&
-                        points.GetArrayLength() >= 2)
+                    // 曲线文件解析全在 WPF（TrendCsvStore），不再调 C++。
+                    var histPoints = new System.Collections.Generic.List<WpfAppUI.ViewModels.TrendPoint>();
+                    var histSource = "";
+                    var histError = "";
+                    await Task.Run(() =>
                     {
-                        var first = points[0].GetProperty("t").GetDouble();
-                        var last = points[points.GetArrayLength() - 1].GetProperty("t").GetDouble();
-                        var spanSeconds = last - first;
+                        if (Services.TrendCsvStore.TryLoadAny(historyFile, out var pts, out var src, out var err))
+                        {
+                            histPoints.AddRange(pts);
+                            histSource = src;
+                        }
+                        else
+                        {
+                            histError = err;
+                        }
+                    });
+
+                    if (histPoints.Count >= 2)
+                    {
+                        var spanSeconds = (histPoints[histPoints.Count - 1].Ts - histPoints[0].Ts) / 1000.0;
                         expectedLastTick = PageTrend.TimeTickLabel((long)Math.Round(spanSeconds * 1000), 4);
-                        var source = history.Value.GetProperty("source").GetString() ?? "";
-                        var count = history.Value.GetProperty("count").GetInt32();
                         report.AppendLine(string.Format(
                             System.Globalization.CultureInfo.InvariantCulture,
                             "HISTORY FILE source={0} points={1} span={2:0.##}s file={3}",
-                            source, count, spanSeconds, System.IO.Path.GetFileName(historyFile)));
+                            histSource, histPoints.Count, spanSeconds, System.IO.Path.GetFileName(historyFile)));
                     }
                     else
                     {
-                        report.AppendLine("FAIL selected history CSV could not be parsed");
+                        report.AppendLine("FAIL selected history CSV could not be parsed" +
+                                          (string.IsNullOrEmpty(histError) ? "" : "：" + histError));
                     }
                 }
                 else
                 {
                     report.AppendLine("SKIP history-file smoke: no complete report CSV fixture");
                 }
-                // 2026-12-06：5 条流程写死在 C++（builtin_flows.cpp），配置文件只能改等待。
-                bool builtinOk = false;
-                if (state is not null &&
-                    state.Value.TryGetProperty("flows", out var builtinFlows) &&
-                    builtinFlows.ValueKind == System.Text.Json.JsonValueKind.Array &&
-                    builtinFlows.GetArrayLength() == 5)
-                {
-                    builtinOk = true;
-                    foreach (var f in builtinFlows.EnumerateArray())
-                    {
-                        var fid = f.TryGetProperty("id", out var idv) ? idv.GetString() : "";
-                        if (fid != "MAIN") continue;
-                        builtinOk = f.TryGetProperty("steps", out var sn) && sn.GetInt32() == 18;
-                    }
-                }
-                report.AppendLine(builtinOk
-                    ? "OK   built-in flows: 5 flows, MAIN 18 steps"
-                    : "FAIL built-in flow set (expect 5 flows, MAIN 18 steps)");
-
-                Nav.Go(null, "PageAutoConfig");
-                await Task.Delay(600);
-                var cfgPage = ContentFrame.Content as PageAutoConfig;
-                report.AppendLine(cfgPage is not null && cfgPage.FlowCount == 5
-                    ? "OK   auto config page lists 5 flows (wait-only editing)"
-                    : "FAIL auto config page did not list 5 flows");
 
                 await VerifyTrendZoom(report, historyFile);
                 await VerifyTrend(report, historyFile, expectedLastTick);
             }
             catch (Exception ex)
             {
-                report.AppendLine("FAIL automation smoke " + ex.GetType().Name + ": " + ex.Message);
+                report.AppendLine("FAIL navigation smoke " + ex.GetType().Name + ": " + ex.Message);
                 await VerifyTrend(report, "", "");
             }
         }
-
         private static string FindSmokeHistoryFile()
         {
-            var dataDir = System.IO.Path.Combine(AppContext.BaseDirectory, "Engine", "data");
+            // 曲线历史归 WPF：读自己每秒落一行的 curve_*.csv（C++ 不再产任何 CSV）。
+            var dataDir = System.IO.Path.Combine(AppContext.BaseDirectory, "Ui", "data", "RYCURVE");
             if (!System.IO.Directory.Exists(dataDir)) return "";
-            var files = System.IO.Directory.GetFiles(dataDir, "rpt_*.csv");
+            var files = System.IO.Directory.GetFiles(dataDir, "curve_*.csv");
             Array.Sort(files, (a, b) =>
                 System.IO.File.GetLastWriteTimeUtc(b).CompareTo(System.IO.File.GetLastWriteTimeUtc(a)));
             foreach (var file in files)
             {
                 int lines = 0;
-                // 2026-12-06：报告 CSV 现在由引擎线程常开句柄写（攒批落盘），
-                // 默认 File.ReadLines 只共享读会把写入方顶掉，这里显式 ReadWrite。
+                // 曲线 CSV 由 WPF 自己边写边追加；用共享读，不能把写入方顶掉。
                 using (var fs = new System.IO.FileStream(file, System.IO.FileMode.Open,
                            System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite))
                 using (var reader = new System.IO.StreamReader(fs))
@@ -346,7 +273,7 @@ namespace WpfAppUI
             await Task.Delay(250);
             if (ContentFrame.Content is not PageTrendZoom page)
             {
-                report.AppendLine("FAIL LiveCharts2 page did not load");
+                report.AppendLine("FAIL OxyPlot page did not load");
                 return;
             }
 
@@ -354,8 +281,8 @@ namespace WpfAppUI
                 await page.SelectHistoryFileAsync(historyFile);
             var dataLoaded = string.IsNullOrWhiteSpace(historyFile) || page.DisplayedPointCount >= 2;
             report.AppendLine(page.HasZoomableCharts && dataLoaded
-                ? $"OK   LiveCharts2 charts zoom on X; shared history source loaded ({page.DisplayedPointCount} points)"
-                : "FAIL LiveCharts2 chart configuration or history data");
+                ? $"OK   OxyPlot charts zoom on X; shared history source loaded ({page.DisplayedPointCount} points)"
+                : "FAIL OxyPlot chart configuration or history data");
         }
 
         private static string SampleTexts(DependencyObject? root)
@@ -661,8 +588,11 @@ namespace WpfAppUI
 
             dlg.ShowDialog();
 
+            // 这里不能直接 Close()：此刻还在 WmClose 到 OnClosing 的调用栈里，
+            // 再调 Close 会命中 Window.VerifyNotClosing，抛「在窗口关闭期间…」并闪退。
+            // 把确认关窗的动作排到当前消息处理之后，由外层消息循环再收一次。
             _closeConfirmed = true;
-            Close();
+            Dispatcher.BeginInvoke(new Action(() => Close()), DispatcherPriority.Normal);
         }
 
         protected override void OnClosed(EventArgs e)

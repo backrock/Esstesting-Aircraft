@@ -58,7 +58,13 @@ std::string ParentDirOf(const std::string& path) {
 std::string EngineConfigDir() { return JoinPath(ModuleDir(), "Engine\\config"); }
 std::string EngineLogDir()    { return JoinPath(ModuleDir(), "Engine\\logs"); }
 std::string EngineDataDir()   { return JoinPath(ModuleDir(), "Engine\\data"); }
-std::string IniSettingPath()  { return JoinPath(EngineConfigDir(), "IniSetting.ini"); }
+
+// 2026-12-08：日志也按模块分目录。串口/Modbus 各自写自己的 logs，
+// 引擎那份同时汇总裁（见 Logger::SetMirror），UI 面板内容不受影响。
+std::string SerialLogDir()    { return JoinPath(ModuleDir(), "Serial\\logs"); }
+std::string ModbusLogDir()    { return JoinPath(ModuleDir(), "Modbus\\logs"); }
+std::string SerialConfigDir() { return JoinPath(ModuleDir(), "Serial\\config"); }
+std::string ModbusConfigDir() { return JoinPath(ModuleDir(), "Modbus\\config"); }
 
 std::string ReadTextUtf8(const std::string& path, bool& ok) {
     ok = false;

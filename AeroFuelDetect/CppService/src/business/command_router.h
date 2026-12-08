@@ -24,8 +24,9 @@ public:
     // 不设置时退回 dev_ 直写（只有单元测试/无引擎场景会这样）。
     void SetBus(device::DevBus* bus) { bus_ = bus; }
 
-    // IniSetting.ini values (owned by CoreEngine). Used for positioning defaults.
-    void SetIni(const std::map<std::string, std::string>* ini) { ini_ = ini; }
+    // 原始地址/值写入只给台架诊断用；默认关闭。只有 CppService.exe 带
+    // --allow-raw-write 时 CoreEngine 才会打开它。
+    void SetAllowRawWrite(bool v) { allowRawWrite_ = v; }
 
     // Called from the IPC reader thread: request line in, reply line out.
     std::string HandleRequest(const std::string& requestLine);
@@ -36,17 +37,13 @@ public:
     jsonx::Value ButtonState() const;
     jsonx::Value GlobalConfig() const;
 
-    // 自动时序已于 2026-12-01 整体删除（现场口径：任何情况下都不自动控制设备）。
-    // 这两个字段保持存在、恒为空，只为不改变快照/CSV 的结构。
-    std::string SequenceTag() const { return std::string(); }
-
 private:
     std::string Reply(const jsonx::Value& data);
     std::string ErrorReply(const std::string& error);
 
     bool ExecuteAct(const std::string& name, const jsonx::Value* content, jsonx::Value* resultOut);
     bool HandleLegacyAction(const jsonx::Value& content);
-    void HandleStartTest();
+    void HandleStartTest(const std::string& tag);
     void HandleStopTest();
 
     // 写动作的唯一出口：有 DevBus 就投队列（由设备线程独占串口执行），
@@ -58,10 +55,10 @@ private:
     void ReportActionResult(bool ok, int code, const std::string& act,
                             const std::string& target, const std::string& detail);
 
-    const std::map<std::string, std::string>* ini_ = nullptr;
     device::FuelDevice* dev_ = nullptr;
     device::DevBus* bus_ = nullptr;
     DetectFlow* flow_ = nullptr;
+    bool allowRawWrite_ = false;
 
     business::ActionMap actions_;
 

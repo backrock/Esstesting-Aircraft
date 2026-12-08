@@ -73,6 +73,10 @@ extern const char* const kAreaDm;    // "82"
 extern const char* const kAreaCio;   // "B0"
 std::string BuildFinsWriteFrame(int unit, unsigned int dmAddr, const std::vector<unsigned int>& words);
 
+// 协议层硬边界（与业务白名单分开）：DM 0..32767、单帧 1..8 字、
+// 起始地址+字数不得越过 0x8000、每个字 0..65535。超范围返回 false + 原因。
+bool ValidateDmWrite(unsigned int dmAddr, const std::vector<unsigned int>& words, std::string& why);
+
 // Offline parser for FINS/FA responses: validates framing + FCS, extracts end code
 // and data words. Used by HostLink and by the built-in selftest.
 bool ParseFinsResponse(const std::string& rx, std::vector<unsigned int>& words,

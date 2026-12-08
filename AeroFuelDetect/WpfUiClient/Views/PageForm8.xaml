@@ -37,23 +37,37 @@
                     <TextBlock Grid.Row="3" Grid.Column="2" Text="CANSHUA41" Margin="10,0,0,0"/><TextBox x:Name="P41" Grid.Row="3" Grid.Column="3" Margin="4" IsReadOnly="True"/>
                     <TextBlock Grid.Row="4" Text="CANSHUA42"/><TextBox x:Name="P42" Grid.Row="4" Grid.Column="1" Margin="4" IsReadOnly="True"/>
                     <TextBlock Grid.Row="4" Grid.Column="2" Text="CANSHUA47" Margin="10,0,0,0"/><TextBox x:Name="P47" Grid.Row="4" Grid.Column="3" Margin="4" IsReadOnly="True"/>
+                    <StackPanel Grid.Row="5" Grid.ColumnSpan="4" Orientation="Horizontal" Margin="0,14,0,0">
+                        <TextBlock Text="样品位置" VerticalAlignment="Center"/>
+                        <TextBox x:Name="BoxSample" Width="90" Margin="6,0,14,0"/>
+                        <TextBlock Text="温度位置" VerticalAlignment="Center"/>
+                        <TextBox x:Name="BoxTemp" Width="90" Margin="6,0,14,0"/>
+                        <TextBlock Text="铜管位置" VerticalAlignment="Center"/>
+                        <TextBox x:Name="BoxCopper" Width="90" Margin="6,0,14,0"/>
+                        <TextBlock Text="热流位置" VerticalAlignment="Center"/>
+                        <TextBox x:Name="BoxHeat" Width="90" Margin="6,0,0,0"/>
+                    </StackPanel>
                     <StackPanel Grid.Row="6" Grid.ColumnSpan="4" Orientation="Horizontal" Margin="0,12,0,0">
-                        <Button Content="下发 4 个参数（D002D..D0030）" Margin="0,0,8,0" Click="SendFour"/>
-                        <Button Content="启动子过程 A（D0022）" Margin="0,0,8,0" Click="SubA"/>
-                        <Button Content="启动子过程 B（D0023）" Margin="0,0,8,0" Click="SubB"/>
-                        <Button Content="启动子过程 C（D0024）" Margin="0,0,8,0" Click="SubC"/>
-                        <Button Content="启动子过程 D（D0025）" Click="SubD"/>
+                        <Button Content="保存（D002D..D0030）" Click="SendFour"/>
                     </StackPanel>
                 </Grid>
             </TabItem>
 
             <TabItem Header="8B 温度校准">
                 <StackPanel Margin="10">
-                    <TextBlock Text="模式：温度校准 → D0096=0001；燃烧器组 → D001E"/>
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <Button Content="温度校准模式" Margin="0,0,8,0" Click="ModeTempCal"/>
-                        <Button Content="燃烧器 开" Margin="0,0,8,0" Click="BurnerOn"/>
-                        <Button Content="燃烧器 关" Click="BurnerOff"/>
+                        <Button Content="供气 开" Margin="0,0,6,0" Click="GasOn"/>
+                        <Button Content="供气 关" Margin="0,0,14,0" Click="GasOff"/>
+                        <Button Content="点火 开" Margin="0,0,6,0" Click="IgniteOn"/>
+                        <Button Content="点火 关" Margin="0,0,14,0" Click="IgniteOff"/>
+                        <Button Content="喷油 开" Margin="0,0,6,0" Click="OilOn"/>
+                        <Button Content="喷油 关" Click="OilOff"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button Content="开始试验" Margin="0,0,8,0" Click="StartTest"/>
+                        <Button Content="停止（D001E）" Margin="0,0,8,0" Click="StopEnd"/>
+                        <Button Content="回原点" Margin="0,0,8,0" Click="ReturnHome"/>
+                        <Button Content="定位（D0023）" Click="SubB"/>
                     </StackPanel>
                     <TextBlock Margin="0,14,0,0" Foreground="{StaticResource TextGray}"
                                Text="校准曲线与系数：CANSHUA31..39（1.1 ~ 9.1），待标定表接入后绘制"/>
@@ -62,21 +76,38 @@
 
             <TabItem Header="8C 热流校准">
                 <StackPanel Margin="10">
-                    <TextBlock Text="模式：热流校准 → D0097=0001"/>
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <Button Content="热流校准模式" Margin="0,0,8,0" Click="ModeHeatCal"/>
-                        <Button Content="燃烧器 开" Margin="0,0,8,0" Click="BurnerOn"/>
-                        <Button Content="燃烧器 关" Click="BurnerOff"/>
+                        <Button Content="供气 开" Margin="0,0,6,0" Click="GasOn"/>
+                        <Button Content="供气 关" Margin="0,0,14,0" Click="GasOff"/>
+                        <Button Content="点火 开" Margin="0,0,6,0" Click="IgniteOn"/>
+                        <Button Content="点火 关" Margin="0,0,14,0" Click="IgniteOff"/>
+                        <Button Content="喷油 开" Margin="0,0,6,0" Click="OilOn"/>
+                        <Button Content="喷油 关" Click="OilOff"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button Content="开始试验" Margin="0,0,8,0" Click="StartTest"/>
+                        <Button Content="停止（D001E）" Margin="0,0,8,0" Click="StopEnd"/>
+                        <Button Content="回原点" Margin="0,0,8,0" Click="ReturnHome"/>
+                        <Button Content="定位（D0025）" Click="SubD"/>
                     </StackPanel>
                 </StackPanel>
             </TabItem>
 
             <TabItem Header="8D 热量校准">
                 <StackPanel Margin="10">
-                    <TextBlock Text="热量校准使用同一套热流通道，记录 180 s 段（D0024 子过程）"/>
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <Button Content="热量校准模式（D0097）" Margin="0,0,8,0" Click="ModeHeatCal"/>
-                        <Button Content="启动子过程 C（D0024）" Click="SubC"/>
+                        <Button Content="供气 开" Margin="0,0,6,0" Click="GasOn"/>
+                        <Button Content="供气 关" Margin="0,0,14,0" Click="GasOff"/>
+                        <Button Content="点火 开" Margin="0,0,6,0" Click="IgniteOn"/>
+                        <Button Content="点火 关" Margin="0,0,14,0" Click="IgniteOff"/>
+                        <Button Content="喷油 开" Margin="0,0,6,0" Click="OilOn"/>
+                        <Button Content="喷油 关" Click="OilOff"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button Content="开始试验" Margin="0,0,8,0" Click="StartTest"/>
+                        <Button Content="停止（D001E）" Margin="0,0,8,0" Click="StopEnd"/>
+                        <Button Content="回原点" Margin="0,0,8,0" Click="ReturnHome"/>
+                        <Button Content="定位（D0024）" Click="SubC"/>
                     </StackPanel>
                 </StackPanel>
             </TabItem>
@@ -96,18 +127,16 @@
                         <Button Content="喷油 关" Click="OilOff"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <Button Content="燃烧器组 开（D001E）" Margin="0,0,6,0" Click="BurnerOn"/>
-                        <Button Content="燃烧器组 关（D001E）" Margin="0,0,14,0" Click="BurnerOff"/>
-                        <Button Content="子过程 A（D0022）" Click="SubA"/>
+                        <Button Content="定位（D0022）" Click="SubA"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <Button Content="样品测试模式" Margin="0,0,8,0" Click="ModeSample"/>
                         <Button Content="开始试验" Background="{StaticResource AccentBlue}" Foreground="White"
                                 Margin="0,0,8,0" Click="StartTest"/>
-                        <Button Content="停止" Click="StopTest"/>
+                        <Button Content="停止（D001E）" Margin="0,0,8,0" Click="StopEnd"/>
+                        <Button Content="回原点" Click="ReturnHome"/>
                     </StackPanel>
                     <TextBlock Margin="0,10,0,0" Foreground="{StaticResource TextGray}" TextWrapping="Wrap"
-                               Text="开始 / 停止与“试验操作（原 Form1D）”走同一个 DLL 入口 Core_StartTest / Core_StopTest，采集、CSV、计时完全一致；差别只在旧工程里 Form8E 另外写 D001E 燃烧器组与 D0022 子过程。"/>
+                               Text="供气 / 点火 / 喷油分别对应 D0014 / D0015 / D0016；开始不发帧；停止写 D001E=0001；回原点写 D001F=0001。"/>
                 </StackPanel>
             </TabItem>
 

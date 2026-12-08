@@ -1,5 +1,5 @@
 #include "command_router.h"
-#include "util/inifile.h"
+#include "write_guard.h"
 #include <cstdio>
 #include <sstream>
 #include "../core/message_def.h"
@@ -9,22 +9,20 @@
 using util::Logger;
 
 namespace {
-// 自动时序删除后，快照里仍然要有 sequence 字段（WPF 会读它决定状态文字）。
-// 恒定返回"未启用 / 未运行 / 0 步"，这样界面永远显示空闲，也不会有人以为还有自动流程。
-jsonx::Value EmptySequenceState() {
-    jsonx::Value v = jsonx::Value::MakeObject();
-    v.set("enabled", false);
-    v.set("running", false);
-    v.set("index", -1);
-    v.set("count", 0);
-    v.set("name", std::string());
-    return v;
-}
 
 std::string Upper(const std::string& s) {
     std::string r = s;
     for (char& c : r) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     return r;
+}
+
+std::string WordListText(const std::vector<unsigned int>& words) {
+    std::ostringstream os;
+    for (size_t i = 0; i < words.size(); ++i) {
+        if (i) os << ' ';
+        os << omron::FormatWord(words[i]);
+    }
+    return os.str();
 }
 
 // Parses an address literal such as "0014" / "006E" into a numeric D offset.
@@ -35,8 +33,9 @@ unsigned int ParseRegisterLiteral(const std::string& text, bool hexMode, bool& o
     char* end = nullptr;
     v = std::strtoul(text.c_str(), &end, hexMode ? 16 : 10);
     if (end == text.c_str() || (end && *end != '\0')) return 0;
+    if (v > 0xFFFFu) return 0;   // 地址是 4 位十六进制，超出直接判非法，不截断
     ok = true;
-    return static_cast<unsigned int>(v & 0xFFFF);
+    return static_cast<unsigned int>(v);
 }
 
 // Parses a data literal. Host Link word data is always hexadecimal.
@@ -46,8 +45,9 @@ unsigned int ParseWordLiteral(const std::string& text, bool& ok) {
     char* end = nullptr;
     const unsigned long v = std::strtoul(text.c_str(), &end, 16);
     if (end == text.c_str() || (end && *end != '\0')) return 0;
+    if (v > 0xFFFFu) return 0;   // 一个字最大 65535
     ok = true;
-    return static_cast<unsigned int>(v & 0xFFFF);
+    return static_cast<unsigned int>(v);
 }
 
 // Accepts a word from either a JSON number or a hex string literal.
@@ -58,7 +58,9 @@ bool WordFromValue(const jsonx::Value& v, unsigned int& out) {
         return ok;
     }
     if (v.isNumber()) {
-        out = static_cast<unsigned int>(v.asInt(0)) & 0xFFFF;
+        const long long n = v.asInt(0);
+        if (n < 0 || n > 0xFFFF) return false;   // 不截断，超范围交给调用方报错
+        out = static_cast<unsigned int>(n);
         return true;
     }
     return false;
@@ -74,8 +76,8 @@ unsigned int ParseWordDecimal(const std::string& text, bool& ok) {
     const long v = std::strtol(text.c_str(), &end, 10);
     if (end == text.c_str() || (end && *end != '\0')) return 0;
     ok = true;
-    if (v < 0) return 0;
-    if (v > 0xFFFF) return 0xFFFFu;
+    if (v < 0) { ok = false; return 0; }
+    if (v > 0xFFFF) { ok = false; return 0; }   // 不钳位，超范围直接拒绝
     return static_cast<unsigned int>(v);
 }
 
@@ -87,7 +89,8 @@ bool WordFromDecimal(const jsonx::Value& v, unsigned int& out) {
     }
     if (v.isNumber()) {
         const long long n = v.asInt(0);
-        out = n < 0 ? 0u : (n > 0xFFFF ? 0xFFFFu : static_cast<unsigned int>(n));
+        if (n < 0 || n > 0xFFFF) return false;   // 不钳位
+        out = static_cast<unsigned int>(n);
         return true;
     }
     return false;
@@ -105,7 +108,6 @@ void CommandRouter::Configure(const jsonx::Value& cfg) {
     const jsonx::Value& a = cfg.get("actions");
 
     actions_.LoadDefaults();
-    actions_.Override(a);
 
     startRegister_ = a.get("start_register").asString("");
     startValue_ = static_cast<unsigned int>(a.get("start_value").asInt(1));
@@ -192,6 +194,8 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
         return Reply(d);
     }
     if (cmd == rpc::kWrite) {
+        if (!allowRawWrite_)
+            return ErrorReply("raw register write is diagnostic-only; restart with --allow-raw-write");
         if (!dev_) return ErrorReply("device not initialised");
         bool okAddr = false, okVal = false;
         const std::string reg = req.get("reg").asString(req.get("D_Channel").asString(""));
@@ -211,6 +215,8 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
         return Reply(d);
     }
     if (cmd == rpc::kBatch) {
+        if (!allowRawWrite_)
+            return ErrorReply("raw batch write is diagnostic-only; restart with --allow-raw-write");
         if (!dev_) return ErrorReply("device not initialised");
         const std::string startText = req.get("start").asString(req.get("D_Channel1").asString("006E"));
         bool okAddr = false;
@@ -250,6 +256,14 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
 //   2. 停止类（STOP_TEST / 停止按钮）走高优先级档，排在所有普通写之前。
 device::PlcOpResult CommandRouter::WriteWord(const std::string& tag, unsigned int addr, unsigned int value,
                                              bool safety) {
+    // 白名单闸门：正常模式只允许动作表登记的地址/字数；原始诊断模式才放行。
+    if (!allowRawWrite_ && !business::IsAllowedWrite(addr, 1)) {
+        device::PlcOpResult r;
+        r.ok = false;
+        r.message = business::WriteRejectReason(addr, 1);
+        Logger::Instance().Warn("PLC write blocked (" + tag + "): " + r.message);
+        return r;
+    }
     if (bus_ && bus_->Running()) {
         const device::ReqPrio prio = safety ? device::ReqPrio::Safety : device::ReqPrio::Ops;
         const device::DevResult d = bus_->Write(tag, addr, value, prio);
@@ -263,6 +277,30 @@ device::PlcOpResult CommandRouter::WriteWord(const std::string& tag, unsigned in
 
 device::PlcOpResult CommandRouter::WriteWords(const std::string& tag, unsigned int addr,
                                               const std::vector<unsigned int>& words, bool safety) {
+    if (!allowRawWrite_ && !business::IsAllowedWrite(addr, static_cast<unsigned int>(words.size()))) {
+        device::PlcOpResult r;
+        r.ok = false;
+        r.message = business::WriteRejectReason(addr, static_cast<unsigned int>(words.size()));
+        Logger::Instance().Warn("PLC write blocked (" + tag + "): " + r.message);
+        return r;
+    }
+    // 坐标批次的硬上限是 12000（安全位置）。不是 65535：65535 只是 16 位字的
+    // 表示范围，超过 12000 的坐标一律不发给设备。原始诊断模式保留完整字范围。
+    if (!allowRawWrite_) {
+        for (size_t i = 0; i < words.size(); ++i) {
+            if (words[i] > 12000u) {
+                device::PlcOpResult r;
+                r.ok = false;
+                char reg[16];
+                std::snprintf(reg, sizeof(reg), "D%04X", addr & 0xFFFFu);
+                r.message = "拒绝写入：" + std::string(reg) + " 第 " + std::to_string(i + 1) +
+                            " 个字 " + std::to_string(words[i]) +
+                            " 超过坐标安全上限 12000，指令未下发";
+                Logger::Instance().Warn("PLC write blocked (" + tag + "): " + r.message);
+                return r;
+            }
+        }
+    }
     if (bus_ && bus_->Running()) {
         const device::ReqPrio prio = safety ? device::ReqPrio::Safety : device::ReqPrio::Ops;
         const device::DevResult d = bus_->WriteBatch(tag, addr, words, prio);
@@ -289,7 +327,9 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
     // ---- service-side only actions (no PLC write)
     if (sp->kind == business::ActionKind::Local) {
         if (upper == "START_TEST") {
-            HandleStartTest();
+            // 流程编排在 WPF；WPF 开会话时用 flow 字段给出流程名（TEMP/HEAT/SAMPLE），
+            // 这里只把它记进会话状态用于日志，不解释流程，也不落任何文件。
+            HandleStartTest(content ? content->get("flow").asString("") : "");
             ReportActionResult(true, 0, sp->name, "-", "test session started");
         } else if (upper == "RESET") {
             flow_->Reset();
@@ -308,13 +348,12 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
             ReportActionResult(false, 4, sp->name, sp->reg, "invalid register literal in action map");
             return false;
         }
-        unsigned int value = sp->value;
+        // 值只认动作表：请求里带 value 也忽略，不拒绝，免得旧脚本整体失败。
         if (content && content->has("value")) {
-            if (!WordFromValue(content->get("value"), value)) {
-                ReportActionResult(false, 4, sp->name, sp->reg, "invalid value in request");
-                return false;
-            }
+            Logger::Instance().Warn("ACTION " + sp->name +
+                                    ": request value ignored, action table owns the value");
         }
+        const unsigned int value = sp->value;
         Logger::Instance().Info("ACTION " + sp->name + ": write D" + sp->reg + " = " +
                                 omron::FormatWord(value) + " (" + sp->desc + ")");
         const device::PlcOpResult r = WriteWord("act:" + sp->name, addr, value, upper == "STOP_TEST");
@@ -330,83 +369,100 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
 
     // ---- batch write (positioning parameters)
     if (sp->kind == business::ActionKind::Batch) {
-        std::string startText = sp->reg;
+        bool okAddr = false;
+        const unsigned int addr = ParseRegisterLiteral(sp->reg, hexMode, okAddr);
+        if (!okAddr || sp->reg.empty()) {
+            ReportActionResult(false, 19, sp->name, sp->reg, "invalid start register literal");
+            return false;
+        }
+        // 起始地址由动作表钉死。请求里带 start/D_Channel1 且和动作表不一致的，
+        // 一律拒绝，防止把“保存定位”重定向到别的寄存器。
         if (content) {
             const std::string override = content->get("start").asString(
                 content->get("D_Channel1").asString(""));
-            if (!override.empty()) startText = override;
-        }
-        bool okAddr = false;
-        const unsigned int addr = ParseRegisterLiteral(startText, hexMode, okAddr);
-        if (!okAddr || startText.empty()) {
-            ReportActionResult(false, 19, sp->name, startText, "invalid start register literal");
-            return false;
+            if (!override.empty()) {
+                bool okOverride = false;
+                const unsigned int overrideAddr = ParseRegisterLiteral(override, hexMode, okOverride);
+                if (!okOverride || overrideAddr != addr) {
+                    ReportActionResult(false, 19, sp->name, "D" + sp->reg,
+                                       sp->name + " 的起始地址固定为 D" + sp->reg +
+                                           "，请求里的 start=" + override + " 已拒绝，指令未下发");
+                    return false;
+                }
+            }
         }
 
         std::vector<unsigned int> words;
-        // An absent payload, an empty "values" array and an empty D_Data1 all mean
-        // "the UI did not supply coordinates", so the INI defaults must be used.
-        const bool hasValues = content && content->get("values").isArray() &&
-                               content->get("values").size() > 0;
-        const bool callerSentNothing =
-            !content || (!hasValues && content->get("D_Data1").asString("").empty());
-        if (callerSentNothing && ini_ && sp->count == 8) {
-            // Positioning defaults straight from IniSetting.ini: SCANSHUC11..17
-            // are the seven coordinate words the old Form1C Button8 wrote to
-            // D006E..D0074 (temp cal 4220/3645, heat flux cal 3073/4011, sample
-            // 345/3937, safe move 1800). The 8th word is hard-coded 0 in the old
-            // code (Form1C.cs Button8_Click, D_Data8 = HEX4W2(0)); SCANSHUC18 is
-            // the heat capacity 227 and is NOT part of the position frame.
-            const char* keys[7] = {"SCANSHUC11", "SCANSHUC12", "SCANSHUC13", "SCANSHUC14",
-                                   "SCANSHUC15", "SCANSHUC16", "SCANSHUC17"};
-            for (int i = 0; i < 7; ++i) {
-                unsigned int w = 0;
-                if (!WordFromDecimal(jsonx::Value(util::IniString(*ini_, keys[i], "")), w)) w = 0;
-                words.push_back(w);
-            }
-            words.push_back(0u);
-            Logger::Instance().Info("SEND_POSITION using IniSetting defaults (SCANSHUC11..18)");
-        }
-        if (words.empty() && content && content->get("values").isArray()) {
+        // 坐标必须由 WPF 明确给出；没有默认值、不再回头读 IniSetting。
+        if (content && content->get("values").isArray()) {
             const jsonx::Value& vals = content->get("values");
             for (size_t i = 0; i < vals.size(); ++i) {
                 unsigned int w = 0;
                 if (!WordFromDecimal(vals.at(i), w)) {
-                    ReportActionResult(false, 19, sp->name, startText, "invalid value at index " + std::to_string(i));
+                    ReportActionResult(false, 19, sp->name, "D" + sp->reg,
+                                       "第 " + std::to_string(i + 1) + " 个字不是 0..65535 的整数，指令未下发");
                     return false;
                 }
                 words.push_back(w);
             }
-        } else if (words.empty() && content && !content->get("D_Data1").asString("").empty()) {
+        } else if (content && !content->get("D_Data1").asString("").empty()) {
             for (int i = 1; i <= static_cast<int>(sp->count); ++i) {
                 const std::string key = "D_Data" + std::to_string(i);
                 const jsonx::Value& v = content->get(key);
                 unsigned int w = 0;
                 if (!WordFromDecimal(v, w)) {
-                    ReportActionResult(false, 19, sp->name, startText,
-                                       "invalid " + key + " literal \"" + v.asString("") + "\"");
+                    ReportActionResult(false, 19, sp->name, "D" + sp->reg,
+                                       "invalid " + key + " literal \"" + v.asString("") +
+                                           "\"（只接受 0..65535），指令未下发");
                     return false;
                 }
                 words.push_back(w);
             }
         }
-        if (words.empty() || words.size() > sp->count) {
-            ReportActionResult(false, 19, sp->name, startText,
-                               "expected " + std::to_string(sp->count) + " words, got " +
-                                   std::to_string(words.size()));
+        // 必须正好等于动作表定义的字数：8 个就 8 个，4 个就 4 个。
+        // 少写会把上一次的旧值留在后面几个寄存器里，整批坐标就不可信了。
+        if (words.size() != sp->count) {
+            ReportActionResult(false, 19, sp->name, "D" + sp->reg,
+                               sp->name + " 需要正好 " + std::to_string(sp->count) +
+                                   " 个字，收到 " + std::to_string(words.size()) +
+                                   " 个，指令未下发");
             return false;
         }
-        std::ostringstream dump;
-        for (size_t i = 0; i < words.size(); ++i) {
-            if (i) dump << ' ';
-            dump << omron::FormatWord(words[i]);
-        }
         Logger::Instance().Info("ACTION " + sp->name + ": write " + std::to_string(words.size()) +
-                                " words at D" + startText + " values=" + dump.str());
+                                " words at D" + sp->reg + " values=" + WordListText(words));
         // 一批定位参数必须原子下发（8 个字一次写），所以走 WriteWords 而不是循环 WriteWord。
         const device::PlcOpResult r = WriteWords("act:" + sp->name, addr, words, false);
-        ReportWrite(r, sp->name + " D" + startText + "+" + std::to_string(words.size()));
-        ReportActionResult(r.ok, 19, sp->name, "D" + startText, r.message);
+        ReportWrite(r, sp->name + " D" + sp->reg + "+" + std::to_string(words.size()));
+
+        // 写完立即按同一地址/字数回读一次，只记日志：坐标是“发出去”还是“设备真收到”
+        // 只能靠这一步区分。回读失败或值不一致都不改变本次写动作的返回值，也不改
+        // 界面返回文案，避免把一次成功的下发误报成失败。
+        if (r.ok && dev_) {
+            if (dev_->Simulate()) {
+                Log("回读跳过 " + sp->name + " D" + sp->reg + "：模拟模式");
+            } else {
+                device::PlcOpResult rb;
+                if (bus_ && bus_->Running()) {
+                    device::DevResult d = bus_->Read("verify:" + sp->name, addr, sp->count);
+                    rb = d.plc;
+                    if (!d.ok && rb.message.empty()) rb.message = d.why.empty() ? "device busy" : d.why;
+                } else {
+                    rb = dev_->ReadRegisters(addr, sp->count);
+                }
+                if (!rb.ok) {
+                    Log("回读失败 " + sp->name + " D" + sp->reg + " x" +
+                        std::to_string(sp->count) + "：" + rb.message);
+                } else if (rb.words == words) {
+                    Log("回读一致 " + sp->name + " D" + sp->reg + " x" +
+                        std::to_string(sp->count) + " = " + WordListText(rb.words));
+                } else {
+                    Log("回读不一致 " + sp->name + " D" + sp->reg + " x" +
+                        std::to_string(sp->count) + " 写=[" + WordListText(words) +
+                        "] 读回=[" + WordListText(rb.words) + "]");
+                }
+            }
+        }
+        ReportActionResult(r.ok, 19, sp->name, "D" + sp->reg, r.message);
         return r.ok;
     }
 
@@ -417,6 +473,11 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
 // Legacy ALabel10a protocol from the first skeleton: still accepted through
 // {"cmd":"act","ALabel10a":4,...} so an old script keeps working.
 bool CommandRouter::HandleLegacyAction(const jsonx::Value& c) {
+    if (!allowRawWrite_) {
+        ReportActionResult(false, 0, "(legacy)", "-",
+                           "legacy raw action is diagnostic-only; restart with --allow-raw-write");
+        return false;
+    }
     const int action = static_cast<int>(c.get("ALabel10a").asInt(c.get("aLabel10a").asInt(0)));
     const bool hexMode = (dev_ && dev_->PlcAddressEncoding() != "bcd");
 
@@ -476,7 +537,7 @@ bool CommandRouter::HandleLegacyAction(const jsonx::Value& c) {
     return false;
 }
 
-void CommandRouter::HandleStartTest() {
+void CommandRouter::HandleStartTest(const std::string& tag) {
     Logger::Instance().Info("act START_TEST");
     if (!startRegister_.empty()) {
         bool ok = false;
@@ -487,10 +548,10 @@ void CommandRouter::HandleStartTest() {
         }
     } else {
         // The legacy bench does not write a start register: it only arms the session
-        // (old Form1D sets LabelRUN1 = 1 and opens the CSV). Keep that behaviour.
+        // (old Form1D sets LabelRUN1 = 1; data files are written by WPF now).
         Logger::Instance().Info("START_TEST: no start register configured - session armed locally only");
     }
-    flow_->StartTest();
+    flow_->StartTest(tag);
     // 2026-12-01: 原来这里还有一句 if (seq_.Enabled()) seq_.Start()，会自动连发点火/开阀/停机的
     // 写帧。按现场"任何情况下都不自动控制设备"的要求，已连同时序表一起删除，不再自动开火。
 }
@@ -542,13 +603,9 @@ jsonx::Value CommandRouter::ButtonState() const {
     v.set("simulate", dev_ ? dev_->Simulate() : true);
     v.set("write_enabled", dev_ ? dev_->WriteEnabled() : false);
     v.set("addr_encoding", dev_ ? dev_->PlcAddressEncoding() : "hex");
-    v.set("session_csv", flow_ ? flow_->SessionCsvPath() : "");
-    v.set("continuous_csv", flow_ ? flow_->ContinuousCsvPath() : "");
     // Everything the UI needs to render buttons correctly, without knowing a register.
     v.set("actions", actions_.Catalog());
     v.set("position_start", actions_.PositionStart());
-    v.set("sequence", EmptySequenceState());   // 结构保留，恒为"未启用/未运行"
-    v.set("seq_text", std::string());
     return v;
 }
 
@@ -560,13 +617,8 @@ jsonx::Value CommandRouter::GlobalConfig() const {
         v.set("addr_encoding", dev_->PlcAddressEncoding());
         v.set("config", dev_->RawConfig().get("channels"));
     }
-    if (flow_) {
-        v.set("session_csv", flow_->SessionCsvPath());
-        v.set("continuous_csv", flow_->ContinuousCsvPath());
-    }
     v.set("actions", actions_.Catalog());
     v.set("position_start", actions_.PositionStart());
-    v.set("sequence", EmptySequenceState());
     return v;
 }
 

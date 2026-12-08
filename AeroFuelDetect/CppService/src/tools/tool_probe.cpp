@@ -10,7 +10,6 @@ int RunTcp(const std::string& cfg) { return ProbeModbus(cfg); }
 int RunRtuSweep(const std::string& cfg) { return ProbeRtuSweep(cfg, "", 1, 20, 150, false); }
 int RunRtuSweepFast(const std::string& cfg) { return ProbeRtuSweep(cfg, "", 1, 20, 150, true); }
 int RunAscii(const std::string& cfg) { return ProbeAdamAscii(cfg, "", 0, 1, 15, 250); }
-int RunCsv(const std::string& cfg) { return ProbeCsvCheck(cfg); }
 int RunInterlock(const std::string& cfg) { return ProbeInterlock(cfg, 600); }
 
 
@@ -24,7 +23,6 @@ const ProbeEntry kProbes[] = {
     {"modbus_tcp", "网口 Modbus 两台模块（192.168.1.11/.12，同事维护）", RunTcp, true},
     {"rtu_modbus", "485 总线 Modbus 全参数扫描", RunRtuSweepFast, false},
     {"rtu_ascii", "研华 ASCII 模块识别（$AAM / #AA）", RunAscii, false},
-    {"csv_integrity", "CSV 表头/行号/时间戳自检", RunCsv, false},
     {"interlock", "DM36/DM38 联锁位摘要", RunInterlock, false},
 };
 

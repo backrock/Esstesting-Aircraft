@@ -1,0 +1,47 @@
+<UserControl x:Class="WpfAppUI.Controls.FlowProgressView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Text="流程进度" FontSize="12" FontWeight="Normal"
+                   Foreground="{StaticResource TextGray}"/>
+        <TextBlock x:Name="Headline" Margin="0,5,0,0" FontSize="12"
+                   Foreground="{StaticResource TextGray}"
+                   TextWrapping="Wrap" Text="未开始"/>
+        <ProgressBar x:Name="StepBar" Margin="0,6,0,4" Height="4"
+                     Minimum="0" Maximum="1" Value="0"
+                     Foreground="{StaticResource SuccessGreen}"/>
+        <Button x:Name="BtnArrived" Content="到位" Visibility="Collapsed"
+                HorizontalAlignment="Right" Margin="0,0,0,4" Padding="10,2"
+                FontSize="11" MinWidth="52" ToolTip="DM0024 一直为 0 时人工放行当前步骤"
+                Click="BtnArrived_Click"/>
+        <TextBlock x:Name="Empty" Margin="0,2,0,0" Foreground="{StaticResource TextGray}"
+                   FontSize="11" TextWrapping="Wrap" Text="尚未接入自动化流程。"/>
+        <ItemsControl x:Name="Steps" Visibility="Collapsed">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="0,1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="18"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Border Width="12" Height="12" CornerRadius="6"
+                                Background="{Binding Accent}" VerticalAlignment="Top">
+                            <TextBlock Text="{Binding Index}" Foreground="White" FontSize="8"
+                                       FontWeight="SemiBold" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+                        </Border>
+                        <Border Grid.Row="1" Width="1" Height="{Binding LineHeight}"
+                                Background="#D0D5DD" HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Grid.RowSpan="2" Margin="4,0,0,0"
+                                   Text="{Binding Name}" FontSize="11" FontWeight="Normal"
+                                   Foreground="{StaticResource TextGray}" TextWrapping="Wrap"/>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

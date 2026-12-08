@@ -1,4 +1,4 @@
-#include "hostlink.h"
+﻿#include "hostlink.h"
 #include <chrono>
 #include <cstdio>
 #include <sstream>
@@ -180,7 +180,7 @@ bool HostLink::Open(const HostLinkConfig& cfg, std::string& err) {
     cfg_ = cfg;
     okCount_ = errCount_ = 0;
     if (!serial_.Open(cfg.serial, err)) return false;
-    util::Logger::Instance().Info("HostLink open: unit=" + std::to_string(cfg.unit) +
+    util::Logger::SerialLog().Info("HostLink open: unit=" + std::to_string(cfg.unit) +
                                  " addrEncoding=" + (cfg.encoding == AddrEncoding::Hex ? "hex" : "bcd"));
     return true;
 }
@@ -405,15 +405,52 @@ HostLinkResult HostLink::FinsReadArea(const std::string& areaCode, unsigned int 
     return res;
 }
 
+bool ValidateDmWrite(unsigned int dmAddr, const std::vector<unsigned int>& words, std::string& why) {
+    why.clear();
+    if (words.empty()) {
+        why = "拒绝写入：没有数据字";
+        return false;
+    }
+    if (words.size() > 8) {
+        why = "拒绝写入：一次最多 8 个字，收到 " + std::to_string(words.size()) + " 个";
+        return false;
+    }
+    if (dmAddr > 0x7FFFu) {
+        why = "拒绝写入：地址 D" + FormatAddress(dmAddr, AddrEncoding::Hex) +
+              " 超过 DM 上限 D32767";
+        return false;
+    }
+    const unsigned int end = dmAddr + static_cast<unsigned int>(words.size());
+    if (end > 0x8000u) {   // 0x8000 只是边界，不是机器地址
+        why = "拒绝写入：D" + FormatAddress(dmAddr, AddrEncoding::Hex) + " 起 " +
+              std::to_string(words.size()) + " 个字越过 DM 末尾 D32767";
+        return false;
+    }
+    for (size_t i = 0; i < words.size(); ++i) {
+        if (words[i] > 0xFFFFu) {
+            why = "拒绝写入：第 " + std::to_string(i + 1) + " 个字 " +
+                  std::to_string(words[i]) + " 超过 65535";
+            return false;
+        }
+    }
+    return true;
+}
+
 HostLinkResult HostLink::FinsWrite(unsigned int startAddr, const std::vector<unsigned int>& words) {
     std::lock_guard<std::mutex> lk(mu_);
     HostLinkResult res;
-    if (words.empty()) { res.message = "no words to write"; ++errCount_; return res; }
+    std::string why;
+    if (!ValidateDmWrite(startAddr, words, why)) { res.message = why; ++errCount_; return res; }
     const int attempts = (cfg_.retries > 0 ? cfg_.retries : 0) + 1;
     std::string rx;
     for (int a = 0; a < attempts; ++a) {
         res = HostLinkResult();
         res.tx = BuildFinsWriteFrame(cfg_.unit, startAddr, words);
+        if (res.tx.size() > 1024) {
+            res.message = "拒绝写入：帧长度 " + std::to_string(res.tx.size()) + " 超过上限 1024";
+            ++errCount_;
+            return res;
+        }
         if (!SendAndReceive(res.tx, rx, res)) {
             if (a + 1 < attempts) {
                 if (traceEnabled_ && trace_) trace_("RETRY " + std::to_string(a + 1) + " write D" +

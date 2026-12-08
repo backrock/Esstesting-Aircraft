@@ -33,7 +33,7 @@
                 <CheckBox x:Name="CbAuto" Content="Y 轴自适应" Margin="12,0,0,0" VerticalAlignment="Center"
                           ToolTip="默认关：Y 轴上下限取「采集参数」页手动配置的 压力 min/max、流量 min/max。勾上则按当前数据伸缩，此时配置的 min/max 不参与绘制。"
                           Checked="AxisChanged" Unchecked="AxisChanged"/>
-                <Button x:Name="BtnMini" Content="当前值曲线" Padding="10,3" Margin="14,0,0,0"
+                <Button x:Name="BtnMini" Content="小看板" Padding="10,3" Margin="14,0,0,0"
                         VerticalAlignment="Center" Click="BtnMini_Click"
                         ToolTip="在图上叠三块小曲线：压力 / 流量 / 温度各一条，各自纵轴。再点一次收起。"/>
             </WrapPanel>
@@ -70,7 +70,7 @@
                            TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center"
                            Foreground="{StaticResource TextGray}"/>
 
-                <!-- 当前值小看板：由工具栏「当前值曲线」按钮开合，三块独立小曲线（压力/流量/温度）。
+                <!-- 当前值小看板：由工具栏「小看板」按钮开合，三块独立小曲线（压力/流量/温度）。
                      纯展示，不吃鼠标事件，只有右上角那个 ✕ 能点。 -->
                 <Border x:Name="MiniPanel" Panel.ZIndex="20" HorizontalAlignment="Right" VerticalAlignment="Top"
                         Margin="0,10,12,0" Padding="10,8"
@@ -79,7 +79,7 @@
                     <Grid>
                     <StackPanel Width="380">
                         <Grid Margin="0,0,0,6">
-                            <TextBlock Text="当前值曲线（最近 120 秒）" FontSize="11" Foreground="#B3FFFFFF"
+                            <TextBlock Text="小看板（最近 120 秒）" FontSize="11" Foreground="#B3FFFFFF"
                                        VerticalAlignment="Center"/>
                             <Button x:Name="BtnMiniClose" Content="✕" HorizontalAlignment="Right"
                                     Width="18" Height="18" Padding="0" FontSize="10"

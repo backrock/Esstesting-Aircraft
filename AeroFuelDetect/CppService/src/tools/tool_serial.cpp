@@ -195,6 +195,10 @@ std::string PairedStopAct(const std::string& act) {
     return "STOP_TEST";                                      // any mode/start -> stop test
 }
 int PlcWriteOnce(const std::string& cfgHint, unsigned addr, unsigned value, int timeoutMs) {
+    if (!g_allowRawWrite) {
+        std::cerr << "refused: raw PLC write is diagnostic-only; add --allow-raw-write\n";
+        return 2;
+    }
     jsonx::Value root;
     std::string cfgPath;
     if (!LoadBundleRoot(cfgHint, root, cfgPath, std::cerr)) return 2;
@@ -446,10 +450,8 @@ bool BuildReplaySet(const std::string& name, std::vector<ReplayFrame>& out, std:
     if (n == "hostlink" || n == "all") {
         addFrame(omron::BuildFinsReadFrame(0, 0x0000u, 50u),
                  "new plc poll: DM0000..DM0049, 50 words", 1, 0);
-        addFrame(omron::BuildFinsReadFrame(0, 0x0024u, 1u),
-                 "new plc: DM0024 limit bits", 1, 0);
-        addFrame(omron::BuildFinsReadFrame(0, 0x0026u, 1u),
-                 "new plc: DM0026 output states", 1, 0);
+        // 不要在这里加 D0024/D0026 的单字读帧。旧工程只发上面这一条 50 字块读，
+        // 再从 Module1.strIncoming2B[24]/[26] 取状态字；单读一个字不是现场读法。
         addFrame(omron::BuildFinsReadFrameArea(0, omron::kAreaCio, 0x0000u, 16u),
                  "new plc: CIO B0 0000, 16 words (built-in analog inputs)", 1, 0);
     }
@@ -699,17 +701,17 @@ int TestMainSerial(const ToolCtx& c) {
         return ProbeRtuSweep(cfgPath, portOv, from, to, timeout, !HasFlag(args, "--full"));
     }
     if (arg1 == "--plc-dm-write") {
-        if (args.size() < 4) {
-            std::cerr << "usage: --plc-dm-write <addrHex> <value> --yes\n";
+        if (args.size() < 3) {
+            std::cerr << "usage: --allow-raw-write --plc-dm-write <addrHex> <value> --yes\n";
             return 2;
         }
         if (!HasFlag(args, "--yes")) {
             std::cerr << "refused: writing to the PLC needs an explicit --yes\n"
-                         "example: --plc-dm-write 0096 0001 --yes\n";
+                         "example: --allow-raw-write --plc-dm-write 0096 0001 --yes\n";
             return 2;
         }
-        const unsigned addr = ParseHexOrDec(args[2], 0xFFFFFFFFu);
-        const unsigned value = ParseHexOrDec(args[3], 0xFFFFFFFFu);
+        const unsigned addr = ParseHexOrDec(args[1], 0xFFFFFFFFu);
+        const unsigned value = ParseHexOrDec(args[2], 0xFFFFFFFFu);
         if (addr == 0xFFFFFFFFu || value == 0xFFFFFFFFu) {
             std::cerr << "addr/value must be hex or decimal numbers\n";
             return 2;

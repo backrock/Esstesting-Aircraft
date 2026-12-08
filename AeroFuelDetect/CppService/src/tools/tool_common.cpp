@@ -3,6 +3,7 @@
 
 namespace afd {
 HANDLE g_stopEvent = nullptr;
+bool g_allowRawWrite = false;
 BOOL WINAPI ConsoleCtrlHandler(DWORD type) {
     if (type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT || type == CTRL_CLOSE_EVENT) {
         if (g_stopEvent) SetEvent(g_stopEvent);
@@ -83,8 +84,8 @@ std::string DmWordHint(unsigned dm) {
     if (dm == 14) return "water-out temperature (x0.01 C)";
     if (dm == 16) return "liquid temperature (x0.01 C)";
     if (dm == 31) return "stop test / return home (001F -> DM31)";
-    if (dm == 36) return "limit bits (0024 -> DM36)";
-    if (dm == 38) return "output readback (0026 -> DM38)";
+    if (dm == 24) return "limit bits (D0024, decimal address 24)";
+    if (dm == 26) return "output readback (D0026, decimal address 26)";
     if (dm == 110) return "positioning block (006E -> DM110)";
     if (dm == 150) return "MODE_TEMP_CAL (0096 -> DM150)";
     if (dm == 151) return "MODE_HEAT_CAL (0097 -> DM151)";
@@ -235,7 +236,6 @@ void PrintHelp() {
             "  CppService --selftest      offline protocol/JSON self test (no serial I/O)\n"
             "  CppService --frames        print the Host Link frames for every action\n"
             "  CppService --modbus-probe  read the Ethernet I/O modules once (raw + engineering)\n"
-            "  CppService --trend         print the chart series source (legacy CSV or simulated)\n"
             "  CppService --ports         enumerate COM ports and exit\n"
             "  CppService --plc-dm-read [addr] [count] [--timeout ms]\n"
             "                             READ ONLY: one Host Link frame, prints the word table\n"
@@ -243,16 +243,16 @@ void PrintHelp() {
             "  CppService --modbus-tcp-read [--seconds N] [--interval ms]\n"
             "                             READ ONLY: .11/.12 modules once, or polled for N s (max 600)\n"
             "  CppService --soak [--minutes N]\n"
-            "                             READ ONLY: keep acquiring for N minutes (CSV rolls by size)\n"
-            "  CppService --auto-flows    print the automation flow table (Engine\\config\\auto_flows.json)\n"
-            "  CppService --auto <ID> [--seconds N]\n"
-            "                             run one automation flow headless; Ctrl+C = 外部强制停止\n"
+            "                             READ ONLY: keep acquiring for N minutes (no file is written)\n"
             "                             (same code path as the UI stop button)\n"
+            "  CppService --allow-raw-write <command...>\n"
+            "                             诊断用：允许 cmd=write/batch 和旧 ALabel10a 直写；\n"
+            "                             默认关闭，正常按钮/UI 永远走动作名白名单\n"
             "  CppService --act <NAME> [--args json]\n"
             "                             ONE SHOT: sends exactly one action frame, then exits, and\n"
             "                             prints the matching stop command (OUT1_ON -> OUT1_OFF)\n"
-            "  CppService --plc-dm-write <addrHex> <value> --yes\n"
-            "                             ONE SHOT: exactly one write frame (needs --yes)\n"
+            "  CppService --allow-raw-write --plc-dm-write <addrHex> <value> --yes\n"
+            "                             ONE SHOT: exactly one raw write frame (needs both flags)\n"
             "  CppService --diag          print exe/config/log/data paths, limits, ports, file sizes\n"
             "  CppService --rtu-probe [--port COMx] [--baud 9600] [--slaves 1-8] [--timeout ms]\n"
             "                             READ ONLY: fc03/fc04 sweep over the old frames and the\n"
@@ -264,9 +264,6 @@ void PrintHelp() {
             "                             READ ONLY: 原样重放字节（CRC 不重算），逐帧打 TX/RX/耗时\n"
             "                             set=legacy(默认) 旧工程 11 帧；hostlink 新工程轮询帧；\n"
             "                             analog 五个 485 模块；adam 研华 ASCII；--hex 手打任意帧\n"
-            "  CppService --rpt-csv [--seconds N] [--interval ms] [--out path]\n"
-            "                             READ ONLY: 采集 N 秒，写 Engine\\data\\rpt_*.csv（17 列，与报告模板同序）\n"
-            "                             水温两路有效且温差够就写真值，否则回退旧工程那套假值\n"
             "\n"
             "  ---- 探针套件（全部只读，批量里没有任何写帧）-------------------------------\n"
             "  CppService --probe-all [--force]\n"
@@ -286,7 +283,6 @@ void PrintHelp() {
             "  CppService --plc-io [--from 0] [--to 256]\n"
             "                             READ ONLY: CIO 位区，燃烧器干接点/限位/回读就在这\n"
             "  CppService --plc-ai        READ ONLY: 内置模拟量 raw + 0-10V / 4-20mA 两套换算\n"
-            "  CppService --csv-check     READ ONLY: CSV 表头/行号/时间戳自检\n"
             "  CppService --interlock     READ ONLY: DM36/DM38 联锁位摘要\n"
             "  CppService --watch [--interval ms] [--seconds N]\n"
             "                             READ ONLY: 单行原地刷新 T1/T2/压力/流量/plc\n"

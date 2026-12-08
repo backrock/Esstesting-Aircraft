@@ -60,7 +60,7 @@
 
                     <TextBlock Grid.Row="6" Grid.ColumnSpan="5" Margin="4,10,4,0" TextWrapping="Wrap"
                                Foreground="{StaticResource TextGray}"
-                               Text="「定位」只发一个模式字（0096/0097/0098=0001），机构按 PLC 里已存的这组坐标移动；「保存」才把上面 8 个数写成 D006E..D0075 八连字（第 8 字恒 0000，热容系数只写 ini 不下发）并回写 IniSetting.ini。"/>
+                               Text="「定位」只发一个模式字（0096/0097/0098=0001），机构按 PLC 里已存的这组坐标移动；「保存」先把上面 8 个数回写 IniSetting.ini，再写成 D006E..D0075 八连字（第 8 字恒 0000，热容系数只写 ini 不下发）。PLC 无应答时坐标仍保存在 ini，不会丢。"/>
                 </Grid>
             </GroupBox>
 

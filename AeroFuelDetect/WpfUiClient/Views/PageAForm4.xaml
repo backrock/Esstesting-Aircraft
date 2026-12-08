@@ -17,10 +17,6 @@
                     Click="GoFuelImpact"/>
             <Button Content="材料燃烧试验" FontSize="18" Margin="8" MinHeight="64"
                     Click="GoForm5"/>
-            <Button Content="气体分析" FontSize="18" Margin="8" MinHeight="64"
-                    Click="GoForm2"/>
-            <Button Content="气体分析（材料燃烧）" FontSize="18" Margin="8" MinHeight="64"
-                    Click="GoForm3"/>
             <Button Content="参数设置" FontSize="18" Margin="8" MinHeight="64"
                     Click="GoForm8A"/>
             <Button Content="校准（温度/热流/热量）" FontSize="18" Margin="8" MinHeight="64"

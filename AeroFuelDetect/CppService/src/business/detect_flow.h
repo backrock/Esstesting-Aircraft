@@ -10,20 +10,17 @@
 #include "device/device_bus.h"
 #include "device/fuel_device.h"
 #include "device/modbus_hub.h"
-#include "storage/csv_writer.h"
 #include "util/json_min.h"
 
 struct DetectData {
     long long timestamp = 0;
     long long elapsedMs = 0;
-    int testMinutes = 0;
-    long long remainingMs = 0;
     bool running = false;
-    double t1 = 0.0, t2 = 0.0, pressure = 0.0, temperature = 0.0, flow = 0.0;
+    double t1 = 0.0, t2 = 0.0, pressure = 0.0, flow = 0.0;
     std::map<std::string, double> channels;
     std::vector<std::string> invalidChannels;
     bool plcOk = false;
-    std::string plcEndCode, plcMessage, rawFrame, regText, seqText;
+    std::string plcEndCode, plcMessage, rawFrame, regText;
     bool modbusOk = false;
     jsonx::Value modbus;
     unsigned int statusLimitRaw = 0, statusOutRaw = 0;
@@ -32,7 +29,9 @@ struct DetectData {
     std::string ToJson() const;
 };
 
-bool LimitDigitIsOne(unsigned int raw, int posFromLeft);
+// 到位判据：DM0024 的每一位，按旧工程 Form1D 的取位口径判断是否等于 1。
+// kind：1 = 温度（0096，从右第 3 位）、2 = 热流（0097，第 2 位）、3 = 样品（0098，第 1 位）。
+bool LimitDigitIsOne(unsigned int raw, int kind);
 
 class DetectFlow {
 public:
@@ -45,31 +44,10 @@ public:
     bool AcquireStart();
     void AcquireStop();
     void StartTest(const std::string& tag = std::string());
-    void SetTestMinutes(int m) { testMinutes_ = m; }
     void StopTest();
     void Reset();
     bool TestRunning() const { return testActive_.load(); }
     DetectData LastData() const;
-    std::string SessionCsvPath() const;
-    std::string ContinuousCsvPath() const;
-    void SetIni(const std::map<std::string, std::string>* ini) {
-        // Ini is loaded before acquisition starts; keep an owned snapshot so later
-        // CoreEngine INI reloads never invalidate a pointer used by the sampler.
-        std::lock_guard<std::mutex> lk(mu_);
-        iniSnapshot_ = ini ? *ini : std::map<std::string, std::string>{};
-        ini_ = &iniSnapshot_;
-    }
-    void SetReportMinDelta(double c) { std::lock_guard<std::mutex> lk(mu_); reportMinDeltaC_ = c; }
-    void SetReportStage(int stage) { std::lock_guard<std::mutex> lk(mu_); reportStage_ = stage; }
-    void AnnotateModbus(device::DeviceSnapshot& snap) const;
-    int ReportStage() const { std::lock_guard<std::mutex> lk(mu_); return reportStage_; }
-    std::string StartReportCsv(const std::string& tag = std::string());
-    std::string StopReportCsv();
-    // 把连续 CSV / 会话 CSV / 报告 CSV 内存里还没落盘的行写完。
-    // 试验结束、程序退出前调用；平时靠“攒够一批”自动落盘。
-    void FlushCsv();
-    bool ReportActive() const { std::lock_guard<std::mutex> lk(mu_); return reportOn_; }
-    std::string ReportCsvPath() const { std::lock_guard<std::mutex> lk(mu_); return reportPath_; }
     void SetDataCallback(DataCb cb) { dataCb_ = std::move(cb); }
     void SetLogCallback(LogCb cb) { logCb_ = std::move(cb); }
     void SetStatusCallback(StatusCb cb) { statusCb_ = std::move(cb); }
@@ -79,13 +57,10 @@ public:
 
 private:
     void Loop();
-    std::atomic<int> testMinutes_{5};
     void BuildData(const device::DeviceSnapshot& s, DetectData& out);
     void MergeModbus(DetectData& out);
     void EmitLog(const std::string& text);
     static std::string FormatDouble(double v, int decimals);
-    void EnsureContinuousCsv();
-    static std::string TodayTag();
     device::FuelDevice* dev_ = nullptr;
     device::DevBus* bus_ = nullptr;
     device::ModbusHub* modbus_ = nullptr;
@@ -93,27 +68,16 @@ private:
     int intervalMs_ = 500;
     std::string dataDir_ = "data";
     bool t1FromPt100_ = false;
-    long long maxCsvBytes_ = 50LL * 1024 * 1024;
-    std::string dayTag_;
     std::thread thread_;
     std::atomic<bool> acquire_{false}, testActive_{false};
     mutable std::mutex mu_;
     DetectData last_;
     std::atomic<long long> testStartMs_{0};
     long long idx_ = 0;
-    storage::CsvWriter continuous_, session_;
-    std::string sessionPath_;
-    std::map<std::string, std::string> iniSnapshot_;
-    const std::map<std::string, std::string>* ini_ = nullptr;
-    bool reportOn_ = false;
-    std::string reportPath_;
-    long long reportIdx_ = 0;
-    int reportStage_ = 0;
-    double reportMinDeltaC_ = 1.0;
-    std::string repPressCh_ = "pressure", repTempCh_ = "pt1", repFlowCh_ = "flow";
     DataCb dataCb_;
     LogCb logCb_;
     StatusCb statusCb_;
     int plcFailStreak_ = 0;
     long long lastPlcFailLogMs_ = 0;
+    long long lastAcqLogMs_ = 0;
 };

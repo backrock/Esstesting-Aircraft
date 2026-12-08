@@ -1,4 +1,4 @@
-#include "modbus_rtu.h"
+﻿#include "modbus_rtu.h"
 #include <chrono>
 #include <cstdio>
 #include <sstream>
@@ -38,7 +38,7 @@ static std::string ExceptionText(int code) {
 bool RtuMaster::Open(const RtuConfig& cfg, std::string& err) {
     cfg_ = cfg;
     if (!serial_.Open(cfg.serial, err)) return false;
-    util::Logger::Instance().Info("ModbusRTU port open: " + platform::SerialPort::Describe(cfg.serial));
+    util::Logger::ModbusLog().Info("ModbusRTU port open: " + platform::SerialPort::Describe(cfg.serial));
     return true;
 }
 

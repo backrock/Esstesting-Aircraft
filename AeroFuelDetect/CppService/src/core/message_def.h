@@ -5,16 +5,17 @@
 
 // WPF <-> CppService link is a DIRECT CALL, not a publish/subscribe bus.
 //
-//   WPF  --P/Invoke-->  CommonLib.dll  --named pipe-->  CppService
-//        IpcClient_Request("{\"cmd\":\"snapshot\"}", buf, cap)
-//   CppService replies with exactly one line: {"ok":true,"data":{...}}
+//   WPF  --P/Invoke-->  CommonLib.dll
+//   Core_GetSnapshot(buf, cap)  ->  CoreEngine::Call("{\"cmd\":\"snapshot\"}")
+//                                 ->  CommandRouter::HandleRequest()   进程内直接分发
+//   replies with exactly one line: {"ok":true,"data":{...}}
 //
-// One request -> one reply, on a connection opened by the DLL for that call.
-// There are no topic ids, no subscribers and no unsolicited pushes.
+// One request -> one reply, all inside the caller's thread. No pipe, no topic ids,
+// no subscribers and no unsolicited pushes.
 namespace rpc {
 constexpr const char* kPing     = "ping";     // liveness / handshake
 constexpr const char* kSnapshot = "snapshot"; // last acquisition sample (no serial I/O)
-constexpr const char* kState    = "state";    // run flags, CSV paths, action catalog
+constexpr const char* kState    = "state";    // run flags, action catalog, position start
 constexpr const char* kConfig    = "config";   // global config (simulate/write_enabled/channels)
 constexpr const char* kAct      = "act";      // {"cmd":"act","act":"OUT1_ON"}
 constexpr const char* kLogs     = "logs";     // {"cmd":"logs","since":<cursor>}

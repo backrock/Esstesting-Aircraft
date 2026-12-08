@@ -58,6 +58,15 @@ void ActionMap::LoadDefaults() {
     word("TEST_END", "001E", 0x0001, "Test end (D001E=1; old Form8B..8E tail)");
     word("STOP_TEST", "001F", 0x0001, "Return to origin (D001F=1; old Form1D tail / Form1C origin button)");
 
+    // Legacy aliases used by the old Form8B..8E pages. The client sends only the
+    // action name; the register/value table stays here, not in JSON.
+    word("BURNER_ON",  "0015", 0x0001, "Legacy alias: ignite = D0015 1");
+    word("BURNER_OFF", "0015", 0x0000, "Legacy alias: flame out = D0015 0");
+    word("SUB_A", "0022", 0x0001, "Sub procedure A trigger (Form8E)");
+    word("SUB_B", "0023", 0x0001, "Sub procedure B trigger (Form8B)");
+    word("SUB_C", "0024", 0x0001, "Sub procedure C trigger (Form8D)");
+    word("SUB_D", "0025", 0x0001, "Sub procedure D trigger (Form8C)");
+
     // Mode selection (D96/D97/D98 = temperature calibration / heat-flux calibration / sample test).
     word("MODE_TEMP_CAL",   "0096", 0x0001, "Temperature calibration mode");
     word("MODE_HEAT_CAL",   "0097", 0x0001, "Heat flux calibration mode");
@@ -73,8 +82,17 @@ void ActionMap::LoadDefaults() {
         s.desc = "Send 8 positioning parameters";
         specs_.push_back(s);
     }
+    {
+        ActionSpec s;
+        s.name = "SEND_POSITION_4";
+        s.kind = ActionKind::Batch;
+        s.reg = "002D";
+        s.count = 4;
+        s.desc = "Send 4 parameters to D002D..D0030 (old Form8A)";
+        specs_.push_back(s);
+    }
 
-    local("START_TEST", "Start test session (arms the session, opens the CSV; no PLC write)");
+    local("START_TEST", "Start test session (arms the session; no PLC write)");
     // 2026-12-01: SEQ_START / SEQ_ABORT 已删除。自动时序整个移除，动作表里也不再保留
     // 这两个名字，免得有人以为还能"启动自动流程"。
     local("RESET",      "Clear counters (no PLC write)");

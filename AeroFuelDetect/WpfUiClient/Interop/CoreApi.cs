@@ -11,7 +11,7 @@ namespace WpfAppUI.Interop
     /// Direct in-process calls into CommonLib.dll.
     /// There is no service process, no named pipe and no subscribe/publish: the WPF
     /// process loads the DLL and calls these functions, which own the serial ports,
-    /// the PLC protocol, the test state machine, CSV and logging.
+    /// the PLC protocol, the test state machine and logging.
     /// </summary>
     public static class CoreApi
     {
@@ -102,19 +102,6 @@ namespace WpfAppUI.Interop
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int Core_GetLogs(long sinceId, StringBuilder outJson, int outCap);
 
-        // Raw IniSetting.ini: {count, values{...}, basic{...}, position{...}, test{...}}
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int Core_GetIni(StringBuilder outJson, int outCap);
-
-        // {source:"report"|"session"|"legacy"|"sim", file, count, unit{}, points[{t,p,ti,f}]}
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int Core_GetTrend(string source, StringBuilder outJson, int outCap);
-
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl,
-            CharSet = CharSet.Ansi, ExactSpelling = true)]
-        private static extern int Core_GetTrendFile(
-            [MarshalAs(UnmanagedType.LPWStr)] string filePath, StringBuilder outJson, int outCap);
-
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int Core_Action(string act, string? argsJson, StringBuilder outJson, int outCap);
 
@@ -127,25 +114,7 @@ namespace WpfAppUI.Interop
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int Core_SendPosition(string valuesJson, StringBuilder outJson, int outCap);
 
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int Core_SaveIni(string keysJson, StringBuilder outJson, int outCap);
-
-        // ---- report chain: test run -> data\rpt_*.csv -> Excel report ----
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int Core_StartReport(StringBuilder outJson, int outCap);
-
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int Core_StopReport(StringBuilder outJson, int outCap);
-
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int Core_SetReportStage(int stage, StringBuilder outJson, int outCap);
-
-        // LPUTF8Str: the csv path contains 中文 (…\燃油检测\…), and Ansi marshalling
-        // turned it into GBK on the way in, so the DLL could not find the file.
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl)]
-        private static extern int Core_MakeReport(
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string? csvPath, StringBuilder outJson, int outCap);
-
+        // 报告 / Excel 全归 WPF：C++ 不再有报告 CSV 接口。
         public static bool IsRunning => Core_IsRunning() != 0;
 
         public static string LastError()
@@ -166,15 +135,6 @@ namespace WpfAppUI.Interop
         public static JsonElement? Snapshot() => Parse(Core_GetSnapshot);
         public static JsonElement? State() => Parse(Core_GetState);
         public static JsonElement? Config() => Parse(Core_GetConfig);
-        public static JsonElement? Ini() => Parse((sb, cap) => Core_GetIni(sb, cap));
-
-        /// <summary>Automatic chart series from reports/session/legacy CSVs, else simulated.</summary>
-        public static JsonElement? Trend(string source)
-            => Parse((sb, cap) => Core_GetTrend(source, sb, cap));
-
-        /// <summary>Chart series from one explicitly selected CSV file.</summary>
-        public static JsonElement? TrendFile(string filePath)
-            => Parse((sb, cap) => Core_GetTrendFile(filePath, sb, cap));
 
         public static (string[] Lines, long Cursor) Logs(long since)
         {
@@ -213,76 +173,13 @@ namespace WpfAppUI.Interop
         public static bool StopTest(out string detail)
             => Call(sb => Core_StopTest(sb, BufSize), out detail);
 
-        /// <summary>开始试验：开一份新的 data\rpt_*.csv，返回文件路径（失败为空）。</summary>
-        public static bool StartReport(out string path, out string detail)
-            => CallPath(sb => Core_StartReport(sb, BufSize), out path, out detail);
-
-        /// <summary>停止：关闭报告 CSV，返回它的路径。</summary>
-        public static bool StopReport(out string path, out string detail)
-            => CallPath(sb => Core_StopReport(sb, BufSize), out path, out detail);
-
-        public static bool SetReportStage(int stage, out string detail)
-            => Call(sb => Core_SetReportStage(stage, sb, BufSize), out detail);
-
-        /// <summary>
-        /// 用 CSV 生成 Excel 报告（Excel COM，需几秒）。csvPath 为空 => 取最新一份。
-        /// 会阻塞调用线程：界面请把它放到后台线程。
-        /// </summary>
-        public static bool MakeReport(string? csvPath, out string xlsxPath, out string detail)
-            => CallPath(sb => Core_MakeReport(csvPath, sb, BufSize), out xlsxPath, out detail);
-
         public static bool SendPosition(string[] values, out string detail)
         {
             var json = JsonSerializer.Serialize(values);
             return Call(sb => Core_SendPosition(json, sb, BufSize), out detail);
         }
 
-        // ---- 自动化流程（C++ 侧 src/auto/，流程表在 config\auto_flows.json）----
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int Core_AutoStart(string flowId, StringBuilder outJson, int outCap);
-
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl)]
-        private static extern void Core_AutoStop();
-
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl)]
-        private static extern int Core_AutoReload(StringBuilder outJson, int outCap);
-
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int Core_AutoState(StringBuilder outJson, int outCap);
-
-        /// <summary>
-        /// Includes run phase/step state and per-flow stepDetails used by the automation progress view.
-        /// </summary>
-        /// <remarks>Core_AutoState 返回的是整包 {"ok":true,...}，没有 data 子对象，所以自己解。</remarks>
-        public static JsonElement? AutoState()
-        {
-            var sb = new StringBuilder(BufSize);
-            if (Core_AutoState(sb, BufSize) != 0) return null;
-            try
-            {
-                using var doc = JsonDocument.Parse(sb.ToString());
-                return doc.RootElement.Clone();
-            }
-            catch (JsonException)
-            {
-                return null;
-            }
-        }
-
-        /// <summary>启动一条自动化流程。失败时 detail 是 C++ 侧原始原因（"设备忙" / "flow not found"）。</summary>
-        public static bool AutoStart(string flowId, out string detail)
-        {
-            var sb = new StringBuilder(BufSize);
-            var rc = Core_AutoStart(flowId, sb, BufSize);
-            if (rc == 0)
-            {
-                detail = "";
-                return true;
-            }
-            detail = ExtractError(sb.ToString());
-            if (string.IsNullOrEmpty(detail)) detail = rc == 5 ? "设备忙" : FailureText(sb.ToString(), rc, "调用失败");
-            return false;
-        }
+        // ---- 自动化流程已从 C++ 侧移除：流程由 WPF/单片机维护，不再有 Core_Auto* 导出 ----
 
         private static string ExtractError(string json)
         {
@@ -318,42 +215,6 @@ namespace WpfAppUI.Interop
             if (!string.IsNullOrEmpty(msg))
                 return string.IsNullOrEmpty(code) ? msg : $"{msg} [{code}]";
             return string.IsNullOrEmpty(code) ? $"{fallbackPrefix} rc={rc}" : $"{fallbackPrefix} rc={rc} [{code}]";
-        }
-
-        /// <summary>外部强制停止：立即返回，收尾由 auto 线程完成，进度用 AutoState 轮询。</summary>
-        public static void AutoStop() => Core_AutoStop();
-
-        public static bool AutoReload(out string detail)
-        {
-            var sb = new StringBuilder(BufSize);
-            var rc = Core_AutoReload(sb, BufSize);
-            if (rc != 0)
-            {
-                detail = ExtractError(sb.ToString());
-                if (string.IsNullOrEmpty(detail)) detail = FailureText(sb.ToString(), rc, "流程重载失败");
-                return false;
-            }
-            try
-            {
-                using var doc = JsonDocument.Parse(sb.ToString());
-                var root = doc.RootElement;
-                var ok = root.TryGetProperty("ok", out var result) && result.ValueKind == JsonValueKind.True;
-                detail = ok ? "" : ExtractError(sb.ToString());
-                if (!ok && string.IsNullOrEmpty(detail)) detail = "流程重载失败。";
-                return ok;
-            }
-            catch (JsonException)
-            {
-                detail = "流程重载返回了无效响应。";
-                return false;
-            }
-        }
-
-        /// <summary>Writes positioning keys into IniSetting.ini ([Parameter], GBK).</summary>
-        public static bool SaveIni(System.Collections.Generic.IDictionary<string, string> keys, out string detail)
-        {
-            var json = JsonSerializer.Serialize(keys);
-            return Call(sb => Core_SaveIni(json, sb, BufSize), out detail);
         }
 
         // ---------------------------------------------------------------- plumbing
@@ -392,7 +253,7 @@ namespace WpfAppUI.Interop
             return rc == 0 && data is not null;
         }
 
-        /// <summary>Same as Call but pulls data.path (the report CSV / xlsx file).</summary>
+        /// <summary>Same as Call but pulls data.path (the generated xlsx file).</summary>
         private static bool CallPath(Func<StringBuilder, int> call, out string path, out string detail)
         {
             var sb = new StringBuilder(BufSize);

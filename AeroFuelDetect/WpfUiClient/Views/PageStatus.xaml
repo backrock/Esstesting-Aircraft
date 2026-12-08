@@ -53,9 +53,7 @@
                     <TextBlock Margin="0,8,0,0" Text="寄存器解析值："/>
                     <TextBox Text="{Binding Label2T1}" IsReadOnly="True" MinHeight="40" TextWrapping="Wrap"/>
                     <TextBlock Margin="0,8,0,0" Text="{Binding PlcEndCode, StringFormat=结束码：{0}}"/>
-                    <TextBlock Margin="0,4,0,0" Text="{Binding SeqText, StringFormat=当前时序步骤：{0}}"
-                               Foreground="{StaticResource AccentBlue}"/>
-                    <TextBlock Margin="0,4,0,0" Text="{Binding CsvPath, StringFormat=当前数据文件：{0}}"
+                    <TextBlock Margin="0,4,0,0" Text="{Binding CsvPath, StringFormat=当前曲线文件：{0}}"
                                Foreground="{StaticResource TextGray}"/>
                 </StackPanel>
             </GroupBox>

@@ -171,19 +171,19 @@ namespace WpfAppUI.Views
 
         private async void BtnRefresh_Click(object sender, RoutedEventArgs e) => await RefreshStatusAsync();
 
-        private async Task RefreshStatusAsync()
+        private Task RefreshStatusAsync()
         {
-            if (_refreshing) return;
+            if (_refreshing) return Task.CompletedTask;
             _refreshing = true;
             try
             {
-                var snap = await CoreApi.RunAsync(CoreApi.Snapshot);
-                if (!IsLoaded) return;
-                if (snap is null) { StatusText.Text = "引擎未运行或没有快照。"; return; }
+                var snap = CoreBridge.LatestSnapshot;
+                if (!IsLoaded) return Task.CompletedTask;
+                if (snap is null) { StatusText.Text = "引擎未运行或没有快照。"; return Task.CompletedTask; }
                 if (!snap.Value.TryGetProperty("modbus", out var mb) || mb.ValueKind != JsonValueKind.Object)
                 {
                     StatusText.Text = "快照里没有 modbus 段。";
-                    return;
+                    return Task.CompletedTask;
                 }
                 var sb = new StringBuilder();
                 if (mb.TryGetProperty("devices", out var devs) && devs.ValueKind == JsonValueKind.Array)
@@ -213,6 +213,7 @@ namespace WpfAppUI.Views
             {
                 _refreshing = false;
             }
+            return Task.CompletedTask;
         }
 
         private static string Fmt(double v)

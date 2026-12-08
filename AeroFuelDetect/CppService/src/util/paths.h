@@ -2,7 +2,7 @@
 // 通用路径与文本读取。工程放在中文目录下，MSVC 窄字符 CRT 打不开这类路径，
 // 所以所有文件操作都先转 UTF-16 再交给 Win32 / util::FopenUtf8。
 //
-// 2026-12-06：从 core_engine.cpp 的匿名 namespace 提出来，供 core / trend / 其它模块共用，
+// 2026-12-06：从 core_engine.cpp 的匿名 namespace 提出来，供 core / tools / 其它模块共用，
 // 避免每个模块各自再写一份 ToWide / ModuleDir。
 #include <string>
 
@@ -24,7 +24,12 @@ std::string ParentDirOf(const std::string& path);
 std::string EngineConfigDir();   // <bin>\Engine\config
 std::string EngineLogDir();      // <bin>\Engine\logs
 std::string EngineDataDir();     // <bin>\Engine\data
-std::string IniSettingPath();    // <bin>\Engine\config\IniSetting.ini
+
+// 2026-12-08：模块各自的落盘位置。串口与 Modbus 的日志不再挤进 Engine\logs。
+std::string SerialLogDir();      // <bin>\Serial\logs
+std::string ModbusLogDir();      // <bin>\Modbus\logs
+std::string SerialConfigDir();   // <bin>\Serial\config
+std::string ModbusConfigDir();   // <bin>\Modbus\config
 
 // 整份读成字符串（二进制安全，不做换行转换）。ok=false 表示打不开。
 std::string ReadTextUtf8(const std::string& path, bool& ok);
