@@ -3,10 +3,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <iostream>
-#include <mutex>
-#include <thread>
 #include "business/action_map.h"
 #include "business/detect_flow.h"
 #include "business/write_guard.h"
@@ -351,7 +348,7 @@ int RunSelfTest(const std::string& configPath) {
             Check(dev.LoadConfig(cfg, e), "FuelDevice.LoadConfig ok", e);
             std::cout << "       simulate=" << (dev.Simulate() ? "true" : "false")
                       << " write_enabled=" << (dev.WriteEnabled() ? "true" : "false")
-                      << " addr=" << dev.PlcAddressEncoding() << "\n";
+                      << " addr=hex (hardcoded)\n";
         } else {
             Check(false, "config bundle loads", err);
         }
@@ -455,10 +452,10 @@ void PrintFrameCookbook(const std::string& configPath) {
     business::ActionMap am;
     am.Override(cfg.get("actions"));
 
-    const bool hexMode = dev.PlcAddressEncoding() != "bcd";
-    const omron::AddrEncoding enc = hexMode ? omron::AddrEncoding::Hex : omron::AddrEncoding::Bcd;
+    const bool hexMode = true;  // 地址编码写死 hex（omron::kPlcEncoding）
+    const omron::AddrEncoding enc = omron::kPlcEncoding;
 
-    std::cout << "Address encoding in use: " << dev.PlcAddressEncoding() << "\n";
+    std::cout << "Address encoding in use: hex (hardcoded)\n";
     std::cout << "WPF calls CommonLib.dll in-process: Core_Action(\"<NAME>\", args) -> CoreEngine -> frame below\n\n";
     std::cout << "action name          kind   register  Host Link frame (ASCII, CR shown as \\r)\n";
     std::cout << "---------------------------------------------------------------------------------\n";

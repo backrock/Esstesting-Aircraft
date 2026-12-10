@@ -48,7 +48,7 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <table>
 <tr><th>路径</th><th>内容</th><th>读取方</th></tr>
 <tr><td class="mono">Engine\config\core.json</td><td>采集节拍、报告通道名、日志切分</td><td>C++ CoreEngine</td></tr>
-<tr><td class="mono">Serial\config\serial.json</td><td>只放 COM2（PLC Host Link）；<code>simulate</code> / <code>write_enabled</code> 只在这里</td><td>C++ FuelDevice（device\plc）</td></tr>
+<tr><td class="mono">Serial\config\serial.json</td><td>只放 COM2（PLC Host Link）的物理层与超时；<code>simulate</code> / <code>write_enabled</code> 只在这里。<code>unit</code>/<code>proto</code>/<code>address_encoding</code> 已写死在 <code>device\plc\hostlink.h</code>（kPlcUnit/kPlcMode/kPlcEncoding），本文件不再配置</td><td>C++ FuelDevice（device\plc）</td></tr>
 <tr><td class="mono">Serial\config\analog.json</td><td>只放 COM1（RS485 模拟量仪表）：<code>analog.modules</code> 五模块 + <code>channels</code> 六通道。可选文件，缺了不影响启动；正式引擎不读，只有 <code>tools\tool_serial.cpp</code> 探针读</td><td>C++ <code>analog::AnalogBus</code>（tools 探针）/ 当前无人调用</td></tr>
 <tr><td class="mono">Modbus\config\modbus.json、acq_params.json</td><td>以太网两台模块地址与通道；界面可覆盖</td><td>C++ ModbusHub</td></tr>
 <tr><td class="mono">Ui\config\IniSetting.ini</td><td>基本信息 10 键、定位 8 项、试验 9 项（GBK）</td><td>WPF IniSettingStore（引擎不读盘）</td></tr>
@@ -72,10 +72,10 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <p>构建脚本递归扫 <code>src</code>，新增目录无需改 <code>build.ps1</code> / <code>CMakeLists.txt</code>；<code>#include</code> 一律从 <code>src</code> 根写相对路径。命名空间按设备/协议分，与目录一一对应：<code>analog</code>（COM1 仪表：RTU 栈 + 会话类 <code>AnalogBus</code>/<code>AnalogService</code>）、<code>plc</code>（COM2 欧姆龙：<code>FuelDevice</code>/<code>DeviceSnapshot</code>/<code>DevBus</code>/<code>PlcOpResult</code>）、<code>modbus</code>（以太网 Modbus TCP：<code>Client</code>/<code>LoopbackSlave</code>/<code>ModbusHub</code>）、<code>omron</code>（FINS/FA 帧编解码）、<code>platform</code>（串口驱动）。不再存在跨设备的 <code>device</code> 命名空间。</p>
 <table>
 <tr><th>文件</th><th class="mono">行</th><th>职责</th><th>关键符号</th></tr>
-<tr><td class="mono">core\core_api.h/.cpp</td><td class="mono">69/118</td><td>DLL 唯一门面，<code>extern "C"</code>，校验参数 + 写 JSON 缓冲</td><td>Core_*（12 个）</td></tr>
+<tr><td class="mono">core\core_api.h/.cpp</td><td class="mono">69/118</td><td>DLL 唯一门面，<code>extern "C"</code>，校验参数 + 写 JSON 缓冲</td><td>Core_*（11 个）</td></tr>
 <tr><td class="mono">core\core_engine.h/.cpp</td><td class="mono">78/180</td><td>单例装配、建线程、命令转发、四种只读输出</td><td>CoreEngine / apiMu_</td></tr>
 <tr><td class="mono">core\message_def.h</td><td class="mono">50</td><td>历史 RPC 结构，仅存档</td><td>—</td></tr>
-<tr><td class="mono">business\command_router.h/.cpp</td><td class="mono">64/595</td><td>命令分派、动作执行、定位批打包、按钮状态、全局配置</td><td>HandleRequest / ButtonState / GlobalConfig</td></tr>
+<tr><td class="mono">business\command_router.h/.cpp</td><td class="mono">64/595</td><td>命令分派、动作执行、定位批打包、按钮状态</td><td>HandleRequest / ButtonState</td></tr>
 <tr><td class="mono">business\action_map.h/.cpp</td><td class="mono">65/186</td><td>动作名 → 寄存器/值/字数；全工程唯一知道指令字的地方</td><td>ActionMap / ActionSpec</td></tr>
 <tr><td class="mono">business\write_guard.h/.cpp</td><td class="mono">12/40</td><td>写白名单 + 地址边界 0x0000–0x7FFF</td><td>WriteGuard</td></tr>
 <tr><td class="mono">business\detect_flow.h/.cpp</td><td class="mono">90/164</td><td>采集线程：一拍取 PLC + Modbus，拉平成 DetectData</td><td>DetectFlow / DetectData</td></tr>
@@ -102,7 +102,7 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <h2 id="s4">4 WPF 文件索引</h2>
 <table>
 <tr><th>文件</th><th class="mono">行</th><th>职责</th></tr>
-<tr><td class="mono">Interop\CoreApi.cs</td><td class="mono">255</td><td>12 个 DllImport、JSON 解析辅助、命令槽 <code>TryAcquireCommandSlot</code></td></tr>
+<tr><td class="mono">Interop\CoreApi.cs</td><td class="mono">255</td><td>11 个 DllImport、JSON 解析辅助、命令槽 <code>TryAcquireCommandSlot</code></td></tr>
 <tr><td class="mono">Interop\CoreBridge.cs</td><td class="mono">557</td><td>启动引擎、每拍拉快照/状态/日志、灌 ini、生成表格行、试验数据判定</td></tr>
 <tr><td class="mono">Interop\UiCommandRunner.cs</td><td class="mono">44</td><td>按钮命令准入，置灰防连点，安全命令可插队</td></tr>
 <tr><td class="mono">ViewModels\MainViewModel.cs</td><td class="mono">695</td><td>绑定属性、SampleRows、TrendPoints、模式回读状态</td></tr>
@@ -121,7 +121,7 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 </table>
 
 <h2 id="s5">5 对外接口</h2>
-<p>DLL 现在只有 <b>12 个</b>导出，全部 <code>extern "C"</code>。返回码：0 OK / 1 RUNTIME / 2 BUFFER / 3 ARG / 4 IO / 5 DEVICE_BUSY / 6 TIMEOUT / 7 OFFLINE / 8 REJECTED。</p>
+<p>DLL 现在只有 <b>11 个</b>导出，全部 <code>extern "C"</code>。返回码：0 OK / 1 RUNTIME / 2 BUFFER / 3 ARG / 4 IO / 5 DEVICE_BUSY / 6 TIMEOUT / 7 OFFLINE / 8 REJECTED。</p>
 <table>
 <tr><th>导出</th><th>类型</th><th>作用</th></tr>
 <tr><td class="mono">Core_Start(cfgPath)</td><td>生命周期</td><td>装配配置、开设备、起采集线程</td></tr>
@@ -129,8 +129,7 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td class="mono">Core_IsRunning()</td><td>状态</td><td>1 运行 / 0 未运行</td></tr>
 <tr><td class="mono">Core_LastError()</td><td>状态</td><td>最近一次启动失败原因</td></tr>
 <tr><td class="mono">Core_GetSnapshot(buf,cap)</td><td>查询</td><td>实时快照：温度、压力、流量、曲线段、PLC 状态、模式回读</td></tr>
-<tr><td class="mono">Core_GetState(buf,cap)</td><td>查询</td><td>run / simulate / write_enabled / 动作目录 / 定位起点</td></tr>
-<tr><td class="mono">Core_GetConfig(buf,cap)</td><td>查询</td><td>生效配置与通道表</td></tr>
+<tr><td class="mono">Core_GetState(buf,cap)</td><td>查询</td><td>run / simulate</td></tr>
 <tr><td class="mono">Core_GetLogs(since, …)</td><td>查询</td><td>自 sinceId 起的日志行 + 新 cursor（<b>仍在用</b>）</td></tr>
 <tr><td class="mono">Core_Action(act,args)</td><td>命令</td><td>按动作名执行，寄存器映射只在 DLL 里</td></tr>
 <tr><td class="mono">Core_StartTest</td><td>命令</td><td>置 RUN 标志，不写 PLC</td></tr>
@@ -179,17 +178,12 @@ CoreBridge.StartAsync → CoreApi.Start → Core_Start → CoreEngine::Start
   → CommandRouter::Init → ActionMap::LoadDefaults + ActionMap::Override(cfg["actions"])
 → CoreApi.State → Core_GetState → CoreEngine::StateJson → CoreEngine::Call(kState)
 → CommandRouter::HandleRequest → CommandRouter::ButtonState
-  字段：run / simulate / write_enabled / addr_encoding / actions / position_start
-→ CoreBridge::ApplyState(vm, st, full=true) → vm.PositionStart、动作目录日志（只打一次）
+  字段：run / simulate
+→ CoreBridge::ApplyState(vm, st) → vm.Simulate、状态文案
 
 每拍轻量刷新（300 ms）
 CoreBridge.PullAsync → CoreApi.State → … → ButtonState
-→ CoreBridge::ApplyState(vm, state, full=false)   // 只更新运行标志与定位起点
-
-配置同一条通道
-CoreBridge.StartAsync → CoreApi.Config → Core_GetConfig → CoreEngine::ConfigJson
-→ Call(kConfig) → CommandRouter::GlobalConfig
-→ CoreBridge::ApplyState(vm, cfg, false)   // write_enabled / simulate / 通道表
+→ CoreBridge::ApplyState(vm, state)   // 只更新运行标志与仿真标志
 
 设备忙不在 DLL 的 state 里：
   WPF 侧 CoreApi.TryAcquireCommandSlot（普通命令单槽 + 安全命令单槽）
@@ -258,8 +252,7 @@ SimulatePoll 生成：
 <table>
 <tr><th>返回体</th><th>字段（节选，均为 JSON）</th></tr>
 <tr><td class="mono">snapshot</td><td><code>ts, t1..t10, in_temp, out_temp, liquid_temp, pressure, flow, heat_rate, plc_ok, plc_end_code, plc_reg_text, status_limit(D0024), status_out(D0026), ack_temp, ack_heat, ack_sample, modbus{p} / channels, calibrated</code></td></tr>
-<tr><td class="mono">state</td><td><code>run, simulate, write_enabled, addr_encoding, position_start, actions[]{name,register,value,count,kind}, csv</code></td></tr>
-<tr><td class="mono">config</td><td><code>plc{port,baud,…}, analog{modules[]}, modbus_tcp{devices[]}, channels[], actions.map</code></td></tr>
+<tr><td class="mono">state</td><td><code>run, simulate</code></td></tr>
 <tr><td class="mono">logs</td><td><code>cursor, lines[]{id,level,time,text}</code></td></tr>
 </table>
 <div class="note">改名或删字段等于改契约：CSV 列、报告列、曲线通道、XAML 绑定都在消费它，四处必须一起改。</div>
@@ -332,6 +325,6 @@ SimulatePoll 生成：
 <li><b>自动时序永久移除</b>：不允许程序到点自动点火/开阀/停机，写设备只走人工逐条。</li>
 </ul>
 
-<footer>版本 2026-12-10 · 依据当前源码实测（12 个导出 / 13 个页面 / 57 个源文件（.cpp+.h）/ 31 个 .cpp）· 文档目录：Doc\01_总览</footer>
+<footer>版本 2026-12-10 · 依据当前源码实测（11 个导出 / 13 个页面 / 57 个源文件（.cpp+.h）/ 31 个 .cpp）· 文档目录：Doc\01_总览</footer>
 </body>
 </html>

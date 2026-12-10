@@ -14,10 +14,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <sstream>
-#include "util/fileio.h"
 #include "util/logger.h"
-#include "util/paths.h"
 #include "util/time.h"
 
 using util::Logger;
@@ -70,11 +67,8 @@ DetectFlow::~DetectFlow() {
 
 bool DetectFlow::Init(const jsonx::Value& cfg, std::string& err) {
     std::lock_guard<std::mutex> lk(mu_);
-    cfg_ = cfg;   // 设备对象不归本类持有：PLC 只经 bus_ 取数（SetBus 注入）
     intervalMs_ = static_cast<int>(cfg.get("sample_interval_ms").asInt(500));
     if (intervalMs_ < 50) intervalMs_ = 50;
-    // 数据目录由调度在启动时注入运行视图；兜底值同样写死在 util::paths。
-    dataDir_ = cfg.get("data_dir").asString(util::EngineDataDir());
     Logger::Instance().Info("DetectFlow init: interval=" + std::to_string(intervalMs_) + "ms t1_source=plc");
     return true;
 }

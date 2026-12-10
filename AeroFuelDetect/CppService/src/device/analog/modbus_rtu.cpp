@@ -19,7 +19,6 @@
 // =============================================================================
 #include "modbus_rtu.h"
 #include <chrono>
-#include <cstdio>
 #include <sstream>
 #include "util/logger.h"
 

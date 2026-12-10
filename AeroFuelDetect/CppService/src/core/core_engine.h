@@ -28,17 +28,13 @@
 #include <map>
 #include <mutex>
 #include <string>
-#include <thread>
-#include <utility>
 #include <vector>
 
-#include "business/action_map.h"
 #include "business/command_router.h"
 #include "business/detect_flow.h"
 #include "device/plc/device_bus.h"
 #include "device/plc/fuel_device.h"
 #include "device/modbus/modbus_hub.h"
-#include "util/json_min.h"
 
 class CoreEngine {
 public:
@@ -61,7 +57,6 @@ public:
     // Convenience wrappers used by the C exports.
     std::string SnapshotJson();
     std::string StateJson();
-    std::string ConfigJson();
     std::string LogsJson(long long since);
 
     plc::FuelDevice& Device() { return dev_; }

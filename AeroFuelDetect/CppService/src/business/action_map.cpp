@@ -1,6 +1,5 @@
 #include "action_map.h"
 #include "device/plc/hostlink.h"
-#include <algorithm>
 #include <cctype>
 
 namespace business {

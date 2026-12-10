@@ -33,8 +33,7 @@
 namespace rpc {
 constexpr const char* kPing     = "ping";     // liveness / handshake
 constexpr const char* kSnapshot = "snapshot"; // last acquisition sample (no serial I/O)
-constexpr const char* kState    = "state";    // run flags, action catalog, position start
-constexpr const char* kConfig    = "config";   // global config (simulate/write_enabled/channels)
+constexpr const char* kState    = "state";    // run flag + simulate flag
 constexpr const char* kAct      = "act";      // {"cmd":"act","act":"OUT1_ON"}
 constexpr const char* kLogs     = "logs";     // {"cmd":"logs","since":<cursor>}
 constexpr const char* kWrite    = "write";    // {"cmd":"write","reg":"0014","value":"0001"}

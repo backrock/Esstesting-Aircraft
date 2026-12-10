@@ -327,7 +327,7 @@ code, .mono { font-family: Consolas,"Courier New",monospace; font-size:7.8pt; }
 
 <tr><td>D-17</td><td>006E 数值量级</td><td>界面按「距离/高度」可能填数百~数千</td><td>PLC 对这 8 字只做 ×10 后写入脉冲参数区（D0060 组装载 968/2000/100）</td><td>若填的是距离量级，×10 后与脉冲参数区量级不匹配（可能溢出或被当作异常频率）。<b>必须现场确认这 6 个数的真实含义与量级</b></td></tr>
 
-<tr><td>D-18</td><td>serial.json</td><td>COM2 / 38400 / 7 / E / 2 / unit 0 / fins_fa / hex</td><td>串口1：38400-7-E-2，HostLink，单元号 0</td><td><b>一致，无需改</b>（注意 PLC 侧配置名叫「串口1」，现场标签叫 COM2，是同一个口）</td></tr>
+<tr><td>D-18</td><td>serial.json</td><td>COM2 / 38400 / 7 / E / 2；unit 0 / fins_fa / hex 已写死在 device\plc\hostlink.h（kPlcUnit/kPlcMode/kPlcEncoding）</td><td>串口1：38400-7-E-2，HostLink，单元号 0</td><td><b>一致，无需改</b>（注意 PLC 侧配置名叫「串口1」，现场标签叫 COM2，是同一个口）</td></tr>
 
 <tr><td>D-19</td><td>device\plc\fuel_device.cpp · FuelDevice::Poll（ReadDM(0,50) 处）</td><td>ReadDM(0, 50)，地址与字数固定</td><td>读帧 D0000 起 50 字（0032），永不改</td><td><b>一致，无需改</b></td></tr>
 

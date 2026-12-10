@@ -1,15 +1,8 @@
 #include "config/config_bundle.h"
 #include "core_engine.h"
 #include <windows.h>
-#include <cstdio>
-#include <cstdlib>
-#include <algorithm>
-#include <cmath>
-#include <filesystem>
 #include <vector>
 #include "serial/serial_port.h"
-#include <cctype>
-#include <cstring>
 #include "util/fileio.h"
 #include "util/logger.h"
 #include "util/paths.h"
@@ -197,7 +190,6 @@ std::string CoreEngine::Call(const std::string& requestJson) {
 
 std::string CoreEngine::SnapshotJson() { return Call("{\"cmd\":\"snapshot\"}"); }
 std::string CoreEngine::StateJson() { return Call("{\"cmd\":\"state\"}"); }
-std::string CoreEngine::ConfigJson() { return Call("{\"cmd\":\"config\"}"); }
 std::string CoreEngine::LogsJson(long long since) {
     return Call("{\"cmd\":\"logs\",\"since\":" + std::to_string(since) + "}");
 }

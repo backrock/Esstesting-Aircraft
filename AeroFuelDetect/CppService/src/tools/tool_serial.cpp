@@ -19,10 +19,9 @@ int ProbePlcDm(const std::string& cfgHint, unsigned addr, unsigned count, int ti
     omron::HostLinkConfig cfg;
     PlcSerialFromConfig(plc, cfg.serial);
     cfg.serial.readTimeoutMs = timeoutMs;
-    cfg.unit = static_cast<int>(plc.get("unit").asInt(0));
-    cfg.mode = omron::ProtoMode::FinsFa;
-    const std::string enc = plc.get("address_encoding").asString("hex");
-    cfg.encoding = (enc == "bcd") ? omron::AddrEncoding::Bcd : omron::AddrEncoding::Hex;
+    cfg.unit = omron::kPlcUnit;
+    cfg.mode = omron::kPlcMode;
+    cfg.encoding = omron::kPlcEncoding;
     cfg.responseTimeoutMs = timeoutMs;
     cfg.retries = 0;
 
@@ -206,10 +205,9 @@ int PlcWriteOnce(const std::string& cfgHint, unsigned addr, unsigned value, int 
     omron::HostLinkConfig cfg;
     PlcSerialFromConfig(plc, cfg.serial);
     cfg.serial.readTimeoutMs = timeoutMs;
-    cfg.unit = static_cast<int>(plc.get("unit").asInt(0));
-    cfg.mode = omron::ProtoMode::FinsFa;
-    const std::string enc = plc.get("address_encoding").asString("hex");
-    cfg.encoding = (enc == "bcd") ? omron::AddrEncoding::Bcd : omron::AddrEncoding::Hex;
+    cfg.unit = omron::kPlcUnit;
+    cfg.mode = omron::kPlcMode;
+    cfg.encoding = omron::kPlcEncoding;
     cfg.responseTimeoutMs = timeoutMs;
     cfg.retries = 0;
 
@@ -615,10 +613,9 @@ int DmMapProbe(const std::string& cfgHint, int timeoutMs) {
     omron::HostLinkConfig cfg;
     PlcSerialFromConfig(plc, cfg.serial);
     cfg.serial.readTimeoutMs = timeoutMs;
-    cfg.unit = static_cast<int>(plc.get("unit").asInt(0));
-    cfg.mode = omron::ProtoMode::FinsFa;
-    const std::string enc = plc.get("address_encoding").asString("hex");
-    cfg.encoding = (enc == "bcd") ? omron::AddrEncoding::Bcd : omron::AddrEncoding::Hex;
+    cfg.unit = omron::kPlcUnit;
+    cfg.mode = omron::kPlcMode;
+    cfg.encoding = omron::kPlcEncoding;
     cfg.responseTimeoutMs = timeoutMs;
     cfg.retries = 0;
 

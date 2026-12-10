@@ -11,7 +11,6 @@
 // 注意：这里不发任何写帧，RS485 侧只读。
 // =============================================================================
 #include "analog_bus.h"
-#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <vector>

@@ -6,8 +6,7 @@
         <StackPanel Margin="20">
             <TextBlock Text="位置定位设置" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,10"/>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <TextBlock Text="起始 D 通道地址（C++ 侧下发）：" Foreground="{StaticResource TextGray}"/>
-                <TextBlock Text="{Binding PositionStart}" Foreground="{StaticResource TextGray}"/>
+                <TextBlock Text="一次下发 8 个连续寄存器字，起始字由程序固定，无需填写。" Foreground="{StaticResource TextGray}"/>
             </StackPanel>
 
             <GroupBox Header="定位坐标｜高度 / 距离（单位：50 = 1 毫米，十进制填写）">

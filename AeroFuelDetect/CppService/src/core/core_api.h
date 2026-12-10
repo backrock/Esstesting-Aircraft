@@ -52,10 +52,8 @@ CORE_API const char* Core_LastError(void);
 
 // Real-time payload of the last acquisition cycle ({"ok":true,"data":{...}}).
 CORE_API int Core_GetSnapshot(char* outJson, int outCap);
-// Run flags, action catalog, position start address.
+// Run flag + simulate flag.
 CORE_API int Core_GetState(char* outJson, int outCap);
-// Global config (simulate / write_enabled / channel config).
-CORE_API int Core_GetConfig(char* outJson, int outCap);
 // Log ring: {"ok":true,"data":{"cursor":N,"lines":[{"id":..,"text":".."}]}}
 CORE_API int Core_GetLogs(long long sinceId, char* outJson, int outCap);
 

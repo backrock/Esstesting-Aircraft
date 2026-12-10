@@ -16,7 +16,6 @@
 // =============================================================================
 #include "fuel_device.h"
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -299,16 +298,19 @@ bool FuelDevice::LoadConfig(const jsonx::Value& root, std::string& err) {
 
     const jsonx::Value& plc = root.get("plc");
     plcCfg_.serial = config::ParseSerialSection(plc, "COM2");
-    plcCfg_.unit = static_cast<int>(plc.get("unit").asInt(0));
+    // 单元号 / 帧语法 / 地址编码是协议事实，不是现场可调项：写死在 omron 常量里
+    // （见 device/plc/hostlink.h 的 kPlcUnit / kPlcMode / kPlcEncoding），serial.json 不再配置。
+    plcCfg_.unit = omron::kPlcUnit;
+    plcCfg_.mode = omron::kPlcMode;
+    plcCfg_.encoding = omron::kPlcEncoding;
     // 2026-12-02 现场：一帧读 50 字（227 字符回应）在 38400-7E2 上偶发超过 600 ms，
     // 单帧超时就直接判"通讯丢失"。超时抬到 1200 ms，重试保持"失败后再发一帧"。
     plcCfg_.responseTimeoutMs = static_cast<int>(plc.get("timeout_ms").asInt(1200));
     plcCfg_.retries = static_cast<int>(plc.get("retries").asInt(1));
-    const std::string enc = plc.get("address_encoding").asString("hex");
-    addrEncodingText_ = enc;
-    plcCfg_.encoding = (enc == "bcd") ? omron::AddrEncoding::Bcd : omron::AddrEncoding::Hex;
-    const std::string mode = plc.get("proto").asString("fins_fa");
-    plcCfg_.mode = (mode == "cmode") ? omron::ProtoMode::CMode : omron::ProtoMode::FinsFa;
+    Logger::SerialLog().Info("CONFIG: PLC unit=" +
+                             std::string(plcCfg_.unit < 10 ? "0" : "") +
+                             std::to_string(plcCfg_.unit) +
+                             " proto=fins_fa addr=hex (hardcoded, not from serial.json)");
 
     // PLC read block is fixed: DM0000..DM0049, one FA frame, 50 words.
     // No address, count or word-index config is kept here anymore.
@@ -425,14 +427,8 @@ void FuelDevice::SimulatePoll(DeviceSnapshot& out) {
     out.statusLimitRaw = out.plcWords[W_LIMIT_STATUS];
     out.out1 = out.out2 = true;
     out.out3 = false;
-    out.plcTx = omron::BuildFinsReadFrame(plcCfg_.unit, 0,
-                                         static_cast<unsigned int>(W_COUNT));
-    {
-        // 227-char response shape: '@' + 22 char header + 50 * 4 char words + FCS + '*' + CR
-        std::string body = "@00FA000000000010000000";
-        for (unsigned int w : out.plcWords) body += omron::FormatWord(w);
-        out.plcRx = body + omron::ComputeFcs(body) + "*\r";
-    }
+    // 仿真不发帧：这里只给物理数值（上面的 plcWords / 通道值），
+    // 不再反向拼一条假应答。plcTx / plcRx 留空，UI 侧显示“仿真模式（未发帧）”。
     std::ostringstream regs;
     for (size_t i = 0; i < W_COUNT && i < 8; ++i) {
         char buf[32];

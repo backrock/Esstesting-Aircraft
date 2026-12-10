@@ -70,6 +70,13 @@ struct HostLinkConfig {
     int maxWordsPerRead = 50;            // 一帧最多 50 字（一个 227 字符应答装得下）
 };
 
+// 协议常量：本台架固定值，写死在代码里，不再出现在 serial.json。
+// 帧头因此恒为 "@00FA"；地址恒为 4 位十六进制文本（006E）；帧语法恒为 FINS/FA。
+// BCD / C 模式的分支保留在 hostlink.cpp 里备用，但本工程不配置它们。
+constexpr int kPlcUnit = 0;
+constexpr ProtoMode kPlcMode = ProtoMode::FinsFa;
+constexpr AddrEncoding kPlcEncoding = AddrEncoding::Hex;
+
 // 一次读/写的结果。ok=false 时看 message（中文原因）判断是超时、坏帧还是 PLC 返回错误码。
 struct HostLinkResult {
     bool ok = false;      // 本次通信是否成功（含 PLC 返回 0000 正常结束码）

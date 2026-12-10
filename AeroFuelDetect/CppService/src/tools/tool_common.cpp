@@ -127,10 +127,10 @@ omron::HostLinkConfig PlcHostCfg(const jsonx::Value& root, int timeoutMs) {
     omron::HostLinkConfig cfg;
     PlcSerialFromConfig(root.get("plc"), cfg.serial);
     cfg.serial.readTimeoutMs = timeoutMs;
-    cfg.unit = static_cast<int>(root.get("plc").get("unit").asInt(0));
-    cfg.mode = omron::ProtoMode::FinsFa;
-    const std::string enc = root.get("plc").get("address_encoding").asString("hex");
-    cfg.encoding = (enc == "bcd") ? omron::AddrEncoding::Bcd : omron::AddrEncoding::Hex;
+    // unit / 帧语法 / 地址编码写死在 omron 常量里（见 device/plc/hostlink.h），不再读配置。
+    cfg.unit = omron::kPlcUnit;
+    cfg.mode = omron::kPlcMode;
+    cfg.encoding = omron::kPlcEncoding;
     cfg.responseTimeoutMs = timeoutMs;
     cfg.retries = 0;
     return cfg;

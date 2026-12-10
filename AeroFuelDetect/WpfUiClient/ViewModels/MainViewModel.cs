@@ -124,8 +124,6 @@ namespace WpfAppUI.ViewModels
         // ---------------- location page (original Form1C) ----------------
         // Only operator-entered data lives here. The start address, the register layout
         // and the frame itself belong to CppService (business/action_map.cpp).
-        private string _positionStart = "";
-        public string PositionStart { get => _positionStart; set => Set(ref _positionStart, value); }
 
         // Form1C positioning coordinates. DECIMAL, exactly what the operator typed in
         // the old textboxes (50 units = 1 mm). The C++ engine turns them into 4 hex

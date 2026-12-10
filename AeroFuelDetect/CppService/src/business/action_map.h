@@ -38,7 +38,7 @@ enum class ActionKind {
 struct ActionSpec {
     std::string name;           // stable identifier used on the wire, e.g. "OUT1_ON"
     ActionKind kind = ActionKind::Word;
-    std::string reg;            // D offset literal, e.g. "0014" (hex when address_encoding=hex)
+    std::string reg;            // D offset literal, e.g. "0014" (always hex, omron::kPlcEncoding)
     unsigned int value = 0;     // for ActionKind::Word
     unsigned int count = 8;     // for ActionKind::Batch
     std::string desc;           // short description echoed to the UI catalog

@@ -74,10 +74,7 @@ private:
     static std::string FormatDouble(double v, int decimals);
     plc::DevBus* bus_ = nullptr;     // PLC 唯一入口：本类不持有 FuelDevice，不碰串口
     modbus::ModbusHub* modbus_ = nullptr;
-    jsonx::Value cfg_;
     int intervalMs_ = 500;
-    std::string dataDir_ = "data";
-    bool t1FromPt100_ = false;
     std::thread thread_;
     std::atomic<bool> acquire_{false}, testActive_{false};
     mutable std::mutex mu_;

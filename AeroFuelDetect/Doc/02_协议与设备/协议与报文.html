@@ -211,9 +211,9 @@ Button → UIRunner → CoreApi.Action → Core_Action → CommandRouter
 <tr><th>键</th><th>值</th><th>说明</th></tr>
 <tr><td class="mono">port</td><td class="mono">COM2</td><td>PLC 串口</td></tr>
 <tr><td class="mono">baud / data_bits / parity / stop_bits</td><td class="mono">38400 / 7 / E / 2</td><td>与旧工程一致，改错一定读不到</td></tr>
-<tr><td class="mono">unit</td><td class="mono">0</td><td>帧里写作 <code>00</code></td></tr>
-<tr><td class="mono">proto</td><td class="mono">fins_fa</td><td>不是 C 模式</td></tr>
-<tr><td class="mono">address_encoding</td><td class="mono">hex</td><td>地址/数据全是十六进制文本</td></tr>
+<tr><td class="mono">unit</td><td class="mono">写死 · 0</td><td>帧里写作 <code>00</code>；常量 <code>omron::kPlcUnit</code>，本文件不再配置</td></tr>
+<tr><td class="mono">proto</td><td class="mono">写死 · fins_fa</td><td>不是 C 模式；常量 <code>omron::kPlcMode</code>（CMode 分支保留在 hostlink.cpp 备用）</td></tr>
+<tr><td class="mono">address_encoding</td><td class="mono">写死 · hex</td><td>地址/数据全是十六进制文本；常量 <code>omron::kPlcEncoding</code>（BCD 分支保留备用）</td></tr>
 <tr><td class="mono">timeout_ms / retries</td><td class="mono">1200 / 1</td><td>超时后结果为“未知”，不重试写</td></tr>
 <tr><td class="mono">simulate</td><td class="mono">true/false</td><td>模拟开关，见《代码结构》6.6</td></tr>
 <tr><td class="mono">write_enabled</td><td class="mono">true/false</td><td>总写开关，false 时所有写动作 REJECTED</td></tr>
@@ -297,7 +297,7 @@ COM1 那套（RS485 仪表）的解析/轮询/换算已独立在 <span class="mo
 <tr><td>响应按 16 进制转</td><td class="mono">Convert.ToInt32(data, 16)（AForm4.cs:587）</td><td>PLC 回的 4 字符字段按 HEX 转数值</td></tr>
 <tr><td>写值按 HEX 生成</td><td class="mono">Conversion.Hex(...)（HEX4W2 / HEX4W3）</td><td>全是 16 进制文本，W3 是 ×100 再转</td></tr>
 </table>
-<p>由此定下新工程的 <code>"address_encoding": "hex"</code>、<code>"proto": "fins_fa"</code>，count 6 位、addr 4 位、data 每字 4 位。</p>
+<p>由此定下新工程的报文口径：地址编码 HEX、帧语法 FINS/FA（<code>omron::AddrEncoding::Hex</code> / <code>ProtoMode::FinsFa</code>，已写死在 <code>device\plc\hostlink.h</code> 的常量里，不再出现在 serial.json），count 6 位、addr 4 位、data 每字 4 位。</p>
 
 <h3>B1.2 “开始试验”不发帧，“停止”写 D001F = 0001</h3>
 <table>

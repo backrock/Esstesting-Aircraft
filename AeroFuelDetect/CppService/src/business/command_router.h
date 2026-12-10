@@ -4,7 +4,6 @@
 // Protocol knowledge lives here (and in business/action_map.cpp), never in the UI:
 // the UI sends {"cmd":"act","act":"OUT1_ON"} and this class decides which register,
 // value and frame that means. Replies are single-line JSON: {"ok":true,"data":{...}}.
-#include <atomic>
 #include <map>
 #include <deque>
 #include <mutex>
@@ -35,7 +34,6 @@ public:
     void Log(const std::string& text);
 
     jsonx::Value ButtonState() const;
-    jsonx::Value GlobalConfig() const;
 
 private:
     std::string Reply(const jsonx::Value& data);

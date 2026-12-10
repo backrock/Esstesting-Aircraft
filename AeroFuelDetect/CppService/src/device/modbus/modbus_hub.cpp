@@ -15,8 +15,6 @@
 // =============================================================================
 #include "modbus_hub.h"
 #include <chrono>
-#include <cmath>
-#include <cstdio>
 #include "util/logger.h"
 #include "util/time.h"
 

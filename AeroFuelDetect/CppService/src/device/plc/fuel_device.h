@@ -19,7 +19,6 @@
 // Device layer: Omron CP1H (Host Link, COM2) + ADAM analog input modules (Modbus RTU, COM1).
 // Any number of analog modules can share one serial port; channels are mapped to
 // engineering values through an explicit two-point calibration in service.json.
-#include <cmath>
 #include <string>
 #include <vector>
 #include <map>
@@ -113,7 +112,6 @@ public:
     bool Simulate() const { return simulate_; }
     bool WriteEnabled() const { return writeEnabled_; }
     const jsonx::Value& RawConfig() const { return raw_; }
-    const std::string& PlcAddressEncoding() const { return addrEncodingText_; }
 
     // Diagnostics: opens nothing, prints the frame that would be sent for a write.
     static std::string PreviewFrame(int unit, omron::AddrEncoding enc,
@@ -137,7 +135,6 @@ private:
 
     omron::HostLinkConfig plcCfg_;
     omron::HostLink plc_;
-    std::string addrEncodingText_ = "hex";
 
     // COM1（模拟量）不在这里：见 device/analog_service.h。
 

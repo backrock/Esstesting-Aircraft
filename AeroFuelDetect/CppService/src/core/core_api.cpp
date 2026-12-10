@@ -4,10 +4,8 @@
 #include "core_api.h"
 #include "core_engine.h"
 #include "../util/json_min.h"
-#include <cstdio>
 #include <cstring>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace {
@@ -106,10 +104,6 @@ int Core_GetSnapshot(char* outJson, int outCap) {
 
 int Core_GetState(char* outJson, int outCap) {
     return WriteOut(CoreEngine::Instance().StateJson(), outJson, outCap);
-}
-
-int Core_GetConfig(char* outJson, int outCap) {
-    return WriteOut(CoreEngine::Instance().ConfigJson(), outJson, outCap);
 }
 
 int Core_GetLogs(long long sinceId, char* outJson, int outCap) {

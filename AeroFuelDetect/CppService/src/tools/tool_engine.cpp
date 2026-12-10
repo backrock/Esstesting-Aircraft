@@ -17,8 +17,8 @@ int RunDiag(const std::string& cfgHint) {
     std::cout << "plc        : " << plc.get("port").asString("COM2") << " "
               << plc.get("baud").asInt(38400) << "-" << plc.get("data_bits").asInt(7)
               << plc.get("parity").asString("E") << plc.get("stop_bits").asInt(2)
-              << " unit=" << plc.get("unit").asInt(0)
-              << " enc=" << plc.get("address_encoding").asString("hex") << "\n";
+              << " unit=" << omron::kPlcUnit << " (hardcoded)"
+              << " enc=hex (hardcoded)\n";
     const jsonx::Value& mb = root.get("modbus_tcp");
     std::cout << "modbus_tcp : " << (mb.get("enabled").asBool(false) ? "on" : "off")
               << " t1_from_pt100=" << (mb.get("t1_from_pt100").asBool(false) ? "1" : "0") << "\n";

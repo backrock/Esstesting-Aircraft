@@ -34,7 +34,6 @@ namespace WpfAppUI.Interop
     public static class CoreBridge
     {
         private static long _logCursor;
-        private static bool _catalogLogged;
         private static bool _started;
         private static MainViewModel? _vm;
         private static bool _pulling;
@@ -67,9 +66,9 @@ namespace WpfAppUI.Interop
             {
                 if (!CoreApi.Start("", out var error))
                     return (Started: false, Error: error, State: (JsonElement?)null,
-                            Config: (JsonElement?)null, Ini: (JsonElement?)null);
+                            Ini: (JsonElement?)null);
                 return (Started: true, Error: "", State: CoreApi.State(),
-                        Config: CoreApi.Config(), Ini: (JsonElement?)Services.IniSettingStore.LoadView());
+                        Ini: (JsonElement?)Services.IniSettingStore.LoadView());
             });
 
             if (!result.Started)
@@ -82,8 +81,7 @@ namespace WpfAppUI.Interop
             _started = true;
             _vm = vm;
             vm.AppendLog("CommonLib 已加载：进程内直接调用（无服务进程 / 无命名管道 / 无订阅发布）");
-            if (result.State is { } st) ApplyState(vm, st, true);
-            if (result.Config is { } cfg) ApplyState(vm, cfg, false);
+            if (result.State is { } st) ApplyState(vm, st);
             if (result.Ini is { } ini) ApplyIni(vm, ini);
         }
 
@@ -174,7 +172,7 @@ namespace WpfAppUI.Interop
                     }
                 }
 
-                if (result.State is { } st) ApplyState(vm, st, false);
+                if (result.State is { } st) ApplyState(vm, st);
 
                 // run 1→0：不管是手动停止、流程走完 TEST_END，还是异常停止，都按
                 // “开始到停止这一段”生成 Excel；数据行一直在 WPF 这边攒着，C++ 不落文件。
@@ -210,7 +208,11 @@ namespace WpfAppUI.Interop
             vm.Flow = GetDouble(c, "flow", vm.Flow);
             vm.PlcOk = GetBool(c, "plc_ok", false);
             vm.ModbusOk = GetBool(c, "modbus_ok", false);
-            vm.Label2T0 = GetString(c, "raw_frame", vm.Label2T0);
+            // 仿真下 C++ 不再拼假报文，raw_frame 为空；这一格改为固定文案，避免停在上一帧的真实报文。
+            var rawFrame = GetString(c, "raw_frame", "");
+            vm.Label2T0 = string.IsNullOrWhiteSpace(rawFrame)
+                ? WpfAppUI.Localization.Lang.Translate("仿真模式（未发帧）")
+                : rawFrame;
             vm.Label2T1 = GetString(c, "reg_text", vm.Label2T1);
             vm.PlcEndCode = GetString(c, "plc_end_code", vm.PlcEndCode);
             vm.LabelRUN1 = GetBool(c, "run", false) ? 1 : 0;
@@ -467,7 +469,7 @@ namespace WpfAppUI.Interop
             return " · raw " + rawText + " → " + string.Join(" / ", engParts) + tail;
         }
 
-        private static void ApplyState(MainViewModel vm, JsonElement c, bool full)
+        private static void ApplyState(MainViewModel vm, JsonElement c)
         {
             vm.LabelRUN1 = GetBool(c, "run", false) ? 1 : 0;
             // C++ 不再产 CSV；界面显示的“当前曲线文件”就是 WPF 自己每秒落一行的那份。
@@ -477,24 +479,11 @@ namespace WpfAppUI.Interop
                 _lastCsvPathAt = stamp;
                 vm.CsvPath = Services.TrendCsvStore.Newest();
             }
-            vm.PositionStart = GetString(c, "position_start", vm.PositionStart);
             if (GetBool(c, "simulate", false))
             {
                 vm.DeviceState = WpfAppUI.Localization.Lang.Translate("仿真模式（未连接硬件）");
             }
             vm.Simulate = GetBool(c, "simulate", vm.Simulate);
-
-            if (!full || _catalogLogged) return;
-            if (!c.TryGetProperty("actions", out var arr) || arr.ValueKind != JsonValueKind.Array) return;
-
-            var names = new System.Collections.Generic.List<string>();
-            foreach (var e in arr.EnumerateArray())
-            {
-                if (e.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String)
-                    names.Add(n.GetString() ?? "");
-            }
-            vm.AppendLog($"动作表（由 C++ 侧定义）：{names.Count} 项 → {string.Join(", ", names)}");
-            _catalogLogged = true;
         }
 
         /// <summary>

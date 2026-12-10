@@ -97,9 +97,6 @@ namespace WpfAppUI.Interop
         private static extern int Core_GetState(StringBuilder outJson, int outCap);
 
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int Core_GetConfig(StringBuilder outJson, int outCap);
-
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int Core_GetLogs(long sinceId, StringBuilder outJson, int outCap);
 
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
@@ -134,7 +131,6 @@ namespace WpfAppUI.Interop
 
         public static JsonElement? Snapshot() => Parse(Core_GetSnapshot);
         public static JsonElement? State() => Parse(Core_GetState);
-        public static JsonElement? Config() => Parse(Core_GetConfig);
 
         public static (string[] Lines, long Cursor) Logs(long since)
         {

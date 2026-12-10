@@ -31,7 +31,6 @@
 // re-pointed or re-calibrated from service.json without a rebuild.
 #include <atomic>
 #include <map>
-#include <memory>
 #include <mutex>
 #include <set>
 #include <string>

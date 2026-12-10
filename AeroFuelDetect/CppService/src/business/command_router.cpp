@@ -174,7 +174,6 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
         return Reply(d);
     }
     if (cmd == rpc::kState) return Reply(ButtonState());
-    if (cmd == rpc::kConfig) return Reply(GlobalConfig());
     if (cmd == rpc::kLogs) {
         const unsigned long long since = static_cast<unsigned long long>(req.get("since").asInt(0));
         jsonx::Value d = jsonx::Value::MakeObject();
@@ -217,7 +216,7 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
         if (!dev_) return ErrorReply("device not initialised");
         bool okAddr = false, okVal = false;
         const std::string reg = req.get("reg").asString(req.get("D_Channel").asString(""));
-        const unsigned int addr = ParseRegisterLiteral(reg, dev_->PlcAddressEncoding() != "bcd", okAddr);
+        const unsigned int addr = ParseRegisterLiteral(reg, true, okAddr);
         unsigned int value = 0;
         okVal = WordFromValue(req.get("value"), value);
         if (!okAddr || !okVal) return ErrorReply("invalid reg/value literal");
@@ -238,7 +237,7 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
         if (!dev_) return ErrorReply("device not initialised");
         const std::string startText = req.get("start").asString(req.get("D_Channel1").asString("006E"));
         bool okAddr = false;
-        const unsigned int addr = ParseRegisterLiteral(startText, dev_->PlcAddressEncoding() != "bcd", okAddr);
+        const unsigned int addr = ParseRegisterLiteral(startText, true, okAddr);
         if (!okAddr) return ErrorReply("invalid start register literal");
 
         std::vector<unsigned int> words;
@@ -340,7 +339,7 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
     }
 
     const std::string upper = Upper(sp->name);
-    const bool hexMode = (dev_ && dev_->PlcAddressEncoding() != "bcd");
+    const bool hexMode = true;  // 地址编码写死 hex（omron::kPlcEncoding），不再由配置决定
 
     // ---- service-side only actions (no PLC write)
     if (sp->kind == business::ActionKind::Local) {
@@ -497,7 +496,7 @@ bool CommandRouter::HandleLegacyAction(const jsonx::Value& c) {
         return false;
     }
     const int action = static_cast<int>(c.get("ALabel10a").asInt(c.get("aLabel10a").asInt(0)));
-    const bool hexMode = (dev_ && dev_->PlcAddressEncoding() != "bcd");
+    const bool hexMode = true;  // 地址编码写死 hex（omron::kPlcEncoding），不再由配置决定
 
     if (action == 4) {
         const std::string ch = c.get("D_Channel").asString(c.get("d_channel").asString(""));
@@ -559,7 +558,7 @@ void CommandRouter::HandleStartTest(const std::string& tag) {
     Logger::Instance().Info("act START_TEST");
     if (!startRegister_.empty()) {
         bool ok = false;
-        const unsigned int addr = ParseRegisterLiteral(startRegister_, dev_->PlcAddressEncoding() != "bcd", ok);
+        const unsigned int addr = ParseRegisterLiteral(startRegister_, true, ok);
         if (ok) {
             const plc::PlcOpResult r = WriteWord("start:" + startRegister_, addr, startValue_, false);
             ReportWrite(r, "START D" + startRegister_);
@@ -579,7 +578,7 @@ void CommandRouter::HandleStopTest() {
     flow_->StopTest();
     if (!stopRegister_.empty()) {
         bool ok = false;
-        const unsigned int addr = ParseRegisterLiteral(stopRegister_, dev_->PlcAddressEncoding() != "bcd", ok);
+        const unsigned int addr = ParseRegisterLiteral(stopRegister_, true, ok);
         if (ok) {
             const plc::PlcOpResult r = WriteWord("stop:" + stopRegister_, addr, stopValue_, true);
             ReportWrite(r, "STOP D" + stopRegister_);
@@ -617,26 +616,10 @@ void CommandRouter::ReportActionResult(bool ok, int code, const std::string& act
 
 jsonx::Value CommandRouter::ButtonState() const {
     jsonx::Value v = jsonx::Value::MakeObject();
+    // UI 只拿"能不能点、是不是仿真"两个事实：动作名与寄存器地址全在 C++，
+    // 界面按固定按钮调用动作名，不需要清单，也不需要地址。
     v.set("run", flow_ ? flow_->TestRunning() : false);
     v.set("simulate", dev_ ? dev_->Simulate() : true);
-    v.set("write_enabled", dev_ ? dev_->WriteEnabled() : false);
-    v.set("addr_encoding", dev_ ? dev_->PlcAddressEncoding() : "hex");
-    // Everything the UI needs to render buttons correctly, without knowing a register.
-    v.set("actions", actions_.Catalog());
-    v.set("position_start", actions_.PositionStart());
-    return v;
-}
-
-jsonx::Value CommandRouter::GlobalConfig() const {
-    jsonx::Value v = jsonx::Value::MakeObject();
-    if (dev_) {
-        v.set("simulate", dev_->Simulate());
-        v.set("write_enabled", dev_->WriteEnabled());
-        v.set("addr_encoding", dev_->PlcAddressEncoding());
-        v.set("config", dev_->RawConfig().get("channels"));
-    }
-    v.set("actions", actions_.Catalog());
-    v.set("position_start", actions_.PositionStart());
     return v;
 }
 
