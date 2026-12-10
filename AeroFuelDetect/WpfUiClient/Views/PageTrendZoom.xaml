@@ -6,6 +6,7 @@
     <Grid Margin="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
@@ -22,12 +23,35 @@
                         Click="BtnChooseHistory_Click"/>
                 <Button Content="重置缩放" Padding="10,3" Margin="6,0,0,0"
                         Click="BtnResetZoom_Click"/>
-                <TextBlock x:Name="TbSourceInfo" Margin="12,0,0,0" VerticalAlignment="Center"
-                           Foreground="{StaticResource TextGray}" TextWrapping="Wrap"/>
             </WrapPanel>
         </Border>
 
-        <Grid Grid.Row="1">
+        <!-- 三色实时数值条 + 当前数据链路（哪一路在给数、raw 换算结果） -->
+        <Border Grid.Row="1" Background="#CC141414" BorderBrush="#33FFFFFF" BorderThickness="1"
+                CornerRadius="4" Padding="10,6" Margin="0,0,0,6">
+            <StackPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <Ellipse Width="11" Height="11" Fill="#4285F4" VerticalAlignment="Center"/>
+                    <TextBlock Text="压力 " Foreground="#D9FFFFFF" FontSize="18" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding TrendPText}" Foreground="#7FB2FF" FontFamily="Consolas"
+                               FontSize="24" FontWeight="Bold" Margin="0,0,24,0" VerticalAlignment="Center"/>
+
+                    <Ellipse Width="11" Height="11" Fill="#34C759" VerticalAlignment="Center"/>
+                    <TextBlock Text="流量 " Foreground="#D9FFFFFF" FontSize="18" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding TrendFText}" Foreground="#6FE08A" FontFamily="Consolas"
+                               FontSize="24" FontWeight="Bold" Margin="0,0,24,0" VerticalAlignment="Center"/>
+
+                    <Ellipse Width="11" Height="11" Fill="#F25C5C" VerticalAlignment="Center"/>
+                    <TextBlock Text="温度 " Foreground="#D9FFFFFF" FontSize="18" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding TrendTText}" Foreground="#FF8A8A" FontFamily="Consolas"
+                               FontSize="24" FontWeight="Bold" Margin="0,0,24,0" VerticalAlignment="Center"/>
+                </WrapPanel>
+                <TextBlock x:Name="TbSourceInfo" Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap"
+                           Foreground="#B0FFFFFF"/>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="2">
             <TabControl x:Name="TcChannels">
                 <TabItem Header="压力 (bar)">
                     <oxy:PlotView x:Name="PressureChart"/>
@@ -46,7 +70,7 @@
                        Visibility="Collapsed"/>
         </Grid>
 
-        <TextBlock Grid.Row="2" Margin="2,6,0,0" Foreground="{StaticResource TextGray}"
+        <TextBlock Grid.Row="3" Margin="2,6,0,0" Foreground="{StaticResource TextGray}"
                    Text="鼠标滚轮缩放时间轴，按住鼠标右键拖动平移；三个通道同步时间范围；Y 轴按整段数据上下限固定并留 20% 余量。"/>
     </Grid>
 </Page>

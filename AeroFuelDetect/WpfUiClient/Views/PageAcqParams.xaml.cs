@@ -17,6 +17,13 @@ namespace WpfAppUI.Views
     /// saves them to config\acq_params.json, and shows the live module status taken
     /// from the engine snapshot (online / error / ok_count / err_count / raw).
     /// The engine applies this file on top of service.json at startup.
+    ///
+    /// 中文补充：
+    ///   - 本页只改"采集"，不改 PLC；保存后要在引擎启动时 ApplyOverrides 才生效，
+    ///     所以改完提示"重启程序生效"，不做热加载（避免标定参数半生效）；
+    ///   - 「采集参数」菜单是从"参数与标定"里挪出来的：它决定曲线画什么、怎么换算，
+    ///     与试验参数无关；
+    ///   - 两块模块的在线状态取自快照里的 modbus 段，掉线会显示错误原文。
     /// </summary>
     public partial class PageAcqParams : Page
     {

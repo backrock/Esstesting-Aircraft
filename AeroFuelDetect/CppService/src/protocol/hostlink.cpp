@@ -1,4 +1,18 @@
-﻿#include "hostlink.h"
+﻿// =============================================================================
+// Omron Host Link 主站实现（中文速读说明）
+//
+// 现场用的是 FINS/FA 帧（ProtoMode::FinsFa），不是普通 C-mode 的 RR/WD：
+//   读：@ 00 FA 0000000000 1 01 82 <地址4位HEX> <字数6位HEX> FCS * CR
+//   写：@ 00 FA 0000000000 1 02 82 <地址4位HEX> <字数6位HEX> <数据4位HEX × N> FCS * CR
+//   - 地址按 16 进制写（D0110 -> "006E"），不是 BCD；
+//   - 区域码 82=DM 区，B0=CIO 字区（内置模拟量输入在 CIO）；
+//   - FCS 是帧首 '@' 到 FCS 之前所有 ASCII 字节的异或，取低 8 位转大写 16 进制；
+//   - 响应以 '*' + CR 结束，正常结束码 FINS 为 "0000"，C-mode 为 "00"。
+//
+// 本文件只做「组帧 / 收帧 / 校验 / 解析」四件事，不含任何业务判断；
+// 业务层（command_router / write_guard）在上层决定写什么、能不能写。
+// =============================================================================
+#include "hostlink.h"
 #include <chrono>
 #include <cstdio>
 #include <sstream>
@@ -8,6 +22,7 @@ namespace omron {
 
 static const char kCR = '\r';
 
+// FCS：逐字节异或（从帧首 '@' 起到 FCS 字段之前），结果取低 8 位，输出 2 位大写 16 进制。
 std::string ComputeFcs(const std::string& body) {
     unsigned char fcs = 0;
     for (unsigned char c : body) fcs ^= c;
@@ -51,6 +66,11 @@ std::string FormatCount6(unsigned int count) {
 // ---- Host Link FINS ("FA") framing: exactly what the original VB/C# bench sends ----
 // Verified sample (DM0000, 50 words): @00FA0000000000101820000000032 (+FCS "*\r")
 // Verified sample (D0014 <- 0001)   : @00FA00000000001028200140000010001 (+FCS "*\r")
+// FINS/FA 公共帧头：'@' + 站号(2) + "FA" + 固定 10 个 '0' + '1' + 命令码(01 读 / 02 写) + 区域码。
+// 说明：
+//   - 站号 0..31，超出范围按边界钳位；现场 unit=00。
+//   - "0000000000" 是原 VB 上位机固定发的 10 个 0（无实际语义，但 PLC 只认这个长度）。
+//   - 区域码：82 = DM 区，B0 = CIO 字区。
 static std::string FinsHead(int unit, char code /* '1' */, const char* cmd2 /* "01"/"02" */,
                             const char* area = "82") {
     char unitBuf[8];
@@ -92,6 +112,12 @@ std::string BuildFinsWriteFrame(int unit, unsigned int dmAddr, const std::vector
     return body + ComputeFcs(body) + "*" + kCR;
 }
 
+// 解析 FINS 响应（离线也可单独测试）：
+//   rx[0]          = '@'
+//   rx[19..22]     = FINS 结束码（4 位 16 进制，"0000" 正常）
+//   rx[23..]       = 数据字，每 4 个字符一个字，全部按 16 进制解析
+//   rx 末尾         = FCS(2) + '*' + CR，FCS 不对直接判失败
+// 注意：PLC 收到错帧会回一个 '?'，这里单独给出可读提示，避免只看到 "malformed"。
 bool ParseFinsResponse(const std::string& rx, std::vector<unsigned int>& words,
                        std::string& endCode, std::string& message) {
     words.clear();
@@ -176,6 +202,7 @@ std::string EndCodeText(const std::string& code) {
     return "unknown end code";
 }
 
+// 打开串口并重置统计计数。打开失败时 err 里是平台层给的原文（如"端口被占用"）。
 bool HostLink::Open(const HostLinkConfig& cfg, std::string& err) {
     cfg_ = cfg;
     okCount_ = errCount_ = 0;
@@ -187,6 +214,11 @@ bool HostLink::Open(const HostLinkConfig& cfg, std::string& err) {
 
 void HostLink::Close() { serial_.Close(); }
 
+// 一次完整收发：先清接收缓冲（丢掉上一次残留），发帧，然后一直收到 '*' + CR 为止。
+// 说明：
+//   - 超时由 HostLinkConfig::responseTimeoutMs 控制（默认 600 ms）；
+//   - 单帧最多读 1024 字符，防止串口被噪声灌爆（正常 50 字响应是 227 字符）；
+//   - 无论成功失败都会走 trace 回调，日志里能看到原始 TX/RX 帧（16 进制/可见字符）。
 bool HostLink::SendAndReceive(const std::string& frame, std::string& rx, HostLinkResult& res) {
     std::string err;
     serial_.FlushInput();
@@ -304,6 +336,7 @@ HostLinkResult HostLink::ReadArea(const std::string& cmd, unsigned int startAddr
     return Execute(cmd, params.str(), count, false);
 }
 
+// 上层统一入口：本项目（FinsFa）直接转 FinsRead；C 模式只保留给别的工作台兼容。
 HostLinkResult HostLink::ReadDM(unsigned int startAddr, unsigned int count) {
     if (cfg_.mode == ProtoMode::FinsFa) return FinsRead(startAddr, count);
     // C-mode: RD accepts at most 30 words for the first frame.
@@ -311,6 +344,7 @@ HostLinkResult HostLink::ReadDM(unsigned int startAddr, unsigned int count) {
     return ReadArea("RD", startAddr, count);
 }
 
+// 写完成后 PLC 不回数据，只回结束码，所以这里 expectedWords=0、expectNoData=true。
 HostLinkResult HostLink::WriteDM(unsigned int startAddr, const std::vector<unsigned int>& words) {
     if (cfg_.mode == ProtoMode::FinsFa) return FinsWrite(startAddr, words);
     std::ostringstream params;
@@ -319,6 +353,12 @@ HostLinkResult HostLink::WriteDM(unsigned int startAddr, const std::vector<unsig
     return Execute("WD", params.str(), 0, true);
 }
 
+// 读 DM 区（FINS/FA）：一次最多 maxWordsPerRead 个字（默认 50），失败按 retries 重发。
+// 说明：
+//   - retries=2 表示失败后最多再发 2 帧，总共 3 次；
+//   - PLC 对重复读是幂等的，重发不会产生副作用；
+//   - 收到字数少于请求数时不判失败，只在 message 里标注 "[short frame]"，
+//     由上层决定要不要补读。
 HostLinkResult HostLink::FinsRead(unsigned int startAddr, unsigned int count) {
     std::lock_guard<std::mutex> lk(mu_);
     HostLinkResult res;
@@ -370,6 +410,8 @@ HostLinkResult HostLink::FinsRead(unsigned int startAddr, unsigned int count) {
 
 HostLinkResult HostLink::FinsReadArea(const std::string& areaCode, unsigned int startAddr,
                                       unsigned int count) {
+    // 与 FinsRead 完全同构，区别只在区域码：B0=CIO（内置模拟量输入在这里）、82=DM、B1=WR。
+    // 探针台（--probe*）用它读 CIO，DM 区域读一律走 FinsRead。
     std::lock_guard<std::mutex> lk(mu_);
     HostLinkResult res;
     if (count == 0) count = 1;
@@ -405,6 +447,11 @@ HostLinkResult HostLink::FinsReadArea(const std::string& areaCode, unsigned int 
     return res;
 }
 
+// 协议层硬边界校验（与业务白名单分开，两层都要过）：
+//   - 至少 1 个字、最多 8 个字（一帧 8 字 = 32 个 HEX 字符，仍在 1024 以内）；
+//   - 起始地址不得大于 0x7FFF（D32767），且 起始地址 + 字数 不得越过 0x8000；
+//   - 每个字必须在 0x0000..0xFFFF 之间。
+// 返回 false 时 why 里是给现场看的中文原因，日志可直接抄。
 bool ValidateDmWrite(unsigned int dmAddr, const std::vector<unsigned int>& words, std::string& why) {
     why.clear();
     if (words.empty()) {
@@ -436,6 +483,9 @@ bool ValidateDmWrite(unsigned int dmAddr, const std::vector<unsigned int>& words
     return true;
 }
 
+// 写 DM 区（FINS/FA）：先过协议层边界校验，再按 retries 重发。
+// 注意：写是不幂等的，重发同一帧仍然安全（写同样的值），但绝不允许上层在一帧内
+// 携带多个语义（一条指令只对应一个写值），否则重发会重复触发不同动作。
 HostLinkResult HostLink::FinsWrite(unsigned int startAddr, const std::vector<unsigned int>& words) {
     std::lock_guard<std::mutex> lk(mu_);
     HostLinkResult res;
@@ -483,6 +533,8 @@ HostLinkResult HostLink::FinsWrite(unsigned int startAddr, const std::vector<uns
     return res;
 }
 
+// MS/MF 是 C 模式的状态/故障查询命令，仅探针台与老工作台使用；
+// 本项目判断设备状态不靠这两个命令，而是读 DM0024 的位（见 fuel_device.cpp）。
 HostLinkResult HostLink::ReadStatus() { return Execute("MS", "01", 0, false); }
 HostLinkResult HostLink::ReadFault() { return Execute("MF", "00", 0, false); }
 

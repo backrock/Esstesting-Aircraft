@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>航空燃油检测上位机 · 工程与代码结构（2.0）</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9;--warn:#a8451b}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 40px 80px;background:#fff;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif;max-width:1180px}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:20px;margin:36px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:16px;margin:22px 0 8px;color:#22303c}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 22px}
+table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--bg);font-weight:600}
+td.mono,th.mono{font-family:Consolas,"Cascadia Mono",monospace;font-size:12.5px}
+pre{margin:10px 0 16px;padding:12px 14px;background:#0f1620;color:#e6edf3;border-radius:6px;overflow-x:auto;font:12.5px/1.7 Consolas,"Cascadia Mono",monospace}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12.5px;background:#eef1f4;padding:1px 4px;border-radius:3px}
+.toc{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 18px;margin:18px 0 8px;font-size:13.5px}
+.toc a{color:var(--acc);text-decoration:none;margin-right:14px;line-height:2}
+.note{border-left:3px solid var(--warn);background:#fdf6f2;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#4a2e20}
+footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>航空燃油检测上位机 · 工程与代码结构（2.0）</h1>
+<p class="lead">开发者上手唯一索引：分块、文件、谁调谁、对外接口，以及每条数据从设备到界面的完整函数路径。报文逐字节见《协议与链路总册》；操作步骤见《现场调试与联调手册》；流程语义见《试验流程总册》。本页取代原《代码结构手册.md》——那份的“15 个导出 / PageForm8 / CsvWriter 写 CSV”均已过时。</p>
+
+<div class="toc">
+<a href="#s1">1 运行时构成</a><a href="#s2">2 目录布局</a><a href="#s3">3 C++ 文件</a><a href="#s4">4 WPF 文件</a>
+<a href="#s5">5 对外接口</a><a href="#s6">6 全链路调用路径</a><a href="#s7">7 配置与落盘</a><a href="#s8">8 页面清单</a>
+<a href="#s9">9 依赖与改点</a><a href="#s10">10 构建与验收</a><a href="#s11">11 未闭合项</a>
+</div>
+
+<h2 id="s1">1 运行时构成</h2>
+<table>
+<tr><th>产物</th><th>类型</th><th>职责</th><th>进程内关系</th></tr>
+<tr><td class="mono">WpfAppUI.exe</td><td>WPF / .NET</td><td>界面、导航、中英切换、试验流程引擎、Excel 报告、曲线 CSV</td><td>P/Invoke 直接加载 CommonLib.dll</td></tr>
+<tr><td class="mono">CommonLib.dll</td><td>C++17</td><td>设备编解码、采集线程、动作路由、写保护、快照/状态/日志</td><td>同进程，无服务、无 IPC、无管道</td></tr>
+<tr><td class="mono">CppService.exe</td><td>C++ 控制台</td><td>同一套源码的命令行入口：自检、探针、--frames、--snapshot</td><td>独立进程，现场排障用</td></tr>
+</table>
+<div class="note">界面与引擎<b>同进程</b>。DLL 内线程只做采集与设备 I/O；跨线程访问一律持 <code>CoreEngine::apiMu_</code>。</div>
+
+<h2 id="s2">2 目录布局</h2>
+<p>运行根是 <code>bin\</code>，配置按“谁用谁配”拆成四块。</p>
+<table>
+<tr><th>路径</th><th>内容</th><th>读取方</th></tr>
+<tr><td class="mono">Engine\config\core.json</td><td>采集节拍、报告通道名、日志切分</td><td>C++ CoreEngine</td></tr>
+<tr><td class="mono">Serial\config\serial.json</td><td>COM2 Host Link、COM1 模拟量模块与通道换算；<code>simulate</code> / <code>write_enabled</code> 只在这里</td><td>C++ FuelDevice / ModbusRtu</td></tr>
+<tr><td class="mono">Modbus\config\modbus.json、acq_params.json</td><td>以太网两台模块地址与通道；界面可覆盖</td><td>C++ ModbusHub</td></tr>
+<tr><td class="mono">Ui\config\IniSetting.ini</td><td>基本信息 10 键、定位 8 项、试验 9 项（GBK）</td><td>WPF IniSettingStore（引擎不读盘）</td></tr>
+<tr><td class="mono">Ui\config\*.xlsx</td><td>检测报告模板</td><td>WPF ReportService</td></tr>
+<tr><td class="mono">Engine\logs\core_yyyyMMdd.log</td><td>引擎日志，含收发帧原文（地址一律 16 进制）</td><td>C++ Logger</td></tr>
+<tr><td class="mono">Engine\data</td><td>历史 CSV 存档（2026-12-08 前产物），现行不再新增</td><td>只读</td></tr>
+<tr><td class="mono">Ui\data\RYDATA</td><td>试验数据表（每秒一行）</td><td>WPF</td></tr>
+<tr><td class="mono">Ui\data\RYCURVE\curve_yyyyMMdd.csv</td><td>曲线点 <code>ts,pressure,temperature,flow</code></td><td>WPF TrendCsvStore</td></tr>
+<tr><td class="mono">Ui\data\RYREPT2</td><td>检测报告 xlsx</td><td>WPF ReportService</td></tr>
+</table>
+
+<h2 id="s3">3 C++ 文件索引</h2>
+<p>50 个源文件，行数为 2026-12-10 实测。分层：<code>core</code> → <code>business</code> → <code>device</code> → <code>protocol/platform</code> → <code>util/config</code>；<code>tools</code> 是命令行探针，不在界面链路里。</p>
+<table>
+<tr><th>文件</th><th class="mono">行</th><th>职责</th><th>关键符号</th></tr>
+<tr><td class="mono">core\core_api.h/.cpp</td><td class="mono">69/118</td><td>DLL 唯一门面，<code>extern "C"</code>，校验参数 + 写 JSON 缓冲</td><td>Core_*（12 个）</td></tr>
+<tr><td class="mono">core\core_engine.h/.cpp</td><td class="mono">78/180</td><td>单例装配、建线程、命令转发、四种只读输出</td><td>CoreEngine / apiMu_</td></tr>
+<tr><td class="mono">core\message_def.h</td><td class="mono">50</td><td>历史 RPC 结构，仅存档</td><td>—</td></tr>
+<tr><td class="mono">business\command_router.h/.cpp</td><td class="mono">64/595</td><td>命令分派、动作执行、定位批打包、按钮状态、全局配置</td><td>HandleRequest / ButtonState / GlobalConfig</td></tr>
+<tr><td class="mono">business\action_map.h/.cpp</td><td class="mono">65/186</td><td>动作名 → 寄存器/值/字数；全工程唯一知道指令字的地方</td><td>ActionMap / ActionSpec</td></tr>
+<tr><td class="mono">business\write_guard.h/.cpp</td><td class="mono">12/40</td><td>写白名单 + 地址边界 0x0000–0x7FFF</td><td>WriteGuard</td></tr>
+<tr><td class="mono">business\detect_flow.h/.cpp</td><td class="mono">90/164</td><td>采集线程：一拍取 PLC + Modbus，拉平成 DetectData</td><td>DetectFlow / DetectData</td></tr>
+<tr><td class="mono">device\fuel_device.h/.cpp</td><td class="mono">166/684</td><td>PLC 门面：开 COM2、读 50 字、DM 解码、写寄存器、仿真、快照组装</td><td>FuelDevice / DeviceSnapshot</td></tr>
+<tr><td class="mono">device\analog_bus.h/.cpp</td><td class="mono">98/183</td><td><b>COM1 专用</b>：RS485 仪表模块表、轮询、通道两点标定。只读不写，与 PLC/以太网互不所属</td></tr>
+<tr><td class="mono">device\device_bus.h/.cpp</td><td class="mono">130/208</td><td>单线程独占 I/O，三优先级队列，忙不排队</td><td>DevBus / DevRequest / DevResult</td></tr>
+<tr><td class="mono">device\modbus_hub.h/.cpp</td><td class="mono">141/418</td><td>以太网轮询、两点标定、在线统计</td><td>ModbusHub / MbDeviceState</td></tr>
+<tr><td class="mono">protocol\hostlink.h/.cpp</td><td class="mono">147/510</td><td>FINS/FA：组帧、FCS、解析、结束码</td><td>HostLink / BuildFinsReadFrame</td></tr>
+<tr><td class="mono">protocol\modbus_rtu.h/.cpp</td><td class="mono">63/182</td><td>RTU 主站（COM1 备用），功能码 03/04/06/10</td><td>Crc16 / RtuMaster</td></tr>
+<tr><td class="mono">platform\serial_port.h/.cpp</td><td class="mono">52/207</td><td>串口独占打开、精确读、端口枚举、错误码转 GBK</td><td>SerialPort</td></tr>
+<tr><td class="mono">platform\modbus_tcp.h/.cpp</td><td class="mono">72/224</td><td>MBAP+PDU；事务号必须回显一致，否则丢包记 stale</td><td>mbnet::Client</td></tr>
+<tr><td class="mono">platform\modbus_loopslave.h/.cpp</td><td class="mono">46/157</td><td>本机假模块服务端，仅 --selftest 用</td><td>mbnet::LoopSlave</td></tr>
+<tr><td class="mono">config\config_bundle.h/.cpp</td><td class="mono">22/40</td><td>把四份 json 读成一份配置视图</td><td>ConfigBundle</td></tr>
+<tr><td class="mono">util\json_min.h/.cpp</td><td class="mono">81/404</td><td>全工程唯一 JSON 实现</td><td>jsonx::Value</td></tr>
+<tr><td class="mono">util\logger.h/.cpp</td><td class="mono">95/227</td><td>分级日志、后台攒批、按日/20MB 滚动、内存环</td><td>Logger / frameToText</td></tr>
+<tr><td class="mono">util\fileio、paths</td><td class="mono">32/29</td><td>UTF-8 路径读写与 UTF-16 互转</td><td>FopenUtf8 / U8ToW</td></tr>
+<tr><td class="mono">tools\tool_*.cpp</td><td class="mono">约 2000</td><td>串口/设备/引擎/Modbus/探针 命令行实现</td><td>tool_serial / tool_probe …</td></tr>
+<tr><td class="mono">main.cpp / selftest.cpp</td><td class="mono">79/442</td><td>命令行分发；87 条断言</td><td>wmain / RunSelfTest</td></tr>
+</table>
+
+<h2 id="s4">4 WPF 文件索引</h2>
+<table>
+<tr><th>文件</th><th class="mono">行</th><th>职责</th></tr>
+<tr><td class="mono">Interop\CoreApi.cs</td><td class="mono">255</td><td>12 个 DllImport、JSON 解析辅助、命令槽 <code>TryAcquireCommandSlot</code></td></tr>
+<tr><td class="mono">Interop\CoreBridge.cs</td><td class="mono">557</td><td>启动引擎、每拍拉快照/状态/日志、灌 ini、生成表格行、试验数据判定</td></tr>
+<tr><td class="mono">Interop\UiCommandRunner.cs</td><td class="mono">44</td><td>按钮命令准入，置灰防连点，安全命令可插队</td></tr>
+<tr><td class="mono">ViewModels\MainViewModel.cs</td><td class="mono">695</td><td>绑定属性、SampleRows、TrendPoints、模式回读状态</td></tr>
+<tr><td class="mono">Services\TestFlowEngine.cs</td><td class="mono">499</td><td>MAIN 18 步与两条校准流程、Gate 自动/人工放行</td></tr>
+<tr><td class="mono">Services\TestConditions.cs</td><td class="mono">100</td><td>边界条件计时与参数换算</td></tr>
+<tr><td class="mono">Services\TrendCsvStore.cs</td><td class="mono">274</td><td>曲线 CSV 追加、最新读取、按日归档</td></tr>
+<tr><td class="mono">Services\ReportService.cs</td><td class="mono">190</td><td>按模板出 xlsx 到 RYREPT2</td></tr>
+<tr><td class="mono">Services\ReportAutoSaver.cs</td><td class="mono">102</td><td>流程结束自动存报告（失败回退只开数据目录）</td></tr>
+<tr><td class="mono">Services\IniSettingStore.cs</td><td class="mono">164</td><td>IniSetting.ini 读写（GBK，三段）</td></tr>
+<tr><td class="mono">Services\BasicInfoStore.cs</td><td class="mono">53</td><td>基本信息 10 键视图</td></tr>
+<tr><td class="mono">Services\UiLogFile.cs</td><td class="mono">70</td><td>界面侧操作日志</td></tr>
+<tr><td class="mono">Navigation\Nav.cs</td><td class="mono">258</td><td>页面注册表、树、面包屑、前后退</td></tr>
+<tr><td class="mono">Localization\Lang.cs</td><td class="mono">575</td><td>中英词条与运行时替换（ILangRefresh）</td></tr>
+<tr><td class="mono">MainWindow.xaml.cs</td><td class="mono">585</td><td>壳、树、状态栏回读条、语言/主题、--smoke</td></tr>
+<tr><td class="mono">Controls\FlowProgressView</td><td class="mono">324</td><td>18 步进度条与阶段分隔显示</td></tr>
+</table>
+
+<h2 id="s5">5 对外接口</h2>
+<p>DLL 现在只有 <b>12 个</b>导出，全部 <code>extern "C"</code>。返回码：0 OK / 1 RUNTIME / 2 BUFFER / 3 ARG / 4 IO / 5 DEVICE_BUSY / 6 TIMEOUT / 7 OFFLINE / 8 REJECTED。</p>
+<table>
+<tr><th>导出</th><th>类型</th><th>作用</th></tr>
+<tr><td class="mono">Core_Start(cfgPath)</td><td>生命周期</td><td>装配配置、开设备、起采集线程</td></tr>
+<tr><td class="mono">Core_Stop()</td><td>生命周期</td><td>停线程、关串口、排空日志后关闭</td></tr>
+<tr><td class="mono">Core_IsRunning()</td><td>状态</td><td>1 运行 / 0 未运行</td></tr>
+<tr><td class="mono">Core_LastError()</td><td>状态</td><td>最近一次启动失败原因</td></tr>
+<tr><td class="mono">Core_GetSnapshot(buf,cap)</td><td>查询</td><td>实时快照：温度、压力、流量、曲线段、PLC 状态、模式回读</td></tr>
+<tr><td class="mono">Core_GetState(buf,cap)</td><td>查询</td><td>run / simulate / write_enabled / 动作目录 / 定位起点</td></tr>
+<tr><td class="mono">Core_GetConfig(buf,cap)</td><td>查询</td><td>生效配置与通道表</td></tr>
+<tr><td class="mono">Core_GetLogs(since, …)</td><td>查询</td><td>自 sinceId 起的日志行 + 新 cursor（<b>仍在用</b>）</td></tr>
+<tr><td class="mono">Core_Action(act,args)</td><td>命令</td><td>按动作名执行，寄存器映射只在 DLL 里</td></tr>
+<tr><td class="mono">Core_StartTest</td><td>命令</td><td>置 RUN 标志，不写 PLC</td></tr>
+<tr><td class="mono">Core_StopTest</td><td>命令</td><td>清 RUN，可选发 STOP_TEST</td></tr>
+<tr><td class="mono">Core_SendPosition(vals)</td><td>命令</td><td>十进制 8 值 → 钳位 → 8 字批写</td></tr>
+</table>
+<div class="note"><b>已删除且全工程零引用</b>：<code>Core_GetIni</code>（ini 改由 WPF IniSettingStore 直接读写）、<code>Core_GetTrend</code>（曲线不再由引擎出，WPF 直读 CSV）、<code>Core_SetParams</code>（参数并入 ini 保存）。凡文档里还写 15 个导出的，一律按此表修正。</div>
+<h2 id="s6">6 全链路调用路径</h2>
+<p>按“一条数据/一条命令从哪进、经谁、到哪出”排列，只给函数级路径，不展开实现。读代码时照这个顺序找即可。</p>
+
+<h3>6.1 PLC 采集 → 界面</h3>
+<pre>启动（一次）
+MainWindow.MainWindow() → CoreBridge.StartAsync → CoreApi.Start → Core_Start
+  → CoreEngine::Start → FuelDevice::LoadConfig → FuelDevice::Open
+                       → HostLink::Open → SerialPort::Open(COM2, 38400/7E2)
+  → DetectFlow::Init、DevBus::Attach + Start、ModbusHub::Init + Start
+
+读取（DetectFlow 线程，默认 500 ms 一拍）
+DetectFlow::Loop → SampleOnce → DevBus::Submit(ReqKind::Poll) → DevBus::Push
+  → DevBus::Pop → DevBus::Loop → FuelDevice::Poll → EnsurePlcOpen
+  → HostLink::ReadDM(0, 50) → HostLink::FinsRead → BuildFinsReadFrame + ComputeFcs
+  → HostLink::SendAndReceive → SerialPort::Write / ReadExact
+  → HostLink::ParseFinsResponse → HostLink::lastWords_
+
+映射
+FuelDevice::Poll 把 lastWords_ 拷到 plcWords[50]，再解出
+  T1..T10（×0.1）、进水/出水/液温（÷100）、
+  statusLimitRaw = D0024、statusOutRaw = D0026、out1..out3（十进制取位）
+→ DetectFlow::BuildData → LimitDigitIsOne(raw, 1|2|3) → ackTemp / ackHeat / ackSample
+→ DetectFlow::SampleOnce 末尾写入 last_
+
+上报
+Core_GetSnapshot → CoreEngine::SnapshotJson → CoreEngine::Call
+→ CommandRouter::HandleRequest(kSnapshot) → DetectFlow::LastData().ToJson()
+
+进界面
+MainWindow._pollTimer（300 ms）→ CoreBridge.PullAsync → CoreApi.Snapshot → 解析
+→ CoreBridge::ApplySnapshot → vm.T1…/AckTemp…/StatusLimitText/DeviceState
+→ vm.TickModeWatch() → 绑定刷新（PageStatus / PageForm1D / FlowProgressView）
+等待到位：TestFlowEngine::WaitGateAsync 读 vm.Ack*
+人工放行：TestFlowEngine::ConfirmArrival → MainViewModel::MarkModeAckManual</pre>
+
+<h3>6.2 状态与动作目录</h3>
+<pre>启动灌一次
+CoreBridge.StartAsync → CoreApi.Start → Core_Start → CoreEngine::Start
+  → CommandRouter::Init → ActionMap::LoadDefaults + ActionMap::Override(cfg["actions"])
+→ CoreApi.State → Core_GetState → CoreEngine::StateJson → CoreEngine::Call(kState)
+→ CommandRouter::HandleRequest → CommandRouter::ButtonState
+  字段：run / simulate / write_enabled / addr_encoding / actions / position_start
+→ CoreBridge::ApplyState(vm, st, full=true) → vm.PositionStart、动作目录日志（只打一次）
+
+每拍轻量刷新（300 ms）
+CoreBridge.PullAsync → CoreApi.State → … → ButtonState
+→ CoreBridge::ApplyState(vm, state, full=false)   // 只更新运行标志与定位起点
+
+配置同一条通道
+CoreBridge.StartAsync → CoreApi.Config → Core_GetConfig → CoreEngine::ConfigJson
+→ Call(kConfig) → CommandRouter::GlobalConfig
+→ CoreBridge::ApplyState(vm, cfg, false)   // write_enabled / simulate / 通道表
+
+设备忙不在 DLL 的 state 里：
+  WPF 侧 CoreApi.TryAcquireCommandSlot（普通命令单槽 + 安全命令单槽）
+  + TestFlowEngine 的相位判断；DLL 只通过 DevResult.why 回 "device busy"</pre>
+<h3>6.3 曲线：实时（Modbus 实测）</h3>
+<pre>ModbusHub::Loop（默认 400 ms）→ ModbusHub::PollOnce
+→ mbnet::Client::ReadRegisters（FC4，socket 502，事务号校验）
+→ ModbusHub::Scale（两点标定）→ values_
+→ DetectFlow::SampleOnce → FuelDevice::Poll + DetectFlow::MergeModbus(modbus_->JsonValue())
+→ DetectData → 快照 modbus 段
+→ Core_GetSnapshot → …（同 6.1 上报段）
+→ CoreBridge::ApplySnapshot → vm.AddTrendPoint（同时 TrendCsvStore.Append）
+→ PageTrend::Redraw → MainViewModel::GetTrendSnapshot
+说明：曲线只认这条以太网通道，不混串口值；某模块离线时该通道置 NaN，页上显示“-- 无数据”。</pre>
+
+<h3>6.4 曲线：历史（旁路，不经 DLL）</h3>
+<pre>PageTrend::LoadHistoryAsync → TrendCsvStore::Newest / TrendCsvStore::TryLoadAny
+→ TrendCsvStore::TryLoad → bin\Ui\data\RYCURVE\curve_yyyyMMdd.csv
+表头 ts,pressure,temperature,flow</pre>
+
+<h3>6.5 写指令（下发一条动作）</h3>
+<pre>Button.Click → UiCommandRunner::RunAsync → CoreApi.TryAcquireCommandSlot
+→ CoreApi.Action → Core_Action → CoreEngine::Call("act")
+→ CommandRouter::HandleRequest(kAct) → ActionMap::Find
+→ WriteGuard::IsAllowedWrite → DevBus::Write / WriteBatch
+→ DevBus::Loop → FuelDevice::WriteRegisters → omron::ValidateDmWrite
+→ HostLink::FinsWrite → HostLink::SendAndReceive → SerialPort::Write/ReadExact → PLC
+结果回程：PlcOpResult(ok, endCode, tx, rx) → CommandRouter::ReportActionResult
+→ 返回 JSON → UiCommandRunner 复原按钮 → Logger 记一行</pre>
+
+<h3>6.6 模拟数据（simulate = true）</h3>
+<pre>Serial\config\serial.json "simulate": true
+→ FuelDevice::LoadConfig → simulate_；CommandRouter::ButtonState 里 set("simulate", …)
+
+DetectFlow::Loop → SampleOnce → DevBus::Submit(Poll) → DevBus::Loop → FuelDevice::Poll
+→ if (simulate_) { SimulatePoll(out); return true; }   // 不碰 HostLink / SerialPort
+
+SimulatePoll 生成：
+  t1/t2 正弦值、pressure/flow 正弦值、plcWords（T1..T10、进出水、液温、
+  D0024 = simLimit_（默认 7 = 未定位）、D0026 = 2211）
+  plcTx = BuildFinsReadFrame(unit, 0, 50)；plcRx = 227 字符伪应答（含 ComputeFcs）
+之后与真机同一条管道：DeviceSnapshot → BuildData → last_ → snapshot → CoreBridge → 页面
+
+写分支：FuelDevice::WriteRegisters 里 simulate_ 时
+  out.tx = PreviewFrame(...)；out.rx = "(simulated)"；endCode = "0000"
+  SimulateApplyLimitWrite(addr)：定位写不置位（DM0024 保持 7），只有 001F 回原点才复位
+  目的：验证界面“标记已到位”的人工放行
+
+模拟不覆盖的部分：
+  · 以太网曲线通道（ModbusHub 不读 simulate），curveP/T/F 为 NaN，曲线空
+  · 不进 WriteDmLiveRow，dm_live_*.csv 不产生
+  · 日志照写：SerialLog 里 SIM write D0014 <- 帧文本</pre>
+
+<h3>6.7 其他数据获取路径</h3>
+<table>
+<tr><th>数据</th><th>路径</th></tr>
+<tr><td>参数（基本信息/定位/试验）</td><td class="mono">页面输入 → IniSettingStore.Save → IniSetting.ini；重启后 IniSettingStore.Load → vm</td></tr>
+<tr><td>试验数据表（每秒一行）</td><td class="mono">CoreBridge 判 inTestSegment → SampleRow → MainViewModel.SampleRows → PageForm1D 表格 + ReportAutoSaver 落 RYDATA</td></tr>
+<tr><td>检测报告</td><td class="mono">ReportService.Create → 模板 xlsx + 采样行 → RYREPT2\yyyyMMdd_HHmmss_检测报告.xlsx</td></tr>
+<tr><td>日志（界面查看）</td><td class="mono">CoreBridge.PullAsync → CoreApi.Logs(since) → Core_GetLogs → Logger 环形缓冲</td></tr>
+<tr><td>日志（文件）</td><td class="mono">Logger::Write → 队列 → worker 线程攒批 → Engine\logs\core_yyyyMMdd.log</td></tr>
+<tr><td>采集参数（模块地址/量程）</td><td class="mono">PageAcqParams → acq_params.json → ModbusHub::ApplyOverrides（重启生效）</td></tr>
+<tr><td>串口设备状态</td><td class="mono">PageStatus → snapshot.plc_ok / 结束码 / 通道值（无独立接口）</td></tr>
+</table>
+<h3>6.8 三类返回体的字段</h3>
+<table>
+<tr><th>返回体</th><th>字段（节选，均为 JSON）</th></tr>
+<tr><td class="mono">snapshot</td><td><code>ts, t1..t10, in_temp, out_temp, liquid_temp, pressure, flow, heat_rate, plc_ok, plc_end_code, plc_reg_text, status_limit(D0024), status_out(D0026), ack_temp, ack_heat, ack_sample, modbus{p} / channels, calibrated</code></td></tr>
+<tr><td class="mono">state</td><td><code>run, simulate, write_enabled, addr_encoding, position_start, actions[]{name,register,value,count,kind}, csv</code></td></tr>
+<tr><td class="mono">config</td><td><code>plc{port,baud,…}, analog{modules[]}, modbus_tcp{devices[]}, channels[], actions.map</code></td></tr>
+<tr><td class="mono">logs</td><td><code>cursor, lines[]{id,level,time,text}</code></td></tr>
+</table>
+<div class="note">改名或删字段等于改契约：CSV 列、报告列、曲线通道、XAML 绑定都在消费它，四处必须一起改。</div>
+
+<h3>6.9 新增一个按钮要动哪几处</h3>
+<pre>1. serial.json 的 actions.map 加一条（名字 → 指令字:值）
+2. WriteGuard 白名单加对应指令字（不加以外一律 REJECTED）
+3. 页面 XAML 加按钮 + Click 里 UIRunner.Run("动作名")
+4. Lang.cs 加中英词条（按钮文字、提示）
+5. 《协议与报文》第 4 章报文清单补一行
+改完跑 --selftest（87 条）+ 界面点一遍</pre>
+
+<h2 id="s7">7 配置与落盘节奏</h2>
+<table>
+<tr><th>项</th><th>值</th><th>在哪改</th></tr>
+<tr><td>界面轮询</td><td><code>MainWindow._pollTimer</code> 300 ms；对外发布快照有 1 s 节流</td><td>MainWindow.xaml.cs</td></tr>
+<tr><td>数据表行</td><td>1 s 一行；5 s 日志抽样</td><td>MainWindow / C++</td></tr>
+<tr><td>PLC 采集</td><td><code>DetectFlow::intervalMs_</code> 500 ms（最小值 50）</td><td>core.json <code>sample_interval_ms</code></td></tr>
+<tr><td>以太网轮询</td><td><code>ModbusHub::pollMs_</code> 400 ms</td><td>modbus.json</td></tr>
+<tr><td>日志落盘</td><td>满 200 行立即写；否则 idle 1 s 一次；按日或 20 MB 换文件</td><td>logger.cpp 常量</td></tr>
+<tr><td>关机收尾</td><td><code>CoreEngine::Stop</code> 里 <code>Logger::Shutdown</code></td><td>—</td></tr>
+</table>
+<div class="note">强杀进程不走 <code>CoreEngine::Stop()</code>，队列里未写的日志会丢。现场停机走界面关窗或 Ctrl+C。</div>
+
+<h2 id="s8">8 页面清单（13 个，2026-12-10）</h2>
+<table>
+<tr><th>页面</th><th>功能</th><th>主要数据来源</th></tr>
+<tr><td class="mono">PageAForm4</td><td>主菜单 2×2：燃油火焰冲击 / 基本信息 / 样品测试 / 报告查询</td><td>—</td></tr>
+<tr><td class="mono">PageForm6</td><td>燃油火焰冲击二级菜单（仅 hose2 可达）</td><td>—</td></tr>
+<tr><td class="mono">PageForm1A</td><td>动力软管组件 2 子菜单</td><td>—</td></tr>
+<tr><td class="mono">PageForm1B</td><td>基本信息（SCANSHUC1..10）</td><td>IniSetting.ini</td></tr>
+<tr><td class="mono">PageLocation</td><td>8 个坐标框、三种定位、原点、保存</td><td>Core_SendPosition / snapshot</td></tr>
+<tr><td class="mono">PageForm1D</td><td>样品测试：边界条件、实时值、16 列数据表、供气/点火/喷油</td><td>snapshot + SampleRows</td></tr>
+<tr><td class="mono">PageThermoCal</td><td>温度校准流程</td><td>TestFlowEngine + snapshot</td></tr>
+<tr><td class="mono">PageHeatCal</td><td>热流校准流程</td><td>同上</td></tr>
+<tr><td class="mono">PageAcqParams</td><td>模块地址、量程、标定、在线状态</td><td>acq_params.json / config</td></tr>
+<tr><td class="mono">PageStatus</td><td>设备状态总览（COM1 模拟量 + COM2 PLC）</td><td>snapshot</td></tr>
+<tr><td class="mono">PageTrend</td><td>三通道曲线、实时/历史切换</td><td>TrendPoints / TrendCsvStore</td></tr>
+<tr><td class="mono">PageTrendZoom</td><td>曲线放大视图（不改 OxyPlot 原生交互）</td><td>同上</td></tr>
+<tr><td class="mono">PageProbeConsole</td><td>探针台：串口/PLC/RTU 只读诊断</td><td>tools 命令行能力</td></tr>
+</table>
+<div class="note">已删除页面：<code>PageForm8</code>（旧 8A~8E 宿主，入口按钮已 Collapsed）、<code>PagePlaceholder</code>（材料燃烧试验 / AI-SQL-ERP 占位）、<code>PageOperation</code>、<code>PageGasAnalysis</code>。删页要同步四处：Nav.Create、Nav.Tree、Nav.Crumb、MainWindow.BeginSmoke。</div>
+
+<h2 id="s9">9 依赖与改点</h2>
+<table>
+<tr><th>改动位置</th><th>会波及</th><th>必须同步做</th></tr>
+<tr><td class="mono">action_map / serial.json 动作表</td><td>所有页面按钮、协议文档</td><td>同步《协议与链路总册》与白名单</td></tr>
+<tr><td class="mono">hostlink.*</td><td>fuel_device、selftest、探针</td><td>跑 --selftest（87 条）</td></tr>
+<tr><td class="mono">DetectFlow::BuildData 字段</td><td>快照、数据表、报告、曲线</td><td>四处一起改，否则静默丢字段</td></tr>
+<tr><td class="mono">core_api.h 签名</td><td>CoreApi.cs 的 DllImport</td><td>两侧同版本发布，缓冲长度对齐</td></tr>
+<tr><td class="mono">MainViewModel 属性名</td><td>所有 XAML 绑定</td><td>改名不报错但绑定静默失效，必须开界面点一遍</td></tr>
+<tr><td class="mono">Lang 词条</td><td>中英切换、页面标题</td><td>重复键会编译报错；代码拼的文字要挂 ILangRefresh</td></tr>
+</table>
+<h2 id="s10">10 构建与验收</h2>
+<table>
+<tr><th>动作</th><th>命令</th><th>期望</th></tr>
+<tr><td>C++</td><td class="mono">& "CppService\build.ps1" -Configuration Debug</td><td>Build OK，产出 bin\CommonLib.dll、CppService.exe</td></tr>
+<tr><td>WPF</td><td class="mono">dotnet build WpfUiClient\WpfAppUI.csproj -c Debug -p:Platform=x64</td><td>0 错误（6 条既有警告）</td></tr>
+<tr><td>一键</td><td class="mono">.\build_all.ps1</td><td>只出 Debug-x64</td></tr>
+<tr><td>自检</td><td class="mono">CppService.exe --selftest</td><td>87/87</td></tr>
+<tr><td>冒烟</td><td class="mono">WpfAppUI.exe --smoke</td><td>约 40 s 后 bin\smoke.txt：MISS=0、FAIL=0、末行 SMOKE DONE</td></tr>
+</table>
+
+<h2 id="s11">11 未闭合项</h2>
+<ul>
+<li><b>D0024 写读同址已消除</b>：旧动作表里的 <code>SUB_A~SUB_D</code>（写 0022~0025）与 <code>SEND_POSITION_4</code>（写 002D~0030）随旧 Form8 页面一并删除——这些地址在 PLC 交叉引用表里零接收，其中 0022 还是“执行样品位置”字、0024 是限位状态字，空写只会污染读数。现在写白名单只剩 9 个地址。</li>
+<li><b>无单字/任意区读接口</b>：排障要看某个 DM 字只能整块读 50 字再数偏移。</li>
+<li><b>Modbus RTU（COM1）未接</b>：类已实现，无配置项与轮询，属功能缺口。</li>
+<li><b>压力/流量量程待现场确认</b>：换算走两点线性（raw 4000~20000 → eng 0~满量程），压力满量程按变送器铭牌 T-647-03（0~40 MPa = 400 bar）已算有据，流量 20 L/min 是管路标牌的占位值。÷100 只在 <code>raw_low=raw_high</code>（没填量程）时才兜底，现在正常路径不会走到。</li>
+<li><b>自动时序永久移除</b>：不允许程序到点自动点火/开阀/停机，写设备只走人工逐条。</li>
+</ul>
+
+<footer>版本 2026-12-10 · 依据当前源码实测（12 个导出 / 13 个页面 / 51 个源文件（.cpp+.h）/ 28 个 .cpp）· 文档目录：Doc\01_总览</footer>
+</body>
+</html>

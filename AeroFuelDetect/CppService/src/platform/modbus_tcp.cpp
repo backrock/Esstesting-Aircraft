@@ -1,3 +1,13 @@
+// =============================================================================
+// Modbus TCP 客户端实现。文件结构：
+//   WSAStartup 单例（进程内只需一次） / select 等待可读 / Connect / ReadRegisters
+//
+// 现场踩过的坑（代码里已固化处理）：
+//   - 应答必须校验事务号：老版本没校验，超时后的迟到应答会被当成新数据，
+//     界面上表现为"压力小数值自己乱跳"。
+//   - 异常应答（功能码 | 0x80）只报错、不断连接：从站活着，只是不认这个地址。
+//   - 收发超时或对端断开时关闭 socket，让上层下一轮重新 Connect。
+// =============================================================================
 #include "modbus_tcp.h"
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -13,6 +23,7 @@ namespace {
 std::mutex g_wsaMu;
 bool g_wsaOk = false;
 
+// WSA 初始化只做一次，多线程安全（全局锁 + 布尔标记）。
 bool WsaInit(std::string* err) {
     std::lock_guard<std::mutex> lk(g_wsaMu);
     if (g_wsaOk) return true;
@@ -28,6 +39,7 @@ bool WsaInit(std::string* err) {
 
 SOCKET Sock(unsigned long long h) { return static_cast<SOCKET>(h); }
 
+// select() 等 socket 可读，返回 >0 表示有数据可收（用于给 recv 加超时）。
 int WaitReadable(SOCKET s, int timeoutMs) {
     fd_set rfds;
     FD_ZERO(&rfds);
@@ -51,6 +63,8 @@ void Client::Close() {
     }
 }
 
+// 连接从站：先非阻塞 connect + select 等 timeoutMs，避免在断网时卡死在 connect 里。
+// 连上后切回阻塞模式，并设置 SO_RCVTIMEO 兜底，防止从站在半帧时卡死。
 bool Client::Connect(const std::string& ip, int port, int timeoutMs, std::string* err) {
     Close();
     if (!WsaInit(err)) return false;
@@ -119,6 +133,10 @@ std::string Client::PreviewFrame(int unit, int fc, unsigned int start, unsigned 
     return os.str();
 }
 
+// 只读一次寄存器批次（FC3/FC4）。count 上限 125（Modbus 规范 253 字节 PDU 的极限）。
+// 步骤：组 12 字节 ADU -> send -> 先收 9 字节头推断总长 -> 收满 -> 校验事务号/单元号/
+// 协议号/功能码/字节数 -> 按大端拼装 16 位字。
+// 返回 false 时 out 已清空，err 里有中文原因；连接是否保留视失败类型而定（见注释）。
 bool Client::ReadRegisters(int unit, int fc, unsigned int start, unsigned int count,
                            std::vector<unsigned int>& out, std::string* err, int timeoutMs) {
     out.clear();

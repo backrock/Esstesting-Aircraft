@@ -18,6 +18,12 @@ namespace WpfAppUI.Views
     ///   「原点」            -> D001F = 0001 (same register as 停止 / flame out).
     /// Coordinates are DECIMAL (50 units = 1 mm); the engine turns them into hex for
     /// the FINS frame, exactly like the old HEX4W2() did.
+    ///
+    /// 中文补充（最容易出错的地方）：
+    ///   界面和 IniSetting.ini 里的坐标是"十进制数"（50 单位 = 1 mm，例 4220 = 84.4 mm），
+    ///   不是 16 进制。旧工程的 HEX4W2 只是把这个十进制数转成 4 位 16 进制字符拿去组帧，
+    ///   数值本身没变。日志里显示坐标时仍按十进制，地址/指令字才按 16 进制。
+    ///   写定位字前必须先有"白名单 + 边界"两层校验，由 C++ 侧完成，本页不做任何钳位。
     /// </summary>
     public partial class PageLocation : Page
     {

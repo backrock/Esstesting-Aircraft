@@ -1,4 +1,20 @@
 #pragma once
+// ============================================================================
+// 极简 JSON 读写（零依赖，不用第三方库）
+// ----------------------------------------------------------------------------
+// 范围：只覆盖本工程需要的语法——对象/数组/字符串/数字/布尔/空，
+// 够 service.json、acq_params.json、IPC 快照消息使用。不支持注释、不支持
+// 尾逗号、不支持 NaN。
+//
+// 用法要点：
+//   jsonx::Value v = jsonx::Value::MakeObject();
+//   v.set("t1", 25.3);            // 写
+//   v.get("t1").asDouble(0.0);    // 读，带默认值（键不存在时返回默认值，不抛异常）
+//   v.dump(false, true);          // 序列化成字符串（第二个参数 = 输出换行便于阅读）
+//
+// 因为配置里有中文键值的中转，dump 出来的字符串是 UTF-8（不是 \uXXXX 转义），
+// 界面与日志里直接能看到中文。改这里要同步检查 WPF 侧的 JSON 解析。
+// ============================================================================
 // Minimal dependency-free JSON reader/writer.
 // Scope: enough for IPC messages and config files. No external libraries.
 #include <string>

@@ -190,7 +190,7 @@ std::string PairedStopAct(const std::string& act) {
         return act.substr(0, act.size() - onSuffix.size()) + "_OFF";
     }
     if (act == "STOP_TEST") return act;                      // already the stop
-    if (act == "OUT1_OFF" || act == "OUT2_OFF" || act == "OUT3_OFF" || act == "BURNER_OFF")
+    if (act == "OUT1_OFF" || act == "OUT2_OFF" || act == "OUT3_OFF")
         return act;                                          // already off
     return "STOP_TEST";                                      // any mode/start -> stop test
 }
@@ -605,6 +605,310 @@ int ProbeReplay(const std::string& cfgHint, const ReplayOpts& o) {
     L.Emit("# log saved: " + L.path);
     return hits > 0 ? 0 : 4;
 }
+// ---- DM 五块全量读出与换算（只读诊断：A/B/D/E/G 各读一帧，落 log + csv）----
+int DmMapProbe(const std::string& cfgHint, int timeoutMs) {
+    jsonx::Value root;
+    std::string cfgPath;
+    if (!LoadBundleRoot(cfgHint, root, cfgPath, std::cerr)) return 2;
+
+    const jsonx::Value& plc = root.get("plc");
+    omron::HostLinkConfig cfg;
+    PlcSerialFromConfig(plc, cfg.serial);
+    cfg.serial.readTimeoutMs = timeoutMs;
+    cfg.unit = static_cast<int>(plc.get("unit").asInt(0));
+    cfg.mode = omron::ProtoMode::FinsFa;
+    const std::string enc = plc.get("address_encoding").asString("hex");
+    cfg.encoding = (enc == "bcd") ? omron::AddrEncoding::Bcd : omron::AddrEncoding::Hex;
+    cfg.responseTimeoutMs = timeoutMs;
+    cfg.retries = 0;
+
+    util::EnsureDirUtf8(util::EngineLogDir());
+    const std::string stamp = TimeTag();
+    const std::string logPath = util::JoinPath(util::EngineLogDir(), "dm_map_" + stamp + ".log");
+    const std::string csvPath = util::JoinPath(util::EngineLogDir(), "dm_map_" + stamp + ".csv");
+    FILE* log = util::FopenUtf8(logPath, "wb");
+    FILE* csv = util::FopenUtf8(csvPath, "wb");
+    if (csv) {
+        std::fputs("\xEF\xBB\xBF", csv);   // BOM，Excel 直接打开中文不乱码
+        std::fprintf(csv, "block,addr_hex,addr_dec,raw_hex,raw_dec,meaning,value\r\n");
+    }
+
+    auto emit = [&](const std::string& line) {
+        std::cout << line << "\n";
+        if (log) std::fprintf(log, "%s%s\r\n", LogStamp().c_str(), line.c_str());
+    };
+    auto hex4 = [](unsigned v) {
+        char b[8];
+        std::snprintf(b, sizeof(b), "%04X", v & 0xFFFFu);
+        return std::string(b);
+    };
+    auto row = [&](const std::string& blk, unsigned dm, unsigned raw,
+                   const std::string& meaning, const std::string& value) {
+        if (!csv) return;
+        std::fprintf(csv, "%s,D%04X,%u,%s,%u,%s,%s\r\n",
+                     blk.c_str(), dm, dm, hex4(raw).c_str(), raw & 0xFFFFu,
+                     meaning.c_str(), value.c_str());
+    };
+
+    emit("# DM 全量读出与换算（只读诊断，不写 PLC）");
+    emit("# config : " + cfgPath);
+    emit("# port   : " + platform::SerialPort::Describe(cfg.serial));
+
+    omron::HostLink link;
+    std::string err;
+    if (!link.Open(cfg, err)) {
+        emit("* OPEN FAILED: " + err);
+        emit("* check: COM2 exists, 38400-7E2, cable to the CP1H, other bench software closed");
+        if (csv) std::fclose(csv);
+        if (log) std::fclose(log);
+        return 3;
+    }
+
+    struct Blk {
+        std::string name;
+        unsigned addr;
+        unsigned count;
+        std::vector<unsigned> w;
+        bool ok = false;
+        std::string endCode;
+    };
+    std::vector<Blk> blocks = {
+        {"A", 0x0000, 50, {}, false, ""},
+        {"B", 0x003C, 18, {}, false, ""},
+        {"D", 0x006E, 8,  {}, false, ""},
+        {"E", 0x008C, 13, {}, false, ""},
+        {"G", 0x0258, 13, {}, false, ""},
+    };
+    int failCount = 0;
+    for (auto& b : blocks) {
+        const std::string frame = omron::BuildFinsReadFrame(cfg.unit, b.addr, b.count);
+        omron::HostLinkResult r = link.FinsRead(b.addr, b.count);
+        b.ok = r.ok;
+        b.endCode = r.endCode;
+        if (r.ok) b.w = link.LastWords();
+        if (!r.ok) ++failCount;
+        emit("# 块 " + b.name + "  起址 D" + hex4(b.addr) + "（十进制 " + std::to_string(b.addr) +
+             "） 字数 " + std::to_string(b.count) + "  " + (r.ok ? "读回 OK" : "失败 endcode=" + b.endCode));
+        emit("#   TX " + frame + omron::ComputeFcs(frame) + "*\\r");
+        if (r.ok) {
+            emit("#   RX " + util::frameToText(r.rx));
+            for (size_t i = 0; i < b.w.size(); ++i) {
+                const unsigned dm = b.addr + static_cast<unsigned>(i);
+                row(b.name, dm, b.w[i], "raw", DmWordHint(dm));
+            }
+        }
+    }
+    link.Close();
+
+    // 1) 十二路温度
+    emit("");
+    emit("== 1) 十二路温度 D0000~D000B（÷10 ℃，7FFF=断偶，8000=通道无效）==");
+    if (blocks[0].ok && blocks[0].w.size() >= 12) {
+        for (unsigned i = 0; i < 12; ++i) {
+            const unsigned raw = blocks[0].w[i];
+            std::string val;
+            if (raw == 0x7FFFu) val = "断偶(7FFF)";
+            else if (raw == 0x8000u) val = "无效(8000)";
+            else {
+                char b[40];
+                std::snprintf(b, sizeof(b), "%+.1f ℃", static_cast<double>(raw) / 10.0);
+                val = b;
+            }
+            emit("  D" + hex4(i) + "  原值 " + hex4(raw) + "(" + std::to_string(raw) + ")  " + val);
+            row("A", i, raw, "温度÷10", val);
+        }
+    } else {
+        emit("  (A 块未读回，跳过)");
+    }
+
+    // 2) 加权字拆位
+    emit("");
+    emit("== 2) 加权字 D000C / D000E / D0010 / D0012（四位十进制，1=通 2=断）==");
+    if (blocks[0].ok) {
+        const unsigned kW[4] = {12u, 14u, 16u, 18u};
+        for (unsigned k = 0; k < 4; ++k) {
+            const unsigned off = kW[k];
+            if (blocks[0].w.size() <= off) continue;
+            const unsigned raw = blocks[0].w[off];
+            char buf[200];
+            std::snprintf(buf, sizeof(buf), "  D%s  原值 %s(%u)   千位 %u / 百位 %u / 十位 %u / 个位 %u",
+                          hex4(off).c_str(), hex4(raw).c_str(), raw,
+                          (raw / 1000u) % 10u, (raw / 100u) % 10u, (raw / 10u) % 10u, raw % 10u);
+            emit(buf);
+            row("A", off, raw, "加权字拆位",
+                std::to_string((raw / 1000u) % 10u) + std::to_string((raw / 100u) % 10u) +
+                std::to_string((raw / 10u) % 10u) + std::to_string(raw % 10u));
+        }
+    }
+
+    // 3) 内置 AI 200~203
+    emit("");
+    emit("== 3) 内置模拟量 AI200~203（D000D / D000F / D0011 / D0013）==");
+    unsigned rangeWord = 0;
+    if (blocks[4].ok && !blocks[4].w.empty()) rangeWord = blocks[4].w[0];
+    emit("  G 块 D0258（十进制 600）量程字 = " + hex4(rangeWord) + "（十进制 " + std::to_string(rangeWord) +
+         "） 低 16 位 nibble 从低到高依次对应 AI200..AI203");
+    emit("  规则：nibble 0=±10V ((raw-6000)/600) / 1=0~10V (raw/1200) / 2=4~20mA (4+raw/750)；raw>12000 视为无效清 0");
+    {
+        const unsigned kAi[4] = {13u, 15u, 17u, 19u};
+        for (unsigned i = 0; i < 4; ++i) {
+            const unsigned off = kAi[i];
+            if (!blocks[0].ok || blocks[0].w.size() <= off) continue;
+            const unsigned raw = blocks[0].w[off];
+            const unsigned nib = (rangeWord >> (4u * i)) & 0xFu;
+            std::string val;
+            if (raw > 12000u) {
+                val = "超量程(raw=" + std::to_string(raw) + " > 12000) → 无效";
+            } else if (nib == 0u) {
+                char b[64];
+                std::snprintf(b, sizeof(b), "%.2f V（±10V 档）", (static_cast<double>(raw) - 6000.0) / 600.0);
+                val = b;
+            } else if (nib == 1u) {
+                char b[64];
+                std::snprintf(b, sizeof(b), "%.2f V（0~10V 档）", static_cast<double>(raw) / 1200.0);
+                val = b;
+            } else if (nib == 2u) {
+                char b[64];
+                std::snprintf(b, sizeof(b), "%.2f mA（4~20mA 档）", 4.0 + static_cast<double>(raw) / 750.0);
+                val = b;
+            } else {
+                val = "量程位 nibble=" + hex4(nib) + "（非 0/1/2，按资料无法定标，需现场核对 D0258）";
+            }
+            emit("  AI20" + std::to_string(i) + "  D" + hex4(off) + "  原值 " + hex4(raw) + "(" +
+                 std::to_string(raw) + ")  nibble=" + hex4(nib) + "  " + val);
+            row("A", off, raw, "AI20" + std::to_string(i), val);
+        }
+    }
+
+    // 4) 控制字 / 执行标志 / 执行步
+    emit("");
+    emit("== 4) 控制字 / 执行标志 / 执行步 ==");
+    if (blocks[0].ok && blocks[0].w.size() > 22) {
+        const char* kCtrl[3] = {"风机 101.04", "点火 101.05", "磨油门 101.06"};
+        for (unsigned i = 0; i < 3; ++i) {
+            const unsigned off = 20u + i;
+            const unsigned raw = blocks[0].w[off];
+            const std::string val = (raw & 1u) ? "已输出(bit0=1)" : "未输出(bit0=0)";
+            emit("  D" + hex4(off) + "  " + kCtrl[i] + "  原值 " + hex4(raw) + "  " + val);
+            row("A", off, raw, std::string("控制字 ") + kCtrl[i], val);
+        }
+    }
+    if (blocks[0].ok && blocks[0].w.size() > 34) {
+        const unsigned flag = blocks[0].w[31];
+        emit("  D" + hex4(31) + "  执行标志 = " + hex4(flag) + "(" + std::to_string(flag) + ")  " +
+             (flag == 1u ? "有动作" : "无动作"));
+        row("A", 31, flag, "执行标志", flag == 1u ? "有动作" : "无动作");
+        const char* kStep[3] = {"温度位", "热流位", "样品位"};
+        for (unsigned i = 0; i < 3; ++i) {
+            const unsigned off = 32u + i;
+            const unsigned raw = blocks[0].w[off];
+            std::string val = std::to_string(raw);
+            if (raw == 13u) val += "（到位/结束）";
+            else if (raw >= 1u && raw <= 3u) val += "（走第 " + std::to_string(raw) + " 段）";
+            else if (raw == 0u) val += "（空闲）";
+            emit("  D" + hex4(off) + "  " + kStep[i] + "执行步 = " + val);
+            row("A", off, raw, std::string(kStep[i]) + "执行步", val);
+        }
+    }
+
+    // 5) 位置标志 / 点击触发
+    emit("");
+    emit("== 5) 位置标志 / 点击触发（E 块）==");
+    if (blocks[3].ok && blocks[3].w.size() >= 13) {
+        const char* kPos[3] = {"热电偶位 D008C", "热流计位 D008D", "样品位 D008E"};
+        for (unsigned i = 0; i < 3; ++i) {
+            const unsigned raw = blocks[3].w[i];
+            std::string val = raw == 1u ? "到位(1)" : (raw == 0u ? "未到位(0)" : "异常值(" + std::to_string(raw) + ")");
+            emit("  " + std::string(kPos[i]) + "  = " + val);
+            row("E", 0x008Cu + i, raw, kPos[i], val);
+        }
+        const char* kClick[3] = {"温度位点击 D0096", "热流位点击 D0097", "样品位点击 D0098"};
+        for (unsigned i = 0; i < 3; ++i) {
+            const unsigned off = 10u + i;
+            const unsigned raw = blocks[3].w[off];
+            emit("  " + std::string(kClick[i]) + "  = " + std::to_string(raw));
+            row("E", 0x008Cu + off, raw, kClick[i], std::to_string(raw));
+        }
+    }
+
+    // 6) 坐标字
+    emit("");
+    emit("== 6) 坐标字 D006E~D0075（16 位有符号，真实脉冲 = 值 ×10）==");
+    if (blocks[2].ok && blocks[2].w.size() >= 8) {
+        for (unsigned i = 0; i < 8; ++i) {
+            const unsigned raw = blocks[2].w[i];
+            const int sv = static_cast<int>(raw & 0x8000u ? (raw | 0xFFFF0000u) : raw);
+            const long long pulse = static_cast<long long>(sv) * 10;
+            char b[96];
+            std::snprintf(b, sizeof(b), "%+lld 脉冲（值 %d ×10）", pulse, sv);
+            emit("  D" + hex4(0x006Eu + i) + "  原值 " + hex4(raw) + "  " + b);
+            row("D", 0x006Eu + i, raw, "坐标×10", b);
+        }
+    }
+
+    // 7) 脉冲参数与运动学估算
+    emit("");
+    emit("== 7) 脉冲参数（B 块 D003C~D004C）与运动学估算 ==");
+    if (blocks[1].ok && blocks[1].w.size() >= 17) {
+        auto w32 = [&](unsigned i) -> unsigned {
+            return (blocks[1].w[i] & 0xFFFFu) | ((blocks[1].w[i + 1] & 0xFFFFu) << 16);
+        };
+        struct PortParam {
+            const char* name;
+            unsigned accIdx;
+            unsigned decIdx;
+            unsigned freqIdx;
+            unsigned posIdx;
+            unsigned startIdx;
+        };
+        const PortParam ports[2] = {
+            {"端口1", 0, 1, 2, 4, 6},
+            {"端口2", 10, 11, 12, 14, 16},
+        };
+        for (const auto& p : ports) {
+            const unsigned acc = blocks[1].w[p.accIdx];
+            const unsigned dec = blocks[1].w[p.decIdx];
+            const unsigned freq = w32(p.freqIdx);
+            const unsigned pos = w32(p.posIdx);
+            const unsigned start = (blocks[1].w.size() > p.startIdx + 1) ? w32(p.startIdx) : 0u;
+            emit("  " + std::string(p.name) + "  加速 " + std::to_string(acc) + " Hz/4ms  减速 " +
+                 std::to_string(dec) + " Hz/4ms  目标 " + std::to_string(freq) + " Hz  起动 " +
+                 std::to_string(start) + " Hz  位置 " + std::to_string(pos) + " 脉冲");
+            row("B", 0x003Cu + p.accIdx, acc, std::string(p.name) + "加速率", std::to_string(acc));
+            row("B", 0x003Cu + p.freqIdx, blocks[1].w[p.freqIdx], std::string(p.name) + "目标频率低字", std::to_string(freq));
+            row("B", 0x003Cu + p.posIdx, blocks[1].w[p.posIdx], std::string(p.name) + "位置低字", std::to_string(pos));
+
+            if (freq > start && acc > 0u) {
+                const double slope = static_cast<double>(acc) * 250.0;        // Hz/4ms -> Hz/s
+                const double decSlope = static_cast<double>(dec ? dec : acc) * 250.0;
+                const double tAcc = (static_cast<double>(freq) - static_cast<double>(start)) / slope;
+                const double tDec = (static_cast<double>(freq) - static_cast<double>(start)) / decSlope;
+                const double pAcc = (static_cast<double>(start) + static_cast<double>(freq)) / 2.0 * tAcc;
+                const double pDec = (static_cast<double>(start) + static_cast<double>(freq)) / 2.0 * tDec;
+                const double pConst = static_cast<double>(pos) - pAcc - pDec;
+                const double tConst = pConst > 0.0 ? pConst / static_cast<double>(freq) : 0.0;
+                char b[260];
+                std::snprintf(b, sizeof(b),
+                              "    估算：加速 %.2f ms / %.0f 脉冲 → 匀速 %.2f ms / %.0f 脉冲 → 减速 %.2f ms / %.0f 脉冲，"
+                              "总 %.1f ms。位置是脉冲数，换算 mm 还需导程与每转脉冲数。",
+                              tAcc * 1000.0, pAcc, tConst * 1000.0, pConst > 0.0 ? pConst : 0.0,
+                              tDec * 1000.0, pDec, (tAcc + tConst + tDec) * 1000.0);
+                emit(b);
+            }
+        }
+    } else {
+        emit("  (B 块未读回，跳过)");
+    }
+
+    emit("");
+    emit("# log : " + logPath);
+    emit("# csv : " + csvPath);
+    if (failCount > 0) emit("# 有 " + std::to_string(failCount) + " 个块读失败，endcode 见上");
+    if (csv) std::fclose(csv);
+    if (log) std::fclose(log);
+    return failCount == 0 ? 0 : 4;
+}
+
 // ---- 串口模块 test main：只认串口/485 相关命令，其余返回 kNotMine ----
 int TestMainSerial(const ToolCtx& c) {
     const auto& args = c.args;
@@ -613,6 +917,12 @@ int TestMainSerial(const ToolCtx& c) {
     if (arg1 == "--ports") {
         std::cout << "COM ports: " << platform::EnumeratePorts() << "\n";
         return 0;
+    }
+    if (arg1 == "--dm-map") {
+        std::string opt;
+        int timeout = 600;
+        if (OptValue(args, "--timeout", opt)) timeout = ParseIntOr(opt, 600);
+        return DmMapProbe(cfgPath, timeout);
     }
     if (arg1 == "--plc-dm-read") {
         unsigned addr = 0;

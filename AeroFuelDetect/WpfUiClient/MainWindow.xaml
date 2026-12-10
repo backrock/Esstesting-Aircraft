@@ -232,8 +232,13 @@
                     </Border>
                 </StackPanel>
 
-                <TextBlock Grid.Column="2" Margin="16,0,0,0" Foreground="{StaticResource TextGray}"
-                           VerticalAlignment="Center" Text="{Binding CsvPath, StringFormat=曲线数据：{0}}"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="16,0,0,0"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="曲线数据：" Foreground="{StaticResource TextGray}"
+                               VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding CsvPath}" Foreground="{StaticResource TextGray}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>

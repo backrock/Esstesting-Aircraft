@@ -5,7 +5,10 @@ using WpfAppUI.Navigation;
 
 namespace WpfAppUI.Views
 {
-    /// <summary>Original Form6: the fuel flame impact category list (7 items + back).</summary>
+    /// <summary>Original Form6: the fuel flame impact category list (7 items + back).
+    /// 中文补充：旧工程 Form6 只有「动力软管组件 2」一个真实入口，其余类型没有任何
+    /// Show 调用、永远点不到，所以这里虽然列了 7 项，实际可用的是 hose2；
+    /// 选中的类别通过 item 查询参数带进 Form1A 子菜单，并同步到页头、面包屑和导航树。</summary>
     public partial class PageForm6 : Page
     {
         public PageForm6() => InitializeComponent();

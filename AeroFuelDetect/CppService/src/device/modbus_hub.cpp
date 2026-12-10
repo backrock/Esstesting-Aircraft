@@ -1,4 +1,19 @@
-﻿#include "modbus_hub.h"
+﻿// =============================================================================
+// 以太网 I/O 采集实现。整体流程：
+//   Init（解析 service.json 的 modbus 段）
+//   -> ApplyOverrides（用采集参数页 acq_params.json 覆盖地址/标定）
+//   -> Start（起后台线程）
+//   -> Loop 每 poll_ms 调一次 PollOnce（逐模块连接/读取/换算/发布）
+//   -> JsonValue 打包进 snapshot 给 WPF
+//
+// 数据源优先级（PollOnce 里体现）：
+//   汇总口 aggregator（从站 APP，一次 24 字）在线 -> 直连模块 (.11/.12) 不轮询
+//   汇总口掉线 -> 直连模块接管；主源恢复后按 retryAfterMs（5s 退避）再探
+//
+// 掉线处理：DropDevice 删除该模块所有通道值（不是写 0，因为 0 会被误读成真实读数），
+// 并在 invalid_ 里打标记，界面据此显示"无数据"。
+// =============================================================================
+#include "modbus_hub.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -8,6 +23,7 @@
 namespace device {
 namespace {
 
+// 按小数位格式化工程值，用于 JSON 输出（避免 0.30000000000004 这种浮点尾巴）。
 std::string Fmt(double v, int decimals) {
     char buf[64];
     std::snprintf(buf, sizeof(buf), "%.*f", decimals, v);
@@ -18,6 +34,9 @@ std::string Fmt(double v, int decimals) {
 
 ModbusHub::~ModbusHub() { Stop(); }
 
+// 解析 modbus 配置并校验：通道 index 必须落在本次读取的字块内，
+// 否则直接判定配置错误（返回 false），避免越界读到别的通道数据。
+// 每个通道的换算方式二选一：divide（纯除法）或两点量程；两者都没填时退回除法并标"未标定"。
 bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
     devices_.clear();
     values_.clear();
@@ -200,6 +219,7 @@ unsigned int ModbusHub::RawFromEng(const MbChannelConfig& ch, double eng) {    d
     return static_cast<unsigned int>(raw + 0.5);
 }
 
+// 采集线程主体：周期 = pollMs_（默认 400ms），Stop() 通过 running_ 标志退出。
 void ModbusHub::Loop() {
     while (running_.load()) {
         PollOnce();
@@ -207,6 +227,10 @@ void ModbusHub::Loop() {
     }
 }
 
+// 原始字 -> 工程值（全工程唯一的换算入口，曲线、状态页、报告都用它）：
+//   除法模式：值 = 原始 / div（PT100 是 /100，即 0.01℃ 分辨率）
+//   量程模式：值 = engLow + (raw - rawLow) * (engHigh - engLow) / (rawHigh - rawLow)
+// 带符号通道先按 int16 解释（0x8000 以上视为负数），无符号通道原样使用。
 double ModbusHub::Scale(const MbChannelConfig& ch, unsigned int raw) {
     if (ch.divideMode) {
         const double v = ch.isSigned ? static_cast<double>(static_cast<short>(raw)) : static_cast<double>(raw);
@@ -325,11 +349,13 @@ void ModbusHub::PollOnce() {
     }
 }
 
+// 取全部通道的最近工程值（拷贝，调用方可随意持有）。
 std::map<std::string, double> ModbusHub::Values() const {
     std::lock_guard<std::mutex> lk(mu_);
     return values_;
 }
 
+// 按通道名（或别名）取一个工程值；通道不存在（含已因掉线被删除）返回 false。
 bool ModbusHub::Get(const std::string& name, double& out) const {
     std::lock_guard<std::mutex> lk(mu_);
     const auto it = values_.find(name);
@@ -338,6 +364,7 @@ bool ModbusHub::Get(const std::string& name, double& out) const {
     return true;
 }
 
+// 至少一块模块在线才返回 true；状态栏"采集：在线/离线"用这个判断。
 bool ModbusHub::AnyOnline() const {
     std::lock_guard<std::mutex> lk(mu_);
     for (const auto& d : devices_) {

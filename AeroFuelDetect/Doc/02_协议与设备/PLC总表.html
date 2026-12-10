@@ -135,9 +135,9 @@ code, .mono { font-family: Consolas,"Courier New",monospace; font-size:7.8pt; }
 <tr><td>32</td><td>D0020</td><td>执行温度位置</td><td>0~13</td><td>18 处（步20/195/281/349/359…439）</td><td>MODE_TEMP_CAL 写 1</td></tr>
 <tr><td>33</td><td>D0021</td><td>执行热流位置</td><td>0~13</td><td>18 处（步21/194/282/350/399…469）</td><td>MODE_HEAT_CAL 写 1</td></tr>
 <tr><td>34</td><td>D0022</td><td>执行样品位置</td><td>0~13</td><td>19 处（步14/22/196/283/351…500）</td><td>MODE_SAMPLE_TEST 写 1</td></tr>
-<tr><td>35</td><td>D0023</td><td>上电清零后无指令动</td><td>恒 0</td><td>段1 步13 MOV #0（首轮扫描）</td><td>SUB_B 写此字（空写）</td></tr>
-<tr><td>36</td><td>D0024</td><td>上电清零后无指令动</td><td>恒 0</td><td>段1 步12 MOV #0（首轮扫描）</td><td>SUB_C 写此字（空写）</td></tr>
-<tr><td>37</td><td>D0025</td><td>零引用</td><td>—</td><td><b>交叉引用表无此地址</b>（v1.0 总表也漏了这一行）</td><td>SUB_D 写此字（空写）</td></tr>
+<tr><td>35</td><td>D0023</td><td>上电清零后无指令动</td><td>恒 0</td><td>段1 步13 MOV #0（首轮扫描）</td><td>旧 SUB_B 空写（已删）</td></tr>
+<tr><td>36</td><td>D0024</td><td>上电清零后无指令动</td><td>恒 0</td><td>段1 步12 MOV #0（首轮扫描）</td><td>旧 SUB_C 空写（已删）</td></tr>
+<tr><td>37</td><td>D0025</td><td>零引用</td><td>—</td><td><b>交叉引用表无此地址</b>（v1.0 总表也漏了这一行）</td><td>旧 SUB_D 空写（已删）</td></tr>
 <tr><td>38</td><td>D0026</td><td>零引用</td><td>—</td><td><b>无</b></td><td>未用</td></tr>
 <tr><td>39~44</td><td>D0027~D002C</td><td>零引用</td><td>—</td><td><b>无</b></td><td>未用</td></tr>
 <tr><td>45~48</td><td>D002D~D0030</td><td>零引用</td><td>—</td><td><b>无</b></td><td>SEND_POSITION_4 写这 4 字（空写）</td></tr>
@@ -206,10 +206,10 @@ code, .mono { font-family: Consolas,"Courier New",monospace; font-size:7.8pt; }
 <tr><td>D0030</td><td>001E</td><td>1</td><td>旧上位机写过</td><td><b>零引用</b>，无接收</td><td>TEST_END</td></tr>
 <tr><td>D0031</td><td>001F</td><td>1</td><td>写 1 → 回原点</td><td>段1 步 275/284，执行后 PLC 自己 MOV #0</td><td>STOP_TEST</td></tr>
 <tr><td>D0032/33/34</td><td>0020~0022</td><td>1</td><td>温度/热流/样品 定位启动</td><td>段1 步 356 起（PLC 也会自己改写成 13/1/2/3）</td><td>MODE_TEMP_CAL / HEAT_CAL / SAMPLE_TEST</td></tr>
-<tr><td>D0035</td><td>0023</td><td>1</td><td>—</td><td>仅首轮扫描清 0，此后无指令</td><td>SUB_B</td></tr>
-<tr><td>D0036</td><td>0024</td><td>1</td><td>—</td><td>仅首轮扫描清 0</td><td>SUB_C</td></tr>
-<tr><td>D0037</td><td>0025</td><td>1</td><td>—</td><td><b>零引用</b></td><td>SUB_D</td></tr>
-<tr><td>D002D~D0030</td><td>002D</td><td>4</td><td>—</td><td><b>零引用</b></td><td>SEND_POSITION_4</td></tr>
+<tr><td>D0035</td><td>0023</td><td>—</td><td>—</td><td>仅首轮扫描清 0，此后无指令</td><td>旧 SUB_B（已删）</td></tr>
+<tr><td>D0036</td><td>0024</td><td>—</td><td>—</td><td>仅首轮扫描清 0</td><td>旧 SUB_C（已删）</td></tr>
+<tr><td>D0037</td><td>0025</td><td>—</td><td>—</td><td><b>零引用</b></td><td>旧 SUB_D（已删）</td></tr>
+<tr><td>D002D~D0030</td><td>002D</td><td>—</td><td>—</td><td><b>零引用</b></td><td>旧 SEND_POSITION_4（已删）</td></tr>
 <tr><td>D006E~D0075</td><td>006E</td><td>8</td><td>三段定位速度</td><td>段1 7 条乘法读取，第 8 字零引用（§6）</td><td>SEND_POSITION</td></tr>
 <tr><td>D0150</td><td>0096</td><td>1</td><td>温度位置点击</td><td>段1 步 356（D0150 与 D0032 组合）</td><td>MODE_TEMP_CAL 的定位段</td></tr>
 <tr><td>D0151</td><td>0097</td><td>1</td><td>热流位置点击（注释为空）</td><td>段1 步 356 分支</td><td>MODE_HEAT_CAL</td></tr>
@@ -289,7 +289,7 @@ code, .mono { font-family: Consolas,"Courier New",monospace; font-size:7.8pt; }
 
 <div class="pagebreak"></div>
 <h2>§12　与 AeroFuelDetect 程序的对照差异（待确认，未改动任何代码）</h2>
-<div class="sub">「程序现状」= 当前 <span class="mono">CppService\src\device\fuel_device.cpp</span> 等处的实际行为；「PLC 实际」= 本表 §4~§7 的依据。</div>
+<div class="sub">「程序现状」= 当前 <span class="mono">CppService\src\device\ 下各文件的实际行为；「PLC 实际」= 本表 §4~§7 的依据。</div>
 <table>
 <thead><tr><th style="width:6%">编号</th><th style="width:20%">位置</th><th style="width:27%">程序现状</th><th style="width:26%">PLC 实际</th><th>影响 / 建议</th></tr></thead>
 
@@ -297,7 +297,7 @@ code, .mono { font-family: Consolas,"Courier New",monospace; font-size:7.8pt; }
 
 <tr><td>D-02</td><td>温度来源</td><td>t1~t7 直接取 D0000~D0006 ×0.1</td><td>v1.0 §9.1 推断 D0000~D000B 恒 0（CIO 3 无人写、IO 表为空）；但现场 7 路有值</td><td><b>矛盾点</b>：现场有值说明 CIO 3 实际有单元在写（温度单元/扩展 AD）。需现场读一帧确认，再决定 v1.0 §9.1 是否作废</td></tr>
 
-<tr><td>D-03</td><td>fuel_device.cpp 384 行</td><td><span class="mono">t_water_in = w[12] * 0.01</span></td><td>D000C 是<b>状态加权字 1</b>（I:0.00~0.03 打包，1/2 编码）</td><td>显示成 11.11 / 22.22 这类「像温度」的假值，语义全错。界面这四项旧工程是手填（TextBox6~9），建议解绑</td></tr>
+<tr><td>D-03</td><td>fuel_device.cpp · FuelDevice::Poll（t_water_in 段）</td><td><span class="mono">t_water_in = w[12] * 0.01</span></td><td>D000C 是<b>状态加权字 1</b>（I:0.00~0.03 打包，1/2 编码）</td><td>显示成 11.11 / 22.22 这类「像温度」的假值，语义全错。界面这四项旧工程是手填（TextBox6~9），建议解绑</td></tr>
 
 <tr><td>D-04</td><td>同上 385 行</td><td><span class="mono">t_water_out = w[14] * 0.01</span></td><td>D000E 是状态加权字 2</td><td>同上</td></tr>
 
@@ -311,7 +311,7 @@ code, .mono { font-family: Consolas,"Courier New",monospace; font-size:7.8pt; }
 
 <tr><td>D-09</td><td>detect_flow.cpp 21~31 行</td><td>kind1=十位、kind2=百位、kind3=千位，只认 1</td><td>D0018：十位=D0140 热电偶、百位=D0141 热流、千位=D0142 样品，1=到位</td><td><b>一致，无需改</b>（与旧工程 Mid(DT24,3/2/1,1) 也一致）</td></tr>
 
-<tr><td>D-10</td><td>fuel_device.cpp 396~398 行</td><td>D001A 十进制取位，1=通、2=断</td><td>D001A 四位分别为 风机/点火/磨油门/zdxfczz</td><td><b>一致，无需改</b></td></tr>
+<tr><td>D-10</td><td>fuel_device.cpp · FuelDevice::Poll（statusOutRaw 取位段）</td><td>D001A 十进制取位，1=通、2=断</td><td>D001A 四位分别为 风机/点火/磨油门/zdxfczz</td><td><b>一致，无需改</b></td></tr>
 
 <tr><td>D-11</td><td>仿真 <span class="mono">W_OUT_STATUS = 2211</span></td><td>个位 1 风机通、十位 1 点火通、百位 2、千位 2</td><td>与 §5 编码规则自洽</td><td>仿真初值正确</td></tr>
 
@@ -329,7 +329,7 @@ code, .mono { font-family: Consolas,"Courier New",monospace; font-size:7.8pt; }
 
 <tr><td>D-18</td><td>serial.json</td><td>COM2 / 38400 / 7 / E / 2 / unit 0 / fins_fa / hex</td><td>串口1：38400-7-E-2，HostLink，单元号 0</td><td><b>一致，无需改</b>（注意 PLC 侧配置名叫「串口1」，现场标签叫 COM2，是同一个口）</td></tr>
 
-<tr><td>D-19</td><td>fuel_device.cpp 332 行</td><td>ReadDM(0, 50)，地址与字数固定</td><td>读帧 D0000 起 50 字（0032），永不改</td><td><b>一致，无需改</b></td></tr>
+<tr><td>D-19</td><td>fuel_device.cpp · FuelDevice::Poll（ReadDM(0,50) 处）</td><td>ReadDM(0, 50)，地址与字数固定</td><td>读帧 D0000 起 50 字（0032），永不改</td><td><b>一致，无需改</b></td></tr>
 
 <tr><td>D-20</td><td>仿真写分支</td><td>只处理 0096/0097/0098；写 0014/0015/0016 不联动 D001A</td><td>真机由 D0020/21/22 ==1 → OUT 101.04/05/06 → D001A 千位以下随之变化</td><td>仿真里点「关」灯不灭（已知）；按你的口径「仿真不用给正确值」暂不修</td></tr>
 

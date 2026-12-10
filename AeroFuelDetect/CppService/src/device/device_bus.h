@@ -1,4 +1,24 @@
 #pragma once
+// ============================================================================
+// 设备总线（DevBus）——本工程里 PLC / 串口 I/O 的唯一所有者
+// ----------------------------------------------------------------------------
+// 设计目标（现场返工后的定稿要求）：
+//   1) 所有设备访问都必须经过这一条线程，任何人不得直接调 FuelDevice，
+//      避免两个线程同时往同一串口写、PLC 回错帧。
+//   2) 三条优先级队列：
+//        Safety（最高）：急停、停止、回原点等安全动作，写完才算完；
+//        Ops（普通）  ：界面点按钮、流程步骤下发的读写；
+//        Poll（最低） ：后台周期轮询（读快照），队列空闲时才执行。
+//   3) 设备忙不排队等待：写操作进来时若设备正在执行别的动作，
+//      直接判"设备忙"返回失败（界面提示"设备忙，稍后再试"），
+//      绝不允许在心里默默排长队，否则界面点两下就会把动作做两次。
+//      Busy() 是唯一权威，浮现在状态栏"设备忙：xxx"。
+//   4) 每个请求带 waitMs 超时（默认 2500ms），超时释放调用方，
+//      但不打断已经在设备上执行的帧（执行中途打断会写出半帧）。
+//
+// 数据流：UI/流程引擎 -> DevBus::Post -> 设备线程 -> FuelDevice::WriteRegisters 等
+//       -> DevResult（含 PlcOpResult 与 DeviceSnapshot 快照）-> 调用方 Wait
+// ============================================================================
 // Device bus: the sole owner of PLC/serial I/O.
 #include <atomic>
 #include <condition_variable>
@@ -13,9 +33,13 @@
 
 namespace device {
 
+// 请求类型：轮询（只读快照）/ 单次读 / 单次写 / 批量写。
 enum class ReqKind { Poll = 0, Read = 1, Write = 2, Batch = 3 };
+// 优先级：数值越小越优先（Safety=0 安全动作、Ops=1 界面与流程、Poll=2 周期轮询）。
 enum class ReqPrio { Safety = 0, Ops = 1, Poll = 2 };
 
+// 一条设备请求。addr 是 DM 字地址（16 进制书写），value 单字写入值，
+// words 用于批量写；tag 是给人看的来源标签（日志里能看到"谁发的"）。
 struct DevRequest {
     ReqKind kind = ReqKind::Poll;
     ReqPrio prio = ReqPrio::Ops;
@@ -27,6 +51,13 @@ struct DevRequest {
     std::string tag;
 };
 
+// 一条请求的最终结果：
+//   ok            整体是否成功
+//   abandoned     调用方超时放弃（请求可能仍在设备上执行）
+//   executionStarted 设备线程是否已真正开始执行（用于判断"能不能重发"）
+//   plc           协议层结果（帧、结束码、中文说明）
+//   snap          执行后顺手取的一份快照（写操作后界面要立刻刷新）
+//   why           失败原因（中文，直接显示）
 struct DevResult {
     bool ok = false;
     bool abandoned = false;
@@ -37,6 +68,8 @@ struct DevResult {
     std::string why;
 };
 
+// 一次调用的句柄：Post 之后拿它 Wait(timeoutMs)。
+// TryBegin/Complete 由设备线程使用，保证一条请求只被执行一次（防止重复触发）。
 class DevCall {
 public:
     explicit DevCall(DevRequest r) : req_(std::move(r)) {}
@@ -57,6 +90,8 @@ private:
     std::shared_ptr<DevResult> res_;
 };
 
+// 设备总线主类：持有唯一设备线程 + 三条队列（safety_ / ops_ / poll_）。
+// Attach 必须在 Start 之前调用，attach 之后不得更换 FuelDevice 实例。
 class DevBus {
 public:
     ~DevBus() { Stop(); }

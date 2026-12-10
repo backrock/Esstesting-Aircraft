@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>设计与配置记录</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9;--warn:#a8451b}
+body{margin:0;padding:32px 40px 80px;max-width:1150px;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:20px;margin:36px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:15.5px;margin:20px 0 6px;color:#22303c}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 20px}
+table{border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+td.mono{font-family:Consolas,monospace;font-size:12.5px}
+code{font-family:Consolas,monospace;font-size:12.5px;background:#eef1f4;padding:1px 4px;border-radius:3px}
+.note{border-left:3px solid var(--warn);background:#fdf6f2;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#4a2e20}
+footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>设计与配置记录</h1>
+<p class="lead">三件事：ini 到底哪些键在用、WPF 主题怎么接、自动化与报告的最终结论（含被否决的路线）。讨论稿已淘汰，这里只留能落地的结论与已落地状态。</p>
+
+<h2>1 IniSetting.ini 键使用情况</h2>
+<h3>1.1 新工程实际读写的三段</h3>
+<table>
+<tr><th>段</th><th>键</th><th>用途</th><th>读写方</th></tr>
+<tr><td>基本信息</td><td class="mono">SCANSHUC1..10</td><td>样品名/依据/规格/环境/设备/燃油/报告号/日期/防火时间；<code>SCANSHUC10</code> 同时是样品段时长（分钟）</td><td>PageForm1B ↔ WPF IniSettingStore</td></tr>
+<tr><td>定位</td><td class="mono">SCANSHUC11..17</td><td>7 个坐标 + 第 8 字固定 0，一起进 <code>SEND_POSITION</code> 8 字批</td><td>PageLocation</td></tr>
+<tr><td>试验</td><td class="mono">SCANSHUC18 / 21..29</td><td>热容系数 227（<code>热值 = 系数 × ΔT</code>）；边界条件 7 项，只显示与写报告，不参与联锁</td><td>PageForm1D</td></tr>
+</table>
+<div class="note"><b>SCANSHUC18 不参与定位下发</b>，它只是热容系数。旧工程容易把 11..18 当成 8 个坐标，是误解。</div>
+
+<h3>1.2 旧工程里的三类“看起来有用其实没用”的键</h3>
+<table>
+<tr><th>类</th><th>例子</th><th>结论</th></tr>
+<tr><td>只显示 + 回写的孤儿键</td><td class="mono">CANSHUA1/3/4/5/6/7/9</td><td>旧页面输入框留着，逻辑没接；新工程不回填这些</td></tr>
+<tr><td>ERP / SQL / AI 占位</td><td class="mono">BTextBox1..14</td><td>旧代码里无任何网络或数据库调用，纯配置摆设</td></tr>
+<tr><td>从未读取的限值/标定点</td><td class="mono">CANSHUA16..94</td><td>旧程序限值全部硬编码（120/90/180/&gt;60/&gt;10 s），这些键不参与判断</td></tr>
+</table>
+<p>授权类（<code>MTextBox1/2/4/5</code>）只影响主界面标题与计数显示，与采集控制无关。</p>
+
+<h2>2 WPF 主题接入</h2>
+<h3>2.1 美工交付三样</h3>
+<table>
+<tr><th>交付物</th><th>要求</th></tr>
+<tr><td>tokens 文件</td><td>两套键完全一致（明/暗），命名固定，不允许美工自创层级</td></tr>
+<tr><td>图标</td><td>同一尺寸、同一线宽；透明底 PNG 或 SVG</td></tr>
+<tr><td>说明</td><td>哪些控件用哪个 token，不写“看着调”</td></tr>
+</table>
+<h3>2.2 转 XAML 与挂载</h3>
+<table>
+<tr><th>步</th><th>动作</th></tr>
+<tr><td>1</td><td>一条命令把 tokens 转成资源字典（输出三个文件：色板、字体、尺寸）</td></tr>
+<tr><td>2</td><td><code>App.xaml</code> 里声明一次合并字典，第 0 项就是主题槽</td></tr>
+<tr><td>3</td><td>切主题只替换第 0 项，不重建页面</td></tr>
+<tr><td>4</td><td>页面只用 token 引用，不写死颜色；控件不写 Style（走隐式样式）</td></tr>
+</table>
+<div class="note">老工程迁移顺序：先壳（MainWindow）→ 再高频页（Form1D/Status）→ 最后低频页。一次全迁会出现“半明半暗”，回归成本高。</div>
+
+<h2>3 自动化模块：线程归属与强制停止（结论）</h2>
+<table>
+<tr><th>谁拥有什么</th><th>结论</th></tr>
+<tr><td>流程推进</td><td>WPF <code>TestFlowEngine</code>（async 任务），不建独立线程</td></tr>
+<tr><td>设备 I/O</td><td>只在 C++ <code>DevBus</code> 单线程；界面永远不直接碰串口</td></tr>
+<tr><td>停止</td><td>界面上“停止”= 发 <code>001F</code>（Safety 优先级可插队）+ 置流程中止标志；不杀线程</td></tr>
+<tr><td>手动/自动互斥</td><td>程序只做两件不干预的事：置灰按钮、记录谁在发命令；其余靠人约定</td></tr>
+<tr><td>数据与报告</td><td>流程结束只关数据表；报告由界面按钮或自动保存器出，失败则只开数据目录</td></tr>
+</table>
+<p>代价（不粉饰）：流程状态在界面进程里，界面崩了流程就停；换来的是没有隐藏线程、没有跨进程状态、现场能看到每一步在干什么。</p>
+
+<h2>4 Excel 报告（结论）</h2>
+<table>
+<tr><th>项</th><th>结论</th></tr>
+<tr><td>生成方</td><td>只由 WPF 出，C++ 不写任何 CSV / xlsx</td></tr>
+<tr><td>模板</td><td><code>Ui\config\检测报告.xlsx</code>，填 Sheet1 主表 + Sheet2 校准号</td></tr>
+<tr><td>输出</td><td><code>Ui\data\RYREPT2\yyyyMMdd_HHmmss_检测报告.xlsx</code></td></tr>
+<tr><td>图表点数</td><td>按采样行全量写，不抽样；行数上限由试验时长决定</td></tr>
+<tr><td>失败处理</td><td>报告生成失败 → 只打开 <code>RYDATA</code> 数据目录，不弹两个窗</td></tr>
+<tr><td>脚本兜底</td><td><code>Ui\config\make_report.ps1</code> 可离线重出，仅应急</td></tr>
+</table>
+
+<h2>5 未采纳方案（留档，避免重提）</h2>
+<table>
+<tr><th>方案</th><th>为什么没做</th></tr>
+<tr><td>Client / Server / Service 三进程 + HTTP</td><td>现场只有一台工控机，多进程带来的部署与排障成本大于收益；现为同进程直调</td></tr>
+<tr><td>C++ 侧写报告 CSV / xlsx</td><td>模板与格式全在 WPF 侧维护，双份实现必然不一致</td></tr>
+<tr><td>独立看门狗线程 + ARM 三段确认</td><td>自动时序整体删除后，没有“无人值守跑流程”的场景，看门狗失去意义</td></tr>
+<tr><td>日志常开句柄、去队列</td><td>实测队列攒批更省 I/O，且顺序稳定；常开句柄在杀进程时同样丢尾部</td></tr>
+</table>
+
+<h2>6 两个已修的真问题（留档）</h2>
+<table>
+<tr><th>问题</th><th>修法</th></tr>
+<tr><td>报告 CSV 句柄常开导致别的进程读不到</td><td>读取方改 <code>FileShare.ReadWrite</code></td></tr>
+<tr><td>快照每拍都刷绑定导致表格/曲线抖动</td><td>对外发布加 1 s 节流，采样仍 300 ms</td></tr>
+</table>
+
+<footer>版本 2026-12-10 · 配套：<a href="../01_总览/工程与代码结构.html">工程与代码结构</a> · <a href="../03_线程/线程与流程图.html">线程与流程图</a> · <a href="../05_遗留问题/遗留问题.html">遗留问题</a></footer>
+</body>
+</html>

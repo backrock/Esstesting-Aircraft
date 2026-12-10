@@ -245,12 +245,14 @@ int RunSelfTest(const std::string& configPath) {
         Check(catalog.find("0020") != std::string::npos, "catalog lists registers");
     }
 
-    // ---- 写入白名单 + 协议边界（2026-12-07）：只允许动作表那 24 个寄存器，
+    // ---- 写入白名单 + 协议边界（2026-12-07）：只允许动作表登记的那 9 个地址，
     //      字数必须匹配整批，地址+字数不得越过 DM 末尾。
+    //      2026-12-10: SEND_POSITION_4（002D）随旧 Form8 页面删除，这里改为断言"拒绝"。
     {
         Check(business::IsAllowedWrite(0x0015, 1), "write guard allows OUT2_ON D0015 x1");
         Check(business::IsAllowedWrite(0x006E, 8), "write guard allows SEND_POSITION D006E x8");
-        Check(business::IsAllowedWrite(0x002D, 4), "write guard allows SEND_POSITION_4 D002D x4");
+        Check(!business::IsAllowedWrite(0x002D, 4), "write guard rejects removed SEND_POSITION_4 D002D x4");
+        Check(!business::IsAllowedWrite(0x0024, 1), "write guard rejects removed SUB_C D0024 x1");
         Check(!business::IsAllowedWrite(0x006E, 3), "write guard rejects a 3-word position batch");
         Check(!business::IsAllowedWrite(0x002D, 8), "write guard rejects wrong count at D002D");
         Check(!business::IsAllowedWrite(0x0020, 8), "write guard rejects unlisted address D0020");

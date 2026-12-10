@@ -1,3 +1,20 @@
+// =============================================================================
+// 主窗口（应用外壳）：顶栏（标题 / 面包屑 / 语言 / 主题 / 状态）、
+// 左侧导航树、页面宿主 Frame、底部状态栏。
+//
+// 几个定时器（都跑在 UI 线程）：
+//   _pollTimer  拉快照与日志（CoreBridge.PullAsync，300ms 一次；
+//               快照对外发布另有 1 秒节流，见 CoreBridge）
+//   _rowTimer   表格/流程面板的每秒刷新（倒计时、已用时间）
+//   _msgTimer   状态栏提示的自动消失
+//
+// 语言切换：Lang.Changed 触发 UpdateChrome + RefreshLangTexts，
+// 后者除了重新 Apply 当前页，还会调页面实现的 ILangRefresh.RefreshLang()，
+// 以及 MainViewModel.RefreshLang()——因为代码里拼出来的文字不会自动重算。
+//
+// --smoke 模式：启动后自动遍历所有页面（含中英双语切换）并把结果写到 bin\smoke.txt，
+// 用于改完代码后的无人值守自检。页面清单见 BeginSmoke()，删页时要同步删条目。
+// =============================================================================
 using System;
 using System.Windows;
 using System.Windows.Controls;
@@ -69,7 +86,11 @@ namespace WpfAppUI
             };
 
             LangBox.SelectedIndex = 0;
-            Lang.Changed += (_, _) => UpdateChrome();
+            Lang.Changed += (_, _) =>
+            {
+                UpdateChrome();
+                RefreshLangTexts();
+            };
             UpdateChrome();
             Nav.Go(null, "PageStatus");
 
@@ -92,11 +113,6 @@ namespace WpfAppUI
                 ("PageLocation", "item=hose2"),
                 ("PageForm1D", "item=hose2"),
                 ("PageForm1A", "item=insulation"),
-                ("PageForm8", "tab=0"),
-                ("PageForm8", "tab=5"),
-                ("PageForm8", "tab=4"),
-                ("PagePlaceholder", "slot=material"),
-                ("PagePlaceholder", "slot=erp"),
                 ("PageAcqParams", ""),
                 ("PageTrend", ""),
                 ("PageTrendZoom", ""),
@@ -493,8 +509,20 @@ namespace WpfAppUI
         private void FrameNavigated(object sender, NavigationEventArgs e)
         {
             if (e.Content is DependencyObject root) Lang.Apply(root);
+            if (e.Content is ILangRefresh p) p.RefreshLang();
             UpdateCrumb();
             SyncSelection();
+        }
+
+        /// <summary>
+        /// 切换语言后补刷“代码/绑定生成”的文本：左菜单与面包屑由 UpdateChrome 处理，
+        /// 这里负责当前页和 ViewModel 里的动态文字（曲线底部统计、-- 无数据、模式回读等）。
+        /// </summary>
+        private void RefreshLangTexts()
+        {
+            if (ContentFrame?.Content is DependencyObject root) Lang.Apply(root);
+            if (DataContext is MainViewModel vm) vm.RefreshLang();
+            if (ContentFrame?.Content is ILangRefresh page) page.RefreshLang();
         }
 
         public void ShowMessage(string message)
@@ -540,7 +568,7 @@ namespace WpfAppUI
 
             var dlg = new Window
             {
-                Title = "正在关闭",
+                Title = Localization.Lang.IsEnglish ? "Closing" : "正在关闭",
                 Owner = this,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ResizeMode = ResizeMode.NoResize,
@@ -554,7 +582,7 @@ namespace WpfAppUI
             var panel = new StackPanel { Margin = new Thickness(24, 20, 24, 16) };
             panel.Children.Add(new TextBlock
             {
-                Text = "正在关闭：等待设备线程、采集线程与报告收尾…",
+                Text = Localization.Lang.IsEnglish ? "Closing: waiting for the device thread, acquisition thread and report finalization…" : "正在关闭：等待设备线程、采集线程与报告收尾…",
                 TextWrapping = TextWrapping.Wrap,
                 MaxWidth = 340,
             });
@@ -566,7 +594,7 @@ namespace WpfAppUI
             });
             var force = new Button
             {
-                Content = "强制退出（报告可能不完整）",
+                Content = Localization.Lang.IsEnglish ? "Force exit (the report may be incomplete)" : "强制退出（报告可能不完整）",
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Padding = new Thickness(10, 4, 10, 4),
             };
@@ -604,3 +632,4 @@ namespace WpfAppUI
         }
     }
 }
+

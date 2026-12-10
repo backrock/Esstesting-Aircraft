@@ -103,8 +103,11 @@ namespace WpfAppUI.Services
                 values = v,
                 basic = new
                 {
+                    // 键语义按旧 Form1B.cs：1 样品名称 / 2 检测依据 / 3 规格型号。
+                    // hose_model 是“规格型号”，不能再用 2（那是检测依据）。
                     sample_id = S("SCANSHUC1"),
-                    hose_model = S("SCANSHUC2"),
+                    hose_model = S("SCANSHUC3"),
+                    test_basis = S("SCANSHUC2"),
                     temp_c = D("SCANSHUC4"),
                     humidity_pct = D("SCANSHUC5"),
                     date = S("SCANSHUC9"),

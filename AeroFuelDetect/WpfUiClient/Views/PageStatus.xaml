@@ -52,9 +52,14 @@
                     <TextBox Text="{Binding Label2T0}" IsReadOnly="True" MinHeight="60" TextWrapping="Wrap"/>
                     <TextBlock Margin="0,8,0,0" Text="寄存器解析值："/>
                     <TextBox Text="{Binding Label2T1}" IsReadOnly="True" MinHeight="40" TextWrapping="Wrap"/>
-                    <TextBlock Margin="0,8,0,0" Text="{Binding PlcEndCode, StringFormat=结束码：{0}}"/>
-                    <TextBlock Margin="0,4,0,0" Text="{Binding CsvPath, StringFormat=当前曲线文件：{0}}"
-                               Foreground="{StaticResource TextGray}"/>
+                    <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
+                        <TextBlock Text="结束码："/>
+                        <TextBlock Text="{Binding PlcEndCode}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
+                        <TextBlock Text="当前曲线文件：" Foreground="{StaticResource TextGray}"/>
+                        <TextBlock Text="{Binding CsvPath}" Foreground="{StaticResource TextGray}"/>
+                    </StackPanel>
                 </StackPanel>
             </GroupBox>
 

@@ -1,3 +1,21 @@
+// =============================================================================
+// CoreBridge：WPF 与 CommonLib.dll 之间唯一的"取数桥"
+//
+// 职责：
+//   1) 启动 DLL 引擎（CoreApi.Start），把初始 state/config/ini 灌进 MainViewModel；
+//   2) 每 3 秒拉一次快照 + 日志（轮询模式，没有订阅、没有推送）；
+//   3) 维护"全局唯一一份 LatestSnapshot"，所有页面/流程/状态灯都读它；
+//   4) 试验数据落表（ApplySnapshot）：判断当前步是否处于试验段，
+//      按秒聚合成 SampleRow，并插入"温度段/热流段/样品段"分隔行。
+//
+// 试验数据口径（返工多次后定型，改之前务必理解）：
+//   只有三个位置燃烧过程中的数据才算试验数据——温度段（第 5/17 步）、
+//   热流段（第 8/14 步）、样品段（第 11 步）。校准段不算。
+//   判据是 flow.Phase==Running && inTestSegment && running && !_captureClosed。
+//   关火/回原点后 _captureClosed 锁住，直到下一次 START_TEST 才解锁。
+//
+// 界面是纯消费者：不订阅、不算寄存器、不拼报文。
+// =============================================================================
 using System;
 using System.Globalization;
 using System.Text.Json;
@@ -112,6 +130,9 @@ namespace WpfAppUI.Interop
             }
             // 边界条件只有这一条载入通道：21..29 → BC1..BC9（BC9 顺手同步表格用的 WaterRate）。
             Services.TestConditions.LoadInto(vm);
+            // 旧 Form1B 十项基本信息：启动时从 IniSetting.ini（SCANSHUC1..10）带入，
+            // 页面保存时再写回；只在这里读一次，免得每帧刷新冲掉现场正在填的字。
+            Services.BasicInfoStore.LoadInto(vm.BasicInfo);
             vm.OnIniChanged();       // after every block, not between them
             var count = Services.IniSettingStore.Load().Count;
             vm.AppendLog($"IniSetting.ini 已由 WPF 读取：{count} 个键，样品 {vm.SampleId}，时长 {vm.TestMinutes} 分钟");
@@ -175,9 +196,9 @@ namespace WpfAppUI.Interop
 
         private static void StartCaptureReport(MainViewModel vm)
         {
-            // 到位即“本段开始记录”：数据行由 FlushSecondRow 每秒追加，C++ 不再开任何 CSV。
+            // 进入试验段即“本段开始记录”：数据行由 FlushSecondRow 每秒追加，C++ 不再开任何 CSV。
             vm.ReportArmed = true;
-            vm.AppendLog("到位，开始按秒记录数据；结束（回原点 / 关火）后自动导出。");
+            vm.AppendLog("进入试验段，按秒记录试验数据；结束（回原点 / 关火）后自动导出。");
         }
 
         private static void ApplySnapshot(MainViewModel vm, JsonElement c)
@@ -193,7 +214,9 @@ namespace WpfAppUI.Interop
             vm.Label2T1 = GetString(c, "reg_text", vm.Label2T1);
             vm.PlcEndCode = GetString(c, "plc_end_code", vm.PlcEndCode);
             vm.LabelRUN1 = GetBool(c, "run", false) ? 1 : 0;
-            vm.DeviceState = GetBool(c, "plc_ok", false) ? "在线 / PLC 通讯正常" : "PLC 无应答";
+            vm.DeviceState = GetBool(c, "plc_ok", false)
+                ? WpfAppUI.Localization.Lang.Translate("在线 / PLC 通讯正常")
+                : WpfAppUI.Localization.Lang.Translate("PLC 无应答");
 
             // 回读字（只读显示）：DM0024 的三个到位灯 + DM0026 的输出去回读
             vm.AckTemp = GetBool(c, "ack_temp", vm.AckTemp);
@@ -271,6 +294,8 @@ namespace WpfAppUI.Interop
                 // 现场实测 2221 / 2212 -> 22.21 / 22.12 ℃。
                 vm.WaterIn = GetDouble(ch, "t_water_in", vm.WaterIn);
                 vm.WaterOut = GetDouble(ch, "t_water_out", vm.WaterOut);
+                // 液温：旧工程 Form1D 的 LabelDT16（D0010），同一口径 x0.01。
+                vm.Liquid = GetDouble(ch, "t_liquid", vm.Liquid);
                 vm.O2 = GetDouble(ch, "o2_pct", vm.O2);
                 vm.CO = GetDouble(ch, "co_ppm", vm.CO);
             }
@@ -280,20 +305,32 @@ namespace WpfAppUI.Interop
             var dT = vm.WaterOut - vm.WaterIn;
             vm.HeatRate = Math.Abs(dT) < 1e-9 ? 0 : Math.Round(vm.HeatCapacity * dT, 1);
 
-            // 到位前不显示、不记表；到位后才打开数据窗口。回原点（流程退出 Running）
-            // 或手动关火（点火输出 1→0）立刻关闭，并触发这一段的 Excel 报告。
+            // 记录范围＝三个试验位置上的燃烧保温段，不是整条流程：
+            // MAIN 第 5 步温度段、第 8 步热流段、第 11 步样品段，以及第 14/17 步回到
+            // 热流位/温度位后的燃烧保温段（同一位置的试验还没结束，仍要记）。
+            // 预热、切位置、等 DM0024 到位、开始/停止这些步骤一概不记。
+            // 校准子流程则是定位到位后的燃烧计时段（第 5 步）。
             var running = vm.LabelRUN1 == 1;
             if (running && !_wasRunning) _captureClosed = false;
             var mode = vm.ActiveReportMode;
             var flowId = mode == "thermo" ? "TEMP_CAL" : mode == "heat" ? "HEATFLUX_CAL" : "MAIN";
             var flow = TestFlowEngine.Instance.GetState(flowId);
-            var gatePassed = mode == "sample" ? flow.Step >= 11 : flow.Step >= 5;
+            var inTestSegment = mode == "sample"
+                ? flow.Step == 5 || flow.Step == 8 || flow.Step == 11 || flow.Step == 14 || flow.Step == 17
+                : flow.Step >= 5;
             var capture = running && !_captureClosed &&
-                          flow.Phase == TestFlowPhase.Running && gatePassed;
+                          flow.Phase == TestFlowPhase.Running && inTestSegment;
 
             if (capture && !vm.CaptureActive)
             {
-                vm.AppendLog($"到位：{flow.StepName}，开始显示并记录数据。");
+                // 换段时先插一行文字分隔（温度段 / 热流段 / 样品段），表里一眼能分出三段。
+                vm.AddSampleRow(new SampleRow
+                {
+                    IsNote = true,
+                    Note = "—— " + SegmentLabel(flow.StepName) + " ——",
+                    State = "分段"
+                });
+                vm.AppendLog($"{flow.StepName}：开始按秒记录试验数据。");
                 StartCaptureReport(vm);
             }
 
@@ -355,32 +392,79 @@ namespace WpfAppUI.Interop
             Array.Clear(_sumT, 0, _sumT.Length);
         }
 
+        /// <summary>把步骤名归成三个试验位置之一，供表内分隔行显示。</summary>
+        private static string SegmentLabel(string stepName)
+        {
+            var T = WpfAppUI.Localization.Lang.Translate;
+            if (stepName.Contains("样品", StringComparison.Ordinal)) return T("样品段");
+            if (stepName.Contains("热流", StringComparison.Ordinal)) return T("热流段");
+            if (stepName.Contains("温度", StringComparison.Ordinal)) return T("温度段");
+            return stepName;
+        }
+
         /// <summary>
-        /// 曲线数据到底是哪一路来的。C++ 侧是"从站汇总口优先、直连模块兜底"，
-        /// 界面必须把这个事实写出来，否则现场没法判断眼前的数是 APP 转发的还是
-        /// 我们自己去读模块的。只描述在线设备，离线的一律不写进"当前数据源"。
+        /// 曲线数据到底是哪一路来的，逐台写清在线状态与换算链。
+        /// 主源（从站汇总口）在线时备用模块是被代码主动标成 standby 的，不是设备故障，
+        /// 必须照实写“待命（主源在线，未轮询）”；直连模式下把 raw 与换算后的工程值
+        /// 一起给出，现场能一眼核对两点标定算得对不对。
         /// </summary>
         private static string DescribeSource(JsonElement mb)
         {
             if (!mb.TryGetProperty("devices", out var devs) || devs.ValueKind != JsonValueKind.Array)
-                return "未知（快照里没有 devices）";
+                return WpfAppUI.Localization.Lang.Translate("未知（快照里没有 devices）");
 
-            var primary = new System.Collections.Generic.List<string>();
-            var backup = new System.Collections.Generic.List<string>();
+            var T = WpfAppUI.Localization.Lang.Translate;
+            var lines = new System.Collections.Generic.List<string>();
             foreach (var d in devs.EnumerateArray())
             {
-                bool online = d.TryGetProperty("online", out var o) && o.ValueKind == JsonValueKind.True;
-                if (!online) continue;
                 string role = GetString(d, "role", "");
-                string one = string.Format(CultureInfo.InvariantCulture, "{0}:{1} unit{2} FC{3} {4}×{5}",
+                string kind = role == "aggregator" ? T("汇总口(APP)") : T("直连模块");
+                string addr = string.Format(CultureInfo.InvariantCulture, "{0}:{1} unit{2} FC{3} {4}×{5}",
                     GetString(d, "ip", "?"), (int)GetDouble(d, "port", 502),
                     (int)GetDouble(d, "unit", 1), (int)GetDouble(d, "function", 4),
                     (int)GetDouble(d, "start", 0), (int)GetDouble(d, "count", 0));
-                (role == "aggregator" ? primary : backup).Add(one);
+                bool enabled = GetBool(d, "enabled", true);
+                bool online = GetBool(d, "online", false);
+                string err = GetString(d, "error", "");
+
+                if (!enabled)
+                {
+                    lines.Add(kind + " " + addr + " " + T("未启用（当前不是这一路）"));
+                    continue;
+                }
+                if (!online)
+                {
+                    lines.Add(err.IndexOf("standby", StringComparison.OrdinalIgnoreCase) >= 0
+                        ? kind + " " + addr + " " + T("待命（主源在线，未轮询）")
+                        : kind + " " + addr + " " + T("离线/无应答"));
+                    continue;
+                }
+                lines.Add(kind + " " + addr + " " + T("在线") + DescribeEng(d, role));
             }
-            if (primary.Count > 0) return "主源 · 从站汇总 " + string.Join(" ; ", primary);
-            if (backup.Count > 0) return "备用 · 直连模块 " + string.Join(" ; ", backup);
-            return "下位机未连接（无设备在线）";
+            return lines.Count > 0 ? string.Join("\n", lines) : T("下位机未连接（无设备在线）");
+        }
+
+        /// <summary>在线设备：raw 原值 → 工程值，直连模式核对标定用；汇总口直接给 APP 算好的值。</summary>
+        private static string DescribeEng(JsonElement d, string role)
+        {
+            if (!d.TryGetProperty("raw", out var raw) || raw.ValueKind != JsonValueKind.Array) return "";
+            var rawParts = new System.Collections.Generic.List<string>();
+            foreach (var w in raw.EnumerateArray())
+                rawParts.Add(((int)w.GetDouble()).ToString(CultureInfo.InvariantCulture));
+
+            if (!d.TryGetProperty("eng", out var eng) || eng.ValueKind != JsonValueKind.Object) return "";
+            var engParts = new System.Collections.Generic.List<string>();
+            foreach (var p in eng.EnumerateObject())
+            {
+                if (p.Value.ValueKind != JsonValueKind.Number) continue;
+                string unit = p.Name == "pressure" ? " bar" : p.Name == "flow" ? " L/min" : p.Name == "pt1" ? " ℃" : "";
+                engParts.Add(p.Name + " " + p.Value.GetDouble().ToString("F3", CultureInfo.InvariantCulture) + unit);
+            }
+            string tail = role == "aggregator" ? "（APP 已算工程量）" : "（本机标定换算）";
+            string rawText = rawParts.Count > 6
+                ? string.Join(",", rawParts.GetRange(0, 6)) + ",…"
+                : string.Join(",", rawParts);
+            return " · raw " + rawText + " → " + string.Join(" / ", engParts) + tail;
         }
 
         private static void ApplyState(MainViewModel vm, JsonElement c, bool full)
@@ -394,7 +478,10 @@ namespace WpfAppUI.Interop
                 vm.CsvPath = Services.TrendCsvStore.Newest();
             }
             vm.PositionStart = GetString(c, "position_start", vm.PositionStart);
-            if (GetBool(c, "simulate", false)) vm.DeviceState = "仿真模式（未连接硬件）";
+            if (GetBool(c, "simulate", false))
+            {
+                vm.DeviceState = WpfAppUI.Localization.Lang.Translate("仿真模式（未连接硬件）");
+            }
             vm.Simulate = GetBool(c, "simulate", vm.Simulate);
 
             if (!full || _catalogLogged) return;

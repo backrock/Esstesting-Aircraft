@@ -17,6 +17,14 @@ namespace WpfAppUI.Views
     /// <summary>
     /// Pressure / temperature / flow trend.
     ///
+    /// 数据源两种（页面上的「数据源」单选）：
+    ///   live  实时：来自 MainViewModel 里 500ms 采集的环形缓冲，只取 Modbus TCP 实测值；
+    ///   hist  历史：操作员选一个 CSV，由 TrendCsvStore 解析后画出来。
+    /// 约定：
+    ///   - 曲线只用 Modbus TCP 的工程值；串口（PLC DM）数值不进曲线；
+    ///   - 无数据时显示「-- 无数据」（英文模式为 "no data"），不画假线；
+    ///   - OxyPlot 的原生交互（右键平移、滚轮缩放）保持不动，本页不接管鼠标。
+    /// </summary>
     /// Two data sources:
     ///   live  - the 500 ms acquisition ring buffer inside the view model;
     ///   hist  - a CSV selected by the operator and parsed by the DLL.
@@ -24,7 +32,7 @@ namespace WpfAppUI.Views
     /// 次都会 new 一个新页面，不记住的话来回点一次菜单就全丢（曲线"变没了"、量程
     /// 看着不生效，现场只能重启）。
     /// </summary>
-    public partial class PageTrend : Page
+    public partial class PageTrend : Page, Localization.ILangRefresh
     {
         private readonly DispatcherTimer _repaint;
         private readonly List<TrendPoint> _hist = new();
@@ -80,13 +88,25 @@ namespace WpfAppUI.Views
             AxisSync.Changed += OnAxisChanged;
             Loaded += async (_, _) =>
             {
+                // 勾选状态以静态字段为准再同步一次：构造期 DataContext 还没挂上，
+                // 只靠构造函数里的 RestoreState 有时会被后续布局/事件覆盖回默认值。
+                _suppress = true;
+                CbAuto.IsChecked = s_auto;
+                _suppress = false;
                 if (!_axisLoaded) LoadAxisRange();
                 _repaint.Start();
                 SizeChanged += OnSizeChanged;
                 if (!_loadedHist) await LoadHistoryAsync(s_selectedHistoryPath);
                 Redraw();
             };
-            Unloaded += (_, _) => { _repaint.Stop(); SizeChanged -= OnSizeChanged; AxisSync.Changed -= OnAxisChanged; };
+            Unloaded += (_, _) =>
+            {
+                // 离开页面先记账：导航会新建页面，不在这里保存的话，最后一次勾选就丢了。
+                SaveState();
+                _repaint.Stop();
+                SizeChanged -= OnSizeChanged;
+                AxisSync.Changed -= OnAxisChanged;
+            };
         }
 
         /// <summary>把上一次离开这个页面时的选择搬回来。</summary>
@@ -138,6 +158,13 @@ namespace WpfAppUI.Views
 
         private void OnSizeChanged(object sender, SizeChangedEventArgs e) => Redraw();
 
+        public void RefreshLang()
+        {
+            // 数据源/底部统计/历史来源这些字是代码拼的，切换语言后重画一遍即可。
+            _lastPaintCount = -1;
+            if (IsLoaded) Redraw();
+        }
+
         private void RedrawIfChanged()
         {
             var vm = DataContext as MainViewModel;
@@ -179,7 +206,9 @@ namespace WpfAppUI.Views
                     _histSource = "";
                     _histFile = "";
                     _histError = "";
-                    SrcInfo.Text = "　|　还没有历史曲线（实时数据每秒存一行到 Ui\\data\\RYCURVE）";
+                    SrcInfo.Text = Localization.Lang.IsEnglish
+                        ? "　|　No history curve yet (live data appends one row per second to Ui\\data\\RYCURVE)"
+                        : "　|　还没有历史曲线（实时数据每秒存一行到 Ui\\data\\RYCURVE）";
                     return;
                 }
 
@@ -202,8 +231,11 @@ namespace WpfAppUI.Views
                 if (!IsLoaded) return;
                 if (loaded.Count < 2)
                 {
-                    _histError = "读取历史曲线失败：" +
-                                 (string.IsNullOrWhiteSpace(loadErr) ? "文件格式不支持或有效数据不足" : loadErr);
+                    var en = Localization.Lang.IsEnglish;
+                    _histError = (en ? "Failed to read the history curve: " : "读取历史曲线失败：") +
+                                 (string.IsNullOrWhiteSpace(loadErr)
+                                     ? (en ? "unsupported format or not enough valid data" : "文件格式不支持或有效数据不足")
+                                     : loadErr);
                     SrcInfo.Text = "　|　" + _histError;
                     return;
                 }
@@ -220,8 +252,10 @@ namespace WpfAppUI.Views
             {
                 var previous = string.IsNullOrEmpty(_histFile)
                     ? ""
-                    : "；仍显示上次加载的 " + System.IO.Path.GetFileName(_histFile);
-                _histError = "读取历史文件失败：" + ex.Message + previous;
+                    : (Localization.Lang.IsEnglish ? "; still showing the previously loaded " : "；仍显示上次加载的 ")
+                      + System.IO.Path.GetFileName(_histFile);
+                _histError = (Localization.Lang.IsEnglish ? "Failed to read the history file: " : "读取历史文件失败：")
+                             + ex.Message + previous;
                 SrcInfo.Text = "　|　" + _histError;
             }
             finally
@@ -392,9 +426,13 @@ namespace WpfAppUI.Views
                     ChartCanvas.Children.Clear();
                     EmptyHint.Visibility = Visibility.Visible;
                     EmptyHint.Text = IsLive
-                        ? "实时采集暂无数据，等待 500 ms 采样。"
+                        ? (Localization.Lang.IsEnglish
+                            ? "No live data yet - waiting for a 500 ms sample."
+                            : "实时采集暂无数据，等待 500 ms 采样。")
                         : string.IsNullOrEmpty(_histError)
-                            ? "请点「选择历史文件」载入 CSV 曲线。"
+                            ? (Localization.Lang.IsEnglish
+                                ? "Click “Choose history file…” to load a CSV curve."
+                                : "请点「选择历史文件」载入 CSV 曲线。")
                             : _histError;
                 }
                 else
@@ -435,26 +473,40 @@ namespace WpfAppUI.Views
         private void UpdateTexts(MainViewModel? vm, List<TrendPoint> series, bool linked, bool mbUp)
         {
             string src = vm?.TrendSource ?? "";
+            var en = Localization.Lang.IsEnglish;
             if (IsLive)
             {
-                string via = linked ? "实时采集" : "实时采集（下位机未在线，显示最后一帧）";
-                SrcInfo.Text = "　|　" + via + (string.IsNullOrEmpty(src) ? "" : "　|　" + src);
+                string via = linked
+                    ? (en ? "Live" : "实时采集")
+                    : (en ? "Live (device offline - showing the last frame)" : "实时采集（下位机未在线，显示最后一帧）");
+                SrcInfo.Text = "　|　" + via + (string.IsNullOrEmpty(src) ? "" : "\n" + src);
 
                 int win = vm?.TimeWindowSec ?? 120;
                 Foot.Text = string.Format(CultureInfo.InvariantCulture,
                     "live  {0} pts  window {1} s  simulate={2}  |  {3}",
                     series.Count, win, vm?.Simulate == true ? "true" : "false",
-                    string.IsNullOrEmpty(src) ? "数据源未知" : src);
+                    string.IsNullOrEmpty(src) ? (en ? "source unknown" : "数据源未知") : src);
             }
             else
             {
                 SrcInfo.Text = "　|　" + (!string.IsNullOrEmpty(_histError)
                     ? _histError
-                    : string.IsNullOrEmpty(src) ? "请选择历史 CSV 文件" : "历史来源：" + src);
-                Foot.Text = string.Format(CultureInfo.InvariantCulture,
-                    "{0}  points   source={1}   {2}",
-                    series.Count, _histSource, System.IO.Path.GetFileName(_histFile));
-                if (!linked && mbUp) Foot.Text += "   （以太网模块已连上，切到「实时采集」看当前值）";
+                    : string.IsNullOrEmpty(src)
+                        ? (en ? "Choose a history CSV file" : "请选择历史 CSV 文件")
+                        : (en ? "History source: " : "历史来源：") + src);
+                Foot.Text = en
+                    ? string.Format(CultureInfo.InvariantCulture,
+                        "{0}  points   source={1}   {2}",
+                        series.Count, _histSource, System.IO.Path.GetFileName(_histFile))
+                    : string.Format(CultureInfo.InvariantCulture,
+                        "{0} 点   来源={1}   {2}",
+                        series.Count, _histSource, System.IO.Path.GetFileName(_histFile));
+                if (!linked && mbUp)
+                {
+                    Foot.Text += en
+                        ? "   (Ethernet modules are online - switch to Live for current values)"
+                        : "   （以太网模块已连上，切到「实时采集」看当前值）";
+                }
             }
         }
 

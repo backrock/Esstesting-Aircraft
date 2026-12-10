@@ -5,6 +5,7 @@
 
 namespace business {
 
+// 动作种类转字符串（"local"/"word"/"batch"），写进给界面的动作目录。
 const char* ActionKindName(ActionKind k) {
     switch (k) {
     case ActionKind::Local: return "local";
@@ -22,6 +23,10 @@ static std::string Upper(const std::string& s) {
 
 ActionMap::ActionMap() { LoadDefaults(); }
 
+// 内置动作表（照旧界面行为）。注意：
+//   - 每条都是"一个动作 -> 一条指令 -> 一个写值"，不允许一条指令挂两个语义；
+//   - 这里的 0014/0015/0016 是指令字（DM 偏移），日志里一律 16 进制书写；
+//   - BURNER_ON/OFF 旧页面别名已删（与 OUT2_ON/OFF 同址同值，留着就是一条指令两个名字）。
 void ActionMap::LoadDefaults() {
     specs_.clear();
     positionStart_ = "006E";
@@ -58,14 +63,13 @@ void ActionMap::LoadDefaults() {
     word("TEST_END", "001E", 0x0001, "Test end (D001E=1; old Form8B..8E tail)");
     word("STOP_TEST", "001F", 0x0001, "Return to origin (D001F=1; old Form1D tail / Form1C origin button)");
 
-    // Legacy aliases used by the old Form8B..8E pages. The client sends only the
-    // action name; the register/value table stays here, not in JSON.
-    word("BURNER_ON",  "0015", 0x0001, "Legacy alias: ignite = D0015 1");
-    word("BURNER_OFF", "0015", 0x0000, "Legacy alias: flame out = D0015 0");
-    word("SUB_A", "0022", 0x0001, "Sub procedure A trigger (Form8E)");
-    word("SUB_B", "0023", 0x0001, "Sub procedure B trigger (Form8B)");
-    word("SUB_C", "0024", 0x0001, "Sub procedure C trigger (Form8D)");
-    word("SUB_D", "0025", 0x0001, "Sub procedure D trigger (Form8C)");
+    // 2026-12-10: 旧 Form8B..8E 页面专属的动作已全部删除，理由如下（别再加回来）：
+    //   SUB_A~SUB_D 写 0022/0023/0024/0025，PLC 交叉引用表里这 4 个字"零接收 / 恒 0"，
+    //     属纯空写；其中 0022 还是 PLC 的"执行样品位置"字，写 1 会被当成位置序号 1；
+    //     0024 又是限位状态字，写 1 会把"未到位"覆盖成"已到位"。
+    //   BURNER_ON/OFF 与 OUT2_ON/OFF 完全同址同值（0015:1 / 0015:0），只是旧按钮的叫法，
+    //     留着就是一条指令两个名字，违反"一条指令一个语义"。
+    //   SEND_POSITION_4 写 002D~0030，PLC 侧同样零引用，页面也已不存在，无人可调。
 
     // Mode selection (D96/D97/D98 = temperature calibration / heat-flux calibration / sample test).
     word("MODE_TEMP_CAL",   "0096", 0x0001, "Temperature calibration mode");
@@ -82,15 +86,7 @@ void ActionMap::LoadDefaults() {
         s.desc = "Send 8 positioning parameters";
         specs_.push_back(s);
     }
-    {
-        ActionSpec s;
-        s.name = "SEND_POSITION_4";
-        s.kind = ActionKind::Batch;
-        s.reg = "002D";
-        s.count = 4;
-        s.desc = "Send 4 parameters to D002D..D0030 (old Form8A)";
-        specs_.push_back(s);
-    }
+    // SEND_POSITION_4 已随旧 Form8A 页面一起删除（地址 002D~0030 在 PLC 侧零引用）。
 
     local("START_TEST", "Start test session (arms the session; no PLC write)");
     // 2026-12-01: SEQ_START / SEQ_ABORT 已删除。自动时序整个移除，动作表里也不再保留

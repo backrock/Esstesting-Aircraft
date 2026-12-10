@@ -1,20 +1,45 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+
 namespace WpfAppUI.ViewModels
 {
     /// <summary>
-    /// 旧 Form1B 的 10 项基本信息。只驻留内存，不写 IniSetting.ini；
+    /// 旧 Form1B 的 10 项基本信息。现场手填后点“保存”写回 IniSetting.ini
+    /// （键 SCANSHUC1..10，语义按旧 Form1B.cs），下次启动自动带入；
     /// 生成报告时由 ReportService 作为参数传给 make_report.ps1。
     /// </summary>
-    public class BasicInfo
+    public class BasicInfo : INotifyPropertyChanged
     {
-        public string SampleName { get; set; } = "";
-        public string SpecModel { get; set; } = "";
-        public string TestBasis { get; set; } = "";
-        public string DeviceNo { get; set; } = "";
-        public string ReportNo { get; set; } = "";
-        public string FuelType { get; set; } = "";
-        public string AmbientTemp { get; set; } = "";
-        public string AmbientHumidity { get; set; } = "";
-        public string TestDate { get; set; } = "";
-        public string FireMinutes { get; set; } = "";
+        private string _sampleName = "";
+        private string _specModel = "";
+        private string _testBasis = "";
+        private string _deviceNo = "";
+        private string _reportNo = "";
+        private string _fuelType = "";
+        private string _ambientTemp = "";
+        private string _ambientHumidity = "";
+        private string _testDate = "";
+        private string _fireMinutes = "";
+
+        public string SampleName { get => _sampleName; set => Set(ref _sampleName, value); }
+        public string SpecModel { get => _specModel; set => Set(ref _specModel, value); }
+        public string TestBasis { get => _testBasis; set => Set(ref _testBasis, value); }
+        public string DeviceNo { get => _deviceNo; set => Set(ref _deviceNo, value); }
+        public string ReportNo { get => _reportNo; set => Set(ref _reportNo, value); }
+        public string FuelType { get => _fuelType; set => Set(ref _fuelType, value); }
+        public string AmbientTemp { get => _ambientTemp; set => Set(ref _ambientTemp, value); }
+        public string AmbientHumidity { get => _ambientHumidity; set => Set(ref _ambientHumidity, value); }
+        public string TestDate { get => _testDate; set => Set(ref _testDate, value); }
+        public string FireMinutes { get => _fireMinutes; set => Set(ref _fireMinutes, value); }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        private void Set(ref string field, string value, [CallerMemberName] string? name = null)
+        {
+            value ??= "";
+            if (field == value) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
     }
 }

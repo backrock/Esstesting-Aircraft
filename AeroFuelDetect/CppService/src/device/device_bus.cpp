@@ -1,8 +1,21 @@
+// =============================================================================
+// 设备总线实现。核心是三段：
+//   Push（按优先级入队，轮询只保留最新一条）
+//   Pop（优先级调度：先 safety_，再 ops_，最后 poll_）
+//   Loop（真正调 FuelDevice 执行，并在执行期间置 Busy 标志）
+//
+// 超时语义（DevCall::Wait）：
+//   排队阶段超时 -> 可以把请求撤掉，判"未执行"；
+//   已在设备上执行 -> 不能撤回（串口帧已经发出去了），只能判"结果未知"，
+//   由上层决定是否重发。这一点直接关系到"一条指令只写一次"，务必保持。
+// =============================================================================
 #include "device/device_bus.h"
 #include <chrono>
 
 namespace device {
 
+// 等结果。超时后：未开始的请求标记为"已取消"，已开始的标记为"结果未知"。
+// 两种超时都不会杀掉设备线程，设备线程会继续把当前这一帧做完。
 std::shared_ptr<DevResult> DevCall::Wait(int timeoutMs) {
     std::unique_lock<std::mutex> lk(mu_);
     if (cv_.wait_for(lk, std::chrono::milliseconds(timeoutMs), [this] { return done_ || abandoned_; }) && res_)
@@ -76,6 +89,8 @@ void DevBus::Stop() {
     if (th_.joinable() && std::this_thread::get_id() != th_.get_id()) th_.join();
 }
 
+// 入队：Poll 位只保留最新一条（旧的那条直接判"被取代"，不执行），
+// Safety/Ops 走队列，超过 256 条直接拒绝（防止界面连点把内存打满）。
 void DevBus::Push(std::shared_ptr<DevCall> c) {
     bool rejected = false;
     {
@@ -109,6 +124,10 @@ std::shared_ptr<DevCall> DevBus::Pop() {
     return nullptr;
 }
 
+// 设备线程主体。重点：
+//   1) 优先级顺序固定：安全动作 -> 业务读写 -> 轮询；
+//   2) 只有非轮询请求才置 busy_，界面据此显示"设备忙：写寄存器 xxx"；
+//   3) 每一步都调 call->Complete 释放调用方，绝不吞异常结果。
 void DevBus::Loop() {
     while (running_.load()) {
         auto call = Pop();
@@ -188,6 +207,8 @@ DevResult DevBus::Read(const std::string& tag, unsigned int addr, unsigned int c
     return Submit(r);
 }
 
+// 取消所有尚未开始执行的普通请求与轮询（安全动作不取消）。
+// 流程引擎"停止"时用它，避免停止后队列里的旧步骤还在继续下发。
 int DevBus::CancelPending() {
     std::deque<std::shared_ptr<DevCall>> dropped;
     {

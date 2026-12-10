@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>遗留问题清单</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9;--warn:#a8451b}
+body{margin:0;padding:32px 40px 80px;max-width:1150px;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:20px;margin:36px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 20px}
+table{border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+td.mono{font-family:Consolas,monospace;font-size:12.5px}
+.p1{color:#a8451b;font-weight:600}.p2{color:#8a6a12;font-weight:600}.p3{color:#5c6672;font-weight:600}
+code{font-family:Consolas,monospace;font-size:12.5px;background:#eef1f4;padding:1px 4px;border-radius:3px}
+.note{border-left:3px solid var(--warn);background:#fdf6f2;padding:8px 14px;margin:12px 0;font-size:13.5px}
+footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>遗留问题清单</h1>
+<p class="lead">按“会不会让现场做不下去”分级：<span class="p1">P1 阻塞</span>（不裁决就不能正式跑）、<span class="p2">P2 待确认</span>（能跑但口径不定，数据可能被误读）、<span class="p3">P3 已知不足</span>（不影响当前交付）。每条给现状、影响、裁决方式，不写猜测。</p>
+
+<h2>P1 阻塞项</h2>
+<table>
+<tr><th>#</th><th>问题</th><th>现状</th><th>影响</th><th>裁决方式</th></tr>
+<tr><td>Q-02</td><td><b>COM1 仪表型号与从站号未知</b></td><td><code>analog.modules</code> 全 <code>enabled:false</code>；旧帧是 unit 02/起址 0/2 字，配置是 unit 1/起址 616/8 字，对不上</td><td>模拟量、称重侧无法接入；强行启用只会读到错值或全超时</td><td>现场逐台探（<code>--rtu-scan</code>）+ 看铭牌；U23/O61/FIDAMAT 走私有协议，不能当 Modbus 读</td></tr>
+<tr><td>Q-03</td><td><b>流量满量程待确认</b></td><td>两条链路口径不同：<b>11 直连</b>是 4~20 mA 原始值，两点线性 <code>(raw-4000)/16000 × 满量程</code>，压力 400 bar 有铭牌依据（T-647-03，0~40 MPa），流量 20 L/min 是占位；<b>127 汇总口</b>发布的是已换算工程量×100，配 <code>divide:100</code>，直接 ÷100。校验等式：<code>127÷100 = (11raw-4000)/16000 × 满量程</code></td><td>流量若真实满量程不是 20 L/min，直连读出的流量会整体按比例偏</td><td>看流量计铭牌改 <code>modbus.json</code> 里直连通道的 <code>eng_high</code> 一个数（其余不动），重启生效；用上面的等式和 127 口比对</td></tr>
+</table>
+
+<h2>P2 待确认项</h2>
+<table>
+<tr><th>#</th><th>问题</th><th>现状</th><th>影响</th><th>确认方式</th></tr>
+<tr><td>Q-04</td><td>DM000E / DM0010 双身份</td><td>既是出口水温，又被旧工程当 OUT1 / OUT3 目标值</td><td>读数解释可能张冠李戴</td><td>写一次 OUT，看这两个字变不变</td></tr>
+<tr><td>Q-05</td><td>旧 COM1 除数 <code>47.796</code></td><td>旧代码 <code>Mid(7,4)/47.796</code>，无标定界面出处</td><td>旧值无法直接对照新工程</td><td>问原厂 / 看仪表铭牌量程，反推除数</td></tr>
+<tr><td>Q-06</td><td>DM002D~0030 现值 50/50/12000/2000<span class="p3">已关闭</span></td><td>量级像阈值不像坐标；对应的 <code>SEND_POSITION_4</code> 四字批已于 2026-12-10 删除（PLC 侧零引用）</td><td>上位机不再写这 4 字，定位只走 <code>SEND_POSITION</code> 的 D006E~0075 8 字批</td><td>无需裁决；这 4 字由 PLC 程序自管</td></tr>
+<tr><td>Q-07</td><td>DM0019 = 0016（22）</td><td>疑计时或序号</td><td>不影响功能</td><td>长时间观察是否递增</td></tr>
+<tr><td>Q-08</td><td>DM0009~000B = 7FFF</td><td>T10 及后两字断偶/未接</td><td>温度字段显示为无效</td><td>查热电偶接线；7FFF 不按 0 处理</td></tr>
+<tr><td>Q-09</td><td>D0026 十进制位序</td><td>按“个位风机 / 十位点火 / 百位循环油门 / 千位 zdxfczz”解读</td><td>状态页输出指示可能对应错位</td><td>逐路点 OUT1/2/3，看哪个十进制位变</td></tr>
+<tr><td>Q-10</td><td>三模式字复位时机</td><td>0096/0097/0098 写 0001 后由谁清 0 未确认</td><td>连续跑两条流程可能残留上次模式</td><td>跑完一条流程后读回该字，确认是否自清</td></tr>
+<tr><td>Q-11</td><td>进水/出水、液温 ÷100</td><td>已按现场帧更正（2221 → 22.21）</td><td>若某台表实际是 ×0.1 会差 10 倍</td><td>与标准温度计比对一次即可定案</td></tr>
+</table>
+
+<h2>P3 已知不足（不影响当前交付）</h2>
+<table>
+<tr><th>#</th><th>项</th><th>说明</th><th>何时补</td></tr>
+<tr><td>G-01</td><td>无单字 / 任意区读接口</td><td>看某个 DM 字只能整块读 50 字再数偏移；<code>HostLink::ReadArea</code> 有实现无导出</td><td>排障需要时加只读面板</td></tr>
+<tr><td>G-02</td><td>SR 状态区 / 故障区未读</td><td><code>ReadStatus/ReadFault</code> 有代码、无界面入口</td><td>PLC 确认有对应区后接</td></tr>
+<tr><td>G-03</td><td>COM3 八台气体仪未接</td><td>无模块、无轮询、无界面；两条私有帧（0x30 / 0x80）只留证</td><td>需要气体分析功能时整段新建</td></tr>
+<tr><td>G-04</td><td>Modbus RTU 写能力空转</td><td>03/04/06/10 全实现，但无任何配置项调用写功能码</td><td>接仪表后按需开</td></tr>
+<tr><td>G-05</td><td>强杀进程丢尾部日志与未满批数据</td><td>不走 <code>CoreEngine::Stop()</code>，队列未写的日志会丢</td><td>设计取舍，现场停机走关窗 / Ctrl+C</td></tr>
+<tr><td>G-06</td><td>以太网两台模块不在交付范围</td><td>同事自装自维护，工程只保留既有曲线显示</td><td>不扩通道、不改帧；要改找维护人</td></tr>
+</table>
+
+<h2>已关闭（留档，避免重提）</h2>
+<table>
+<tr><th>项</th><th>结论</th></tr>
+<tr><td>自动时序（12 状态机自动点火/开阀）</td><td>代码与配置整体删除，任何情况下不自动控制设备，只人工逐条下发</td></tr>
+<tr><td>“开始试验”是否要写寄存器</td><td>不写。旧工程也只置软件 RUN 标志，新工程一致</td></tr>
+<tr><td>报告查询该开哪个文件夹</td><td>固定规则：有报告开 <code>RYREPT2</code>，没有开 <code>RYDATA</code>，不做目录扫描判断</td></tr>
+<tr><td>Q-01 D0024 写读同址</td><td>上位机 <code>SUB_C</code> 动作已删除（2026-12-10，连同 SUB_A/B/D 与 SEND_POSITION_4），0024 只读不写，写白名单缩到 9 个地址；PLC 侧仅首轮扫描清 0。原判断：写 1 会把限位字覆盖成“已到位”。若日后恢复子流程写，必须先确认 PLC 真接收这段字</td></tr>
+<tr><td>D000C / D000E 当状态加权字</td><td>否决。状态位一律按十进制取位读，不做加权字</td></tr>
+<tr><td>旧 Form8 页面专用动作（SUB_A~SUB_D、BURNER_ON/OFF、SEND_POSITION_4）</td><td>2026-12-10 从动作表与写白名单整体删除：页面已不存在、PLC 侧零接收；BURNER_ON/OFF 与 OUT2_ON/OFF 同址同值属重复别名</td></tr>
+<tr><td>历史 CSV 解析放 C++</td><td>否决。曲线历史由 WPF <code>TrendCsvStore</code> 直读</td></tr>
+</table>
+
+<div class="note">处理原则：P1 未裁决前，正式试验只跑 <b>模拟</b> 或 <b>只读观察</b>，不做写动作。任何“先按默认值跑起来再说”的做法都会把错误数据带进报告。</div>
+
+<footer>版本 2026-12-10 · 配套：<a href="../02_协议与设备/协议与报文.html">协议与报文</a> · <a href="../03_现场/现场操作.html">现场操作</a> · <a href="../01_总览/工程与代码结构.html">工程与代码结构</a></footer>
+</body>
+</html>

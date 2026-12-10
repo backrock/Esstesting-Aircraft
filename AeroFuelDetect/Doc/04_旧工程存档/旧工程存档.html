@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>旧工程存档（仅作对照）</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--bg:#f6f7f9;--warn:#a8451b}
+body{margin:0;padding:32px 40px 80px;max-width:1150px;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:20px;margin:36px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:15.5px;margin:20px 0 6px;color:#22303c}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid #a8451b;padding-left:12px;margin:14px 0 20px}
+table{border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+td.mono{font-family:Consolas,monospace;font-size:12.5px}
+code{font-family:Consolas,monospace;font-size:12.5px;background:#eef1f4;padding:1px 4px;border-radius:3px}
+.note{border-left:3px solid var(--warn);background:#fdf6f2;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#4a2e20}
+footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>旧工程存档（仅作对照）</h1>
+<p class="lead">这里只记录旧 VB/.NET 工程<b>实际怎么跑的</b>，用于解释“为什么要这样改”和“哪些坑不能照抄”。它不代表新工程现状，也不能作为实现依据；新工程口径见《协议与报文》第一部分与《工程与代码结构》。</p>
+
+<h2>1 旧 Form1D 样品测试主流程（12 状态）</h2>
+<p>状态变量 <code>LabelJILU</code>（0→12），运行标志 <code>LabelRUN1</code>；秒计数 JS1~JS6 分段累加。整套由 1 s 定时器推动。</p>
+<table>
+<tr><th>状态</th><th>进入条件 / 保持</th><th>时长</th><th>自动动作</th></tr>
+<tr><td>待机</td><td>RUN1 = 0</td><td>—</td><td>无</td></tr>
+<tr><td>启动</td><td>点“开始”</td><td>—</td><td>清 JS1~JS6 与累计量、RUN1=1、新建 CSV 写表头，<b>不发帧</b></td></tr>
+<tr><td>等稳定</td><td>RUN1=1，JS1 到 300</td><td>300 s</td><td>写 <code>D0096 = 0001</code>（温度校准模式）</td></tr>
+<tr><td>等温度到位</td><td>JILU=2 且 WEI1=1</td><td><b>无超时</b></td><td>进入下一状态</td></tr>
+<tr><td>温度校准中</td><td>JILU=3，JS2 累加</td><td>300 s（前 120 s 累计 T1~T7 平均）</td><td>到点写 <code>D0097 = 0001</code></td></tr>
+<tr><td>等热流到位</td><td>JILU=4 且 WEI2=1</td><td>无超时</td><td>进入下一状态</td></tr>
+<tr><td>热流校准中</td><td>JILU=5，JS3 累加</td><td>300 s（前 120 s 累计 T8/T9，热值 = 系数 × ΔT）</td><td>到点写 <code>D0098 = 0001</code></td></tr>
+<tr><td>等样品到位</td><td>JILU=6 且 WEI3=1</td><td>无超时</td><td>进入下一状态</td></tr>
+<tr><td>样品测试</td><td>JILU=7，JS4 累加</td><td><code>SCANSHUC10 × 60</code> 秒（默认 5 min）</td><td>到点写 <code>D0097 = 0001</code>（回热流）</td></tr>
+<tr><td>等热流到位</td><td>JILU=8 且 WEI2=1</td><td>无超时</td><td>进入下一状态</td></tr>
+<tr><td>第二次热流</td><td>JILU=9，JS5 累加</td><td>300 s</td><td>到点写 <code>D0096 = 0001</code>（回温度）</td></tr>
+<tr><td>等温度到位</td><td>JILU=10 且 WEI1=1</td><td>无超时</td><td>进入下一状态</td></tr>
+<tr><td>第二次温度</td><td>JILU=11，JS6 累加</td><td>300 s</td><td>到点写 <code>D001F = 0001</code>（结束回原点）</td></tr>
+<tr><td>收尾</td><td>JILU=12</td><td>下一秒</td><td>拼两个报告路径（仅局部变量，未真正调用 Excel）、RUN1=0</td></tr>
+</table>
+<table>
+<tr><th>要点</th><th>旧实现</th></tr>
+<tr><td>自动写 PLC 次数</td><td>6 次（0096 → 0097 → 0098 → 0097 → 0096 → 001F），全部由秒计数触发，无人工确认</td></tr>
+<tr><td>三个门控位</td><td>取 <code>DM0024</code> 的<b>字符位</b>：左数第 3 / 2 / 1 个字符 == "1"，不是 bit0/1/2</td></tr>
+<tr><td>理论总时长</td><td>300×5 + 样品段 300 = 1800 s（30 min）；任一门控不满足就无限等</td></tr>
+<tr><td>记录行</td><td>每秒往 DataGridView 与 CSV 追加一行；按代码字面，这段不在 RUN 条件内（未运行时也追加，测试时间恒 0），实机未验证</td></tr>
+</table>
+
+<h2>2 旧四台子过程（8B / 8C / 8D / 8E）</h2>
+<table>
+<tr><th>页</th><th>第一阶段</th><th>第一写</th><th>门控</th><th>采样段</th><th>结束</th></tr>
+<tr><td class="mono">Form8B</td><td>等 120 s</td><td class="mono">D0023=0001</td><td>DT12 左数第 3 位</td><td>90 s（>60 s 才累计）</td><td>Excel 报告 → <code>D001E=0001</code></td></tr>
+<tr><td class="mono">Form8C</td><td>等 120 s</td><td class="mono">D0025=0001</td><td>同上</td><td>90 s</td><td>同上</td></tr>
+<tr><td class="mono">Form8D</td><td>等 180 s</td><td class="mono">D0024=0001</td><td>同上</td><td>180 s（每 30 s 记一点）</td><td>同上</td></tr>
+<tr><td class="mono">Form8E</td><td>等 SCANSHUA14 秒（默认 30）</td><td class="mono">D0022=0001</td><td>DT12 左数第 <b>2</b> 位</td><td>SCANSHUA15 秒（默认 180）</td><td>同上</td></tr>
+</table>
+<div class="note"><b>必须记录的坑</b>：8B/8C/8D 的“停止”按钮在当前状态为 2 或 3 时，会<b>先写 <code>D001E=0001</code>（开燃烧器）再清零运行标志</b>。也就是说旧工程的“停止”在特定阶段会把燃烧器打开。复刻时绝不能照抄“停止逻辑”。</div>
+
+<h2>3 旧工程真正吃 ini 的只有 5 个键</h2>
+<table>
+<tr><th>键</th><th>界面来源</th><th>作用</th><th>实际值</th></tr>
+<tr><td class="mono">SCANSHUC10</td><td>Form1B TextBox10（试验时长，分钟）</td><td>决定样品段长度，也就决定何时自动写 <code>D0097</code></td><td>5（=300 s）</td></tr>
+<tr><td class="mono">SCANSHUC18</td><td>Form1C TextBoxW2（热容系数）</td><td>热流段 <code>热值 = 系数 × (T_out − T_in)</code></td><td>227</td></tr>
+<tr><td class="mono">SCANSHUA14</td><td>Form8E TextBoxTA1</td><td>第一阶段等待秒数，到点写 <code>D0022</code></td><td>30</td></tr>
+<tr><td class="mono">SCANSHUA15</td><td>Form8E TextBoxTA2</td><td>采样秒数，到点写 <code>D001E</code></td><td>180</td></tr>
+<tr><td class="mono">SCANSHUA12</td><td>Form8D TextBoxW2</td><td>Form8D 采样点里的热流值</td><td>227</td></tr>
+</table>
+<p>其余节拍全是硬编码：300 s 五段、前 120 s 平均窗、8B/8C 的 120+90、8D 的 180+180、门控位判据、所有写值 <code>0001</code>、串口参数与报告目录名。ini 里没有 COM 口、波特率这类键——“孤儿键”(<code>CANSHUA10/11/13</code>) 只写盘不参与任何判断。</p>
+
+<h2>4 旧页面 → 新工程</h2>
+<table>
+<tr><th>旧</th><th>新</th><th>说明</th></tr>
+<tr><td class="mono">AForm4（主壳）</td><td class="mono">PageAForm4 + MainWindow</td><td>导航壳与主菜单</td></tr>
+<tr><td class="mono">Form1D（测试界面）</td><td class="mono">PageForm1D</td><td>18 步流程 + 数据表；自动时序改为人工 Gate</td></tr>
+<tr><td class="mono">Form8B / 8C</td><td class="mono">PageThermoCal / PageHeatCal</td><td>温度校准 / 热流校准流程</td></tr>
+<tr><td class="mono">Form8D（热量校准）</td><td>—</td><td><b>新工程未做</b>；用水冷量热计反算热量的口径未定</td></tr>
+<tr><td class="mono">Form8E（样品测试）</td><td class="mono">PageForm1D 的样品模式</td><td>预热 + 采样合并进 18 步</td></tr>
+<tr><td class="mono">Form1A / 1B / 1C</td><td class="mono">PageForm1A / PageForm1B / PageAcqParams</td><td>子菜单 / 基本信息 / 采集参数</td></tr>
+<tr><td class="mono">Form2（气体分析）</td><td>—</td><td>COM3 八台仪表未接，页面未做</td></tr>
+</table>
+<p>旧工程 19 个窗体里，未迁过来的只有 Form8D（热量校准）与 Form2（气体分析）两类；旧 8B~8E 宿主页与新工程不存在的 8A~8E 子页签已在 2026-12-10 删除，实际走的是“燃油火焰冲击 → 动力软管组件 2 → 样品测试”。</p>
+
+<h2>5 旧协议字面量（详见《协议与报文》第二部分）</h2>
+<table>
+<tr><th>证据</th><th>结论</th></tr>
+<tr><td><code>D_Channel1 = "006E"</code>、<code>Convert.ToInt32(data,16)</code></td><td>地址与数据是十六进制文本，不是 BCD</td></tr>
+<tr><td>开始按钮无任何 <code>D_Channel</code> 赋值</td><td>“开始试验”不发帧，只置软件 RUN</td></tr>
+<tr><td>停止写 <code>001F = 0001</code></td><td>熄火 / 回原点</td></tr>
+<tr><td><code>ALabel10a</code> 4→3、8→9、18→19 成对</td><td>同一帧连发两次，属旧重发机制</td></tr>
+</table>
+
+<h2>6 为什么不能复刻旧自动控制</h2>
+<table>
+<tr><th>旧行为</th><th>风险</th><th>新工程处置</th></tr>
+<tr><td>到点自动点火 / 开阀 / 切模式</td><td>程序替人做危险动作，门控失效时无人察觉</td><td>整体删除自动时序，只人工逐条下发</td></tr>
+<tr><td>应答超时后补发</td><td>可能重复点火、重复定位</td><td>写超时即“结果未知”，不重发</td></tr>
+<tr><td>“停止”阶段会开燃烧器</td><td>停下反而点火</td><td>停止只写 <code>001F</code></td></tr>
+<tr><td>门控用字符位但无超时</td><td>永远等下去，界面无提示</td><td>Gate 有自动/人工两种放行，超时可人工标记到位</td></tr>
+<tr><td>运行状态与记录不绑定</td><td>未运行也写数据行</td><td>只在三个试验段内记录，段间插分隔行</td></tr>
+</table>
+
+<footer>版本 2026-12-10 · 保留旧工程信息只为对照，不作为实现依据。<br>
+配套：<a href="../02_协议与设备/协议与报文.html">协议与报文</a> · <a href="../01_总览/工程与代码结构.html">工程与代码结构</a> · <a href="../05_遗留问题/遗留问题.html">遗留问题</a></footer>
+</body>
+</html>

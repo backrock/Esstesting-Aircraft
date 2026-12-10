@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>协议与报文（新工程现行 / 旧工程对照）</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9;--warn:#a8451b;--ok:#1d6f42}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 40px 80px;background:#fff;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif;max-width:1200px}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:21px;margin:40px 0 10px;padding:6px 10px;background:#eef3f8;border-left:4px solid var(--acc)}
+h3{font-size:16.5px;margin:24px 0 8px;color:#22303c}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 22px}
+table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:var(--bg);font-weight:600}
+td.mono,th.mono,pre{font-family:Consolas,"Cascadia Mono",monospace}
+td.mono{font-size:12.5px}
+pre{margin:10px 0 16px;padding:12px 14px;background:#0f1620;color:#e6edf3;border-radius:6px;overflow-x:auto;font-size:12.5px;line-height:1.7}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12.5px;background:#eef1f4;padding:1px 4px;border-radius:3px}
+.note{border-left:3px solid var(--warn);background:#fdf6f2;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#4a2e20}
+.ok{border-left:3px solid var(--ok);background:#f2f8f4;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#1d3f2a}
+.toc{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 18px;margin:18px 0 8px;font-size:13.5px}
+.toc a{color:var(--acc);text-decoration:none;margin-right:16px;line-height:2}
+.sep{margin:52px 0 0;border:none;border-top:3px double #c9d3dd}
+footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>协议与报文</h1>
+<p class="lead">第一部分是<b>新工程现行口径</b>（唯一可执行依据）；第二部分是<b>旧工程对照存档</b>（只解释“旧程序当时怎么发的”），两者不混写。帧内一切数值一律大写十六进制；报文里 <code>0014/001F</code> 这类叫“指令字”，不叫地址。</p>
+
+<div class="toc">
+<a href="#a0">0 记法</a><a href="#a1">1 端口与拓扑</a><a href="#a2">2 Host Link 帧</a><a href="#a3">3 DM 50 字表</a>
+<a href="#a4">4 下发报文清单</a><a href="#a5">5 Modbus RTU</a><a href="#a6">6 Modbus TCP</a><a href="#a7">7 未实现与未确认</a>
+<a href="#b1">B1 旧工程证据</a><a href="#b2">B2 旧双发与状态机</a><a href="#b3">B3 新旧差异</a>
+</div>
+
+<h2 id="a0">0 记法约定</h2>
+<table>
+<tr><th>项目</th><th>约定</th></tr>
+<tr><td>帧内数值</td><td>大写十六进制：地址 4 位（<code>006E</code>）、字数 6 位（<code>000032</code>）、数据每字 4 位</td></tr>
+<tr><td>指令字</td><td>DM 地址末四位，如 <code>0014</code> = D0014。一个指令字只写一个值，一条指令只承担一种语义</td></tr>
+<tr><td>CR</td><td>0x0D；Host Link 帧尾固定 <code>FCS + * + CR</code></td></tr>
+<tr><td>FCS</td><td>从 <code>@</code> 起、到 FCS 前一字符，逐字节 XOR，取低 8 位，2 位大写 HEX</td></tr>
+<tr><td>CRC16</td><td>多项式 0xA001，初值 0xFFFF，<b>低字节先发</b></td></tr>
+<tr><td>unit / slave</td><td>Host Link 叫 unit（本机 00）；Modbus 叫从站地址（1~247）</td></tr>
+<tr><td>方向</td><td>上位机 → PLC/仪表 = TX；反向 = RX</td></tr>
+<tr><td>状态</td><td>✅ 已实现并跑过；🟡 已实现但默认关闭；❌ 未实现；❓ 待现场确认</td></tr>
+</table>
+
+<h2 id="a1">1 端口与拓扑</h2>
+<table>
+<tr><th>端口</th><th>参数</th><th>挂什么</th><th>协议</th><th>现状</th></tr>
+<tr><td class="mono">COM2</td><td>38400 / 7 数据位 / 偶校验 / 2 停止位 / unit 00</td><td>欧姆龙 CP1H</td><td>Host Link（FINS “FA”，ASCII）</td><td>✅ 唯一在线链路</td></tr>
+<tr><td class="mono">COM1</td><td>9600 / 8 / 无校验 / 1</td><td>ADAM-4520 转换器后的 RS485 总线（DTME08 / ADAM-4117 / 4118 / U23 / O61）</td><td>Modbus RTU</td><td>🟡 类已实现，模块配置全 <code>enabled:false</code></td></tr>
+<tr><td class="mono">COM3</td><td>9600 / 8 / 无校验 / 1</td><td>气体分析仪 unit 1~8</td><td>Modbus RTU + 两条厂商私有帧</td><td>❌ 未接</td></tr>
+<tr><td class="mono">Ethernet</td><td>192.168.1.12:502 / 192.168.1.11:502</td><td>PT100 模块 / 模拟量模块</td><td>Modbus TCP（FC4）</td><td>✅ 只读采集，仅供曲线</td></tr>
+</table>
+<div class="note">以太网这两台是同事自行加装维护的，不属于本工程交付功能集。工程对它们的处置只有一句：<b>保留既有曲线显示，只读、不改帧、不扩通道</b>。需要改这套硬件找维护它的同事。</div>
+
+<h2 id="a2">2 Host Link 帧（COM2）</h2>
+
+<h3>2.1 读：DM0000 起 50 字（采集周期里唯一的一帧）</h3>
+<pre>@00 FA 0000000000 1 01 82 0000 000032 7C * CR
+└─┘ └─┘ └────────┘ │ └─┘ └─┘ └─────┘ └──────┘ └─┘
+ @   unit   FA固定   读 01=DM区 起址     字数50    FCS
+
+完整串：@00FA00000000001018200000000327C*\r</pre>
+<p>分解：<code>@</code> 起头；<code>00</code> unit；<code>FA</code> 固定（不是 C 模式的 RR/RD/WD）；<code>01</code> 读；<code>82</code> DM 区码；<code>0000</code> 起址；<code>000032</code> 十进制 50 字；<code>7C</code> FCS。</p>
+
+<h3>2.2 写：单字与多字同一模板</h3>
+<pre>@00 FA 0000000000 1 02 82 &lt;addr:4&gt; &lt;count:6&gt; &lt;data:4×N&gt; FCS * CR
+
+例 D0014 ← 0001：@00FA000000000010282001400000100017B*\r
+例 D006E~0075 8 字：@00FA000000000010282006E0000080001000200030004000500060007000 8 0D*\r</pre>
+<p>count 是字数（单字 <code>000001</code>，8 字 <code>000008</code>），data 按字依次 4 位 HEX。写多个字<b>一帧发完</code>，不拆帧。</p>
+
+<h3>2.3 响应</h3>
+<table>
+<tr><th>类型</th><th>长度</th><th>结构</th></tr>
+<tr><td>读 50 字</td><td>227 字符</td><td><code>'@'</code> + 22 字符头（含结束码）+ 50×4 字符数据 + FCS(2) + <code>*</code> + CR</td></tr>
+<tr><td>写字</td><td>约 27 字符</td><td><code>'@'</code> + 22 字符头（含结束码）+ FCS(2) + <code>*</code> + CR</td></tr>
+</table>
+<p>数据字从<b>索引 23</b>（1-based 第 24 字符）开始，每 4 字符一个字，按十六进制转数值。</p>
+<table>
+<tr><th>结束码</th><th>含义</th></tr>
+<tr><td class="mono">0000</td><td>正常</td></tr>
+<tr><td class="mono">1101</td><td>地址越界 / 区不存在</td></tr>
+<tr><td class="mono">110A</td><td>无该区（区码错）</td></tr>
+<tr><td class="mono">其他</td><td>见 <code>omron::EndCodeText()</code>，日志里直接出中文</td></tr>
+</table>
+
+<h3>2.4 FCS 算法</h3>
+<pre>FCS = 0x00
+for (每个字符 c，含起始 '@'，不含 FCS 本身与其后的 '*')  FCS ^= (unsigned char)c;
+输出 2 位大写 HEX
+
+例：@00FA00000000001018200000000327C
+    → 逐字符异或 = 0x7C</pre>
+<div class="ok">校验点四个：长度、终止符 <code>*CR</code>、FCS、结束码。任一处不符整帧丢弃并记日志，不做“部分采用”。</div>
+<h2 id="a3">3 DM 读块 50 字逐字表</h2>
+<p>一次读回来是连续 50 个字，下表全部列出，不留“其余未用”。<b>实测</b>列取自现场帧；“D 后面的数字是块内偏移”不是绝对地址，绝对地址 = 偏移本身（DM0000 起）。</p>
+<table>
+<tr><th>#</th><th>DM</th><th>含义</th><th>换算</th><th>实测</th><th>工程值</th><th>状态</th></tr>
+<tr><td>0</td><td class="mono">DM0000</td><td>T1 热电偶</td><td>×0.1 ℃</td><td class="mono">00E2</td><td>22.6</td><td>✅</td></tr>
+<tr><td>1</td><td class="mono">DM0001</td><td>T2</td><td>×0.1</td><td class="mono">00E1</td><td>22.5</td><td>✅</td></tr>
+<tr><td>2</td><td class="mono">DM0002</td><td>T3</td><td>×0.1</td><td class="mono">00E0</td><td>22.4</td><td>✅</td></tr>
+<tr><td>3</td><td class="mono">DM0003</td><td>T4</td><td>×0.1</td><td class="mono">00E1</td><td>22.5</td><td>✅</td></tr>
+<tr><td>4</td><td class="mono">DM0004</td><td>T5</td><td>×0.1</td><td class="mono">00E1</td><td>22.5</td><td>✅</td></tr>
+<tr><td>5</td><td class="mono">DM0005</td><td>T6</td><td>×0.1</td><td class="mono">00E0</td><td>22.4</td><td>✅</td></tr>
+<tr><td>6</td><td class="mono">DM0006</td><td>T7</td><td>×0.1</td><td class="mono">00E1</td><td>22.5</td><td>✅</td></tr>
+<tr><td>7</td><td class="mono">DM0007</td><td>T8</td><td>×0.1</td><td class="mono">00DC</td><td>22.0</td><td>✅</td></tr>
+<tr><td>8</td><td class="mono">DM0008</td><td>T9</td><td>×0.1</td><td class="mono">00DB</td><td>21.9</td><td>✅</td></tr>
+<tr><td>9</td><td class="mono">DM0009</td><td>T10</td><td>×0.1</td><td class="mono">7FFF</td><td>—</td><td>❓ 断偶/未接</td></tr>
+<tr><td>10</td><td class="mono">DM000A</td><td>保留</td><td>—</td><td class="mono">7FFF</td><td>—</td><td>❓ 同 9</td></tr>
+<tr><td>11</td><td class="mono">DM000B</td><td>保留</td><td>—</td><td class="mono">7FFF</td><td>—</td><td>❓ 同 9</td></tr>
+<tr><td>12</td><td class="mono">DM000C</td><td>进口水温</td><td>÷100 ℃</td><td class="mono">08AD</td><td>22.21</td><td>❓ 口径 Q-11</td></tr>
+<tr><td>13</td><td class="mono">DM000D</td><td>未用</td><td>—</td><td class="mono">0000</td><td>0</td><td>✅ 读过</td></tr>
+<tr><td>14</td><td class="mono">DM000E</td><td>出口水温 / OUT1 目标</td><td>÷100 ℃</td><td class="mono">08A4</td><td>22.12</td><td>❓ 双身份</td></tr>
+<tr><td>15</td><td class="mono">DM000F</td><td>未用</td><td>—</td><td class="mono">0000</td><td>0</td><td>✅</td></tr>
+<tr><td>16</td><td class="mono">DM0010</td><td>出口水温 2 / OUT3 目标</td><td>÷100 ℃</td><td class="mono">08AE</td><td>22.22</td><td>❓ 双身份</td></tr>
+<tr><td>17</td><td class="mono">DM0011</td><td>未用</td><td>—</td><td class="mono">0000</td><td>0</td><td>✅</td></tr>
+<tr><td>18</td><td class="mono">DM0012</td><td>温度通道</td><td>÷100 ℃</td><td class="mono">08A4</td><td>22.12</td><td>✅ 读、❓ 语义</td></tr>
+<tr><td>19</td><td class="mono">DM0013</td><td>未用</td><td>—</td><td class="mono">0000</td><td>0</td><td>✅</td></tr>
+<tr><td>20</td><td class="mono">DM0014</td><td><b>OUT1 指令字</b>（气源，写 0001/0000）</td><td>布尔</td><td class="mono">0000</td><td>0</td><td>✅ 写</td></tr>
+<tr><td>21</td><td class="mono">DM0015</td><td><b>OUT2 指令字 · 点火继电器</b>（1=点火，0=熄火）</td><td>布尔</td><td class="mono">0000</td><td>0</td><td>✅ 写</td></tr>
+<tr><td>22</td><td class="mono">DM0016</td><td><b>OUT3 指令字</b>（磨油门，写 0001/0000）</td><td>布尔</td><td class="mono">0000</td><td>0</td><td>✅ 写</td></tr>
+<tr><td>23</td><td class="mono">DM0017</td><td>未用</td><td>—</td><td class="mono">0000</td><td>0</td><td>✅</td></tr>
+<tr><td>24</td><td class="mono">DM0018</td><td>温度通道</td><td>÷100 ℃</td><td class="mono">08AE</td><td>22.22</td><td>❓ 语义</td></tr>
+<tr><td>25</td><td class="mono">DM0019</td><td>计数/通道</td><td>原值</td><td class="mono">0016</td><td>22</td><td>❓ 疑计时或序号</td></tr>
+<tr><td>26</td><td class="mono">DM001A</td><td>温度通道</td><td>÷100 ℃</td><td class="mono">08AE</td><td>22.22</td><td>❓ 语义</td></tr>
+<tr><td>27</td><td class="mono">DM001B</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
+<tr><td>28</td><td class="mono">DM001C</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
+<tr><td>29</td><td class="mono">DM001D</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
+<tr><td>30</td><td class="mono">DM001E</td><td><b>试验结束标志</b>（TEST_END，写 0001）<br><span style="color:#a8451b">注意：不是点火组</span></td><td>布尔</td><td>—</td><td>—</td><td>✅ 写</td></tr>
+<tr><td>31</td><td class="mono">DM001F</td><td><b>停止 / 回原点指令字</b>（写 0001 触发，PLC 执行后自清 0）</td><td>布尔</td><td>—</td><td>—</td><td>✅ 写</td></tr>
+<tr><td>32</td><td class="mono">DM0020</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
+<tr><td>33</td><td class="mono">DM0021</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
+<tr><td>34</td><td class="mono">DM0022</td><td>PLC 执行样品位置（0~13）</td><td>十进制数</td><td>—</td><td>PLC 段1 步14 起自写；上位机<b>不再写</b>（旧 SUB_A 已删）</td><td>✅ 读</td></tr>
+<tr><td>35</td><td class="mono">DM0023</td><td>PLC 交叉引用表内零接收（恒 0）</td><td>—</td><td>0000</td><td>旧上位机 SUB_B 是空写，动作已删</td><td>未用</td></tr>
+<tr><td>36</td><td class="mono">DM0024</td><td><b>限位状态字</b>（十进制位：千=样品/百=热流/十=温度）</td><td>十进制取位</td><td class="mono">0000 / 7</td><td>仅作读判到位；旧 SUB_C 空写已删，写读同址隐患随之消除</td><td>✅ 读</td></tr>
+<tr><td>37</td><td class="mono">DM0025</td><td>PLC 交叉引用表内零引用</td><td>—</td><td>—</td><td>旧上位机 SUB_D 是空写，动作已删</td><td>未用</td></tr>
+<tr><td>38</td><td class="mono">DM0026</td><td><b>输出回读字</b>（十进制：个=风机/十=点火/百=循环油门/千=zdxfczz）</td><td>十进制取位</td><td class="mono">2211</td><td>见状态页</td><td>✅ 读</td></tr>
+<tr><td>39</td><td class="mono">DM0027</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
+<tr><td>40</td><td class="mono">DM0028</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
+<tr><td>41</td><td class="mono">DM0029</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
+<tr><td>42</td><td class="mono">DM002A</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
+<tr><td>43</td><td class="mono">DM002B</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
+<tr><td>44</td><td class="mono">DM002C</td><td>未用（紧邻 4 字批起始）</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
+<tr><td>45</td><td class="mono">DM002D</td><td><b>定位 4 字批 · 1</b></td><td>原值</td><td class="mono">0032</td><td>50</td><td>❓ 现值 50 不是 1</td></tr>
+<tr><td>46</td><td class="mono">DM002E</td><td>定位 4 字批 · 2</td><td>原值</td><td class="mono">0032</td><td>50</td><td>❓ 同上</td></tr>
+<tr><td>47</td><td class="mono">DM002F</td><td>定位 4 字批 · 3</td><td>原值</td><td class="mono">2EE0</td><td>12000</td><td>❓ 量级像阈值</td></tr>
+<tr><td>48</td><td class="mono">DM0030</td><td>定位 4 字批 · 4</td><td>原值</td><td class="mono">07D0</td><td>2000</td><td>❓ 量级像阈值</td></tr>
+<tr><td>49</td><td class="mono">DM0031</td><td>未用（读块末字）</td><td>—</td><td class="mono">0000</td><td>0</td><td>✅</td></tr>
+</table>
+
+<p>读块之外、本项目会写的地址，一并登记，避免“读块里没有就以为没这条”：</p>
+<table>
+<tr><th>DM 范围</th><th>用途</th><th>写入值</th></tr>
+<tr><td class="mono">DM006E~DM0075</td><td>定位参数 8 字批</td><td>定位坐标换算后的 8 个字</td></tr>
+<tr><td class="mono">DM002D~DM0030</td><td>定位参数 4 字批（旧 Form8A 同形）</td><td>4 个字</td></tr>
+<tr><td class="mono">DM0096 / 0097 / 0098</td><td>三种模式字（温度校准 / 热流校准 / 样品测试）</td><td class="mono">0001</td></tr>
+</table>
+
+<div class="note"><b>勘误</b>：旧资料里出现的 <code>DM0042=0032 / DM0043=0032 / DM0044=2EE0 / DM0045=07D0</code> 地址写错了。这四个值实际在 <code>DM002D / DM002E / DM002F / DM0030</code>（定位 4 字批那一区）。按 0x0042~0x0045 去读本来就超出 50 字读块，读不到东西。</div>
+<h2 id="a4">4 下发报文清单（一帧一条，不合并）</h2>
+<p>帧尾省略 <code>*\r</code>。动作名 ↔ 指令字的唯一来源是 <code>Serial\config\serial.json</code> 的动作表，改地址不改代码。</p>
+<table>
+<tr><th>#</th><th>动作 / 用途</th><th>指令字</th><th>值</th><th>帧（省略 FCS 后的 *\r 已含 FCS）</th><th>状态</th></tr>
+<tr><td>1</td><td>周期采集读</td><td class="mono">DM0000+50</td><td>—</td><td class="mono">@00FA00000000001018200000000327C</td><td>✅</td></tr>
+<tr><td>2</td><td>OUT1_ON</td><td class="mono">0014</td><td class="mono">0001</td><td class="mono">@00FA000000000010282001400000100017B</td><td>✅</td></tr>
+<tr><td>3</td><td>OUT1_OFF</td><td class="mono">0014</td><td class="mono">0000</td><td class="mono">@00FA000000000010282001400000100007A</td><td>✅</td></tr>
+<tr><td>4</td><td>OUT2_ON</td><td class="mono">0015</td><td class="mono">0001</td><td class="mono">@00FA000000000010282001500000100017A</td><td>✅</td></tr>
+<tr><td>5</td><td>OUT2_OFF</td><td class="mono">0015</td><td class="mono">0000</td><td class="mono">@00FA000000000010282001500000100007B</td><td>✅</td></tr>
+<tr><td>6</td><td>OUT3_ON</td><td class="mono">0016</td><td class="mono">0001</td><td class="mono">@00FA0000000000102820016000001000179</td><td>✅</td></tr>
+<tr><td>7</td><td>OUT3_OFF</td><td class="mono">0016</td><td class="mono">0000</td><td class="mono">@00FA0000000000102820016000001000078</td><td>✅</td></tr>
+<tr><td>8</td><td>TEST_END（试验结束）</td><td class="mono">001E</td><td class="mono">0001</td><td class="mono">@00FA000000000010282001E00000100010A</td><td>✅</td></tr>
+<tr><td>9</td><td>STOP_TEST（熄火 / 回原点）</td><td class="mono">001F</td><td class="mono">0001</td><td class="mono">@00FA000000000010282001F000001000109</td><td>✅</td></tr>
+<tr><td>10</td><td>MODE_TEMP_CAL</td><td class="mono">0096</td><td class="mono">0001</td><td class="mono">@00FA0000000000102820096000001000171</td><td>✅</td></tr>
+<tr><td>11</td><td>MODE_HEAT_CAL</td><td class="mono">0097</td><td class="mono">0001</td><td class="mono">@00FA0000000000102820097000001000170</td><td>✅</td></tr>
+<tr><td>12</td><td>MODE_SAMPLE_TEST</td><td class="mono">0098</td><td class="mono">0001</td><td class="mono">@00FA000000000010282009800000100017F</td><td>✅</td></tr>
+<tr><td>13</td><td>SEND_POSITION（8 字）</td><td class="mono">006E~0075</td><td>8 字</td><td class="mono">@00FA000000000010282006E00000800010002000300040005000600070008</td><td>✅</td></tr>
+<tr><td>14</td><td>开始试验 / 复位</td><td>不写 PLC</td><td>—</td><td>纯业务：置 RUN 标志，无帧</td><td>✅</td></tr>
+</table>
+<div class="ok">合计 <b>9 条单字写 + 1 条 8 字批 + 1 条周期读</b>。2026-12-10 清理：旧 Form8B..8E 页面专用的 <code>SUB_A~SUB_D</code>（0022~0025，PLC 侧零接收的空写）与 <code>SEND_POSITION_4</code>（002D~0030）已从动作表删除；<code>BURNER_ON/OFF</code> 与 <code>OUT2_ON/OFF</code> 同址同值，作为重复别名一并删除。旧工程把 8 字批拆两帧发，新工程一帧发完。</div>
+
+<h3>4.1 写白名单（代码级，不读配置）</h3>
+<table>
+<tr><th>指令字 / 字数</th><th class="mono">0014</th><th class="mono">0015</th><th class="mono">0016</th><th class="mono">001E</th><th class="mono">001F</th><th class="mono">006E/8</th><th class="mono">0096</th><th class="mono">0097</th><th class="mono">0098</th></tr>
+<tr><td>允许</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+</table>
+<p>三层防护：动作白名单 → 协议边界（<code>0x0000–0x7FFF</code>）→ <code>write_enabled</code> 开关。任一层不过直接 REJECTED，不发帧、不排队。</p>
+
+<h3>4.2 通信流程（读 / 写 + 回读）</h3>
+<pre>读（500 ms 一拍）
+DetectFlow::Loop → DevBus::Submit(Poll) → DevBus::Loop → FuelDevice::Poll
+→ HostLink::ReadDM(0,50) → FinsRead → BuildFinsReadFrame + ComputeFcs
+→ SendAndReceive → ParseFinsResponse（校验 长度/终止符/FCS/结束码）
+→ lastWords_ → 映射 plcWords → DeviceSnapshot
+
+写（人工点一条）
+Button → UIRunner → CoreApi.Action → Core_Action → CommandRouter
+→ ActionMap::Find → WriteGuard → DevBus::Write → FuelDevice::WriteRegisters
+→ omron::ValidateDmWrite → HostLink::FinsWrite → SendAndReceive
+→ PlcOpResult(ok, endCode, tx, rx) → 日志 + 返回 JSON</pre>
+
+<h3>4.3 配置项（<code>Serial\config\serial.json</code> 的 plc 段）</h3>
+<table>
+<tr><th>键</th><th>值</th><th>说明</th></tr>
+<tr><td class="mono">port</td><td class="mono">COM2</td><td>PLC 串口</td></tr>
+<tr><td class="mono">baud / data_bits / parity / stop_bits</td><td class="mono">38400 / 7 / E / 2</td><td>与旧工程一致，改错一定读不到</td></tr>
+<tr><td class="mono">unit</td><td class="mono">0</td><td>帧里写作 <code>00</code></td></tr>
+<tr><td class="mono">proto</td><td class="mono">fins_fa</td><td>不是 C 模式</td></tr>
+<tr><td class="mono">address_encoding</td><td class="mono">hex</td><td>地址/数据全是十六进制文本</td></tr>
+<tr><td class="mono">timeout_ms / retries</td><td class="mono">1200 / 1</td><td>超时后结果为“未知”，不重试写</td></tr>
+<tr><td class="mono">simulate</td><td class="mono">true/false</td><td>模拟开关，见《代码结构》6.6</td></tr>
+<tr><td class="mono">write_enabled</td><td class="mono">true/false</td><td>总写开关，false 时所有写动作 REJECTED</td></tr>
+</table>
+<h2 id="a5">5 Modbus RTU（COM1 / COM3）</h2>
+
+<h3>5.1 标准帧</h3>
+<pre>从站(1B) 功能码(1B) 数据… CRC16(2B，低字节先)</pre>
+<table>
+<tr><th>功能码</th><th>名称</th><th>请求</th><th>响应</th></tr>
+<tr><td class="mono">03</td><td>读保持寄存器</td><td class="mono">slave 03 addrHi addrLo cntHi cntLo CRC</td><td class="mono">slave 03 byteCount data… CRC</td></tr>
+<tr><td class="mono">04</td><td>读输入寄存器</td><td>同上</td><td>同上</td></tr>
+<tr><td class="mono">06</td><td>写单寄存器</td><td class="mono">slave 06 addrHi addrLo valHi valLo CRC</td><td>原样回显</td></tr>
+<tr><td class="mono">10</td><td>写多寄存器</td><td class="mono">slave 10 addrHi addrLo cntHi cntLo bc data… CRC</td><td class="mono">slave 10 addrHi addrLo cntHi cntLo CRC</td></tr>
+<tr><td>异常</td><td>—</td><td>—</td><td class="mono">slave (fc|80) 异常码 CRC</td></tr>
+</table>
+<p>异常码 1 非法功能 / 2 非法地址 / 3 非法数据 / 4 从站故障 / 6 从站忙。<b>ADAM-4117/4118 只支持 03/06/10，会拒绝 04</b>，接入前必须按型号分功能码。</p>
+
+<h3>5.2 COM1 现状（旧工程在跑，新工程默认关）</h3>
+<table>
+<tr><th>项</th><th>值</th></tr>
+<tr><td>参数</td><td>9600-8N1，经 ADAM-4520 转 RS485</td></tr>
+<tr><td>旧请求</td><td class="mono">02 03 0000 0002 + CRC</td></tr>
+<tr><td>旧响应</td><td class="mono">02 03 04 &lt;w0&gt; &lt;w1&gt; CRC</td></tr>
+<tr><td>旧解析</td><td>取第 1 字 <code>/47.796</code> 显示；除数出处不明（Q-05）</td></tr>
+<tr><td>新工程</td><td><code>serial.json</code> 的 <code>analog.modules</code>：DTME08(slave1,616,8)、TC4118(slave2,0,8)、AI4117(slave3,0,8)、U23(slave4,0,2)、O61(slave5,0,2)，全 <code>enabled:false</code></td></tr>
+</table>
+<div class="note">为什么默认全关：旧帧是 unit02/起址0/2 字，配置里是 unit1/起址616/8 字，地址表对不上；且 U23/O61/FIDAMAT 走 ELAN/CSM 私有协议而非 Modbus。直接打开只会读到错值或全超时，必须先现场探测确认型号与从站号。</div>
+
+<h3>5.3 COM3 两条厂商私有帧（仅留证，不纳入功能）</h3>
+<table>
+<tr><th>帧</th><th>字节</th><th>触发条件</th><th>结论</th></tr>
+<tr><td class="mono">j3k</td><td class="mono">&lt;2 字符&gt; 30 10 00 01 + CRC（8 字节）</td><td class="mono">temp4==19，目标 unit 06</td><td>私有功能码 0x30，写 0x1000 区 0x0001，含义未明</td></tr>
+<tr><td class="mono">j1k</td><td class="mono">80 + ASCII "repoleveD" + 1 字节</td><td class="mono">temp8==11 &amp;&amp; temp9==10</td><td>功能码 0x80，"Developer" 倒写，疑厂商调试口令</td></tr>
+</table>
+
+<h2 id="a6">6 Modbus TCP（以太网模块）</h2>
+<table>
+<tr><th>key</th><th>IP:Port</th><th>unit</th><th>fc</th><th>起址</th><th>字数</th><th>通道</th></tr>
+<tr><td class="mono">pt100</td><td class="mono">192.168.1.12:502</td><td>1</td><td>04</td><td>0</td><td>8</td><td>pt1~pt8，signed，÷100 ℃</td></tr>
+<tr><td class="mono">analog</td><td class="mono">192.168.1.11:502</td><td>1</td><td>04</td><td>0</td><td>16</td><td>pressure(偏移0)、flow(偏移8)</td></tr>
+</table>
+<pre>TX: 0001 0000 0006 01 04 0000 0008
+RX: 0001 0000 0013 01 04 10 &lt;16 字节数据&gt;
+MBAP = 事务号(2) + 协议(2) + 长度(2) + unit(1)</pre>
+<table>
+<tr><th>机制</th><th>实现</th><th>要点</th></tr>
+<tr><td>轮询</td><td class="mono">ModbusHub::Loop → PollOnce</td><td>400 ms 一拍，两台并行</td></tr>
+<tr><td>事务号</td><td class="mono">mbnet::Client::Transact</td><td><b>必须回显一致</b>，否则丢包记 stale，不校验会导致压力小数乱跳</td></tr>
+<tr><td>标定</td><td class="mono">ModbusHub::Scale</td><td>配置里<b>写了 <code>divide</code> 就以除法为准</b>（slave20 与 PT100 走这条）；<b>没写 divide 才走两点线性</b>，span=0 时退回 <code>fallback_divide</code></td></tr>
+<tr><td>离线</td><td class="mono">AnyOnline()</td><td>掉线即作废旧值，界面显示“无数据”，不拿上次值当新值</td></tr>
+<tr><td>模拟端</td><td class="mono">modbus_loopslave</td><td>端口 15020，仅自检演示，现场必须 mock=false</td></tr>
+</table>
+<div class="note"><b>压力/流量有两条链路，两套口径，别混着看：</b><br>
+① <b>直连 192.168.1.11:502</b>（fc04，16 字）：4~20 mA 的<b>原始值</b>，raw 4000 = 4 mA、20000 = 20 mA。换算走两点线性：<code>压力 = (raw-4000)/16000 × 400 bar</code>、<code>流量 = (raw-4000)/16000 × 20 L/min</code>（流量满量程是占位值，待流量计铭牌）。<br>
+② <b>汇总口 127.0.0.1:502</b>（从站 APP，fc03，24 字）：发布的是<b>已换算的工程量 ×100</b>（10000 = 100.00 bar），所以这条通道配的是 <code>divide:100</code>，直接 ÷100 就是物理量。它同时给了 raw_low/raw_high，但因为存在 <code>divide</code> 键，<code>Scale()</code> 会走除法分支，线性那组值不起作用。<br>
+两条链路同一次读数应满足：<code>127 的值 ÷100 = (11 的 raw - 4000)/16000 × 满量程</code>。现场拿这个等式一比对，就知道 11 的零点（4 mA 是否真落在 0）和满量程对不对，不用另做标定。<br>
+COM1 那套（RS485 仪表）的解析/轮询/换算已独立在 <span class="mono">device\analog_bus.cpp</span>，与 COM2 的 PLC、以太网的 Modbus TCP 都不在同一个文件。</div>
+
+<h2 id="a7">7 未实现 / 未确认</h2>
+<table>
+<tr><th>项</th><th>现状</th><th>影响与处置</th></tr>
+<tr><td>单字 / 任意区读（诊断）</td><td>❌ 无导出</td><td>排障只能整块读 50 字再数偏移；计划加只读面板</td></tr>
+<tr><td>SR 状态区 / 故障区读</td><td>❌</td><td><code>HostLink::ReadStatus/ReadFault</code> 有代码无入口</td></tr>
+<tr><td>C 模式 RR/WD</td><td>❌</td><td>本项目不用，仅为其他机台保留</td></tr>
+<tr><td>写 DO/CIO 位区</td><td>❌</td><td>有硬接线需求再评估</td></tr>
+<tr><td>COM1 模块型号与从站号</td><td>❓</td><td>必须现场逐台探测后填配置，禁止猜</td></tr>
+<tr><td>D0024 写读同址</td><td>✅ 已关闭</td><td>旧 SUB_C 动作已删，0024 只读；见《遗留问题》已关闭表 Q-01</td></tr>
+<tr><td>压力流量满量程</td><td>❓</td><td>压力 400 bar 有铭牌；流量 20 L/min 是占位值，待流量计铭牌改 <code>eng_high</code></td></tr>
+</table>
+<hr class="sep">
+<h1 style="margin-top:40px">第二部分 · 旧工程协议对照（存档）</h1>
+<p class="lead">只回答“旧程序当时是怎么发的”。它不代表新工程现状，也不作为实现依据；新工程与它不一致的地方，以第一部分为准。</p>
+
+<h2 id="b1">B1 三项字面量证据</h2>
+
+<h3>B1.1 地址与数据是 HEX，不是 BCD</h3>
+<table>
+<tr><th>证据</th><th>原文</th><th>说明</th></tr>
+<tr><td>地址字面量含 E</td><td class="mono">Module1.D_Channel1 = "006E"（Form1C.cs:374）</td><td>E 不是合法 BCD 数字，BCD 无法表示</td></tr>
+<tr><td>响应按 16 进制转</td><td class="mono">Convert.ToInt32(data, 16)（AForm4.cs:587）</td><td>PLC 回的 4 字符字段按 HEX 转数值</td></tr>
+<tr><td>写值按 HEX 生成</td><td class="mono">Conversion.Hex(...)（HEX4W2 / HEX4W3）</td><td>全是 16 进制文本，W3 是 ×100 再转</td></tr>
+</table>
+<p>由此定下新工程的 <code>"address_encoding": "hex"</code>、<code>"proto": "fins_fa"</code>，count 6 位、addr 4 位、data 每字 4 位。</p>
+
+<h3>B1.2 “开始试验”不发帧，“停止”写 D001F = 0001</h3>
+<table>
+<tr><th>按钮</th><th>旧代码行为</th><th>结论</th></tr>
+<tr><td>开始（Button3_Click）</td><td>判 RUN==0 → 清计数 → <code>LabelRUN1=1</code> → 新建 CSV 写表头 → <b>没有任何 D_Channel 赋值</b></td><td>不发一帧，纯软件标志</td></tr>
+<tr><td>停止（Button2_Click）</td><td class="mono">LabelRUN1=0；ALabel10a=4；D_Channel="001F"；D_Data="0001"</td><td>写 D001F=0001（熄火/回原点）</td></tr>
+</table>
+<div class="ok">新工程 <code>START_TEST</code> 保持“不写寄存器”是<b>正确复刻</b>，不是漏配。</div>
+
+<h3>B1.3 串口参数写死，不是配置项</h3>
+<table>
+<tr><th>端口</th><th>参数</th><th>旧用途</th><th>新对应</th></tr>
+<tr><td class="mono">COM1</td><td>9600-8N1</td><td>AForm4.SerialPort1：字节流按 "XX " 十六进制入 strData1（模拟量/称重侧）</td><td>analog（Modbus RTU，默认关）</td></tr>
+<tr><td class="mono">COM2</td><td>38400-7E2</td><td>AForm4.SerialPort2：CP1H Host Link，ASCII 帧</td><td>plc（已复刻）</td></tr>
+<tr><td class="mono">COM3</td><td>9600-8N1</td><td>form2.SerialPort1：8 台气体仪</td><td>未接</td></tr>
+</table>
+
+<h2 id="b2">B2 旧工程的“双发”与 12 状态机</h2>
+<table>
+<tr><th>现象</th><th>旧实现</th><th>新工程处置</th></tr>
+<tr><td>同一动作连发两次</td><td><code>ALabel10a</code> 队列 4→3、8→9、18→19 成对推进，第二帧内容与第一帧完全相同</td><td>不复制重发，改用 <code>retries</code> + 写后回读确认；帧字节不变</td></tr>
+<tr><td>1 秒一拍推动状态</td><td>AForm4 定时器 1000 ms，状态机 12 个状态按秒推进</td><td><b>整体删除</b>：不允许任何到点自动下发帧</td></tr>
+<tr><td>3 秒应答锁</td><td>等待 ALabel10a 回 0，超时置报警</td><td>改为单命令槽 + 超时即“结果未知”，不自动重试写</td></tr>
+<tr><td>应答超时后补发</td><td>旧代码会再发一帧</td><td>禁止：写超时不重发，避免重复点火/重复定位</td></tr>
+</table>
+<p>旧 12 状态（Form1D.cs <code>MIAOYUNXING</code>）与 5 条子流程的逐秒细节，收在《旧工程存档》里，本册不重复。</p>
+
+<h2 id="b3">B3 新旧差异表</h2>
+<table>
+<tr><th>项</th><th>旧工程</th><th>新工程</th><th>结论</th></tr>
+<tr><td>Host Link 模式</td><td>FINS “FA”（不是 C 模式）</td><td>同</td><td>一致</td></tr>
+<tr><td>读块</td><td>DM0000 起 50 字 / 帧</td><td>同</td><td>一致</td></tr>
+<tr><td>地址编码</td><td>HEX 文本</td><td>同</td><td>一致</td></tr>
+<tr><td>8 字定位批</td><td>拆两帧发</td><td>一帧 8 字</td><td>内容相同，帧数更少</td></tr>
+<tr><td>写确认</td><td>3 s 应答锁 + 超时补发</td><td>超时不补发 + 写后回读</td><td>更保守</td></tr>
+<tr><td>自动时序</td><td>12 状态机自动点火/开阀</td><td>已删除，只人工逐条</td><td>安全口径变更</td></tr>
+<tr><td>异常码</td><td>不解析</td><td>解析并出中文</td><td>新增能力</td></tr>
+<tr><td>COM1 解析</td><td>÷47.796 显示</td><td>两点标定（未标定则 ÷100）</td><td>除数出处待确认</td></tr>
+</table>
+
+<footer>版本 2026-12-10 · 第一部分以当前源码与现场帧为准；第二部分仅存档旧工程字面量证据。<br>
+配套：<a href="../01_总览/工程与代码结构.html">工程与代码结构</a> · <a href="../05_遗留问题/遗留问题.html">遗留问题</a> · <a href="../03_现场/现场操作.html">现场操作</a></footer>
+</body>
+</html>

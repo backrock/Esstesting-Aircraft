@@ -1,3 +1,16 @@
+// =============================================================================
+// MainViewModel：整个界面的状态中枢（几乎所有页面都绑它）
+//
+// 主要内容：
+//   SampleRows       试验数据表（旧 Form1D 的 17 列表格，按秒一行 + 段分隔行）
+//   TrendPoints      曲线用的采样点（压力/温度/流量 + 网口模块多通道）
+//   ModeWatchState   模式指令（0096/0097/0098）的到位跟踪状态机
+//   LogLines / 状态栏文字 / 流程进度 / 语言刷新
+//
+// 提醒：这里的数值全部来自 CoreBridge 推来的快照，视图层不再做任何换算；
+// 表格里的算术（平均值、热流速率、热通量）都写在 SampleRow 或 RecalculateAverages 里，
+// 避免同一公式散落在 XAML 绑定里。
+// =============================================================================
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -40,6 +53,13 @@ namespace WpfAppUI.ViewModels
         public string FlowDisplay => double.IsFinite(Flow)
             ? Flow.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string State { get; set; } = "";
+
+        // —— 段分隔行：温度段 / 热流段 / 样品段之间插一行文字，整行只有文字没有数据 ——
+        public bool IsNote { get; set; }
+        public string Note { get; set; } = "";
+        public string TimeCell => IsNote
+            ? Note
+            : TestSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     /// <summary>One acquisition sample, kept for the trend chart.</summary>
@@ -139,9 +159,17 @@ namespace WpfAppUI.ViewModels
             get => _testMinutes;
             set { if (Set(ref _testMinutes, value)) OnPropertyChanged(nameof(RemainingText)); }
         }
-        // 热电偶/热流校准页的两个可配置时间：点火后先等待，再移动到校准位；到位后开始计燃烧时间。
-        public int CalPreBurnSeconds { get; set; } = 60;
-        public int CalBurnSeconds { get; set; } = 120;
+        // 校准页的两个可配置时间：点火后先等待，再移动到校准位；到位后开始计燃烧时间。
+        // 热电偶校准页、热流校准页各存一套，互不影响：
+        //   热电偶 → SCANSHUC30/31，热流 → SCANSHUC32/33，点“保存”各自写回 ini。
+        private int _calPreBurnSeconds = 60;
+        public int CalPreBurnSeconds { get => _calPreBurnSeconds; set => Set(ref _calPreBurnSeconds, value); }
+        private int _calBurnSeconds = 120;
+        public int CalBurnSeconds { get => _calBurnSeconds; set => Set(ref _calBurnSeconds, value); }
+        private int _heatPreBurnSeconds = 60;
+        public int HeatPreBurnSeconds { get => _heatPreBurnSeconds; set => Set(ref _heatPreBurnSeconds, value); }
+        private int _heatBurnSeconds = 120;
+        public int HeatBurnSeconds { get => _heatBurnSeconds; set => Set(ref _heatBurnSeconds, value); }
         public double HeatCapacity { get; set; } = 227;
         public double SafeMove { get; set; } = 1800;
 
@@ -205,6 +233,7 @@ namespace WpfAppUI.ViewModels
         private double _avgFive; public double AvgFive { get => _avgFive; private set => Set(ref _avgFive, value); }
         private double _waterIn; public double WaterIn { get => _waterIn; set { if (Set(ref _waterIn, value)) OnPropertyChanged(nameof(WaterInDisplay)); } }
         private double _waterOut; public double WaterOut { get => _waterOut; set { if (Set(ref _waterOut, value)) OnPropertyChanged(nameof(WaterOutDisplay)); } }
+        private double _liquid; public double Liquid { get => _liquid; set { if (Set(ref _liquid, value)) OnPropertyChanged(nameof(LiquidDisplay)); } }
         private double _airVelocity; public double AirVelocity { get => _airVelocity; set => Set(ref _airVelocity, value); }
         private double _heatFlux; public double HeatFlux { get => _heatFlux; set { if (Set(ref _heatFlux, value)) OnPropertyChanged(nameof(HeatFluxDisplay)); } }
         private double _heatRate; public double HeatRate { get => _heatRate; set { if (Set(ref _heatRate, value)) OnPropertyChanged(nameof(HeatRateDisplay)); } }
@@ -279,6 +308,7 @@ namespace WpfAppUI.ViewModels
             var n = 0;
             foreach (var r in rows)
             {
+                if (r.IsNote) continue;         // 段分隔行没有数据，不参与平均
                 if (r.TestSeconds < 120) continue;
                 s1 += r.T1; s2 += r.T2; s3 += r.T3; s4 += r.T4;
                 s5 += r.T5; s6 += r.T6; s7 += r.T7;
@@ -358,6 +388,7 @@ namespace WpfAppUI.ViewModels
                 OnPropertyChanged(nameof(T7Display));
                 OnPropertyChanged(nameof(WaterInDisplay));
                 OnPropertyChanged(nameof(WaterOutDisplay));
+                OnPropertyChanged(nameof(LiquidDisplay));
                 OnPropertyChanged(nameof(WaterRateDisplay));
                 OnPropertyChanged(nameof(HeatRateDisplay));
                 OnPropertyChanged(nameof(HeatFluxDisplay));
@@ -385,66 +416,123 @@ namespace WpfAppUI.ViewModels
         // 之后由界面自己计秒；到位就变绿，超时只变红并提示去查联锁，程序不会补发任何帧。
         public const int ModeAckTimeoutSec = 60;
 
-        private string _modeWatchText = "回读：等待下发模式字";
+        private string _modeWatchText = WpfAppUI.Localization.Lang.IsEnglish
+            ? "Read-back: waiting for the mode word"
+            : "回读：等待下发模式字";
         public string ModeWatchText { get => _modeWatchText; set => Set(ref _modeWatchText, value); }
 
         private string _modeWatchState = "idle";   // idle / wait / ok / late（XAML 按它上色）
         public string ModeWatchState { get => _modeWatchState; set => Set(ref _modeWatchState, value); }
 
         private string _watchKey = "";
-        private string _watchLabel = "";
         private DateTime _watchAt = DateTime.MinValue;
+
+        // 语言切换时不用重建：标签每次现算，下一个 tick 就跟着变。
+        private string WatchLabel()
+        {
+            var en = WpfAppUI.Localization.Lang.IsEnglish;
+            switch (_watchKey)
+            {
+                case "temp": return en ? "Temperature calibration" : "温度校准";
+                case "heat": return en ? "Heat-flux calibration" : "热流校准";
+                case "sample": return en ? "Sample test" : "样品测试";
+                default: return "";
+            }
+        }
 
         /// <summary>模式字下发成功后调用：开始计秒，等 DM0024 对应灯亮。</summary>
         public void ArmModeWatch(string act)
         {
-            string key, label;
+            string key;
             switch (act.Trim().ToUpperInvariant())
             {
-                case "MODE_TEMP_CAL": key = "temp"; label = "温度校准"; break;
-                case "MODE_HEAT_CAL": key = "heat"; label = "热流校准"; break;
-                case "MODE_SAMPLE_TEST": key = "sample"; label = "样品测试"; break;
+                case "MODE_TEMP_CAL": key = "temp"; break;
+                case "MODE_HEAT_CAL": key = "heat"; break;
+                case "MODE_SAMPLE_TEST": key = "sample"; break;
                 default: return;
             }
             _watchKey = key;
-            _watchLabel = label;
             _watchAt = DateTime.Now;
             ModeWatchState = "wait";
-            ModeWatchText = $"{label} 已下发 · 回读未到位 0s";
+            TickModeWatch();
+        }
+
+        /// <summary>人工放行（DM0024 等不到位时点“标记已到位”）：状态栏改成人工确认，别再红着报未到位。</summary>
+        public void MarkModeAckManual()
+        {
+            if (_watchKey.Length == 0) return;
+            ModeWatchState = "manual";
+            var label = WatchLabel();
+            ModeWatchText = WpfAppUI.Localization.Lang.IsEnglish
+                ? $"{label} arrival confirmed manually"
+                : $"{label} 已人工确认到位";
         }
 
         /// <summary>流程结束 / 停止 / 超时收口：停止盯模式字，避免结束后继续报“未到位”。</summary>
         public void ClearModeWatch()
         {
             _watchKey = "";
-            _watchLabel = "";
             _watchAt = DateTime.MinValue;
             ModeWatchState = "idle";
-            ModeWatchText = "回读：等待下发模式字";
+            ModeWatchText = WpfAppUI.Localization.Lang.IsEnglish
+                ? "Read-back: waiting for the mode word"
+                : "回读：等待下发模式字";
         }
 
         /// <summary>每个快照 tick 调一次。只读 DM0024 的三个灯，不产生任何写动作。</summary>
         public void TickModeWatch()
         {
-            if (_watchKey.Length == 0) return;
+            // 空闲态也每 tick 刷新一次：切换中英文后这句提示要立刻跟着变。
+            if (_watchKey.Length == 0)
+            {
+                var idle = WpfAppUI.Localization.Lang.IsEnglish
+                    ? "Read-back: waiting for the mode word"
+                    : "回读：等待下发模式字";
+                if (ModeWatchText != idle) ModeWatchText = idle;
+                return;
+            }
+            // 人工放行过就定住：回读位不会亮，但人已经确认，不能再刷成“未到位”。
+            if (ModeWatchState == "manual")
+            {
+                ModeWatchText = WpfAppUI.Localization.Lang.IsEnglish
+                    ? $"{WatchLabel()} arrival confirmed manually"
+                    : $"{WatchLabel()} 已人工确认到位";
+                return;
+            }
             // 已经到位过就定住，别因为后面 STOP_TEST 把灯打回 0 又报“未到位”。
-            if (ModeWatchState == "ok") return;
+            if (ModeWatchState == "ok")
+            {
+                var secOk = (int)Math.Max(0, (DateTime.Now - _watchAt).TotalSeconds);
+                var lblOk = WatchLabel();
+                ModeWatchText = WpfAppUI.Localization.Lang.IsEnglish
+                    ? $"{lblOk} ack confirmed · {secOk}s"
+                    : $"{lblOk} 回读已到位 · 用时 {secOk}s";
+                return;
+            }
             var on = _watchKey == "temp" ? AckTemp : _watchKey == "heat" ? AckHeat : AckSample;
             var sec = (int)Math.Max(0, (DateTime.Now - _watchAt).TotalSeconds);
+            var en = WpfAppUI.Localization.Lang.IsEnglish;
+            var label = WatchLabel();
             if (on)
             {
                 ModeWatchState = "ok";
-                ModeWatchText = $"{_watchLabel} 回读已到位 · 用时 {sec}s";
+                ModeWatchText = en
+                    ? $"{label} ack confirmed · {sec}s"
+                    : $"{label} 回读已到位 · 用时 {sec}s";
                 return;
             }
             if (sec >= ModeAckTimeoutSec)
             {
                 ModeWatchState = "late";
-                ModeWatchText = $"{_watchLabel} 已下发 {sec}s 仍未到位（查 PLC 联锁；程序不会自动补发）";
+                ModeWatchText = en
+                    ? $"{label} dispatched {sec}s ago, still not acknowledged (check PLC interlocks; no auto resend)"
+                    : $"{label} 已下发 {sec}s 仍未到位（查 PLC 联锁；程序不会自动补发）";
                 return;
             }
             ModeWatchState = "wait";
-            ModeWatchText = $"{_watchLabel} 已下发 · 回读未到位 {sec}s（上限 {ModeAckTimeoutSec}s）";
+            ModeWatchText = en
+                ? $"{label} dispatched · not acknowledged {sec}s (limit {ModeAckTimeoutSec}s)"
+                : $"{label} 已下发 · 回读未到位 {sec}s（上限 {ModeAckTimeoutSec}s）";
         }
 
         // Link state of the two acquisition paths. The trend page uses these to
@@ -465,6 +553,7 @@ namespace WpfAppUI.ViewModels
                 OnPropertyChanged(nameof(T7Display));
                 OnPropertyChanged(nameof(WaterInDisplay));
                 OnPropertyChanged(nameof(WaterOutDisplay));
+                OnPropertyChanged(nameof(LiquidDisplay));
                 OnPropertyChanged(nameof(HeatRateDisplay));
             }
         }
@@ -512,9 +601,20 @@ namespace WpfAppUI.ViewModels
             }
         }
 
-        public string TrendPText => double.IsFinite(_trendP) ? _trendP.ToString("F3") + " bar" : "-- 无数据";
-        public string TrendTText => double.IsFinite(_trendT) ? _trendT.ToString("F1") + " ℃" : "-- 无数据";
-        public string TrendFText => double.IsFinite(_trendF) ? _trendF.ToString("F2") + " L/min" : "-- 无数据";
+        public string TrendPText => double.IsFinite(_trendP) ? _trendP.ToString("F3") + " bar" : WpfAppUI.Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
+        public string TrendTText => double.IsFinite(_trendT) ? _trendT.ToString("F1") + " ℃" : WpfAppUI.Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
+        public string TrendFText => double.IsFinite(_trendF) ? _trendF.ToString("F2") + " L/min" : WpfAppUI.Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
+
+        /// <summary>
+        /// 语言切换后由 MainWindow 调用：重算所有“算出来”的文本，让界面立刻跟上语言。
+        /// </summary>
+        public void RefreshLang()
+        {
+            OnPropertyChanged(nameof(TrendPText));
+            OnPropertyChanged(nameof(TrendTText));
+            OnPropertyChanged(nameof(TrendFText));
+            TickModeWatch();   // 状态栏“回读：… 模式字”现算
+        }
         // 旧 Form1D 在 PLC 无应答时显示 0.0；新流程要求“到位前/停止后不显示”，统一给 “--”。
         public string T1Display => PlcOk ? T1.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string T2Display => PlcOk ? T2.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
@@ -525,6 +625,7 @@ namespace WpfAppUI.ViewModels
         public string T7Display => PlcOk ? T7.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string WaterInDisplay => PlcOk ? WaterIn.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string WaterOutDisplay => PlcOk ? WaterOut.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string LiquidDisplay => PlcOk ? Liquid.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string WaterRateDisplay => PlcOk ? WaterRate.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string HeatRateDisplay => PlcOk ? HeatRate.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string HeatFluxDisplay => PlcOk ? HeatFlux.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "--";
@@ -666,3 +767,4 @@ namespace WpfAppUI.ViewModels
         }
     }
 }
+

@@ -1,11 +1,27 @@
-﻿#include "fuel_device.h"
+﻿// =============================================================================
+// 设备层实现：PLC（Host Link/FA 帧）+ 模拟量模块（Modbus RTU）+ DM 实时落盘
+//
+// 一次 Poll 做的事（顺序固定）：
+//   1) 确保 COM2 打开（掉线自动重连，限速 1 次/秒）
+//   2) 读 DM0000 起 50 字（一帧 227 字符应答）
+//   3) 从这 50 字里拆：T1~T10、进/出水温、液温、状态字（到位/输出）
+//   4) 轮询模拟量总线 -> 每个通道两点标定 -> 工程值
+//   5) 扩展块（G 量程 / E/D/B 块）按节流周期补读，供 dm_live csv
+//   6) 组装 DeviceSnapshot 返回
+//
+// 仿真模式（cfg simulate=true）走 SimulatePoll，不碰任何串口，
+// 但输出的结构与真实模式完全一致，界面无法区分。
+// =============================================================================
+#include "fuel_device.h"
 #include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <sstream>
+#include "util/fileio.h"
 #include "util/logger.h"
 #include "util/paths.h"
 
@@ -19,18 +35,260 @@ long long NowMs() {
             std::chrono::system_clock::now().time_since_epoch()).count());
 }
 
-static platform::SerialConfig ParseSerial(const jsonx::Value& v, const std::string& defaultPort) {
-    platform::SerialConfig sc;
-    sc.port = v.has("port") ? v.get("port").asString() : defaultPort;
-    sc.baud = static_cast<int>(v.get("baud").asInt(9600));
-    sc.dataBits = static_cast<int>(v.get("data_bits").asInt(7));
-    const std::string parity = v.get("parity").asString("E");
-    sc.parity = parity.empty() ? 'E' : static_cast<char>(std::toupper(static_cast<unsigned char>(parity[0])));
-    sc.stopBits = static_cast<int>(v.get("stop_bits").asInt(2));
-    sc.readTimeoutMs = static_cast<int>(v.get("timeout_ms").asInt(600));
-    sc.writeTimeoutMs = static_cast<int>(v.get("write_timeout_ms").asInt(500));
-    return sc;
+// ---- DM 实时落盘（常驻进程启动后自动写，不需要手工跑探针）----
+// 每秒一行 <bin>\Engine\logs\dm_live_YYYYMMDD.csv；按天换文件，单文件满 10 MB
+// 再换下一分段（_p02/_p03…）。G 块（AI 量程字 D0258）每 60 秒刷新一次。
+namespace {
+
+const long long kDmLiveMaxBytes = 10LL * 1024 * 1024;
+
+struct DmLiveState {
+    FILE* fp = nullptr;
+    std::string day;
+    int part = 1;
+    bool headerPending = false;
+    long long lastWriteMs = 0;
+    long long lastRangeMs = 0;
+    long long lastExtMs = 0;
+    std::vector<unsigned int> g;   // G 块 D0258~D0264（[0] = 模拟量量程字）
+    std::vector<unsigned int> b;   // B 块 D003C~D004C（端口 1/2 脉冲参数）
+    std::vector<unsigned int> d;   // D 块 D006E~D0075（8 个坐标字）
+};
+
+DmLiveState g_dmLive;
+
+// 32 位量按"低字在前、高字在后"拼接（PDF：D62/D63、D64/D65 等）。
+unsigned LowHigh32(const std::vector<unsigned int>& w, size_t idx) {
+    if (idx + 1 >= w.size()) return 0u;
+    return (w[idx] & 0xFFFFu) | ((w[idx + 1] & 0xFFFFu) << 16);
 }
+
+// 16 位有符号坐标字 -> 真实脉冲（×10）。
+long long SignedPulse(unsigned raw) {
+    const int v = (raw & 0x8000u) ? static_cast<int>(raw | 0xFFFF0000u) : static_cast<int>(raw);
+    return static_cast<long long>(v) * 10;
+}
+
+// 32 位有符号值（低字在前）-> 真实脉冲（×10），位置字可能是负坐标。
+long long LowHigh32Pulse(const std::vector<unsigned int>& w, size_t idx) {
+    const unsigned u = LowHigh32(w, idx);
+    const long long v = (u & 0x80000000u) ? static_cast<long long>(u) - 4294967296LL
+                                          : static_cast<long long>(u);
+    return v * 10;
+}
+
+// 梯形速度曲线（频率即脉冲速率，Hz = 脉冲/s）下的整段运动过程。
+struct MotionCalc {
+    bool valid = false;
+    bool triangle = false;      // 行程不够，未到达目标频率
+    double accHzPerMs = 0, decHzPerMs = 0;
+    unsigned targetHz = 0, startHz = 0;
+    long long totalPulse = 0;
+    double tAccMs = 0, tConstMs = 0, tDecMs = 0, tTotalMs = 0;
+    long long nAcc = 0, nConst = 0, nDec = 0;
+};
+
+MotionCalc CalcMotion(double accPer4ms, double decPer4ms, unsigned targetHz,
+                      unsigned startHz, long long totalPulse) {
+    MotionCalc m;
+    if (accPer4ms <= 0 || decPer4ms <= 0 || targetHz == 0 || totalPulse <= 0) return m;
+    m.valid = true;
+    m.accHzPerMs = accPer4ms / 4.0;
+    m.decHzPerMs = decPer4ms / 4.0;
+    m.targetHz = targetHz;
+    m.startHz = (startHz > targetHz) ? targetHz : startHz;
+    m.totalPulse = totalPulse;
+
+    const double f = static_cast<double>(m.targetHz);
+    const double f0 = static_cast<double>(m.startHz);
+    const double a = m.accHzPerMs;
+    const double d = m.decHzPerMs;
+
+    double tAccS = (f - f0) / a / 1000.0;
+    double tDecS = (f - f0) / d / 1000.0;
+    double nAcc = (f + f0) / 2.0 * tAccS;
+    double nDec = (f + f0) / 2.0 * tDecS;
+
+    if (nAcc + nDec > static_cast<double>(totalPulse)) {
+        // 行程不足以升到目标频率：对称三角，解峰值频率 fpk = sqrt(N*a + f0^2)
+        m.triangle = true;
+        const double fpk = std::sqrt(static_cast<double>(totalPulse) * a + f0 * f0);
+        tAccS = (fpk - f0) / a / 1000.0;
+        tDecS = (fpk - f0) / d / 1000.0;
+        nAcc = static_cast<double>(totalPulse) / 2.0;
+        nDec = static_cast<double>(totalPulse) - nAcc;
+        m.tAccMs = tAccS * 1000.0;
+        m.tDecMs = tDecS * 1000.0;
+        m.tConstMs = 0;
+        m.nAcc = static_cast<long long>(nAcc);
+        m.nDec = static_cast<long long>(nDec);
+        m.nConst = 0;
+    } else {
+        const double nConst = static_cast<double>(totalPulse) - nAcc - nDec;
+        m.tAccMs = tAccS * 1000.0;
+        m.tDecMs = tDecS * 1000.0;
+        m.tConstMs = nConst / f * 1000.0;
+        m.nAcc = static_cast<long long>(nAcc);
+        m.nConst = static_cast<long long>(nConst);
+        m.nDec = static_cast<long long>(nDec);
+    }
+    m.tTotalMs = m.tAccMs + m.tConstMs + m.tDecMs;
+    return m;
+}
+
+std::string LocalDayText(long long ms) {
+    const std::time_t t = static_cast<std::time_t>(ms / 1000);
+    std::tm lt{};
+    localtime_s(&lt, &t);
+    char b[16];
+    std::snprintf(b, sizeof(b), "%04d%02d%02d", lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday);
+    return std::string(b);
+}
+
+std::string LocalStampText(long long ms) {
+    const std::time_t t = static_cast<std::time_t>(ms / 1000);
+    std::tm lt{};
+    localtime_s(&lt, &t);
+    char b[32];
+    std::snprintf(b, sizeof(b), "%04d-%02d-%02d %02d:%02d:%02d.%03d",
+                  lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday,
+                  lt.tm_hour, lt.tm_min, lt.tm_sec,
+                  static_cast<int>(ms % 1000));
+    return std::string(b);
+}
+
+// 与 --dm-map 同一套规则：nibble 0=±10V / 1=0~10V / 2=4~20mA；raw>12000 无效。
+std::string AiLiveText(unsigned raw, unsigned nib) {
+    if (raw > 12000u) return "invalid";
+    char b[48];
+    if (nib == 0u) std::snprintf(b, sizeof(b), "%.2fV(+-10V)", (static_cast<double>(raw) - 6000.0) / 600.0);
+    else if (nib == 1u) std::snprintf(b, sizeof(b), "%.2fV(0-10V)", static_cast<double>(raw) / 1200.0);
+    else if (nib == 2u) std::snprintf(b, sizeof(b), "%.2fmA(4-20)", 4.0 + static_cast<double>(raw) / 750.0);
+    else return "range_unknown";
+    return std::string(b);
+}
+
+// 打开当日文件（追加模式，续跑不覆盖）；文件为空时才写 BOM 与表头。
+bool OpenDmLiveFile(const std::string& day) {
+    if (g_dmLive.fp) {
+        std::fclose(g_dmLive.fp);
+        g_dmLive.fp = nullptr;
+    }
+    char name[80];
+    if (g_dmLive.part <= 1)
+        std::snprintf(name, sizeof(name), "dm_live_%s.csv", day.c_str());
+    else
+        std::snprintf(name, sizeof(name), "dm_live_%s_p%02d.csv", day.c_str(), g_dmLive.part);
+    util::EnsureDirUtf8(util::EngineLogDir());
+    g_dmLive.fp = util::FopenUtf8(util::JoinPath(util::EngineLogDir(), name), "ab");
+    if (!g_dmLive.fp) return false;
+    g_dmLive.headerPending = (std::ftell(g_dmLive.fp) == 0);
+    return true;
+}
+
+void WriteDmLiveRow(const DeviceSnapshot& out) {
+    if (!out.plcOk) return;
+    if (g_dmLive.lastWriteMs && out.ts - g_dmLive.lastWriteMs < 1000) return;
+    g_dmLive.lastWriteMs = out.ts;
+
+    const std::string day = LocalDayText(out.ts);
+    if (g_dmLive.fp == nullptr || g_dmLive.day != day) {
+        g_dmLive.day = day;
+        g_dmLive.part = 1;
+        if (!OpenDmLiveFile(day)) return;
+    }
+    // 单文件满 10 MB 就换分段，避免一个文件无限长大。
+    if (std::ftell(g_dmLive.fp) >= kDmLiveMaxBytes) {
+        g_dmLive.part++;
+        if (!OpenDmLiveFile(day)) return;
+    }
+    if (g_dmLive.headerPending) {
+        g_dmLive.headerPending = false;
+        std::fputs("\xEF\xBB\xBF", g_dmLive.fp);
+        std::fprintf(g_dmLive.fp,
+            "time,ts,T1,T2,T3,T4,T5,T6,T7,T8,T9,T10,T11,T12,"
+            "D000C,D000E,D0010,"
+            "ai200_raw,ai201_raw,ai202_raw,ai203_raw,"
+            "ai200,ai201,ai202,ai203,range_word,"
+            "exec_flag,step_temp,step_heat,step_sample,"
+            "coord1,coord2,coord3,coord4,coord5,coord6,coord7,coord8,"
+            "p1_acc,p1_dec,p1_hz,p1_start,p1_pos,p1_t_acc,p1_t_const,p1_t_dec,p1_t_total,"
+            "p2_acc,p2_dec,p2_hz,p2_start,p2_pos,p2_t_acc,p2_t_const,p2_t_dec,p2_t_total\r\n");
+    }
+
+    const unsigned int* w = out.plcWords;
+    std::fprintf(g_dmLive.fp, "%s,%lld", LocalStampText(out.ts).c_str(), out.ts);
+
+    for (unsigned i = 0; i < 12; ++i) {
+        const unsigned raw = w[i];
+        if (raw == 0x7FFFu) std::fprintf(g_dmLive.fp, ",open");
+        else if (raw == 0x8000u) std::fprintf(g_dmLive.fp, ",invalid");
+        else std::fprintf(g_dmLive.fp, ",%.1f", static_cast<double>(raw) / 10.0);
+    }
+
+    // 进水 / 出水 / 液温：D000C / D000E / D0010，旧工程按 x0.01 ℃ 取（现场 08AD -> 22.21 ℃）。
+    {
+        const unsigned kExtra[3] = {12u, 14u, 16u};
+        for (unsigned i = 0; i < 3; ++i) {
+            const unsigned raw = w[kExtra[i]];
+            if (raw == 0x7FFFu) std::fprintf(g_dmLive.fp, ",open");
+            else if (raw == 0x8000u) std::fprintf(g_dmLive.fp, ",invalid");
+            else std::fprintf(g_dmLive.fp, ",%.2f", static_cast<double>(raw) / 100.0);
+        }
+    }
+
+    const unsigned rangeWord = g_dmLive.g.empty() ? 0u : g_dmLive.g[0];
+    const unsigned kAi[4] = {13u, 15u, 17u, 19u};
+    for (unsigned i = 0; i < 4; ++i) std::fprintf(g_dmLive.fp, ",%u", w[kAi[i]]);
+    for (unsigned i = 0; i < 4; ++i) {
+        const unsigned nib = (rangeWord >> (4u * i)) & 0xFu;
+        std::fprintf(g_dmLive.fp, ",%s", AiLiveText(w[kAi[i]], nib).c_str());
+    }
+    std::fprintf(g_dmLive.fp, ",%u", rangeWord);
+
+    std::fprintf(g_dmLive.fp, ",%u,%u,%u,%u", w[31], w[32], w[33], w[34]);
+
+    // 8 个坐标字（D110~D117）：有符号 ×10 = 真实脉冲。
+    if (g_dmLive.d.size() >= 8) {
+        for (unsigned i = 0; i < 8; ++i)
+            std::fprintf(g_dmLive.fp, ",%lld", SignedPulse(g_dmLive.d[i]));
+    } else {
+        std::fprintf(g_dmLive.fp, ",na,na,na,na,na,na,na,na");
+    }
+
+    // 两个端口的运动过程：加速段 / 匀速段 / 减速段的时间与脉冲。
+    if (g_dmLive.b.size() >= 17) {
+        const std::vector<unsigned int>& b = g_dmLive.b;
+        const MotionCalc m1 = CalcMotion(static_cast<double>(b[0] & 0xFFFFu),
+                                         static_cast<double>(b[1] & 0xFFFFu),
+                                         LowHigh32(b, 2), LowHigh32(b, 6), LowHigh32Pulse(b, 4));
+        const MotionCalc m2 = CalcMotion(static_cast<double>(b[10] & 0xFFFFu),
+                                         static_cast<double>(b[11] & 0xFFFFu),
+                                         LowHigh32(b, 12), LowHigh32(b, 16), LowHigh32Pulse(b, 14));
+        const MotionCalc* const ms[2] = {&m1, &m2};
+        for (int k = 0; k < 2; ++k) {
+            const MotionCalc* m = ms[k];
+            if (!m->valid) {
+                std::fprintf(g_dmLive.fp, ",na,na,na,na,na,na,na,na,na");
+                continue;
+            }
+            std::fprintf(g_dmLive.fp, ",%.0f,%.0f", m->accHzPerMs, m->decHzPerMs);
+            std::fprintf(g_dmLive.fp, ",%u,%u,%lld", m->targetHz, m->startHz, m->totalPulse);
+            std::fprintf(g_dmLive.fp, ",%.1f,%.1f,%.1f,%.1f",
+                         m->tAccMs, m->tConstMs, m->tDecMs, m->tTotalMs);
+        }
+    } else {
+        std::fprintf(g_dmLive.fp, ",na,na,na,na,na,na,na,na,na,na,na,na,na,na,na,na,na,na");
+    }
+
+    std::fputc('\n', g_dmLive.fp);
+    std::fflush(g_dmLive.fp);
+}
+
+}  // namespace
+
+// 串口段解析已统一到 analog_bus.cpp 的 ParseSerialSection（COM1/COM2 共用一套字段名），
+// 本文件不再自己复制一份，避免两边默认值（data_bits/stop_bits）悄悄改歪。
 
 bool FuelDevice::LoadConfig(const jsonx::Value& root, std::string& err) {
     raw_ = root;
@@ -42,7 +300,7 @@ bool FuelDevice::LoadConfig(const jsonx::Value& root, std::string& err) {
     dataDir_ = util::EngineDataDir();
 
     const jsonx::Value& plc = root.get("plc");
-    plcCfg_.serial = ParseSerial(plc, "COM2");
+    plcCfg_.serial = ParseSerialSection(plc, "COM2");
     plcCfg_.unit = static_cast<int>(plc.get("unit").asInt(0));
     // 2026-12-02 现场：一帧读 50 字（227 字符回应）在 38400-7E2 上偶发超过 600 ms，
     // 单帧超时就直接判"通讯丢失"。超时抬到 1200 ms，重试保持"失败后再发一帧"。
@@ -57,40 +315,9 @@ bool FuelDevice::LoadConfig(const jsonx::Value& root, std::string& err) {
     // PLC read block is fixed: DM0000..DM0049, one FA frame, 50 words.
     // No address, count or word-index config is kept here anymore.
 
-    const jsonx::Value& analog = root.get("analog");
-    analogBusCfg_ = ParseSerial(analog, "COM1");
-    analogModules_.clear();
-    const jsonx::Value& mods = analog.get("modules");
-    for (size_t i = 0; i < mods.size(); ++i) {
-        const jsonx::Value& m = mods.at(i);
-        AnalogModuleConfig mc;
-        mc.name = m.get("name").asString("AI" + std::to_string(i));
-        mc.slave = static_cast<int>(m.get("slave").asInt(1));
-        mc.function = static_cast<int>(m.get("function").asInt(3));
-        mc.start = static_cast<unsigned int>(m.get("start").asInt(0));
-        mc.count = static_cast<unsigned int>(m.get("count").asInt(8));
-        mc.enabled = m.get("enabled").asBool(true);
-        analogModules_.push_back(mc);
-    }
-
-    channels_.clear();
-    const jsonx::Value& chs = root.get("channels");
-    for (size_t i = 0; i < chs.size(); ++i) {
-        const jsonx::Value& c = chs.at(i);
-        ChannelConfig cc;
-        cc.name = c.get("name").asString("ch" + std::to_string(i));
-        cc.module = c.get("module").asString("");
-        cc.index = static_cast<int>(c.get("index").asInt(0));
-        cc.rawLow = c.get("raw_low").asDouble(0.0);
-        cc.engLow = c.get("eng_low").asDouble(0.0);
-        cc.rawHigh = c.get("raw_high").asDouble(32767.0);
-        cc.engHigh = c.get("eng_high").asDouble(100.0);
-        cc.unit = c.get("unit").asString("");
-        cc.decimals = static_cast<int>(c.get("decimals").asInt(2));
-        cc.type = c.get("type").asString("int16");
-        cc.enabled = c.get("enabled").asBool(true);
-        channels_.push_back(cc);
-    }
+    // COM1 模拟量总线：模块表与通道标定全部交给 AnalogBus，这里只把两段配置传进去。
+    // 以前这段（模块表 + 通道表）是写在本文件里的，改一次 COM1 的仪表就要动 PLC 代码。
+    analog_.LoadConfig(root.get("analog"), root.get("channels"), err);
 
     if (simulate_)
         Logger::SerialLog().Info("CONFIG: simulate=true -> no physical serial I/O will be performed");
@@ -115,27 +342,10 @@ bool FuelDevice::Open() {
     lastOpenError_.clear();
     plc_.SetTraceCallback([](const std::string& s) { Logger::SerialLog().Trace("[PLC] " + s); });
 
-    // The RS485 bus is only opened when at least one module is enabled; opening
-    // COM1 for five disabled modules used to fail the whole device and mask the
-    // real PLC problem behind a generic "device open failed".
-    bool anyAnalog = false;
-    for (const auto& m : analogModules_) {
-        if (m.enabled) { anyAnalog = true; break; }
-    }
-    if (anyAnalog) {
-        modbus::RtuConfig rc;
-        rc.serial = analogBusCfg_;
-        rc.responseTimeoutMs = analogBusCfg_.readTimeoutMs;
-        if (!aiBus_.Open(rc, e)) {
-            Logger::SerialLog().Error("Analog bus open failed: " + e + " (PLC path keeps running)");
-        } else {
-            aiBus_.SetTraceCallback([](const std::string& s) { Logger::SerialLog().Trace("[AI] " + s); });
-            aiOpen_ = true;
-        }
-    } else {
-        aiOpen_ = false;
-        Logger::SerialLog().Info("Analog bus skipped: every RS485 module is enabled:false");
-    }
+    // RS485 总线只在有模块启用时才开：以前这里对五个 disabled 模块也去开 COM1，
+    // 开失败把"设备没起来"的锅甩给 COM1，真正的问题（COM2 没接）反被盖住。
+    // 现在这段逻辑搬进 AnalogBus::Open，失败只影响模拟量，PLC 路继续跑。
+    analog_.Open();
     return true;
 }
 
@@ -164,8 +374,7 @@ bool FuelDevice::EnsurePlcOpen(std::string& err) {
 void FuelDevice::Close() {
     std::lock_guard<std::mutex> lk(mu_);
     plc_.Close();
-    aiBus_.Close();
-    aiOpen_ = false;
+    analog_.Close();
 }
 
 bool FuelDevice::IsOpen() const {
@@ -173,50 +382,19 @@ bool FuelDevice::IsOpen() const {
     return plc_.IsOpen();
 }
 
-double FuelDevice::ChannelValue(const ChannelConfig& ch,
-                                const std::map<std::string, std::vector<int>>& moduleValues) const {
-    auto it = moduleValues.find(ch.module);
-    if (it == moduleValues.end()) return 0.0;
-    if (ch.index < 0 || ch.index >= static_cast<int>(it->second.size())) return 0.0;
-
-    if (ch.type == "float32") {
-        // Two registers, high word first (Siemens U23/O61 COM module, big endian).
-        if (ch.index + 1 >= static_cast<int>(it->second.size())) return 0.0;
-        const unsigned int hi = static_cast<unsigned int>(it->second[ch.index] & 0xFFFF);
-        const unsigned int lo = static_cast<unsigned int>(it->second[ch.index + 1] & 0xFFFF);
-        const unsigned int bits = (hi << 16) | lo;
-        float f = 0.0f;
-        std::memcpy(&f, &bits, sizeof(f));
-        return static_cast<double>(f);
-    }
-
-    double raw = 0.0;
-    const int word = it->second[ch.index];
-    if (ch.type == "uint16") {
-        raw = static_cast<double>(word & 0xFFFF);
-    } else {
-        raw = static_cast<double>(static_cast<short>(word & 0xFFFF));
-    }
-    const double span = ch.rawHigh - ch.rawLow;
-    if (std::fabs(span) < 1e-12) return ch.engLow;
-    const double t = (raw - ch.rawLow) / span;
-    return ch.engLow + t * (ch.engHigh - ch.engLow);
-}
-
 void FuelDevice::SimulateApplyLimitWrite(unsigned int addr) {
-    unsigned int target = simLimit_;
-    std::string what;
-    switch (addr) {
-        case 0x0096: target = 2010; what = "温度到位（第3位=1）"; break;  // 旧工程 WEI1 = Mid(DT24,3,1)
-        case 0x0097: target = 2100; what = "热流到位（第2位=1）"; break;  // 旧工程 WEI2 = Mid(DT24,2,1)
-        case 0x0098: target = 1000; what = "样品到位（第1位=1）"; break;  // 旧工程 WEI3 = Mid(DT24,1,1)
-        case 0x001F: target = 7;    what = "回原点，到位状态清零"; break;   // STOP_TEST
-        default: return;
+    // 模拟模式不伪造到位回执：定位写之后 DM0024 仍停在“未定位”（7），
+    // 流程会卡在“等设备到位”，正好用来验证界面上的“标记已到位”人工放行。
+    // 只有回原点（0x001F）才把到位状态清零。
+    if (addr != 0x001F) {
+        Logger::SerialLog().Info("SIM 定位写 D" + omron::FormatAddress(addr, plcCfg_.encoding) +
+                                " -> 模拟不置到位，DM0024 保持 " + std::to_string(simLimit_));
+        return;
     }
-    simLimitTarget_ = target;
+    simLimitTarget_ = 7;
     simLimitChangeMs_ = NowMs() + 1500;   // 模拟 PLC 执行机构的动作时间
     Logger::SerialLog().Info("SIM 定位写 D" + omron::FormatAddress(addr, plcCfg_.encoding) +
-                           " -> 1.5s 后 DM0024 置 " + std::to_string(target) + "（" + what + "）");
+                           " -> 1.5s 后 DM0024 置 7（回原点，到位状态清零）");
 }
 
 void FuelDevice::SimulatePoll(DeviceSnapshot& out) {
@@ -249,6 +427,7 @@ void FuelDevice::SimulatePoll(DeviceSnapshot& out) {
         out.plcWords[i] = static_cast<unsigned int>(std::lround((24.0 + 1.5 * std::sin(t / 8.0 + i)) * 10.0));
     out.plcWords[W_WATER_IN] = 2221;    // 22.21 ℃，与现场实测同量级
     out.plcWords[W_WATER_OUT] = 2212;   // 22.12 ℃
+    out.plcWords[W_LIQUID] = 2222;      // 22.22 ℃，与现场实测 DM16=2222 同值
     out.plcWords[W_LIMIT_STATUS] = simLimit_;     // 7 = 未定位；2010/2100/1000 按旧工程取位各亮一灯
     out.plcWords[W_OUT_STATUS] = 2211;    // 十进制加权：个位1=风机通，十位1=点火通，百位2=循环油门断，千位2=zdxfczz 断
     out.statusOutRaw = out.plcWords[W_OUT_STATUS];
@@ -273,6 +452,30 @@ void FuelDevice::SimulatePoll(DeviceSnapshot& out) {
     out.plcRegText = regs.str();
 }
 
+void FuelDevice::PollDmExtensions() {
+    const long long now = NowMs();
+    // G 块（模拟量单元参数）：量程字 D0258 决定 AI 换算档位，60 秒刷新一次。
+    if (g_dmLive.g.empty() || now - g_dmLive.lastRangeMs > 60000) {
+        omron::HostLinkResult r = plc_.ReadDM(0x0258, 13);
+        if (r.ok) {
+            g_dmLive.g = plc_.LastWords();
+            g_dmLive.lastRangeMs = now;
+        }
+    }
+    // B 块（端口 1/2 脉冲参数）与 D 块（8 个坐标字）：设定量，2 秒补读一次。
+    if (g_dmLive.lastExtMs == 0 || now - g_dmLive.lastExtMs > 2000) {
+        g_dmLive.lastExtMs = now;
+        omron::HostLinkResult rb = plc_.ReadDM(0x003C, 17);
+        if (rb.ok) g_dmLive.b = plc_.LastWords();
+        omron::HostLinkResult rd = plc_.ReadDM(0x006E, 8);
+        if (rd.ok) g_dmLive.d = plc_.LastWords();
+    }
+}
+
+// 主轮询：一次 Poll 出一份完整快照（PLC 50 字 + 模拟量工程值 + 状态字）。
+// 加锁 mu_：轮询与写入不能同时进行，否则会读到"写了一半"的寄存器镜像。
+// 返回值恒为 true（失败信息放在 out.error / out.plcMessage 里），
+// 上层用 out.valid 判断这份快照能不能用。
 bool FuelDevice::Poll(DeviceSnapshot& out) {
     std::lock_guard<std::mutex> lk(mu_);
     out = DeviceSnapshot();
@@ -283,34 +486,15 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
         return true;
     }
 
+    // COM1 模拟量：一轮轮询 + 通道换算都在 AnalogBus 里完成（见 analog_bus.cpp）。
+    // 一台模块失败只记在该模块上，其余通道照常出值。
     std::map<std::string, std::vector<int>> moduleValues;
-    std::ostringstream amErr;
-
-    if (aiOpen_) {
-        for (auto& m : analogModules_) {
-            if (!m.enabled) continue;
-            modbus::RtuResult r = (m.function == 4) ? aiBus_.ReadInput(m.slave, m.start, m.count)
-                                                   : aiBus_.ReadHolding(m.slave, m.start, m.count);
-            if (!r.ok) {
-                amErr << m.name << "(" << r.message << ") ";
-                continue;
-            }
-            const std::vector<unsigned int>& w = aiBus_.LastWords();
-            std::vector<int> vals;
-            vals.reserve(w.size());
-            for (unsigned int v : w) vals.push_back(static_cast<int>(static_cast<short>(v & 0xFFFF)));
-            m.lastValues = vals;
-            moduleValues[m.name] = vals;
-        }
-    }
-
-    for (const auto& ch : channels_) {
-        if (!ch.enabled) continue;
-        const double v = ChannelValue(ch, moduleValues);
-        out.channels[ch.name] = v;
-        auto it = moduleValues.find(ch.module);
-        if (it != moduleValues.end() && ch.index >= 0 && ch.index < static_cast<int>(it->second.size()))
-            out.rawChannels[ch.name] = it->second[ch.index];
+    std::string amErr;
+    analog_.ReadOnce(moduleValues, amErr);
+    analog_.ConvertAll(moduleValues, out.channels, out.rawChannels);
+    if (!amErr.empty() && !simulate_) {
+        // 只在有模块失败时留一行，成功不刷屏。
+        Logger::SerialLog().Warn("AI 部分模块未读到: " + amErr);
     }
     out.t1 = out.channels.count("t1") ? out.channels["t1"] : 0.0;
     out.t2 = out.channels.count("t2") ? out.channels["t2"] : 0.0;
@@ -353,6 +537,9 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
         }
     }
 
+    // 主块读完、A 块已拷贝后，再补读扩展块（E/D/B/G）；不覆盖 out.plcWords。
+    if (out.plcOk) PollDmExtensions();
+
     // Hard-coded word map. These are block offsets, not PLC addresses.
     // T1..T10: x0.1; water/liquid: x0.01 (same as the old Form1D labels).
     if (out.plcOk) {
@@ -384,6 +571,8 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
         // 现场实测 DM12=2221 -> 22.21 ℃、DM14=2212 -> 22.12 ℃。
         out.channels["t_water_in"] = w[W_WATER_IN] * 0.01;
         out.channels["t_water_out"] = w[W_WATER_OUT] * 0.01;
+        // 液温：旧工程 Form1D 的 LabelDT16，同一口径 x0.01 ℃。
+        out.channels["t_liquid"] = w[W_LIQUID] * 0.01;
 
         out.statusOutRaw = w[W_OUT_STATUS];
         out.statusLimitRaw = w[W_LIMIT_STATUS];
@@ -399,7 +588,9 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
         if (out.channels.count("t1")) out.t1 = out.channels["t1"];
         if (out.channels.count("t2")) out.t2 = out.channels["t2"];
     }
-    if (!amErr.str().empty()) out.error = "analog: " + amErr.str();
+    // 常驻轮询自动落盘，不需要用 --dm-map 手工跑。
+    WriteDmLiveRow(out);
+    if (!amErr.empty()) out.error = "analog: " + amErr;
     out.valid = out.plcOk || !moduleValues.empty();
     return out.valid;
 }
@@ -408,6 +599,13 @@ PlcOpResult FuelDevice::WriteRegister(unsigned int addr, unsigned int value) {
     return WriteRegisters(addr, std::vector<unsigned int>{value});
 }
 
+// 写一组 DM 字。执行顺序（顺序不能变）：
+//   1) 配置层开关 write_enabled=false 时直接拒绝（防止现场误操作写坏 PLC 程序区）
+//   2) 协议层边界校验（ValidateDmWrite），不合规连帧都不组
+//   3) 仿真模式只回显不发送
+//   4) 串口没开则返回中文原因（"指令未下发"），绝不假装成功
+//   5) 真正下发并记录 TX/RX/结束码
+// 注意：这里没有业务白名单，白名单在 command_router 里，两层的顺序是先白名单后边界。
 PlcOpResult FuelDevice::WriteRegisters(unsigned int addr, const std::vector<unsigned int>& words) {
     std::lock_guard<std::mutex> lk(mu_);
     PlcOpResult out;

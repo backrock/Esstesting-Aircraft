@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Doc 目录索引</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9}
+body{margin:0;padding:36px 44px 80px;max-width:1080px;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 4px}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 22px}
+table{border-collapse:collapse;width:100%;margin:10px 0 18px;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+.tag{display:inline-block;font-size:11.5px;padding:0 6px;border-radius:3px;background:#e8f1fb;color:var(--acc)}
+.note{border-left:3px solid #a8451b;background:#fdf6f2;padding:8px 14px;margin:14px 0;font-size:13.5px;color:#4a2e20}
+footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>Doc 目录索引</h1>
+<p class="lead">六份文档，各管一件事，互不重复。旧 md 已全部删除，内容并入下列各页；PDF 与厂商原始 docx/csv 保持原样未动。</p>
+
+<table>
+<tr><th>文档</th><th>管什么</th><th>什么时候看</th></tr>
+<tr><td><a href="01_总览/工程与代码结构.html">工程与代码结构</a></td><td>分块、目录、文件索引、12 个导出、快照/状态字段、6 条全链路调用路径、改点与构建</td><td>接手工程、改代码之前</td></tr>
+<tr><td><a href="02_协议与设备/协议与报文.html">协议与报文</a> <span class="tag">详细</span></td><td>Host Link 帧与 FCS、DM 50 字逐字表、20 条下发报文、白名单、Modbus RTU/TCP；旧工程协议对照在第二部分</td><td>核对帧、排查读不到数、加动作</td></tr>
+<tr><td><a href="02_协议与设备/PLC总表.html">PLC 总表</a></td><td>现场核对用的大表（寄存器视图）</td><td>打印带到现场</td></tr>
+<tr><td><a href="03_线程/线程与流程图.html">线程与流程图</a> <span class="tag">6 图</span></td><td>进程/线程全景、一拍采集、DevBus 优先级、写命令时序、18 步状态机、模拟分支</td><td>理解并发、卡顿、到位判定</td></tr>
+<tr><td><a href="03_现场/现场操作.html">现场操作</a></td><td>出发清单、静态检查、只读验收、写动作逐条、异常处理、收尾记录</td><td>到现场照着做</td></tr>
+<tr><td><a href="04_旧工程存档/旧工程存档.html">旧工程存档</a></td><td>旧 12 状态时序、四台子过程、旧 ini 5 键、旧页面映射、旧坑清单</td><td>解释“为什么这样改”、核对旧行为</td></tr>
+<tr><td><a href="05_遗留问题/遗留问题.html">遗留问题</a></td><td>P1 阻塞 / P2 待确认 / P3 已知不足 / 已关闭</td><td>每次进现场前过一遍 P1</td></tr>
+<tr><td><a href="06_设计记录/设计与配置.html">设计与配置</a></td><td>ini 键三层、WPF 主题接入、自动化与报告结论、未采纳方案</td><td>改配置、接 UI 主题、翻旧决策</td></tr>
+</table>
+
+<h2 style="font-size:18px;margin:28px 0 6px;padding-bottom:5px;border-bottom:2px solid #dfe3e8">保持不动的文件</h2>
+<table>
+<tr><th>文件</th><th>说明</th></tr>
+<tr><td>功能与数据口径说明（2.0）.pdf、现场手动验证清单.pdf、自动化与Excel报告_实现方案.pdf、PLC通信与可用信息总表.pdf、plc_master_table_v2.pdf</td><td>历史 PDF，内容已并入 html，仅留档</td></tr>
+<tr><td>设备通讯协议\*.docx、*.csv</td><td>厂商原始资料，唯一来源，不得改写</td></tr>
+<tr><td>04_旧工程存档\旧线程图\</td><td>旧版线程图 html + png，已被《线程与流程图》取代</td></tr>
+</table>
+
+<h2 style="font-size:18px;margin:28px 0 6px;padding-bottom:5px;border-bottom:2px solid #dfe3e8">维护规则</h2>
+<ul>
+<li>只改 html，不再新增 md。</li>
+<li>数值（地址 / 指令字 / 报文 / 寄存器）一律十六进制；<code>0014/001F</code> 叫“指令字”，不叫地址。</li>
+<li>新增动作 → 同步三处：《协议与报文》报文清单、《工程与代码结构》动作表、代码白名单。</li>
+<li>旧工程内容一律写进《旧工程存档》或《协议与报文》第二部分，不混入现行章节。</li>
+</ul>
+
+<div class="note">文档与代码不一致时，以<b>当前源码 + 现场实测帧</b>为准，然后改文档；不要为了迁就旧文档去改代码。</div>
+
+<footer>版本 2026-12-10 · Doc 目录唯一入口</footer>
+</body>
+</html>

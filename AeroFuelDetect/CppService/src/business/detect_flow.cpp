@@ -1,3 +1,15 @@
+// =============================================================================
+// 采集循环 + 试验会话实现
+//
+// 一次循环（Loop）：
+//   SampleOnce -> BuildData（把 PLC 快照转 DetectData）-> MergeModbus（补模拟量工程值）
+//   -> dataCb_ 通知上层 -> 日志节流（采集 5s 一条，PLC 连续失败 5s 一条）
+//
+// 注意事项：
+//   - 这里不再写 CSV。数据落表（按秒平均行）与检测报告都由 WPF 生成，
+//     服务端只提供实时值，避免两套落盘逻辑打架。
+//   - plcFailStreak_ 用于抑制刷屏：PLC 掉线时不每拍都打错误日志。
+// =============================================================================
 #include "detect_flow.h"
 #include <algorithm>
 #include <chrono>
@@ -84,6 +96,8 @@ void DetectFlow::EmitLog(const std::string& text) {
     if (cb) cb(text); else Logger::Instance().Info(text);
 }
 
+// 快照 -> DetectData：数值取自 PLC 同一帧；到位三位按 LimitDigitIsOne 从 DM0024 取；
+// 试验计时只在 testActive_ 为真时累加（停止后 elapsedMs 归零，界面不再计时）。
 void DetectFlow::BuildData(const device::DeviceSnapshot& s, DetectData& out) {
     out.timestamp=s.ts; out.t1=s.t1; out.t2=s.t2;
     out.pressure=s.channels.count("pressure")?s.channels.at("pressure"):0.0; out.flow=s.channels.count("flow")?s.channels.at("flow"):0.0;

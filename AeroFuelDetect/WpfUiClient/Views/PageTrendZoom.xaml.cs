@@ -19,7 +19,7 @@ namespace WpfAppUI.Views
     /// 按住左键拖动平移，三条通道的时间范围互相同步；Y 轴按整段数据上下限固定并留 20% 余量。
     /// 数据源与 PageTrend 共用（实时快照 / 历史 CSV），业务逻辑与旧实现一致。
     /// </summary>
-    public partial class PageTrendZoom : Page
+    public partial class PageTrendZoom : Page, Localization.ILangRefresh
     {
         private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromSeconds(1) };
         private readonly List<TrendPoint> _history = new();
@@ -95,7 +95,7 @@ namespace WpfAppUI.Views
                 var xAxis = new LinearAxis
                 {
                     Position = AxisPosition.Bottom,
-                    Title = "时间 (秒)",
+                    Title = Localization.Lang.IsEnglish ? "Time (s)" : "时间 (秒)",
                     LabelFormatter = FormatElapsed,
                     FontSize = 11,
                     TitleFontSize = 12,
@@ -146,8 +146,9 @@ namespace WpfAppUI.Views
                     Color = colors[i],
                     StrokeThickness = 2,
                     MarkerType = MarkerType.None,
-                    // 鼠标悬停时的数值格式（默认 tracker）。
-                    TrackerFormatString = "{2:0.###}"
+                    // 鼠标悬停时的数值格式：{4} 是这一点的 Y 值（压力/流量/温度），
+                    // 之前写的 {2} 是 X 值（时间），所以只看得到 208 这种秒数。
+                    TrackerFormatString = "{4:0.###} " + unitTitles[i]
                 };
 
                 model.Axes.Add(xAxis);
@@ -255,7 +256,7 @@ namespace WpfAppUI.Views
                     _historySource = "";
                     _historyError = "";
                     UpdateSeries(_history);
-                    TbSourceInfo.Text = "请选择历史 CSV 文件";
+                    TbSourceInfo.Text = Localization.Lang.IsEnglish ? "Choose a history CSV file" : "请选择历史 CSV 文件";
                     UpdateEmptyHint();
                     return;
                 }
@@ -279,8 +280,8 @@ namespace WpfAppUI.Views
                 if (!IsLoaded) return;
                 if (loaded.Count < 2)
                 {
-                    _historyError = string.IsNullOrWhiteSpace(loadError) ? "文件格式不支持或有效数据不足" : loadError;
-                    TbSourceInfo.Text = $"{_historyError}：{System.IO.Path.GetFileName(filePath)}";
+                    _historyError = Localization.Lang.IsEnglish ? (string.IsNullOrWhiteSpace(loadError) ? "unsupported format or not enough valid data" : loadError) : (string.IsNullOrWhiteSpace(loadError) ? "文件格式不支持或有效数据不足" : loadError);
+                    TbSourceInfo.Text = (Localization.Lang.IsEnglish ? _historyError + ": " : _historyError + "：") + System.IO.Path.GetFileName(filePath);
                     UpdateEmptyHint();
                     return;
                 }
@@ -293,12 +294,12 @@ namespace WpfAppUI.Views
                 PageTrend.RememberSourceSelection(live: false, filePath);
                 ResetZoom();
                 UpdateSeries(_history);
-                TbSourceInfo.Text = $"{_historySource} · {_history.Count} 点 · {System.IO.Path.GetFileName(filePath)}";
+                TbSourceInfo.Text = $"{_historySource} · {_history.Count} {(Localization.Lang.IsEnglish ? "pts" : "点")} · {System.IO.Path.GetFileName(filePath)}";
                 UpdateEmptyHint();
             }
             catch (Exception ex)
             {
-                _historyError = "读取历史文件失败：" + ex.Message;
+                _historyError = (Localization.Lang.IsEnglish ? "Failed to read the history file: " : "读取历史文件失败：") + ex.Message;
                 TbSourceInfo.Text = _historyError;
                 UpdateEmptyHint();
             }
@@ -423,6 +424,27 @@ namespace WpfAppUI.Views
             InvalidateAll(true);
         }
 
+        /// <summary>切换语言后重刷轴标题、来源说明与空态提示（这些都是代码拼出来的）。</summary>
+        public void RefreshLang()
+        {
+            var timeTitle = Localization.Lang.IsEnglish ? "Time (s)" : "时间 (秒)";
+            foreach (var ax in _xAxes)
+                if (ax is not null) ax.Title = timeTitle;
+
+            if (RbHistory.IsChecked == true && !string.IsNullOrWhiteSpace(_historyPath) && _history.Count > 0
+                && string.IsNullOrWhiteSpace(_historyError))
+            {
+                TbSourceInfo.Text = $"{_historySource} · {_history.Count} {(Localization.Lang.IsEnglish ? "pts" : "点")} · {System.IO.Path.GetFileName(_historyPath)}";
+            }
+            else if (RbLive.IsChecked == true)
+            {
+                TbSourceInfo.Text = Localization.Lang.IsEnglish ? "Live sampling" : "实时采集";
+            }
+
+            UpdateEmptyHint();
+            InvalidateAll(true);
+        }
+
         private void InvalidateAll(bool updateData)
         {
             foreach (var model in _models)
@@ -448,10 +470,15 @@ namespace WpfAppUI.Views
         {
             EmptyHint.Visibility = _displayedPointCount >= 2 ? Visibility.Collapsed : Visibility.Visible;
             EmptyHint.Text = RbLive.IsChecked == true
-                ? "实时采集暂无数据；请确认采集服务正在运行且已收到采样。"
+                ? (Localization.Lang.IsEnglish
+                    ? "No live data yet - check that the acquisition service is running and samples are arriving."
+                    : "实时采集暂无数据；请确认采集服务正在运行且已收到采样。")
                 : string.IsNullOrWhiteSpace(_historyError)
-                    ? "请选择历史 CSV 文件以显示曲线。"
+                    ? (Localization.Lang.IsEnglish
+                        ? "Choose a history CSV file to display the curve."
+                        : "请选择历史 CSV 文件以显示曲线。")
                     : _historyError;
         }
     }
 }
+

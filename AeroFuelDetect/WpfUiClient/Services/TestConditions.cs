@@ -53,13 +53,28 @@ namespace WpfAppUI.Services
             }
         }
 
-        /// <summary>ini → vm.BC1..BC9（BC9 的 setter 会同步表格用的 WaterRate）。</summary>
+        /// <summary>ini → vm.BC1..BC9（BC9 的 setter 会同步表格用的 WaterRate），外加两个校准计时。</summary>
         public static void LoadInto(MainViewModel vm)
         {
             var ini = IniSettingStore.Load();
             for (var i = 0; i < Fields.Length; i++)
                 Assign(vm, i, ini.TryGetValue(KeyOf(i), out var s) ? s : "");
+
+            vm.CalPreBurnSeconds = ParseInt(ini, "SCANSHUC30", vm.CalPreBurnSeconds);
+            vm.CalBurnSeconds = ParseInt(ini, "SCANSHUC31", vm.CalBurnSeconds);
+            vm.HeatPreBurnSeconds = ParseInt(ini, "SCANSHUC32", vm.HeatPreBurnSeconds);
+            vm.HeatBurnSeconds = ParseInt(ini, "SCANSHUC33", vm.HeatBurnSeconds);
         }
+
+        /// <summary>
+        /// 预燃等待 / 燃烧计时是 2026-12-09 新增的两项，旧工程没有对应编号，接在 30..33：
+        /// 30/31 = 热电偶校准页，32/33 = 热流校准页，两页各一套，不许共用。
+        /// </summary>
+        private static int ParseInt(IReadOnlyDictionary<string, string> ini, string key, int dflt)
+            => ini.TryGetValue(key, out var s)
+               && int.TryParse((s ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v)
+                ? Math.Max(0, v)
+                : dflt;
 
         /// <summary>返回第一条非法输入的中文提示；全部合法返回 null。</summary>
         public static string Validate(MainViewModel vm)
@@ -71,6 +86,10 @@ namespace WpfAppUI.Services
                                      CultureInfo.InvariantCulture, out _))
                     return Fields[i].Name + " 不是有效数字，未保存。";
             }
+            if (vm.CalPreBurnSeconds < 0) return "热电偶校准的预燃等待时间不能为负数，未保存。";
+            if (vm.CalBurnSeconds < 0) return "热电偶校准的燃烧时间不能为负数，未保存。";
+            if (vm.HeatPreBurnSeconds < 0) return "热流校准的预燃等待时间不能为负数，未保存。";
+            if (vm.HeatBurnSeconds < 0) return "热流校准的燃烧时间不能为负数，未保存。";
             return null;
         }
 
@@ -80,6 +99,10 @@ namespace WpfAppUI.Services
             var kvs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             for (var i = 0; i < vals.Length; i++)
                 kvs[KeyOf(i)] = (vals[i] ?? "").Trim();
+            kvs["SCANSHUC30"] = vm.CalPreBurnSeconds.ToString(CultureInfo.InvariantCulture);
+            kvs["SCANSHUC31"] = vm.CalBurnSeconds.ToString(CultureInfo.InvariantCulture);
+            kvs["SCANSHUC32"] = vm.HeatPreBurnSeconds.ToString(CultureInfo.InvariantCulture);
+            kvs["SCANSHUC33"] = vm.HeatBurnSeconds.ToString(CultureInfo.InvariantCulture);
             IniSettingStore.Save(kvs);
             return kvs.Count;
         }

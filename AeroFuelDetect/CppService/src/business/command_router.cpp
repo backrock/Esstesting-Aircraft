@@ -1,3 +1,18 @@
+// =============================================================================
+// 命令路由：把界面来的"动作名/寄存器读写"转成对 FuelDevice 的调用
+//
+// 三层防护，缺一不可（顺序从上到下）：
+//   1) 业务白名单（write_guard）：只允许现场确认过的 DM 指令，其余一律拒绝；
+//   2) 协议边界（omron::ValidateDmWrite）：DM 0..32767、单帧 1..8 字、字值 0..FFFF；
+//   3) 设备层开关（service.json 的 write_enabled）：整机写开关，现场可一键封死。
+//
+// 约定：
+//   - 路由表里的地址/数值一律 16 进制书写（"0014"、"006E"），日志与文档同口径；
+//   - 一条指令只做一件事，一条动作只写一个值，不做"一帧多动作"；
+//   - 定位类字（D0096/D0097/D0098 的行程量）在界面与 ini 里是"十进制数"，
+//     旧工程用 HEX4W2 只是在组帧时转成 4 位 16 进制显示，数值本身不是 16 进制。
+//     例：4220 = 84.4 mm（每毫米 50 脉冲）。这一条最容易弄错，改代码前先看 ParseWordDecimal。
+// =============================================================================
 #include "command_router.h"
 #include "write_guard.h"
 #include <cstdio>
@@ -10,6 +25,7 @@ using util::Logger;
 
 namespace {
 
+// 全部转大写，用于动作名/参数名比对（配置里大小写不统一时也能命中）。
 std::string Upper(const std::string& s) {
     std::string r = s;
     for (char& c : r) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -26,6 +42,8 @@ std::string WordListText(const std::vector<unsigned int>& words) {
 }
 
 // Parses an address literal such as "0014" / "006E" into a numeric D offset.
+// 把 "0014" / "006E" 这类指令字解析成 DM 偏移。
+// hexMode=true（默认）按 16 进制；超过 0xFFFF 直接判非法，不做截断（宁可拒绝也不写错地址）。
 unsigned int ParseRegisterLiteral(const std::string& text, bool hexMode, bool& ok) {
     ok = false;
     if (text.empty()) return 0;

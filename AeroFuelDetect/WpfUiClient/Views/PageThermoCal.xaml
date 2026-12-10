@@ -90,6 +90,7 @@
                         <StackPanel Margin="4"><TextBlock Text="水流速率 L/min"/><TextBlock Text="{Binding WaterRateDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="进水口温度 ℃"/><TextBlock Text="{Binding WaterInDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="出水口温度 ℃"/><TextBlock Text="{Binding WaterOutDisplay}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="液温 ℃"/><TextBlock Text="{Binding LiquidDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="平均热流速率 W"/><TextBlock Text="{Binding HeatRateDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="平均热通量 kW/m2"/><TextBlock Text="{Binding HeatFluxDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="流体压力 bar"/><TextBlock Text="{Binding PressureDisplay}" FontWeight="SemiBold"/></StackPanel>

@@ -20,6 +20,20 @@
 //   6 CORE_ERR_TIMEOUT    device or script did not answer in time
 //   7 CORE_ERR_OFFLINE    device / port not connected
 //   8 CORE_ERR_REJECTED   device refused the request (write disabled, 0x8000, ...)
+// ============================================================================
+// 返回码（数值固定，WPF 侧已按这些值做分支，改数值会直接打断界面逻辑）：
+//   0 OK            成功
+//   1 ERR_RUNTIME   引擎没启动 / 启动失败
+//   2 ERR_BUFFER    outJson 缓冲区不够
+//   3 ERR_ARG       参数错误（JSON 坏了、动作名为空…）
+//   4 ERR_IO        文件/进程/内部故障
+//   5 ERR_DEVICE_BUSY 台架正在跑别的流程（设备忙）
+//   6 ERR_TIMEOUT   设备或脚本超时没应答
+//   7 ERR_OFFLINE   设备/串口没连上
+//   8 ERR_REJECTED  设备拒绝（写开关关闭、白名单外地址…）
+// 失败时除返回码外，还会往 outJson 写 {"ok":false,"code":"E_...","message":"..."}，
+// 并始终设置 Core_LastError() 供界面直接显示。
+// ============================================================================
 #ifdef __cplusplus
 extern "C" {
 #endif

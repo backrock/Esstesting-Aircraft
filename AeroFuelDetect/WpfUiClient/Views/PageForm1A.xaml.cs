@@ -6,7 +6,9 @@ using WpfAppUI.Navigation;
 
 namespace WpfAppUI.Views
 {
-    /// <summary>Original Form1A: 基本信息 / 位置定位 / 样品测试 / 报告查询.</summary>
+    /// <summary>Original Form1A: 基本信息 / 位置定位 / 样品测试 / 报告查询.
+    /// 页头文字按 item 参数（hose2 / insulation …）取 Lang 键，语言切换时重算；
+    /// 「报告查询」只打开报告目录（ReportService.ReportDir），不扫描、不判断有无报告。</summary>
     public partial class PageForm1A : Page
     {
         private readonly string _item;
@@ -34,15 +36,21 @@ namespace WpfAppUI.Views
         private void GoHeat(object s, RoutedEventArgs e) => Nav.Go(this, "PageHeatCal", "item=" + _item);
         private void Go8F(object s, RoutedEventArgs e)
         {
-            // Report query shares the Form8 host (tab 5). Keep it fail-soft: an
-            // exception here used to kill the process, a placeholder page is fine.
+            // 报告查询：检测报告固定写在 ReportDir（Ui\data\RYREPT2），直接开这个目录，不判断内容。
             try
             {
-                Nav.Go(this, "PageForm8", "tab=5");
+                var ok = Services.ReportService.OpenFolder(Services.ReportService.ReportDir, out var detail);
+                if (!ok)
+                {
+                    Nav.Host?.ShowMessage((Lang.IsEnglish ? "Failed to open the report folder: " : "打开检测报告目录失败：") + detail);
+                    return;
+                }
+                if (DataContext is ViewModels.MainViewModel vm)
+                    vm.AppendLog(Lang.IsEnglish ? "Opened the report folder: " + detail : "已打开检测报告目录：" + detail);
             }
             catch (Exception ex)
             {
-                Nav.Host?.ShowMessage("报告查询页面打开失败：" + ex.Message);
+                Nav.Host?.ShowMessage((Lang.IsEnglish ? "Failed to open the report folder: " : "打开检测报告目录失败：") + ex.Message);
             }
         }
         private void GoBack(object s, RoutedEventArgs e) => Nav.Go(this, "PageForm6");

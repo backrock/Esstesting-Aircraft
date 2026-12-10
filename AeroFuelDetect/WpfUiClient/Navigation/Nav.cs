@@ -31,10 +31,14 @@ namespace WpfAppUI.Navigation
     }
 
     /// <summary>
-    /// Single navigation entry point. Pages are created directly (never through a
-    /// relative resource URI, which used to throw "resource not found"), so a broken
-    /// or missing page can only produce a status-bar message - it can never close
-    /// the application.
+    /// 全程序唯一导航入口。要点：
+    ///   1) 页面对象直接 new 出来（不走相对 Resource URI），页面缺失或构造异常
+    ///      只会在状态栏报一句，绝不会把整个程序打崩；
+    ///   2) 页面名字符串与 Create() 里的 case 必须一一对应，删页时要同时删掉
+    ///      Create 分支、Crumb 分支、MainWindow.BeginSmoke 的清单和 Tree() 里的节点；
+    ///   3) 面包屑（Crumb）按"主菜单 › 燃油火焰冲击 › 动力软管组件 2 › 子页"拼，
+    ///      语言切换后由 MainWindow.RefreshLangTexts 重算；
+    ///   4) Tree() 每次语言切换都会重建，节点里存的是 Lang 键，不是中文字面量。
     /// </summary>
     public static class Nav
     {
@@ -117,8 +121,6 @@ namespace WpfAppUI.Navigation
             "PageHeatCal" => new PageHeatCal(),
             "PageLocation" => new PageLocation(),
             "PageAcqParams" => new PageAcqParams(),
-            "PageForm8" => new PageForm8(),
-            "PagePlaceholder" => new PagePlaceholder(),
             "PageStatus" => new PageStatus(),
             "PageTrend" => new PageTrend(),
             "PageTrendZoom" => new PageTrendZoom(),
@@ -170,7 +172,7 @@ namespace WpfAppUI.Navigation
                     parts.Add(Lang.Key("nav.grpCurve"));
                     parts.Add(Lang.Key(CurrentView == "PageTrendZoom" ? "nav.trendZoom" : "nav.trend"));
                     break;
-                case "PageProbeConsole": parts.Add(Lang.Key("nav.grpLab")); parts.Add("探针台"); break;
+                case "PageProbeConsole": parts.Add(Lang.Key("nav.grpLab")); parts.Add(Lang.Key("nav.probe")); break;
                 case "PageAForm4": parts.Add(Lang.Key("nav.root")); break;
                 case "PageForm6":
                     parts.Add(Lang.Key("nav.root"));
@@ -203,26 +205,18 @@ namespace WpfAppUI.Navigation
                     parts.Add(Lang.Key("nav.root"));
                     parts.Add(Lang.Key("nav.flame"));
                     parts.Add(ItemKey());
-                    parts.Add("热电偶校准");
+                    parts.Add(Lang.Key("nav.thermoCal"));
                     break;
                 case "PageHeatCal":
                     parts.Add(Lang.Key("nav.root"));
                     parts.Add(Lang.Key("nav.flame"));
                     parts.Add(ItemKey());
-                    parts.Add("热流校准");
-                    break;
-                case "PageForm8":
-                    parts.Add(Lang.Key("nav.root"));
-                    parts.Add(TabLabel(Get("tab")));
+                    parts.Add(Lang.Key("nav.heatFluxCal"));
                     break;
                 case "PageAcqParams":
                     parts.Add(Lang.Key("nav.root"));
                     parts.Add(Lang.Key("nav.grpCurve"));
                     parts.Add(Lang.Key("nav.acqParams"));
-                    break;
-                case "PagePlaceholder":
-                    parts.Add(Lang.Key("nav.root"));
-                    parts.Add(PlaceholderLabel());
                     break;
                 default:
                     parts.Add(Lang.Key("nav.root"));
@@ -230,32 +224,6 @@ namespace WpfAppUI.Navigation
             }
 
             return string.Join("  ›  ", parts);
-        }
-
-        private static string TabLabel(string tab) => tab switch
-        {
-            "0" => Lang.Key("nav.param"),
-            "1" => Lang.Key("nav.tempCal"),
-            "2" => Lang.Key("nav.heatCal"),
-            "3" => Lang.Key("nav.energyCal"),
-            "4" => Lang.Key("nav.sample"),
-            "5" => Lang.Key("nav.report"),
-            _ => Lang.Key("nav.param")
-        };
-
-        private static string PlaceholderLabel()
-        {
-            var key = Get("slot");
-            var map = new Dictionary<string, string>
-            {
-                ["material"] = Lang.Key("nav.material"),
-                ["erp"] = Lang.Key("nav.erp"),
-                ["form5"] = "Form5",
-                ["form1"] = "Form1",
-                ["form10"] = "Form10",
-                ["form7"] = "Form7"
-            };
-            return map.TryGetValue(key, out var v) ? v : key;
         }
 
         /// <summary>The full left hand menu, rebuilt whenever the language changes.</summary>
@@ -267,8 +235,8 @@ namespace WpfAppUI.Navigation
             hose2.Children.Add(new NavNode(Lang.Key("nav.basic"), "PageForm1B", "item=hose2"));
             hose2.Children.Add(new NavNode(Lang.Key("nav.position"), "PageLocation", "item=hose2"));
             hose2.Children.Add(new NavNode(Lang.Key("nav.sample"), "PageForm1D", "item=hose2"));
-            hose2.Children.Add(new NavNode("热电偶校准", "PageThermoCal", "item=hose2"));
-            hose2.Children.Add(new NavNode("热流校准", "PageHeatCal", "item=hose2"));
+            hose2.Children.Add(new NavNode(Lang.Key("nav.thermoCal"), "PageThermoCal", "item=hose2"));
+            hose2.Children.Add(new NavNode(Lang.Key("nav.heatFluxCal"), "PageHeatCal", "item=hose2"));
 
             var flame = new NavNode(Lang.Key("nav.flame"), "PageForm6");
             flame.Children.Add(hose2);
@@ -280,8 +248,7 @@ namespace WpfAppUI.Navigation
             // 旧 form2/Form3（气体分析）只能从 Form1 进入，而 Form1 无任何入口，
             // 属永久不可达页面，已随页面一起删除。
             testGroup.Children.Add(new NavNode(Lang.Key("nav.status"), "PageStatus"));
-            // 报告查询不再单独占一条菜单：PageForm8 的 8F 页签就是它，
-            // 单独入口会和"参数与标定"里的 8A~8E 重复一整套页签。
+            // 报告查询已改成"直接打开检测报告文件夹"，不再需要旧 Form8 宿主页（已删除）。
 
             // 参数与标定：当前现场入口是“动力软管组件2”（Form1A），
             // 这条路径下只有 1B 基本信息、1C 位置定位、1D 样品测试和报告查询，
@@ -302,7 +269,7 @@ namespace WpfAppUI.Navigation
 
             // ④ 临时测试：探针台（CLI --probe* 的按钮版，行为完全一致）。
             var labGroup = new NavNode(Lang.Key("nav.grpLab"));
-            labGroup.Children.Add(new NavNode("探针台", "PageProbeConsole"));
+            labGroup.Children.Add(new NavNode(Lang.Key("nav.probe"), "PageProbeConsole"));
 
             // 自动化流程（PageAutoTest / PageAutoConfig）已停用：流程已收敛到三个试验页，
             // 旧自动化入口不再显示，页面类保留但无法从菜单进入。
@@ -314,3 +281,4 @@ namespace WpfAppUI.Navigation
         }
     }
 }
+

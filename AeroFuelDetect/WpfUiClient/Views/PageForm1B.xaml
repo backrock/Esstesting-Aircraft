@@ -11,7 +11,7 @@
 
         <StackPanel>
             <TextBlock Text="测试基本信息" FontSize="20" FontWeight="SemiBold"/>
-            <TextBlock Text="现场手填，只保存在内存，不写 IniSetting.ini；生成报告时使用。"
+            <TextBlock Text="现场手填，点“保存”写回 IniSetting.ini，下次打开自动带入；生成报告时使用。"
                        Foreground="{StaticResource TextGray}" Margin="0,4,0,14"/>
         </StackPanel>
 
@@ -59,7 +59,7 @@
         </Grid>
 
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,18,0,0">
-            <Button Content="保存到内存" Width="120" Margin="0,0,12,0" Click="Save"/>
+            <Button Content="保存" Width="120" Margin="0,0,12,0" Click="Save"/>
             <Button Content="返回" Width="120" Click="GoBack"/>
             <TextBlock x:Name="SaveHint" VerticalAlignment="Center" Margin="18,0,0,0"
                        Foreground="{StaticResource TextGray}"/>

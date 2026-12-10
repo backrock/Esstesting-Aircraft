@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>现场操作手册</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9;--warn:#a8451b}
+body{margin:0;padding:32px 40px 80px;max-width:1150px;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:20px;margin:36px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:15.5px;margin:20px 0 6px;color:#22303c}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 20px}
+table{border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+td.mono{font-family:Consolas,monospace;font-size:12.5px}
+code{font-family:Consolas,monospace;font-size:12.5px;background:#eef1f4;padding:1px 4px;border-radius:3px}
+.note{border-left:3px solid var(--warn);background:#fdf6f2;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#4a2e20}
+.red{border-left:3px solid #b02a1f;background:#fbeceb;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#6b1a12;font-weight:600}
+footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>现场操作手册</h1>
+<p class="lead">只写现场真要动手的事：带什么、先查什么、怎么只读验收、怎么逐条点写动作、出错怎么办。所有数值按十六进制显示；报文里 <code>0014/001F</code> 是指令字，不叫地址。</p>
+
+<h2>0 出发前</h2>
+<table>
+<tr><th>类别</th><th>清单</th></tr>
+<tr><td>软件</td><td><code>bin\WpfAppUI.exe</code>、<code>bin\CommonLib.dll</code>、<code>bin\CppService.exe</code>、<code>Serial\config\</code>、<code>Modbus\config\</code>、<code>Engine\config\</code>、<code>Ui\config\</code>（含报告模板）</td></tr>
+<tr><td>硬件</td><td>USB-RS232 转换线 2 根（COM2 必须、COM1 备用）、网线 2 根、万用表、标准温度计、标准压力表、短接跳线</td></tr>
+<tr><td>资料</td><td>本页打印件、协议清单（20 条报文）、PLC 接线图、DM 分配表</td></tr>
+<tr><td>权限</td><td>工艺在场（点火/喷油必须工艺签字）、能改 PLC 的人（如需切协议）</td></tr>
+</table>
+<div class="red">红线：任何写动作一条一帧、点完看三处（界面回读、PLC 面板、现场机构）。不允许连续点、不允许“先点着看”。</div>
+
+<h2>1 上电前静态检查（S 段）</h2>
+<table>
+<tr><th>#</th><th>检查</th><th>判据</th></tr>
+<tr><td>S1</td><td>串口线接对端口</td><td>PLC 在 COM2；RS485 转换器在 COM1；不许对调</td></tr>
+<tr><td>S2</td><td>转换器拨码与终端电阻</td><td>ADAM-4520 与仪表一致；总线末端 120 Ω</td></tr>
+<tr><td>S3</td><td>PLC 处于 RUN，无报警灯</td><td>ERR 灯灭</td></tr>
+<tr><td>S4</td><td>写开关状态</td><td><code>serial.json</code> 的 <code>write_enabled</code>：首次只读先设 <code>false</code></td></tr>
+<tr><td>S5</td><td>模拟开关</td><td>现场必须 <code>"simulate": false</code>，否则看到的全是假数</td></tr>
+</table>
+
+<h2>2 链路基线（L 段，只读）</h2>
+<table>
+<tr><th>#</th><th>操作</th><th>判据</th><th>不对时看</th></tr>
+<tr><td>L1</td><td>设备管理器确认 COM2 存在且未被占用</td><td>无黄色感叹号</td><td>被别的软件占用 → 关掉再试</td></tr>
+<tr><td>L2</td><td><code>CppService.exe --ports</code></td><td>列出 COM2</td><td>线没插 / 驱动没装</td></tr>
+<tr><td>L3</td><td><code>CppService.exe --snapshot</code></td><td><code>plc_ok:true</code>，T1~T7 有值</td><td>结束码非 <code>0000</code>：按协议文档查结束码</td></tr>
+<tr><td>L4</td><td><code>CppService.exe --frames</code></td><td>打印读帧 <code>@00FA…0327C</code> 与应答 227 字符</td><td>帧对但无应答 → 波特率/校验/停止位</td></tr>
+<tr><td>L5</td><td><code>--modbus-probe</code></td><td>两台以太网模块 <code>online</code>（仅曲线用）</td><td>ping 192.168.1.11 / .12</td></tr>
+</table>
+
+<h2>3 只读功能验收（R 段）</h2>
+<table>
+<tr><th>#</th><th>看什么</th><th>期望</th></tr>
+<tr><td>R1</td><td>温度 T1~T7</td><td>接近室温，彼此相差 ≤1 ℃；<code>7FFF</code> 表示断偶，不按 0 显示</td></tr>
+<tr><td>R2</td><td>进/出水、液温</td><td>÷100 后 22.xx ℃ 量级</td></tr>
+<tr><td>R3</td><td>限位状态字 <code>D0024</code></td><td>十进制千/百/十位分别对应 样品/热流/温度；未到位为 0</td></tr>
+<tr><td>R4</td><td>输出回读 <code>D0026</code></td><td>个/十/百/千位分别对应 风机/点火/循环油门/zdxfczz</td></tr>
+<tr><td>R5</td><td>曲线页</td><td>三通道有数据；无数据显示“-- 无数据”，不显示上次值</td></tr>
+<tr><td>R6</td><td>状态页</td><td>COM1 / COM2 两套协议互不干扰，各自显示在线状态</td></tr>
+</table>
+
+<h2>4 写动作验收（W 段，逐条点）</h2>
+<p>每点一次，按顺序看三处：① 界面状态栏回读字是否变；② PLC 面板/CX-Programmer 监视对应字；③ 现场机构（阀、点火、油泵）动作。<b>三项都确认后才点下一条。</b></p>
+<table>
+<tr><th>#</th><th>动作</th><th>指令字</th><th>期望</th><th>安全要求</th></tr>
+<tr><td>W1</td><td>输出 1 开 / 关（气源）</td><td class="mono">0014</td><td>回读个位变 1 / 0</td><td>机构空载</td></tr>
+<tr><td>W2</td><td>输出 2 开 / 关（<b>点火继电器</b>：1=点火、0=熄火）</td><td class="mono">0015</td><td>回读十位变；现场应有点火动作</td><td><b>工艺在场，按工艺规程；点完立即关</b></td></tr>
+<tr><td>W3</td><td>输出 3 开 / 关（磨油门）</td><td class="mono">0016</td><td>回读百位变</td><td>机构空载</td></tr>
+<tr><td>W4</td><td>试验结束标志（TEST_END，<b>不是点火</b>）</td><td class="mono">001E</td><td>写 0001，PLC 侧只见标志位</td><td>整段试验做完、报告已存后再生效</td></tr>
+<tr><td>W5</td><td>停止 / 回原点</td><td class="mono">001F</td><td>熄火、机构回原点</td><td>随时可点</td></tr>
+<tr><td>W6</td><td>三种模式字</td><td class="mono">0096 / 0097 / 0098</td><td>对应模式位变 1</td><td>先读回再进流程</td></tr>
+<tr><td>W7</td><td>定位 8 字批（D006E~D0075）</td><td class="mono">006E~0075</td><td>机构走到目标位，限位字对应位变 1</td><td>行程内无人员、无阻挡</td></tr>
+<tr><td>W8</td><td>写保护自检</td><td>—</td><td><code>write_enabled:false</code> 时点任何写按钮都应 REJECTED 且不发帧</td><td>5 分钟即可确认</td></tr>
+</table>
+<p class="note" style="border-left:3px solid #a8451b;background:#fdf6f2;padding:8px 14px;font-size:13.5px">原来的 W8/W9（子流程 A/B/C，0022~0024）已取消：这些动作与旧 Form8 页面一起删掉了，PLC 侧本来就零接收；其中 0022 是“执行样品位置”字、0024 是限位状态字，写进去只会污染读数。</p>
+
+<h2>5 异常处理</h2>
+<table>
+<tr><th>现象</th><th>先查</th><th>处置</th></tr>
+<tr><td>串口打不开（拒绝访问）</td><td>是否有别的程序占用 COM2</td><td>关掉占用程序；确认后重启界面</td></tr>
+<tr><td>全静默、无应答</td><td>波特率 38400 / 7 / E / 2、unit 00</td><td>按 L4 的帧对照；不对就改配置后重启</td></tr>
+<tr><td>“已连接”但数值不动</td><td>PLC 是否 RUN、DM 是否真在变</td><td>用 CX-Programmer 监视同一地址</td></tr>
+<tr><td>CRC / 结束码异常</td><td>日志里 <code>FRAME</code> 原文</td><td>按结束码表查；不要改帧瞎试</td></tr>
+<tr><td>程序被系统策略拦</td><td>杀软/组策略</td><td>加白名单；不要关防护</td></tr>
+<tr><td>点按钮没反应</td><td>是否 device busy / 命令槽未释放</td><td>等当前命令结束再点，禁止连点</td></tr>
+<tr><td>回退</td><td>—</td><td><code>write_enabled=false</code> + 点停止（001F）；必要时断 PLC 输出电源</td></tr>
+</table>
+
+<h2>6 收尾与记录</h2>
+<table>
+<tr><th>项</th><th>要求</th></tr>
+<tr><td>当天收尾</td><td>点停止（001F）→ 关窗正常退出（不要任务管理器强杀）→ 拷走 <code>Engine\logs\core_*.log</code> 与 <code>Ui\data</code></td></tr>
+<tr><td>必带交付</td><td>日志、现场记录表（签字）、标定两点原值、异常现象清单</td></tr>
+<tr><td>记录表字段</td><td>日期 / 设备型号与从站号 / 标定原值1、原值2 / 各写动作回读值 / 未通过项与拍照编号</td></tr>
+</table>
+
+<div class="note">时间预算（半天版）：静态检查 30 min → 链路基线 40 min → 只读验收 40 min → 写动作 90 min（含工艺确认）→ 收尾 20 min。写动作段不要压缩。</div>
+
+<footer>版本 2026-12-10 · 配套：<a href="../02_协议与设备/协议与报文.html">协议与报文</a> · <a href="../05_遗留问题/遗留问题.html">遗留问题</a> · <a href="../03_线程/线程与流程图.html">线程与流程图</a></footer>
+</body>
+</html>

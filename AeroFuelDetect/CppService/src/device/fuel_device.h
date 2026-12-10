@@ -1,4 +1,20 @@
 #pragma once
+// ============================================================================
+// 设备层：欧姆龙 CP1H（Host Link，COM2）+ ADAM 模拟量模块（Modbus RTU，COM1）
+// ----------------------------------------------------------------------------
+// 职责：把"一条 DM 字读/写"和"一块 50 字的 PLC 快照"变成结构化数据，
+// 并把模拟量通道的原始寄存器按两点标定换算成工程值。
+// 不负责：排队调度（那是 DevBus 的事）、业务判断（那是 command_router 的事）。
+//
+// 关键约定：
+//   - PlcWordIndex 是"这一帧 50 字里的偏移"，不是 PLC 地址。
+//     例如 W_LIMIT_STATUS = 24 表示 plcWords[24]，对应 D0024 这个指令，
+//     绝不要在这里做 0x24 之类的换算。
+//   - 状态字（到位/供气/点火/喷油）与读数取自同一帧，保证"看到的状态"
+//     与"同一时刻的读数"是同一拍的数据。
+//   - 仿真模式（simulate_）与真实模式共用同一套上层接口，
+//     仿真端会延迟 1.5s 模拟 PLC 的到位回执，方便无硬件时跑流程。
+// ============================================================================
 // Device layer: Omron CP1H (Host Link, COM2) + ADAM analog input modules (Modbus RTU, COM1).
 // Any number of analog modules can share one serial port; channels are mapped to
 // engineering values through an explicit two-point calibration in service.json.
@@ -7,37 +23,11 @@
 #include <vector>
 #include <map>
 #include <mutex>
+#include "device/analog_bus.h"     // COM1 模拟量总线（独立模块）
 #include "protocol/hostlink.h"
-#include "protocol/modbus_rtu.h"
 #include "util/json_min.h"
 
 namespace device {
-
-struct AnalogModuleConfig {
-    std::string name;
-    int slave = 1;
-    int function = 3;              // 3 = read holding, 4 = read input
-    unsigned int start = 0;
-    unsigned int count = 8;
-    bool enabled = true;
-    std::vector<int> lastValues;   // last raw register values (for trace)
-};
-
-struct ChannelConfig {
-    std::string name;              // "t1", "pressure", ...
-    std::string module;            // analog module name
-    int index = 0;                 // channel index inside the module block
-    double rawLow = 0.0;
-    double engLow = 0.0;
-    double rawHigh = 32767.0;
-    double engHigh = 100.0;
-    std::string unit = "";
-    int decimals = 2;
-    // "int16" | "uint16" | "float32". float32 = two consecutive registers with
-    // the high word first (Siemens U23/O61 COM-module format, big endian).
-    std::string type = "int16";
-    bool enabled = true;
-};
 
 // One FA frame reads DM0000..DM0049 (50 words, 227-char response), exactly the
 // constant in AForm4.cs. The enum is the block offset, not the PLC address:
@@ -59,7 +49,9 @@ enum PlcWordIndex : unsigned int {
     // 现场实测 DM12=2221 -> 22.21 ℃、DM14=2212 -> 22.12 ℃（现场联调记录）。照旧工程取这两路。
     W_WATER_IN = 12,
     W_WATER_OUT = 14,
-    // 偏移 16（D0010）旧工程按液温显示，现场未核对温度计，暂不映射。
+    // 偏移 16（D0010）：旧工程 Form1D 的 LabelDT16 直接显示这一字，x0.01 ℃ 取液温
+    // （与进水/出水同口径；PDF 把它写成状态加权字 3，待现场温度计定标）。
+    W_LIQUID = 16,
     W_RS1 = 17,            // 旧 LabelRS1，热流/冷却水相关原始值
     W_TA2 = 19,             // 旧 LabelTA2，温度校准页原始值
 
@@ -129,7 +121,8 @@ public:
 
 private:
     void SimulatePoll(DeviceSnapshot& out);
-    double ChannelValue(const ChannelConfig& ch, const std::map<std::string, std::vector<int>>& moduleValues) const;
+    // 主轮询之后的扩展读：G 块量程每 60 s、E/D/B 块每 2 s，供 dm_live csv 落盘用。
+    void PollDmExtensions();
     // Reopens COM2 when it is not open (rate limited). Every write and every poll
     // goes through this, so unplugging / closing the old bench software recovers
     // instead of leaving the process dead until a restart.
@@ -146,12 +139,11 @@ private:
     omron::HostLink plc_;
     std::string addrEncodingText_ = "hex";
 
-    std::vector<AnalogModuleConfig> analogModules_;
-    platform::SerialConfig analogBusCfg_;
-    std::vector<ChannelConfig> channels_;
+    // ---- COM1 模拟量总线：已整体搬到 analog_bus.h/.cpp ----
+    // 这里只留一个实例，不碰它的内部实现。改 COM1 参数、加仪表、改通道标定，
+    // 全部去 analog_bus 那个文件，不用动 PLC 相关代码。
+    AnalogBus analog_;
 
-    modbus::RtuMaster aiBus_;
-    bool aiOpen_ = false;
     long long lastOpenAttemptMs_ = 0;
     std::string lastOpenError_;
 

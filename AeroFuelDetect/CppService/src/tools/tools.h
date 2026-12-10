@@ -86,6 +86,9 @@ struct ProbeLog {
 // main.cpp 只有在命令行带 --allow-raw-write 时才置 true；原始地址写入全部看这个。
 extern bool g_allowRawWrite;
 int ProbePlcDm(const std::string& cfgHint, unsigned addr, unsigned count, int timeoutMs);
+// A/B/D/E/G 五块一次读完 → 12 路温度、加权字拆位、内置 AI200~203（按 D0600 量程换算）、
+// 执行标志/执行步、位置标志/点击、坐标字、脉冲参数与运动学估算；落 log + csv。
+int DmMapProbe(const std::string& cfgHint, int timeoutMs);
 int ProbeRtu(const std::string& cfgHint, const std::string& portOv, int baudOv,
              int slaveFrom, int slaveTo, int timeoutMs);
 std::string PairedStopAct(const std::string& act);

@@ -85,6 +85,7 @@
                         <StackPanel Margin="4"><TextBlock Text="水流速率 L/min"/><TextBlock Text="{Binding WaterRateDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="进水口温度 ℃"/><TextBlock Text="{Binding WaterInDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="出水口温度 ℃"/><TextBlock Text="{Binding WaterOutDisplay}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="液温 ℃"/><TextBlock Text="{Binding LiquidDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="平均热流速率 W"/><TextBlock Text="{Binding HeatRateDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="平均热通量 kW/m2"/><TextBlock Text="{Binding HeatFluxDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="流体压力 bar"/><TextBlock Text="{Binding PressureDisplay}" FontWeight="SemiBold"/></StackPanel>
@@ -125,6 +126,18 @@
                           VerticalScrollBarVisibility="Auto"
                           ColumnHeaderHeight="54"
                           AlternatingRowBackground="#11808080">
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow">
+                            <Style.Triggers>
+                                <!-- 段分隔行：温度段 / 热流段 / 样品段之间那条文字，底色加粗区分 -->
+                                <DataTrigger Binding="{Binding IsNote}" Value="True">
+                                    <Setter Property="Background" Value="#FFF3DF"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Setter Property="Foreground" Value="#8A5A00"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGrid.RowStyle>
                     <DataGrid.ColumnHeaderStyle>
                         <Style TargetType="DataGridColumnHeader">
                             <Setter Property="FontSize" Value="11"/>
@@ -140,7 +153,7 @@
                         </Style>
                     </DataGrid.ColumnHeaderStyle>
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="测试时间 S" Binding="{Binding TestSeconds}" Width="90"/>
+                        <DataGridTextColumn Header="测试时间 S" Binding="{Binding TimeCell}" Width="130"/>
                         <DataGridTextColumn Header="1#热电偶 ℃" Binding="{Binding T1, StringFormat=F1}" Width="*" MinWidth="46"/>
                         <DataGridTextColumn Header="2#热电偶 ℃" Binding="{Binding T2, StringFormat=F1}" Width="*" MinWidth="46"/>
                         <DataGridTextColumn Header="3#热电偶 ℃" Binding="{Binding T3, StringFormat=F1}" Width="*" MinWidth="46"/>

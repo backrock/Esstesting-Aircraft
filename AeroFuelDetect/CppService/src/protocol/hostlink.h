@@ -1,4 +1,23 @@
 #pragma once
+// ============================================================================
+// 欧姆龙 Host Link 主站（CP1H / CP1L / CJ / CS 系列）
+// ----------------------------------------------------------------------------
+// 这是本项目与燃烧台 PLC 通信的唯一协议实现，只走串口（COM 口），
+// 上层（command_router / fuel_device）拿到的是"DM 地址 + 字数组"，
+// 不关心帧长什么样；帧的拼装、FCS 校验、超时重试全部在本文件内完成。
+//
+// 数据流：
+//   WPF 动作名 -> action_map -> command_router -> HostLink::FinsWrite/ReadDM
+//   -> SerialPort 写 ASCII 帧 -> 读 227 字符应答 -> ParseFinsResponse 拆出字
+//   -> 回填 snapshot 的 DM 镜像 -> CoreBridge 推给界面
+//
+// 重要约定（现场返工多次才定下来的）：
+//   1) 报文里的 "0014" / "001F" 这类 4 位 HEX 是"指令（DM 字地址）"，
+//      不叫"地址"，日志与文档里统一按 16 进制书写。
+//   2) 一条指令只承担一个语义、只写一个值；禁止一帧里塞两种动作，
+//      否则重发（retries）会重复触发不同动作。
+//   3) 帧格式是 FINS/FA，不是 C 模式 RR/WD，抄旧工程 AForm4.cs 的 OMRONPLC()。
+// ============================================================================
 // Omron Host Link master for CP1H / CP1L / CJ / CS.
 //
 // TWO framing modes are implemented:
@@ -42,22 +61,23 @@ enum class ProtoMode { FinsFa, CMode };
 enum class AddrEncoding { Hex, Bcd };
 
 struct HostLinkConfig {
-    platform::SerialConfig serial;
-    ProtoMode mode = ProtoMode::FinsFa;
-    int unit = 0;                         // "00" in the frames above
-    AddrEncoding encoding = AddrEncoding::Hex;
-    int responseTimeoutMs = 600;
-    int retries = 2;
-    int maxWordsPerRead = 50;             // one 227-char response carries 50 words
+    platform::SerialConfig serial;       // 串口号 / 波特率 / 数据位 / 校验 / 停止位
+    ProtoMode mode = ProtoMode::FinsFa;  // 本项目固定 FA 帧
+    int unit = 0;                        // 帧头里的 "00"（单元号，现场未改过）
+    AddrEncoding encoding = AddrEncoding::Hex; // 本项目固定 HEX（"006E"）
+    int responseTimeoutMs = 600;         // 单帧应答超时，现场 600ms 够用
+    int retries = 2;                     // 超时/坏帧后的重发次数（写值幂等，可重发）
+    int maxWordsPerRead = 50;            // 一帧最多 50 字（一个 227 字符应答装得下）
 };
 
+// 一次读/写的结果。ok=false 时看 message（中文原因）判断是超时、坏帧还是 PLC 返回错误码。
 struct HostLinkResult {
-    bool ok = false;
-    bool timedOut = false;
-    std::string tx;          // raw ASCII frame sent
-    std::string rx;          // raw ASCII frame received
-    std::string endCode;     // "0000" = normal (FINS), "00" = normal (C-mode)
-    std::string message;     // human readable status / error
+    bool ok = false;      // 本次通信是否成功（含 PLC 返回 0000 正常结束码）
+    bool timedOut = false; // true = 没在 responseTimeoutMs 内收到任何应答
+    std::string tx;       // 实际发出的 ASCII 帧（日志/排查用）
+    std::string rx;       // 实际收到的 ASCII 帧（可能为空）
+    std::string endCode;  // "0000" = 正常（FINS），"00" = 正常（C 模式）
+    std::string message;  // 给人看的中文说明
 };
 
 // FCS: XOR of every byte from '@' up to (excluding) the FCS field, low 8 bits.
@@ -98,6 +118,11 @@ std::string EndCodeText(const std::string& code);
 bool ParseResponseFrame(const std::string& rx, const std::string& expectCmd,
                         HostLinkResult& res, std::vector<unsigned int>& words);
 
+// Host Link 主站对象：一个实例 = 一个物理串口 + 一把互斥锁（mu_）。
+// 所有公开方法都可以从不同线程调用，内部串行化，保证同一时刻只有一帧在线上，
+// 不会出现"上一条写还没回、下一条写就插进去"导致 PLC 回错帧的情况。
+// 注意：对象本身不排队，忙的时候调用方会阻塞在 mu_ 上，所以上层（command_router）
+// 必须自己做"设备忙就不下发"的判定，不能靠这里排队。
 class HostLink {
 public:
     bool Open(const HostLinkConfig& cfg, std::string& err);

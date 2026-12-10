@@ -77,16 +77,20 @@ namespace WpfAppUI.Services
                 if (basic is not null)
                 {
                     // 旧 Form1B 十项，键名沿用报告脚本里的 SCANSHUC1..10；只作为参数传入，不落 ini。
+                    // 旧 Form1B 十项，键名沿用报告脚本里的 SCANSHUC1..10，顺序按旧 Form1B.cs 的
+                    // 框位（1 样品名称 / 2 检测依据 / 3 规格型号 / 4 环境温度 / 5 环境湿度 /
+                    // 6 设备编号 / 7 燃油类型 / 8 报告编号 / 9 检测日期 / 10 防火时间），
+                    // 与 make_report.ps1 的单元格对位（G2←2 检测依据、B3←3 规格型号）一致。
                     var map = new Dictionary<string, string>
                     {
                         ["SCANSHUC1"] = basic.SampleName ?? "",
-                        ["SCANSHUC2"] = basic.SpecModel ?? "",
-                        ["SCANSHUC3"] = basic.TestBasis ?? "",
-                        ["SCANSHUC4"] = basic.DeviceNo ?? "",
-                        ["SCANSHUC5"] = basic.ReportNo ?? "",
-                        ["SCANSHUC6"] = basic.FuelType ?? "",
-                        ["SCANSHUC7"] = basic.AmbientTemp ?? "",
-                        ["SCANSHUC8"] = basic.AmbientHumidity ?? "",
+                        ["SCANSHUC2"] = basic.TestBasis ?? "",
+                        ["SCANSHUC3"] = basic.SpecModel ?? "",
+                        ["SCANSHUC4"] = basic.AmbientTemp ?? "",
+                        ["SCANSHUC5"] = basic.AmbientHumidity ?? "",
+                        ["SCANSHUC6"] = basic.DeviceNo ?? "",
+                        ["SCANSHUC7"] = basic.FuelType ?? "",
+                        ["SCANSHUC8"] = basic.ReportNo ?? "",
                         ["SCANSHUC9"] = basic.TestDate ?? "",
                         ["SCANSHUC10"] = basic.FireMinutes ?? ""
                     };
