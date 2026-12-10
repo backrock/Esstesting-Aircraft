@@ -38,6 +38,7 @@
 #include <vector>
 
 #include "modbus_tcp.h"
+#include "../device_module.h"
 #include "util/json_min.h"
 
 namespace modbus {
@@ -93,10 +94,19 @@ struct MbDeviceState {
 // 采集调度器：后台线程按 poll_ms（默认 400ms，与老 LabVIEW 一致）轮询各模块，
 // 结果汇总成 values_（通道名 -> 工程值），供 CoreBridge 打包进 snapshot。
 // 线程安全：values_ 与 invalid_ 由 mu_ 保护，Values()/Get() 可随时调用。
-class ModbusHub {
+class ModbusHub : public module::DeviceModule {
 public:
     ModbusHub() = default;
     ~ModbusHub();
+
+    // module::DeviceModule（Engine 按注册表遍历；本模块不声明动作，只采集）
+    const char* Name() const override { return "modbus"; }
+    bool LoadConfig(const jsonx::Value& cfg, std::string& err) override {
+        return Init(cfg.get("modbus_tcp"), err);   // 只读自己那一段
+    }
+    bool Open() override { return true; }                       // TCP 连接由采集线程负责重连
+    bool Start(std::string& err) override { Start(); err.clear(); return true; }
+    std::string Info() const override;
 
     bool Init(const jsonx::Value& cfg, std::string& err);
     // Applied after Init: what the WPF 采集参数 page saved in config\acq_params.json

@@ -162,6 +162,18 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
         if (!flow_) return ErrorReply("flow not initialised");
         jsonx::Value d;
         if (!jsonx::parse(flow_->LastData().ToJson(), d, nullptr)) return ErrorReply("snapshot serialisation failed");
+        // 各设备模块的一行状态（按注册表合并，新模块加进来就自动出现在这里）
+        if (modules_) {
+            jsonx::Value arr = jsonx::Value::MakeArray();
+            for (const module::DeviceModule* m : *modules_) {
+                jsonx::Value e = jsonx::Value::MakeObject();
+                e.set("name", std::string(m->Name()));
+                e.set("info", m->Info());
+                e.set("actions", static_cast<int>(m->ActionNames().size()));
+                arr.push(e);
+            }
+            d.set("modules", arr);
+        }
         return Reply(d);
     }
     if (cmd == rpc::kState) return Reply(ButtonState());

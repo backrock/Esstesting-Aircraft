@@ -10,6 +10,7 @@
 #include <string>
 #include "device/plc/action_table.h"
 #include "business/detect_flow.h"
+#include "device/device_module.h"
 #include "device/plc/device_bus.h"
 #include "device/plc/fuel_device.h"
 #include "util/json_min.h"
@@ -21,6 +22,9 @@ public:
     // 设备线程（DevBus）。设置后所有写动作都投队列，由它独占串口执行；
     // 不设置时退回 dev_ 直写（只有单元测试/无引擎场景会这样）。
     void SetBus(plc::DevBus* bus) { bus_ = bus; }
+
+    // 各设备模块的一行状态：快照里附加 "modules" 段（只做展示，扁平字段不变）。
+    void SetModules(const std::vector<module::DeviceModule*>* m) { modules_ = m; }
 
     // 原始地址/值写入只给台架诊断用；默认关闭。只有 CppService.exe 带
     // --allow-raw-write 时 CoreEngine 才会打开它。
@@ -58,6 +62,7 @@ private:
     plc::FuelDevice* dev_ = nullptr;
     plc::DevBus* bus_ = nullptr;
     DetectFlow* flow_ = nullptr;
+    const std::vector<module::DeviceModule*>* modules_ = nullptr;
     bool allowRawWrite_ = false;
 
     plc::ActionMap actions_;

@@ -48,6 +48,13 @@ CoreEngine& CoreEngine::Instance() {
     return engine;
 }
 
+// 设备模块注册表：新加一个 COM 口/总线，只在这里多注册一行。
+// 顺序 = Load/Open/Start 顺序；Stop 时非 plc 模块先停，plc（串口）最后关。
+CoreEngine::CoreEngine() {
+    modules_.push_back(&dev_);      // COM2 / PLC
+    modules_.push_back(&modbus_);   // Modbus TCP
+}
+
 CoreEngine::~CoreEngine() { Stop(); }
 
 bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
@@ -95,13 +102,38 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
     Logger::Instance().Info("data dir  : " + dataAbs);
     Logger::Instance().Info("COM ports visible: " + platform::EnumeratePorts());
 
-    if (!dev_.LoadConfig(cfg, err)) {
-        Logger::Instance().Error("device config failed: " + err);
-        return false;
+    // 动作名必须全局唯一：重名说明两个模块都想接同一个按钮，直接启动失败，
+    // 免得现场"点一下两个设备都动"。
+    {
+        std::map<std::string, std::string> owner;
+        for (auto* m : modules_) {
+            for (const std::string& a : m->ActionNames()) {
+                const std::string key = a;
+                auto it = owner.find(key);
+                if (it != owner.end()) {
+                    err = "动作名重复：\"" + a + "\" 同时登记在 " + it->second +
+                          " 与 " + m->Name() + "，启动中止";
+                    Logger::Instance().Error(err);
+                    return false;
+                }
+                owner[key] = m->Name();
+            }
+        }
+        Logger::Instance().Info("action names: " + std::to_string(owner.size()) +
+                                " registered from " + std::to_string(modules_.size()) + " module(s)");
     }
-    if (!dev_.Open()) {
-        Logger::Instance().Warn("device open failed - continuing degraded "
-                                "(simulate=true runs without hardware)");
+
+    // 各模块只读自己那段配置、自己开端口；Engine 不解释任何模块配置。
+    for (auto* m : modules_) {
+        if (!m->LoadConfig(cfg, err)) {
+            Logger::Instance().Error(std::string(m->Name()) + " config failed: " + err);
+            return false;
+        }
+    }
+    for (auto* m : modules_) {
+        if (!m->Open())
+            Logger::Instance().Warn(std::string(m->Name()) +
+                                    " open failed - continuing degraded (simulate=true runs without hardware)");
     }
     if (!flow_.Init(cfg, err)) {
         Logger::Instance().Error("flow init failed: " + err);
@@ -127,14 +159,9 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
     router_.SetBus(&bus_);
     flow_.SetBus(&bus_);
 
-    // Ethernet I/O modules (Modbus TCP): the pressure / mass flow / PT100 path
-    // the original .NET software never had (LabVIEW did it in a separate block).
-    const jsonx::Value& mb = cfg.get("modbus_tcp");
-    if (mb.isObject()) {
-        if (!modbus_.Init(mb, err)) {
-            Logger::Instance().Error("modbus_tcp config failed: " + err);
-            return false;
-        }
+    // Ethernet I/O modules (Modbus TCP): 配置已在注册表 LoadConfig 里读过（只读 modbus_tcp 段），
+    // 这里只做 WPF 采集参数覆盖 + 接线 + 启动。
+    if (cfg.get("modbus_tcp").isObject()) {
         // config\acq_params.json is written by the WPF 采集参数 page; it overrides
         // the module addresses and the pressure / flow / PT100 calibration.
         {
@@ -148,8 +175,19 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
             }
         }
         flow_.SetModbus(&modbus_);
-        modbus_.Start();
     }
+
+    // 各模块起自己的线程（PLC 的线程是 DevBus，已在上面上线）。
+    for (auto* m : modules_) {
+        std::string startErr;
+        if (!m->Start(startErr)) {
+            Logger::Instance().Error(std::string(m->Name()) + " start failed: " + startErr);
+            return false;
+        }
+    }
+
+    // 快照附带各模块的一行状态（UI 只做展示，协议字段保持扁平结构不变）。
+    router_.SetModules(&modules_);
 
     // 2026-12-01: 自动时序（及其实时步骤回填）已删；这里只留日志回调。
     flow_.SetLogCallback([this](const std::string& t) { router_.Log(t); });
@@ -166,12 +204,16 @@ void CoreEngine::Stop() {
     if (!running_.load()) return;
     running_ = false;
     util::Logger::Instance().Info("core stop requested");
-    // 停机顺序不能换：清空设备请求 → 关串口。
+    // 停机顺序不能换：清空设备请求 → 停各模块线程 → 停采集 → 关串口（plc 模块最后）。
     bus_.Stop();
-    modbus_.Stop();
+    for (auto* m : modules_) {
+        if (std::string(m->Name()) != "plc") m->Stop();
+    }
     flow_.AcquireStop();
     flow_.StopTest();
-    dev_.Close();
+    for (auto* m : modules_) {
+        if (std::string(m->Name()) == "plc") m->Stop();
+    }
     util::Logger::Instance().Info("================ core stop ================");
     // 日志是后台线程攒批写的：最后这条之后必须排空，否则退出时丢最后几行。
     util::Logger::ModbusLog().Shutdown();

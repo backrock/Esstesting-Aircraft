@@ -186,12 +186,12 @@ for (每个字符 c，含起始 '@'，不含 FCS 本身与其后的 '*')  FCS ^=
 </table>
 <div class="ok">合计 <b>9 条单字写 + 1 条 8 字批 + 1 条周期读</b>。2026-12-10 清理：旧 Form8B..8E 页面专用的 <code>SUB_A~SUB_D</code>（0022~0025，PLC 侧零接收的空写）与 <code>SEND_POSITION_4</code>（002D~0030）已从动作表删除；<code>BURNER_ON/OFF</code> 与 <code>OUT2_ON/OFF</code> 同址同值，作为重复别名一并删除。旧工程把 8 字批拆两帧发，新工程一帧发完。</div>
 
-<h3>4.1 写白名单（代码级，不读配置）</h3>
+<h3>4.1 写白名单（由动作表派生，不读配置）</h3>
 <table>
 <tr><th>指令字 / 字数</th><th class="mono">0014</th><th class="mono">0015</th><th class="mono">0016</th><th class="mono">001E</th><th class="mono">001F</th><th class="mono">006E/8</th><th class="mono">0096</th><th class="mono">0097</th><th class="mono">0098</th></tr>
 <tr><td>允许</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
 </table>
-<p>三层防护：动作白名单 → 协议边界（<code>0x0000–0x7FFF</code>）→ <code>write_enabled</code> 开关。任一层不过直接 REJECTED，不发帧、不排队。</p>
+<p>三层防护：<code>plc::ActionMap::IsAllowed</code>（地址/字数必须能在动作表里查到，动作表是编译期常量）→ 协议边界（<code>0x0000–0x7FFF</code>）→ <code>write_enabled</code> 开关。任一层不过直接 REJECTED，不发帧、不排队。</p>
 
 <h3>4.2 通信流程（读 / 写 + 回读）</h3>
 <pre>读（500 ms 一拍）
@@ -200,9 +200,10 @@ DetectFlow::Loop → DevBus::Submit(Poll) → DevBus::Loop → FuelDevice::Poll
 → SendAndReceive → ParseFinsResponse（校验 长度/终止符/FCS/结束码）
 → lastWords_ → 映射 plcWords → DeviceSnapshot
 
-写（人工点一条）
+写（人工点一条，Router 只认动作名）
 Button → UIRunner → CoreApi.Action → Core_Action → CommandRouter
-→ ActionMap::Find → WriteGuard → DevBus::Write → FuelDevice::WriteRegisters
+→ ActionMap::Find（本地动作到此结束）→ DevBus::Execute(动作名, 参数)
+→ FuelDevice::Execute → 查表得指令字/值 → FuelDevice::Validate
 → omron::ValidateDmWrite → HostLink::FinsWrite → SendAndReceive
 → PlcOpResult(ok, endCode, tx, rx) → 日志 + 返回 JSON</pre>
 

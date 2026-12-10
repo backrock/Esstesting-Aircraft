@@ -108,6 +108,13 @@ std::vector<const ActionSpec*> ActionMap::All() const {
     return out;
 }
 
+std::vector<std::string> ActionMap::Names() const {
+    std::vector<std::string> out;
+    out.reserve(specs_.size());
+    for (const auto& s : specs_) out.push_back(s.name);
+    return out;
+}
+
 jsonx::Value ActionMap::Catalog() const {
     jsonx::Value arr = jsonx::Value::MakeArray();
     for (const auto& s : specs_) {
@@ -125,8 +132,7 @@ jsonx::Value ActionMap::Catalog() const {
 
 // 动作表里的 reg 是 4 位十六进制文本（"006E"），这里只做本模块内的白名单比对，
 // 不接受十进制写法，也不做越界判断（越界由 hostlink 的协议边界负责）。
-bool ParseRegOffset(const std::string& text, unsigned int& out) {
-    std::string t = text;
+bool ParseRegOffset(const std::string& text, unsigned int& out) {    std::string t = text;
     if (!t.empty() && (t[0] == 'D' || t[0] == 'd')) t = t.substr(1);
     if (t.empty() || t.size() > 4) return false;
     unsigned int v = 0;

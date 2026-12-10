@@ -112,8 +112,18 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
     return true;
 }
 
-void ModbusHub::Start() {
-    if (!enabled_ || running_.load() || devices_.empty()) return;
+// 模块接口：一行状态（进快照 modules 段，UI 只做展示，不改协议）
+std::string ModbusHub::Info() const {
+    int on = 0;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        for (const auto& d : devices_) if (d.online) ++on;
+        return "Modbus TCP · " + std::to_string(on) + "/" + std::to_string(devices_.size()) +
+               " 台在线" + (running_.load() ? " · 采集中" : " · 未采集");
+    }
+}
+
+void ModbusHub::Start() {    if (!enabled_ || running_.load() || devices_.empty()) return;
     running_ = true;
     thread_ = std::thread(&ModbusHub::Loop, this);
 }

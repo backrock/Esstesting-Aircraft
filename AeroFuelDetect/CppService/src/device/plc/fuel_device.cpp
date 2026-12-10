@@ -652,21 +652,33 @@ PlcOpResult FuelDevice::ReadRegisters(unsigned int addr, unsigned int count) {
     return out;
 }
 
-// 内置动作表：整个进程共用一份，构造一次即可（编译期钉死，不再读配置）。
-static const ActionMap& BuiltinTable() {
-    static const ActionMap kTable = []() {
-        ActionMap m;
-        m.LoadDefaults();
-        return m;
-    }();
-    return kTable;
+// 模块接口：Engine 只按注册表调这几样，不再逐个写 if。
+bool FuelDevice::Start(std::string& err) {
+    // PLC 自己的线程是 DevBus（由 Engine 启动），本模块没有额外线程。
+    err.clear();
+    return true;
 }
+
+std::vector<std::string> FuelDevice::ActionNames() const {
+    return table_.Names();
+}
+
+std::string FuelDevice::Info() const {
+    std::string s = std::string("COM2 ");
+    s += simulate_ ? "仿真" : (IsOpen() ? "已打开" : "未打开");
+    s += writeEnabled_ ? " · 允许写" : " · 禁止写";
+    s += " · 动作 " + std::to_string(table_.Names().size()) + " 条";
+    return s;
+}
+
+// 内置动作表：FuelDevice 自己持有（构造时 LoadDefaults 一次），不再读配置。
+FuelDevice::FuelDevice() { table_.LoadDefaults(); }
 
 // 动作执行：动作名 -> (地址, 值) -> 校验 -> 组帧 -> 写串口。
 // 上层只知道动作名，不知道指令字、值，也不知道帧长什么样。
 PlcOpResult FuelDevice::Execute(const std::string& action, const std::vector<unsigned int>& args) {
     PlcOpResult r;
-    const ActionSpec* sp = BuiltinTable().Find(action);
+    const ActionSpec* sp = table_.Find(action);
     if (!sp) {
         r.message = "未知动作名 \"" + action + "\"，指令未下发";
         Logger::SerialLog().Warn("PLC action rejected: " + r.message);
@@ -702,7 +714,7 @@ PlcOpResult FuelDevice::Execute(const std::string& action, const std::vector<uns
 bool FuelDevice::Validate(const ActionSpec& sp, unsigned int addr,
                           const std::vector<unsigned int>& words, std::string& why) const {
     const unsigned int count = static_cast<unsigned int>(words.size());
-    if (!BuiltinTable().IsAllowed(addr, count)) {
+    if (!table_.IsAllowed(addr, count)) {
         why = "指令 D" + omron::FormatAddress(addr, omron::kPlcEncoding) + " x" +
               std::to_string(count) + " 不在动作表登记范围内，指令未下发";
         return false;

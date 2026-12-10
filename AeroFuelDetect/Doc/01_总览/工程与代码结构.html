@@ -73,19 +73,19 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <table>
 <tr><th>文件</th><th class="mono">行</th><th>职责</th><th>关键符号</th></tr>
 <tr><td class="mono">core\core_api.h/.cpp</td><td class="mono">69/118</td><td>DLL 唯一门面，<code>extern "C"</code>，校验参数 + 写 JSON 缓冲</td><td>Core_*（11 个）</td></tr>
-<tr><td class="mono">core\core_engine.h/.cpp</td><td class="mono">78/180</td><td>单例装配、建线程、命令转发、四种只读输出</td><td>CoreEngine / apiMu_</td></tr>
+<tr><td class="mono">core\core_engine.h/.cpp</td><td class="mono">91/236</td><td>单例装配、设备模块注册表（按表 Load/Open/Start/Stop + 动作名查重）、命令转发、四种只读输出</td><td>CoreEngine / modules_</td></tr>
 <tr><td class="mono">core\message_def.h</td><td class="mono">50</td><td>历史 RPC 结构，仅存档</td><td>—</td></tr>
-<tr><td class="mono">business\command_router.h/.cpp</td><td class="mono">64/595</td><td>命令分派、动作执行、定位批打包、按钮状态</td><td>HandleRequest / ButtonState</td></tr>
-<tr><td class="mono">business\action_map.h/.cpp</td><td class="mono">65/186</td><td>动作名 → 寄存器/值/字数；全工程唯一知道指令字的地方</td><td>ActionMap / ActionSpec</td></tr>
-<tr><td class="mono">business\write_guard.h/.cpp</td><td class="mono">12/40</td><td>写白名单 + 地址边界 0x0000–0x7FFF</td><td>WriteGuard</td></tr>
+<tr><td class="mono">business\command_router.h/.cpp</td><td class="mono">79/567</td><td>命令分派：只认动作名，转给 plc 模块执行；定位批参数打包、按钮状态。<b>不解析地址、不组帧</b></td><td>HandleRequest / ButtonState / ExecuteOnDevice</td></tr>
+<tr><td class="mono">device\plc\action_table.h/.cpp</td><td class="mono">76/163</td><td>动作名 → 指令字/值/字数，编译期钉死（无配置覆盖）；白名单由 <code>IsAllowed</code> 派生</td><td>ActionMap / ActionSpec</td></tr>
+<tr><td class="mono">device\device_module.h</td><td class="mono">37</td><td>设备模块统一接口：Name / LoadConfig / Open / Start / Stop / Info / ActionNames</td><td>module::DeviceModule</td></tr>
 <tr><td class="mono">business\detect_flow.h/.cpp</td><td class="mono">90/164</td><td>采集线程：一拍取 PLC + Modbus，拉平成 DetectData</td><td>DetectFlow / DetectData</td></tr>
-<tr><td class="mono">device\plc\fuel_device.h/.cpp</td><td class="mono">166/684</td><td>PLC 门面：开 COM2、读 50 字、DM 解码、写寄存器、仿真、快照组装</td><td>FuelDevice / DeviceSnapshot</td></tr>
-<tr><td class="mono">device\plc\device_bus.h/.cpp</td><td class="mono">130/208</td><td>单线程独占 I/O，三优先级队列，忙不排队</td><td>DevBus / DevRequest / DevResult</td></tr>
-<tr><td class="mono">device\plc\hostlink.h/.cpp</td><td class="mono">147/510</td><td>FINS/FA：组帧、FCS、解析、结束码</td><td>omron::HostLink / BuildFinsReadFrame</td></tr>
+<tr><td class="mono">device\plc\fuel_device.h/.cpp</td><td class="mono">180/746</td><td>PLC 门面：开 COM2、读 50 字、DM 解码、<code>Execute(动作名)</code> 查表→校验→组帧→写、仿真、快照组装</td><td>FuelDevice / DeviceSnapshot</td></tr>
+<tr><td class="mono">device\plc\device_bus.h/.cpp</td><td class="mono">148/240</td><td>单线程独占 I/O，三优先级队列，忙不排队；Action 请求按动作名执行</td><td>DevBus / DevRequest / DevResult</td></tr>
+<tr><td class="mono">device\plc\hostlink.h/.cpp</td><td class="mono">177/541</td><td>FINS/FA：组帧、FCS、解析、结束码（协议知识只在这一个 .cpp 里）</td><td>omron::HostLink / BuildFinsReadFrame</td></tr>
 <tr><td class="mono">device\analog\analog_service.h/.cpp</td><td class="mono">—</td><td>COM1 会话类：独占 AnalogBus 的开关/轮询节奏。<b>当前无任何引用</b>——正式引擎（core / business）已把 COM1 全部摘除，COM1 只在 <code>tools\tool_serial.cpp</code> 探针里用（探针直接用 <code>analog::RtuMaster</code>）</td><td>AnalogService</td></tr>
 <tr><td class="mono">device\analog\analog_bus.h/.cpp</td><td class="mono">98/183</td><td><b>COM1 专用</b>：RS485 仪表模块表、轮询、通道两点标定。只读不写，与 PLC/以太网互不所属</td><td>AnalogBus</td></tr>
 <tr><td class="mono">device\analog\modbus_rtu.h/.cpp</td><td class="mono">63/182</td><td>RTU 主站（COM1），功能码 03/04/06/10</td><td>analog::Crc16 / RtuMaster</td></tr>
-<tr><td class="mono">device\modbus\modbus_hub.h/.cpp</td><td class="mono">141/418</td><td>以太网轮询、两点标定、在线统计</td><td>ModbusHub / MbDeviceState</td></tr>
+<tr><td class="mono">device\modbus\modbus_hub.h/.cpp</td><td class="mono">164/464</td><td>以太网轮询、两点标定、在线统计；<code>Info()</code> 供快照 modules 段</td><td>ModbusHub / MbDeviceState</td></tr>
 <tr><td class="mono">device\modbus\modbus_tcp.h/.cpp</td><td class="mono">72/224</td><td>MBAP+PDU；事务号必须回显一致，否则丢包记 stale</td><td>modbus::Client</td></tr>
 <tr><td class="mono">device\modbus\modbus_loopslave.h/.cpp</td><td class="mono">46/157</td><td>本机假模块服务端，仅 --selftest 用</td><td>modbus::LoopbackSlave</td></tr>
 <tr><td class="mono">serial\serial_port.h/.cpp</td><td class="mono">52/207</td><td>串口独占打开、精确读、端口枚举、错误码转 GBK（COM1/COM2 共用）</td><td>platform::SerialPort</td></tr>
@@ -96,8 +96,9 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td class="mono">util\fileio、paths</td><td class="mono">32/29</td><td>UTF-8 路径读写与 UTF-16 互转</td><td>FopenUtf8 / U8ToW</td></tr>
 <tr><td class="mono">util\time.h/.cpp</td><td class="mono">—</td><td>全工程唯一 <code>NowMs()</code> 实现</td><td>util::NowMs</td></tr>
 <tr><td class="mono">tools\tool_*.cpp</td><td class="mono">约 2000</td><td>串口/设备/引擎/Modbus/探针 命令行实现</td><td>tool_serial / tool_probe …</td></tr>
-<tr><td class="mono">main.cpp / selftest.cpp</td><td class="mono">79/442</td><td>命令行分发；111 条断言</td><td>wmain / RunSelfTest</td></tr>
+<tr><td class="mono">main.cpp / selftest.cpp</td><td class="mono">79/481</td><td>命令行分发；109 条断言</td><td>wmain / RunSelfTest</td></tr>
 </table>
+<div class="note">设备模块注册表（2026-12-10）：<code>CoreEngine::modules_</code> 里逐个注册 <code>module::DeviceModule*</code>，Engine 只按表调 <code>LoadConfig / Open / Start / Stop / Info / ActionNames</code>。以后接 COM1/COM3/COM4 只要实现该接口 + 在构造函数里注册一行；动作名重名会在启动时直接失败。Router 不认识具体动作名，只按名字转发给对应模块。</div>
 
 <h2 id="s4">4 WPF 文件索引</h2>
 <table>
@@ -207,10 +208,10 @@ CoreBridge.PullAsync → CoreApi.State → … → ButtonState
 <h3>6.5 写指令（下发一条动作）</h3>
 <pre>Button.Click → UiCommandRunner::RunAsync → CoreApi.TryAcquireCommandSlot
 → CoreApi.Action → Core_Action → CoreEngine::Call("act")
-→ CommandRouter::HandleRequest(kAct) → ActionMap::Find
-→ WriteGuard::IsAllowedWrite → DevBus::Write / WriteBatch
-→ DevBus::Loop → FuelDevice::WriteRegisters → omron::ValidateDmWrite
-→ HostLink::FinsWrite → HostLink::SendAndReceive → SerialPort::Write/ReadExact → PLC
+→ CommandRouter::HandleRequest(kAct) → ActionMap::Find（本地动作到此结束，不碰设备）
+→ CommandRouter::ExecuteOnDevice → DevBus::Execute(动作名, 参数)
+→ DevBus::Loop → FuelDevice::Execute（查表得指令字/值）→ FuelDevice::Validate
+→ omron::ValidateDmWrite → HostLink::FinsWrite → HostLink::SendAndReceive → SerialPort::Write/ReadExact → PLC
 结果回程：PlcOpResult(ok, endCode, tx, rx) → CommandRouter::ReportActionResult
 → 返回 JSON → UiCommandRunner 复原按钮 → Logger 记一行</pre>
 
@@ -258,12 +259,12 @@ SimulatePoll 生成：
 <div class="note">改名或删字段等于改契约：CSV 列、报告列、曲线通道、XAML 绑定都在消费它，四处必须一起改。</div>
 
 <h3>6.9 新增一个按钮要动哪几处</h3>
-<pre>1. serial.json 的 actions.map 加一条（名字 → 指令字:值）
-2. WriteGuard 白名单加对应指令字（不加以外一律 REJECTED）
-3. 页面 XAML 加按钮 + Click 里 UIRunner.Run("动作名")
-4. Lang.cs 加中英词条（按钮文字、提示）
-5. 《协议与报文》第 4 章报文清单补一行
-改完跑 --selftest（111 条）+ 界面点一遍</pre>
+<pre>1. device\plc\action_table.cpp 的 LoadDefaults 里加一条（名字 → 指令字:值），白名单自动跟着派生
+2. 页面 XAML 加按钮 + Click 里 UIRunner.Run("动作名")
+3. Lang.cs 加中英词条（按钮文字、提示）
+4. 《协议与报文》第 4 章报文清单补一行
+改完跑 --selftest（109 条）+ 界面点一遍</pre>
+<div class="note">动作表是编译期常量：<code>core.json</code> 里没有 <code>actions.map</code> 覆盖这条路（2026-12-10 已删）。</div>
 
 <h2 id="s7">7 配置与落盘节奏</h2>
 <table>
@@ -299,8 +300,8 @@ SimulatePoll 生成：
 <h2 id="s9">9 依赖与改点</h2>
 <table>
 <tr><th>改动位置</th><th>会波及</th><th>必须同步做</th></tr>
-<tr><td class="mono">action_map / serial.json 动作表</td><td>所有页面按钮、协议文档</td><td>同步《协议与链路总册》与白名单</td></tr>
-<tr><td class="mono">device\plc\hostlink.*</td><td>device\plc\fuel_device、selftest、tools</td><td>跑 --selftest（111 条）</td></tr>
+<tr><td class="mono">device\plc\action_table.cpp（动作表）</td><td>所有页面按钮、协议文档</td><td>同步《协议与报文》第 4 章；白名单自动派生，不用手抄</td></tr>
+<tr><td class="mono">device\plc\hostlink.*</td><td>device\plc\fuel_device、selftest、tools</td><td>跑 --selftest（109 条）</td></tr>
 <tr><td class="mono">DetectFlow::BuildData 字段</td><td>快照、数据表、报告、曲线</td><td>四处一起改，否则静默丢字段</td></tr>
 <tr><td class="mono">core_api.h 签名</td><td>CoreApi.cs 的 DllImport</td><td>两侧同版本发布，缓冲长度对齐</td></tr>
 <tr><td class="mono">MainViewModel 属性名</td><td>所有 XAML 绑定</td><td>改名不报错但绑定静默失效，必须开界面点一遍</td></tr>
@@ -312,7 +313,7 @@ SimulatePoll 生成：
 <tr><td>C++</td><td class="mono">& "CppService\build.ps1" -Configuration Debug</td><td>Build OK，产出 bin\CommonLib.dll、CppService.exe</td></tr>
 <tr><td>WPF</td><td class="mono">dotnet build WpfUiClient\WpfAppUI.csproj -c Debug -p:Platform=x64</td><td>0 错误（6 条既有警告）</td></tr>
 <tr><td>一键</td><td class="mono">.\build_all.ps1</td><td>只出 Debug-x64</td></tr>
-<tr><td>自检</td><td class="mono">CppService.exe --selftest</td><td>111/111</td></tr>
+<tr><td>自检</td><td class="mono">CppService.exe --selftest</td><td>109/109</td></tr>
 <tr><td>冒烟</td><td class="mono">WpfAppUI.exe --smoke</td><td>约 40 s 后 bin\smoke.txt：MISS=0、FAIL=0、末行 SMOKE DONE</td></tr>
 </table>
 

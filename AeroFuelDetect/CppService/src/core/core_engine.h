@@ -32,6 +32,7 @@
 
 #include "business/command_router.h"
 #include "business/detect_flow.h"
+#include "device/device_module.h"
 #include "device/plc/device_bus.h"
 #include "device/plc/fuel_device.h"
 #include "device/modbus/modbus_hub.h"
@@ -66,10 +67,14 @@ public:
     plc::DevBus& Bus() { return bus_; }
 
 private:
-    CoreEngine() = default;
+    CoreEngine();
     ~CoreEngine();
     CoreEngine(const CoreEngine&) = delete;
     CoreEngine& operator=(const CoreEngine&) = delete;
+
+    // 设备模块注册表：Engine 只按这张表 Load/Open/Start/Stop，
+    // 以后加 COM1/COM3/COM4 就是这里多注册一个模块，engine/router 一行不改。
+    std::vector<module::DeviceModule*> modules_;
 
     mutable std::mutex apiMu_;      // 串行化 UI 调用（同一时刻只允许一个业务请求在处理）
     std::atomic<bool> running_{false};

@@ -25,6 +25,7 @@
 #include <mutex>
 #include "hostlink.h"
 #include "action_table.h"
+#include "../device_module.h"
 #include "util/json_min.h"
 
 namespace plc {
@@ -97,10 +98,19 @@ struct DeviceSnapshot {
     bool out1 = false, out2 = false, out3 = false;
 };
 
-class FuelDevice {
+class FuelDevice : public module::DeviceModule {
 public:
-    bool LoadConfig(const jsonx::Value& root, std::string& err);
-    bool Open();
+    FuelDevice();
+
+    // module::DeviceModule（Engine 按注册表遍历，不再直接调 FuelDevice 的方法）
+    const char* Name() const override { return "plc"; }
+    bool LoadConfig(const jsonx::Value& root, std::string& err) override;
+    bool Open() override;
+    bool Start(std::string& err) override;   // 采集线程由 DevBus 管，这里只是占位
+    void Stop() override { Close(); }
+    std::string Info() const override;
+    std::vector<std::string> ActionNames() const override;
+
     void Close();
     bool IsOpen() const;
 
@@ -138,6 +148,8 @@ private:
     bool EnsurePlcOpen(std::string& err);
 
     jsonx::Value raw_;
+    // 内置动作表（编译期钉死，构造时 LoadDefaults 一次，进程内共用这一份）
+    ActionMap table_;
     bool simulate_ = true;
     bool writeEnabled_ = true;
     int sampleIntervalMs_ = 500;

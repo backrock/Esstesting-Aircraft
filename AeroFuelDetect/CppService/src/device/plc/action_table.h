@@ -63,6 +63,9 @@ public:
     // JSON array of { name, kind, register, value, count, desc } for the UI.
     jsonx::Value Catalog() const;
 
+    // 动作名清单（Engine 汇总查重用）。
+    std::vector<std::string> Names() const;
+
 private:
     std::vector<ActionSpec> specs_;
     std::string positionStart_ = "006E";
