@@ -24,6 +24,7 @@
 #include <map>
 #include <mutex>
 #include "hostlink.h"
+#include "action_table.h"
 #include "util/json_min.h"
 
 namespace plc {
@@ -109,6 +110,11 @@ public:
     PlcOpResult WriteRegisters(unsigned int addr, const std::vector<unsigned int>& words);
     PlcOpResult ReadRegisters(unsigned int addr, unsigned int count);
 
+    // 上层（Router/DevBus）只给"动作名 + 参数"，地址、值、帧全由本模块自己决定：
+    //   查动作表 -> 校验（Validate）-> 组帧（hostlink）-> 写串口。
+    // 以后协议变了只改 hostlink / action_table，不动 Router。
+    PlcOpResult Execute(const std::string& action, const std::vector<unsigned int>& args);
+
     bool Simulate() const { return simulate_; }
     bool WriteEnabled() const { return writeEnabled_; }
     const jsonx::Value& RawConfig() const { return raw_; }
@@ -118,6 +124,11 @@ public:
                                     unsigned int addr, const std::vector<unsigned int>& words);
 
 private:
+    // 动作合法性/安全性校验的预留钩子：目前只有"字数必须等于动作表"和"坐标 ≤12000"，
+    // 以后加规则（超范围、互锁、顺序）都往这里加，Router 不参与判断。
+    bool Validate(const ActionSpec& sp, unsigned int addr,
+                  const std::vector<unsigned int>& words, std::string& why) const;
+
     void SimulatePoll(DeviceSnapshot& out);
     // 主轮询之后的扩展读：G 块量程每 60 s、E/D/B 块每 2 s，供 dm_live csv 落盘用。
     void PollDmExtensions();

@@ -33,13 +33,13 @@
 
 namespace plc {
 
-// 请求类型：轮询（只读快照）/ 单次读 / 单次写 / 批量写。
-enum class ReqKind { Poll = 0, Read = 1, Write = 2, Batch = 3 };
+// 请求类型：轮询（只读快照）/ 单次读 / 单次写 / 批量写 / 按动作名执行（推荐）。
+enum class ReqKind { Poll = 0, Read = 1, Write = 2, Batch = 3, Action = 4 };
 // 优先级：数值越小越优先（Safety=0 安全动作、Ops=1 界面与流程、Poll=2 周期轮询）。
 enum class ReqPrio { Safety = 0, Ops = 1, Poll = 2 };
 
 // 一条设备请求。addr 是 DM 字地址（16 进制书写），value 单字写入值，
-// words 用于批量写；tag 是给人看的来源标签（日志里能看到"谁发的"）。
+// words 用于批量写；Action 请求只用 action + words（参数），地址由设备模块自己查表。
 struct DevRequest {
     ReqKind kind = ReqKind::Poll;
     ReqPrio prio = ReqPrio::Ops;
@@ -47,6 +47,7 @@ struct DevRequest {
     unsigned int value = 0;
     unsigned int count = 0;
     std::vector<unsigned int> words;
+    std::string action;      // Kind=Action 时的动作名（OUT1_ON / SEND_POSITION ...）
     int waitMs = 2500;
     std::string tag;
 };
@@ -111,6 +112,10 @@ public:
                          ReqPrio prio = ReqPrio::Ops, int waitMs = 2500);
     DevResult Read(const std::string& tag, unsigned int addr, unsigned int count,
                    int waitMs = 2500);
+    // 上层唯一该用的写入口：给动作名 + 参数，地址/值/帧由设备模块决定。
+    DevResult Execute(const std::string& tag, const std::string& action,
+                      const std::vector<unsigned int>& args,
+                      ReqPrio prio = ReqPrio::Ops, int waitMs = 2500);
     int CancelPending();
     bool Running() const { return running_.load(); }
     size_t Pending() const;

@@ -1,8 +1,8 @@
-#include "action_map.h"
+#include "device/plc/action_table.h"
 #include "device/plc/hostlink.h"
 #include <cctype>
 
-namespace business {
+namespace plc {
 
 // 动作种类转字符串（"local"/"word"/"batch"），写进给界面的动作目录。
 const char* ActionKindName(ActionKind k) {
@@ -93,77 +93,6 @@ void ActionMap::LoadDefaults() {
     local("RESET",      "Clear counters (no PLC write)");
 }
 
-void ActionMap::Override(const jsonx::Value& actionsCfg) {
-    if (!actionsCfg.isObject()) return;
-
-    const std::string pos = actionsCfg.get("position_start").asString("");
-    if (!pos.empty()) {
-        positionStart_ = pos;
-        ActionSpec* p = Mutable("SEND_POSITION");
-        if (p) p->reg = pos;
-    }
-
-    const jsonx::Value& map = actionsCfg.get("map");
-    if (!map.isObject()) return;
-
-    for (const auto& kv : map.members()) {
-        ActionSpec* s = Mutable(kv.first);
-        if (!s) continue;
-        const jsonx::Value& e = kv.second;
-        if (e.isString()) {
-            // Shorthand: "OUT1_ON": "0014:0001" (register:value, both hex literals)
-            const std::string text = e.asString();
-            const size_t colon = text.find(':');
-            if (colon != std::string::npos) {
-                s->reg = text.substr(0, colon);
-                unsigned int v = 0;
-                omron::ParseWord(text.substr(colon + 1), v);
-                s->value = v;
-                s->kind = ActionKind::Word;
-            }
-            continue;
-        }
-        if (!e.isObject()) continue;
-
-        const std::string reg = e.get("register").asString(e.get("reg").asString(""));
-        if (!reg.empty()) s->reg = reg;
-        if (e.has("value")) {
-            const jsonx::Value& v = e.get("value");
-            unsigned int w = 0;
-            if (v.isString()) {
-                if (omron::ParseWord(v.asString(), w)) s->value = w;
-            } else {
-                s->value = static_cast<unsigned int>(v.asInt(0)) & 0xFFFF;
-            }
-        }
-        if (e.has("count")) s->count = static_cast<unsigned int>(e.get("count").asInt(s->count));
-        const std::string desc = e.get("desc").asString("");
-        if (!desc.empty()) s->desc = desc;
-        const std::string kind = e.get("kind").asString("");
-        if (!kind.empty()) {
-            const std::string k = Upper(kind);
-            if (k == "LOCAL") s->kind = ActionKind::Local;
-            else if (k == "BATCH") s->kind = ActionKind::Batch;
-            else s->kind = ActionKind::Word;
-        }
-    }
-}
-
-ActionSpec* ActionMap::Mutable(const std::string& name) {
-    const std::string want = Upper(name);
-    for (auto& s : specs_) {
-        if (Upper(s.name) == want) return &s;
-    }
-    // Unknown name in config: append it (allows adding new actions without a rebuild).
-    ActionSpec s;
-    s.name = name;
-    s.kind = ActionKind::Word;
-    s.reg.clear();
-    s.desc = "custom action";
-    specs_.push_back(s);
-    return &specs_.back();
-}
-
 const ActionSpec* ActionMap::Find(const std::string& name) const {
     const std::string want = Upper(name);
     for (const auto& s : specs_) {
@@ -194,4 +123,35 @@ jsonx::Value ActionMap::Catalog() const {
     return arr;
 }
 
-} // namespace business
+// 动作表里的 reg 是 4 位十六进制文本（"006E"），这里只做本模块内的白名单比对，
+// 不接受十进制写法，也不做越界判断（越界由 hostlink 的协议边界负责）。
+bool ParseRegOffset(const std::string& text, unsigned int& out) {
+    std::string t = text;
+    if (!t.empty() && (t[0] == 'D' || t[0] == 'd')) t = t.substr(1);
+    if (t.empty() || t.size() > 4) return false;
+    unsigned int v = 0;
+    for (char c : t) {
+        int d = -1;
+        if (c >= '0' && c <= '9') d = c - '0';
+        else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+        if (d < 0) return false;
+        v = (v << 4) | static_cast<unsigned int>(d);
+    }
+    out = v;
+    return true;
+}
+
+bool ActionMap::IsAllowed(unsigned int addr, unsigned int count) const {
+    if (count == 0) return false;
+    for (const auto& s : specs_) {
+        if (s.kind == ActionKind::Local || s.reg.empty()) continue;
+        unsigned int a = 0;
+        if (!ParseRegOffset(s.reg, a)) continue;
+        const unsigned int n = (s.kind == ActionKind::Batch) ? s.count : 1u;
+        if (a == addr && n == count) return true;
+    }
+    return false;
+}
+
+} // namespace plc

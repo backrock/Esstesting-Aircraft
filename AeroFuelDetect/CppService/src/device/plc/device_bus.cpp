@@ -139,8 +139,9 @@ void DevBus::Loop() {
         if (!dev_) { res->why = "no device"; call->Complete(res); continue; }
         if (r.kind != ReqKind::Poll) {
             std::lock_guard<std::mutex> lk(infoMu_);
-            busyKind_ = r.kind == ReqKind::Read ? "读寄存器"
-                      : r.kind == ReqKind::Write ? "写寄存器" : "批量写";
+            busyKind_ = r.kind == ReqKind::Read  ? "读寄存器"
+                      : r.kind == ReqKind::Write ? "写寄存器"
+                      : r.kind == ReqKind::Batch ? "批量写" : "执行动作";
             busyTag_ = r.tag;
             busy_ = true;
         }
@@ -159,6 +160,10 @@ void DevBus::Loop() {
             break;
         case ReqKind::Batch:
             res->plc = dev_->WriteRegisters(r.addr, r.words);
+            res->ok = res->plc.ok; res->why = res->plc.message;
+            break;
+        case ReqKind::Action:
+            res->plc = dev_->Execute(r.action, r.words);
             res->ok = res->plc.ok; res->why = res->plc.message;
             break;
         }
@@ -204,6 +209,12 @@ DevResult DevBus::WriteBatch(const std::string& tag, unsigned int addr,
 
 DevResult DevBus::Read(const std::string& tag, unsigned int addr, unsigned int count, int waitMs) {
     DevRequest r; r.kind = ReqKind::Read; r.prio = ReqPrio::Ops; r.addr = addr; r.count = count; r.tag = tag; r.waitMs = waitMs;
+    return Submit(r);
+}
+
+DevResult DevBus::Execute(const std::string& tag, const std::string& action,
+                          const std::vector<unsigned int>& args, ReqPrio prio, int waitMs) {
+    DevRequest r; r.kind = ReqKind::Action; r.prio = prio; r.action = action; r.words = args; r.tag = tag; r.waitMs = waitMs;
     return Submit(r);
 }
 

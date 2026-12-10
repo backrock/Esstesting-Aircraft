@@ -1,21 +1,22 @@
 // =============================================================================
-// 命令路由：把界面来的"动作名/寄存器读写"转成对 FuelDevice 的调用
+// 命令路由：把界面来的请求分发给对应设备模块（Router 不再碰协议、地址与帧）
 //
-// 三层防护，缺一不可（顺序从上到下）：
-//   1) 业务白名单（write_guard）：只允许现场确认过的 DM 指令，其余一律拒绝；
+// 分工（2026-12-10 定稿）：
+//   Router/Engine 只做调度：收到 {"cmd":"act","act":"OUT1_ON"} 就按名字转给 plc 模块；
+//   动作名 -> 指令字/值/字数/帧 全部由 device/plc 自己查表、组帧、校验。
+// 三层防护，除第一层已下移到 plc 外其余不变：
+//   1) 动作表 + FuelDevice::Validate（plc 模块内）：只允许表里登记的指令/字数，坐标上限 12000；
 //   2) 协议边界（omron::ValidateDmWrite）：DM 0..32767、单帧 1..8 字、字值 0..FFFF；
-//   3) 设备层开关（service.json 的 write_enabled）：整机写开关，现场可一键封死。
+//   3) 设备层开关（serial.json 的 write_enabled）：整机写开关，现场可一键封死。
 //
 // 约定：
-//   - 路由表里的地址/数值一律 16 进制书写（"0014"、"006E"），日志与文档同口径；
+//   - 动作表里的地址/数值一律 16 进制书写（"0014"、"006E"），日志与文档同口径；
 //   - 一条指令只做一件事，一条动作只写一个值，不做"一帧多动作"；
 //   - 定位类字（D0096/D0097/D0098 的行程量）在界面与 ini 里是"十进制数"，
 //     旧工程用 HEX4W2 只是在组帧时转成 4 位 16 进制显示，数值本身不是 16 进制。
 //     例：4220 = 84.4 mm（每毫米 50 脉冲）。这一条最容易弄错，改代码前先看 ParseWordDecimal。
 // =============================================================================
 #include "command_router.h"
-#include "write_guard.h"
-#include <cstdio>
 #include <sstream>
 #include "../core/message_def.h"
 #include "device/plc/hostlink.h"
@@ -118,20 +119,10 @@ bool WordFromDecimal(const jsonx::Value& v, unsigned int& out) {
 void CommandRouter::Init(plc::FuelDevice* dev, DetectFlow* flow) {
     dev_ = dev;
     flow_ = flow;
+    // 动作表就是内置表，不再读任何配置（没有 actions.map 覆盖这条路）。
+    actions_.LoadDefaults();
     // 2026-12-01: 自动时序（SequenceRunner）已整体删除。任何到点自动下发帧的机制都不存在了，
     // 写设备只剩一条路：外部显式发一个动作名（界面按钮或命令行 --io-on/--io-off/--act）。
-}
-
-void CommandRouter::Configure(const jsonx::Value& cfg) {
-    const jsonx::Value& a = cfg.get("actions");
-
-    actions_.LoadDefaults();
-
-    startRegister_ = a.get("start_register").asString("");
-    startValue_ = static_cast<unsigned int>(a.get("start_value").asInt(1));
-    stopRegister_ = a.get("stop_register").asString("001F");
-    stopValue_ = static_cast<unsigned int>(a.get("stop_value").asInt(1));
-    // 不再读 sequence / sequence_enabled：那份"到点自动写"的表已经连同代码一起删掉。
 }
 
 // ------------------------------------------------------------------ request dispatch
@@ -271,16 +262,27 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
 //   1. 谁想动设备，就把请求交给设备线程，自己不碰串口 —— 这样就不存在
 //      "auto 线程和 UI 线程同时写、帧被撕开"的可能；
 //   2. 停止类（STOP_TEST / 停止按钮）走高优先级档，排在所有普通写之前。
-plc::PlcOpResult CommandRouter::WriteWord(const std::string& tag, unsigned int addr, unsigned int value,
-                                             bool safety) {
-    // 白名单闸门：正常模式只允许动作表登记的地址/字数；原始诊断模式才放行。
-    if (!allowRawWrite_ && !business::IsAllowedWrite(addr, 1)) {
-        plc::PlcOpResult r;
-        r.ok = false;
-        r.message = business::WriteRejectReason(addr, 1);
-        Logger::Instance().Warn("PLC write blocked (" + tag + "): " + r.message);
+plc::PlcOpResult CommandRouter::ExecuteOnDevice(const std::string& tag, const std::string& act,
+                                                const std::vector<unsigned int>& args, bool safety) {
+    const plc::ReqPrio prio = safety ? plc::ReqPrio::Safety : plc::ReqPrio::Ops;
+    if (bus_ && bus_->Running()) {
+        const plc::DevResult d = bus_->Execute(tag, act, args, prio);
+        plc::PlcOpResult r = d.plc;
+        r.ok = d.ok;
+        if (!d.ok && r.message.empty()) r.message = d.why.empty() ? "device busy" : d.why;
         return r;
     }
+    if (!dev_) {
+        plc::PlcOpResult r;
+        r.message = "device not initialised";
+        return r;
+    }
+    return dev_->Execute(act, args);
+}
+
+plc::PlcOpResult CommandRouter::WriteWord(const std::string& tag, unsigned int addr, unsigned int value,
+                                             bool safety) {
+    // 诊断通道专用：地址/值由调用方直接给出，不做白名单（白名单只在动作名路径上生效）。
     if (bus_ && bus_->Running()) {
         const plc::ReqPrio prio = safety ? plc::ReqPrio::Safety : plc::ReqPrio::Ops;
         const plc::DevResult d = bus_->Write(tag, addr, value, prio);
@@ -294,30 +296,6 @@ plc::PlcOpResult CommandRouter::WriteWord(const std::string& tag, unsigned int a
 
 plc::PlcOpResult CommandRouter::WriteWords(const std::string& tag, unsigned int addr,
                                               const std::vector<unsigned int>& words, bool safety) {
-    if (!allowRawWrite_ && !business::IsAllowedWrite(addr, static_cast<unsigned int>(words.size()))) {
-        plc::PlcOpResult r;
-        r.ok = false;
-        r.message = business::WriteRejectReason(addr, static_cast<unsigned int>(words.size()));
-        Logger::Instance().Warn("PLC write blocked (" + tag + "): " + r.message);
-        return r;
-    }
-    // 坐标批次的硬上限是 12000（安全位置）。不是 65535：65535 只是 16 位字的
-    // 表示范围，超过 12000 的坐标一律不发给设备。原始诊断模式保留完整字范围。
-    if (!allowRawWrite_) {
-        for (size_t i = 0; i < words.size(); ++i) {
-            if (words[i] > 12000u) {
-                plc::PlcOpResult r;
-                r.ok = false;
-                char reg[16];
-                std::snprintf(reg, sizeof(reg), "D%04X", addr & 0xFFFFu);
-                r.message = "拒绝写入：" + std::string(reg) + " 第 " + std::to_string(i + 1) +
-                            " 个字 " + std::to_string(words[i]) +
-                            " 超过坐标安全上限 12000，指令未下发";
-                Logger::Instance().Warn("PLC write blocked (" + tag + "): " + r.message);
-                return r;
-            }
-        }
-    }
     if (bus_ && bus_->Running()) {
         const plc::ReqPrio prio = safety ? plc::ReqPrio::Safety : plc::ReqPrio::Ops;
         const plc::DevResult d = bus_->WriteBatch(tag, addr, words, prio);
@@ -331,7 +309,7 @@ plc::PlcOpResult CommandRouter::WriteWords(const std::string& tag, unsigned int 
 
 
 bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* content, jsonx::Value*) {
-    const business::ActionSpec* sp = actions_.Find(name);
+    const plc::ActionSpec* sp = actions_.Find(name);
     if (!sp) {
         Logger::Instance().Warn("ACTION: unknown act \"" + name + "\"");
         ReportActionResult(false, 0, name, "-", "unknown action name");
@@ -339,10 +317,9 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
     }
 
     const std::string upper = Upper(sp->name);
-    const bool hexMode = true;  // 地址编码写死 hex（omron::kPlcEncoding），不再由配置决定
 
     // ---- service-side only actions (no PLC write)
-    if (sp->kind == business::ActionKind::Local) {
+    if (sp->kind == plc::ActionKind::Local) {
         if (upper == "START_TEST") {
             // 流程编排在 WPF；WPF 开会话时用 flow 字段给出流程名（TEMP/HEAT/SAMPLE），
             // 这里只把它记进会话状态用于日志，不解释流程，也不落任何文件。
@@ -357,23 +334,16 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
         return true;
     }
 
-    // ---- single word write
-    if (sp->kind == business::ActionKind::Word) {
-        bool okAddr = false;
-        const unsigned int addr = ParseRegisterLiteral(sp->reg, hexMode, okAddr);
-        if (!okAddr || sp->reg.empty()) {
-            ReportActionResult(false, 4, sp->name, sp->reg, "invalid register literal in action map");
-            return false;
-        }
+    // ---- single word write: 动作名交给 plc 模块，地址与值由动作表决定
+    if (sp->kind == plc::ActionKind::Word) {
         // 值只认动作表：请求里带 value 也忽略，不拒绝，免得旧脚本整体失败。
         if (content && content->has("value")) {
             Logger::Instance().Warn("ACTION " + sp->name +
                                     ": request value ignored, action table owns the value");
         }
-        const unsigned int value = sp->value;
-        Logger::Instance().Info("ACTION " + sp->name + ": write D" + sp->reg + " = " +
-                                omron::FormatWord(value) + " (" + sp->desc + ")");
-        const plc::PlcOpResult r = WriteWord("act:" + sp->name, addr, value, upper == "STOP_TEST");
+        Logger::Instance().Info("ACTION " + sp->name + ": " + sp->desc);
+        const plc::PlcOpResult r =
+            ExecuteOnDevice("act:" + sp->name, sp->name, std::vector<unsigned int>{}, upper == "STOP_TEST");
         ReportWrite(r, sp->name + " D" + sp->reg);
         ReportActionResult(r.ok, 4, sp->name, "D" + sp->reg, r.message);
 
@@ -385,29 +355,10 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
     }
 
     // ---- batch write (positioning parameters)
-    if (sp->kind == business::ActionKind::Batch) {
-        bool okAddr = false;
-        const unsigned int addr = ParseRegisterLiteral(sp->reg, hexMode, okAddr);
-        if (!okAddr || sp->reg.empty()) {
-            ReportActionResult(false, 19, sp->name, sp->reg, "invalid start register literal");
-            return false;
-        }
-        // 起始地址由动作表钉死。请求里带 start/D_Channel1 且和动作表不一致的，
-        // 一律拒绝，防止把“保存定位”重定向到别的寄存器。
-        if (content) {
-            const std::string override = content->get("start").asString(
-                content->get("D_Channel1").asString(""));
-            if (!override.empty()) {
-                bool okOverride = false;
-                const unsigned int overrideAddr = ParseRegisterLiteral(override, hexMode, okOverride);
-                if (!okOverride || overrideAddr != addr) {
-                    ReportActionResult(false, 19, sp->name, "D" + sp->reg,
-                                       sp->name + " 的起始地址固定为 D" + sp->reg +
-                                           "，请求里的 start=" + override + " 已拒绝，指令未下发");
-                    return false;
-                }
-            }
-        }
+    if (sp->kind == plc::ActionKind::Batch) {
+        unsigned int addr = 0;
+        const bool haveAddr = plc::ParseRegOffset(sp->reg, addr);   // 只用于写完回读
+        (void)haveAddr;
 
         std::vector<unsigned int> words;
         // 坐标必须由 WPF 明确给出；没有默认值、不再回头读 IniSetting。
@@ -436,25 +387,17 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
                 words.push_back(w);
             }
         }
-        // 必须正好等于动作表定义的字数：8 个就 8 个，4 个就 4 个。
-        // 少写会把上一次的旧值留在后面几个寄存器里，整批坐标就不可信了。
-        if (words.size() != sp->count) {
-            ReportActionResult(false, 19, sp->name, "D" + sp->reg,
-                               sp->name + " 需要正好 " + std::to_string(sp->count) +
-                                   " 个字，收到 " + std::to_string(words.size()) +
-                                   " 个，指令未下发");
-            return false;
-        }
-        Logger::Instance().Info("ACTION " + sp->name + ": write " + std::to_string(words.size()) +
-                                " words at D" + sp->reg + " values=" + WordListText(words));
-        // 一批定位参数必须原子下发（8 个字一次写），所以走 WriteWords 而不是循环 WriteWord。
-        const plc::PlcOpResult r = WriteWords("act:" + sp->name, addr, words, false);
+        // 字数、坐标上限的校验在 plc 模块里做（FuelDevice::Validate）；这里只把参数原样交出去。
+        Logger::Instance().Info("ACTION " + sp->name + ": " + std::to_string(words.size()) +
+                                " words, values=" + WordListText(words));
+        // 一批定位参数必须一次下发（8 个字一帧），由 plc 模块按动作名组帧。
+        const plc::PlcOpResult r =
+            ExecuteOnDevice("act:" + sp->name, sp->name, words, false);
         ReportWrite(r, sp->name + " D" + sp->reg + "+" + std::to_string(words.size()));
 
         // 写完立即按同一地址/字数回读一次，只记日志：坐标是“发出去”还是“设备真收到”
-        // 只能靠这一步区分。回读失败或值不一致都不改变本次写动作的返回值，也不改
-        // 界面返回文案，避免把一次成功的下发误报成失败。
-        if (r.ok && dev_) {
+        // 只能靠这一步区分。回读失败或值不一致都不改变本次写动作的返回值。
+        if (r.ok && dev_ && haveAddr) {
             if (dev_->Simulate()) {
                 Log("回读跳过 " + sp->name + " D" + sp->reg + "：模拟模式");
             } else {
@@ -556,18 +499,8 @@ bool CommandRouter::HandleLegacyAction(const jsonx::Value& c) {
 
 void CommandRouter::HandleStartTest(const std::string& tag) {
     Logger::Instance().Info("act START_TEST");
-    if (!startRegister_.empty()) {
-        bool ok = false;
-        const unsigned int addr = ParseRegisterLiteral(startRegister_, true, ok);
-        if (ok) {
-            const plc::PlcOpResult r = WriteWord("start:" + startRegister_, addr, startValue_, false);
-            ReportWrite(r, "START D" + startRegister_);
-        }
-    } else {
-        // The legacy bench does not write a start register: it only arms the session
-        // (old Form1D sets LabelRUN1 = 1; data files are written by WPF now).
-        Logger::Instance().Info("START_TEST: no start register configured - session armed locally only");
-    }
+    // 旧台架"开始"不发帧：只置会话标志（数据行由 WPF 按秒记录）。
+    Logger::Instance().Info("START_TEST: no start register - session armed locally only");
     flow_->StartTest(tag);
     // 2026-12-01: 原来这里还有一句 if (seq_.Enabled()) seq_.Start()，会自动连发点火/开阀/停机的
     // 写帧。按现场"任何情况下都不自动控制设备"的要求，已连同时序表一起删除，不再自动开火。
@@ -576,15 +509,12 @@ void CommandRouter::HandleStartTest(const std::string& tag) {
 void CommandRouter::HandleStopTest() {
     Logger::Instance().Info("act STOP_TEST");
     flow_->StopTest();
-    if (!stopRegister_.empty()) {
-        bool ok = false;
-        const unsigned int addr = ParseRegisterLiteral(stopRegister_, true, ok);
-        if (ok) {
-            const plc::PlcOpResult r = WriteWord("stop:" + stopRegister_, addr, stopValue_, true);
-            ReportWrite(r, "STOP D" + stopRegister_);
-        }
-    }
+    // "停止/回原点"就是动作表里的 STOP_TEST（001F:0001），地址与值由 plc 模块决定。
+    const plc::PlcOpResult r =
+        ExecuteOnDevice("stop:STOP_TEST", "STOP_TEST", std::vector<unsigned int>{}, true);
+    ReportWrite(r, "STOP D001F");
 }
+
 
 // ------------------------------------------------------------------ reporting / logs
 

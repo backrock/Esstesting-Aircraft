@@ -7,7 +7,7 @@
 // 不关心帧长什么样；帧的拼装、FCS 校验、超时重试全部在本文件内完成。
 //
 // 数据流：
-//   WPF 动作名 -> action_map -> command_router -> HostLink::FinsWrite/ReadDM
+//   WPF 动作名 -> plc::ActionMap -> command_router -> HostLink::FinsWrite/ReadDM
 //   -> SerialPort 写 ASCII 帧 -> 读 227 字符应答 -> ParseFinsResponse 拆出字
 //   -> 回填 snapshot 的 DM 镜像 -> CoreBridge 推给界面
 //

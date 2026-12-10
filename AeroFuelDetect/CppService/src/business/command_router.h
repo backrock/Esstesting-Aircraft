@@ -1,14 +1,14 @@
 #pragma once
 // Handles the direct-call RPC requests coming from CommonLib.dll.
 //
-// Protocol knowledge lives here (and in business/action_map.cpp), never in the UI:
+// Protocol knowledge lives here (and in device/plc/action_table.cpp), never in the UI:
 // the UI sends {"cmd":"act","act":"OUT1_ON"} and this class decides which register,
 // value and frame that means. Replies are single-line JSON: {"ok":true,"data":{...}}.
 #include <map>
 #include <deque>
 #include <mutex>
 #include <string>
-#include "business/action_map.h"
+#include "device/plc/action_table.h"
 #include "business/detect_flow.h"
 #include "device/plc/device_bus.h"
 #include "device/plc/fuel_device.h"
@@ -17,7 +17,6 @@
 class CommandRouter {
 public:
     void Init(plc::FuelDevice* dev, DetectFlow* flow);
-    void Configure(const jsonx::Value& cfg);
 
     // 设备线程（DevBus）。设置后所有写动作都投队列，由它独占串口执行；
     // 不设置时退回 dev_ 直写（只有单元测试/无引擎场景会这样）。
@@ -44,8 +43,11 @@ private:
     void HandleStartTest(const std::string& tag);
     void HandleStopTest();
 
-    // 写动作的唯一出口：有 DevBus 就投队列（由设备线程独占串口执行），
-    // 没有 DevBus 才直写（只有不经过 CoreEngine 的单元测试会走到）。
+    // 写动作的唯一出口。两条：有 DevBus 就投队列、由设备线程执行；没有才直连。
+    // 传的是"动作名 + 参数"，地址/值/帧由 plc 模块查表决定（Router 不再解析地址）。
+    plc::PlcOpResult ExecuteOnDevice(const std::string& tag, const std::string& act,
+                                     const std::vector<unsigned int>& args, bool safety);
+    // 仅诊断通道（--allow-raw-write）使用：直接给地址/值。
     plc::PlcOpResult WriteWord(const std::string& tag, unsigned int addr, unsigned int value, bool safety);
     plc::PlcOpResult WriteWords(const std::string& tag, unsigned int addr,
                                    const std::vector<unsigned int>& words, bool safety);
@@ -58,14 +60,9 @@ private:
     DetectFlow* flow_ = nullptr;
     bool allowRawWrite_ = false;
 
-    business::ActionMap actions_;
+    plc::ActionMap actions_;
 
-    std::string startRegister_;   // empty => no PLC write on test start (address unknown)
-    unsigned int startValue_ = 1;
-    std::string stopRegister_ = "001F";
-    unsigned int stopValue_ = 1;
-
-    // Log ring: the UI polls "logs?since=<cursor>" instead of receiving pushes.
+    // 日志环：UI 轮询 "logs?since=<cursor>"，不推送。
     mutable std::mutex logMu_;
     std::deque<std::pair<unsigned long long, std::string>> logRing_;
     unsigned long long logSeq_ = 0;

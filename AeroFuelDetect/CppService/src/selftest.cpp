@@ -4,9 +4,8 @@
 #include <cmath>
 #include <cstdio>
 #include <iostream>
-#include "business/action_map.h"
+#include "device/plc/action_table.h"
 #include "business/detect_flow.h"
-#include "business/write_guard.h"
 #include "config/config_bundle.h"
 #include "device/plc/fuel_device.h"
 #include "device/modbus/modbus_hub.h"
@@ -201,18 +200,18 @@ int RunSelfTest(const std::string& configPath) {
 
     // ---- Named action table: the ONLY place that knows D addresses
     {
-        business::ActionMap am;   // defaults = original UI behaviour
-        const business::ActionSpec* out1 = am.Find("OUT1_ON");
+        plc::ActionMap am;   // defaults = original UI behaviour
+        const plc::ActionSpec* out1 = am.Find("OUT1_ON");
         Check(out1 != nullptr, "action OUT1_ON exists");
         Check(out1 && out1->reg == "0014", "OUT1_ON -> D0014");
         Check(out1 && out1->value == 0x0001, "OUT1_ON value = 0001");
         Check(am.Find("out1_off") != nullptr, "action lookup is case-insensitive");
-        const business::ActionSpec* stop = am.Find("STOP_TEST");
+        const plc::ActionSpec* stop = am.Find("STOP_TEST");
         Check(stop && stop->reg == "001F" && stop->value == 0x0001, "STOP_TEST -> D001F = 0001 (home)");
-        const business::ActionSpec* tend = am.Find("TEST_END");
+        const plc::ActionSpec* tend = am.Find("TEST_END");
         Check(tend && tend->reg == "001E" && tend->value == 0x0001, "TEST_END -> D001E = 0001");
-        const business::ActionSpec* pos = am.Find("SEND_POSITION");
-        Check(pos && pos->kind == business::ActionKind::Batch && pos->count == 8, "SEND_POSITION is an 8-word batch");
+        const plc::ActionSpec* pos = am.Find("SEND_POSITION");
+        Check(pos && pos->kind == plc::ActionKind::Batch && pos->count == 8, "SEND_POSITION is an 8-word batch");
         CheckEq(am.PositionStart(), "006E", "default position start = 006E");
         Check(am.Find("MODE_TEMP_CAL") && am.Find("MODE_TEMP_CAL")->reg == "0096", "MODE_TEMP_CAL -> D0096");
         Check(am.Find("NOT_AN_ACTION") == nullptr, "unknown action rejected");
@@ -223,37 +222,25 @@ int RunSelfTest(const std::string& configPath) {
         CheckEq(byName.substr(0, 34), "@00FA00000000001028200140000010001",
                 "OUT1_ON frame == legacy D_Channel 0014 / D_Data 0001 (FINS/FA)");
 
-        // Config override wins over the built-in table (no rebuild needed).
-        jsonx::Value cfg = jsonx::Value::MakeObject();
-        cfg.set("position_start", "0020");
-        jsonx::Value map = jsonx::Value::MakeObject();
-        jsonx::Value runFan = jsonx::Value::MakeObject();
-        runFan.set("register", "0020");
-        runFan.set("value", "0002");
-        map.set("RUN_FAN", runFan);
-        cfg.set("map", map);
-        am.Override(cfg);
-        const business::ActionSpec* fan = am.Find("RUN_FAN");
-        Check(fan && fan->reg == "0020" && fan->value == 2, "config can add an action (RUN_FAN -> D0020 = 0002)");
-        CheckEq(am.Find("SEND_POSITION")->reg, "0020", "position_start override moves the batch address");
-
         const std::string catalog = am.Catalog().dump(false, true);
         Check(catalog.find("OUT1_ON") != std::string::npos, "catalog lists action names");
-        Check(catalog.find("0020") != std::string::npos, "catalog lists registers");
+        Check(catalog.find("006E") != std::string::npos, "catalog lists registers");
     }
 
     // ---- 写入白名单 + 协议边界（2026-12-07）：只允许动作表登记的那 9 个地址，
     //      字数必须匹配整批，地址+字数不得越过 DM 末尾。
     //      2026-12-10: SEND_POSITION_4（002D）随旧 Form8 页面删除，这里改为断言"拒绝"。
     {
-        Check(business::IsAllowedWrite(0x0015, 1), "write guard allows OUT2_ON D0015 x1");
-        Check(business::IsAllowedWrite(0x006E, 8), "write guard allows SEND_POSITION D006E x8");
-        Check(!business::IsAllowedWrite(0x002D, 4), "write guard rejects removed SEND_POSITION_4 D002D x4");
-        Check(!business::IsAllowedWrite(0x0024, 1), "write guard rejects removed SUB_C D0024 x1");
-        Check(!business::IsAllowedWrite(0x006E, 3), "write guard rejects a 3-word position batch");
-        Check(!business::IsAllowedWrite(0x002D, 8), "write guard rejects wrong count at D002D");
-        Check(!business::IsAllowedWrite(0x0020, 8), "write guard rejects unlisted address D0020");
-        Check(!business::IsAllowedWrite(0x0098, 8), "write guard rejects 8-word write at a 1-word action");
+        plc::ActionMap am;   // 白名单由动作表派生（plc 模块自己判）
+        am.LoadDefaults();
+        Check(am.IsAllowed(0x0015, 1), "action table allows OUT2_ON D0015 x1");
+        Check(am.IsAllowed(0x006E, 8), "action table allows SEND_POSITION D006E x8");
+        Check(!am.IsAllowed(0x002D, 4), "action table rejects removed SEND_POSITION_4 D002D x4");
+        Check(!am.IsAllowed(0x0024, 1), "action table rejects removed SUB_C D0024 x1");
+        Check(!am.IsAllowed(0x006E, 3), "action table rejects a 3-word position batch");
+        Check(!am.IsAllowed(0x002D, 8), "action table rejects wrong count at D002D");
+        Check(!am.IsAllowed(0x0020, 8), "action table rejects unlisted address D0020");
+        Check(!am.IsAllowed(0x0098, 8), "action table rejects 8-word write at a 1-word action");
 
         std::string why;
         Check(omron::ValidateDmWrite(0x006E, std::vector<unsigned int>(8, 0), why),
@@ -269,7 +256,7 @@ int RunSelfTest(const std::string& configPath) {
     // ---- 自动时序已删除（2026-12-01）：这里改为断言"动作表里不再有自动流程入口"，
     //      免得以后有人把 SEQ_START 又加回来，界面上出现一个能自动点火的按钮。
     {
-        business::ActionMap am;
+        plc::ActionMap am;
         am.LoadDefaults();
         const std::string catalog = am.Catalog().dump(false, true);
         Check(catalog.find("SEQ_START") == std::string::npos, "no SEQ_START: auto sequence has been removed");
@@ -449,8 +436,8 @@ void PrintFrameCookbook(const std::string& configPath) {
     }
     dev.LoadConfig(cfg, e);
 
-    business::ActionMap am;
-    am.Override(cfg.get("actions"));
+    plc::ActionMap am;
+    am.LoadDefaults();
 
     const bool hexMode = true;  // 地址编码写死 hex（omron::kPlcEncoding）
     const omron::AddrEncoding enc = omron::kPlcEncoding;
@@ -459,14 +446,14 @@ void PrintFrameCookbook(const std::string& configPath) {
     std::cout << "WPF calls CommonLib.dll in-process: Core_Action(\"<NAME>\", args) -> CoreEngine -> frame below\n\n";
     std::cout << "action name          kind   register  Host Link frame (ASCII, CR shown as \\r)\n";
     std::cout << "---------------------------------------------------------------------------------\n";
-    for (const business::ActionSpec* s : am.All()) {
-        if (s->kind == business::ActionKind::Local) {
+    for (const plc::ActionSpec* s : am.All()) {
+        if (s->kind == plc::ActionKind::Local) {
             std::printf("%-20s %-6s %-9s %s\n", s->name.c_str(), "local", "-",
                         "no PLC write (service-side business)");
             continue;
         }
         std::vector<unsigned int> words;
-        if (s->kind == business::ActionKind::Batch) {
+        if (s->kind == plc::ActionKind::Batch) {
             for (unsigned int i = 0; i < s->count; ++i) words.push_back(0x0100u * (i + 1));
         } else {
             words.push_back(s->value);
@@ -478,7 +465,7 @@ void PrintFrameCookbook(const std::string& configPath) {
             ? plc::FuelDevice::PreviewFrame(0, enc, addr, words)
             : std::string();
         std::printf("%-20s %-6s %-9s %s\n", s->name.c_str(),
-                    business::ActionKindName(s->kind), s->reg.c_str(),
+                    plc::ActionKindName(s->kind), s->reg.c_str(),
                     haveReg ? frame.substr(0, frame.size() - 1).c_str() : "(register not configured)");
     }
 

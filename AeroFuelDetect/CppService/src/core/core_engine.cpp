@@ -112,7 +112,6 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
     // 报告与 Excel 全部由 WPF 生成，C++ 不再写任何 CSV。
 
     router_.Init(&dev_, &flow_);
-    router_.Configure(cfg);
 
     // ---------------- 自动化模块接线 ----------------
     // 设备线程：串口句柄从此只归它。auto / 采集 / 手动一律投请求，不再直连 dev_。

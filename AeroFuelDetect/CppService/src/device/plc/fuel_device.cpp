@@ -652,6 +652,79 @@ PlcOpResult FuelDevice::ReadRegisters(unsigned int addr, unsigned int count) {
     return out;
 }
 
+// 内置动作表：整个进程共用一份，构造一次即可（编译期钉死，不再读配置）。
+static const ActionMap& BuiltinTable() {
+    static const ActionMap kTable = []() {
+        ActionMap m;
+        m.LoadDefaults();
+        return m;
+    }();
+    return kTable;
+}
+
+// 动作执行：动作名 -> (地址, 值) -> 校验 -> 组帧 -> 写串口。
+// 上层只知道动作名，不知道指令字、值，也不知道帧长什么样。
+PlcOpResult FuelDevice::Execute(const std::string& action, const std::vector<unsigned int>& args) {
+    PlcOpResult r;
+    const ActionSpec* sp = BuiltinTable().Find(action);
+    if (!sp) {
+        r.message = "未知动作名 \"" + action + "\"，指令未下发";
+        Logger::SerialLog().Warn("PLC action rejected: " + r.message);
+        return r;
+    }
+    if (sp->kind == ActionKind::Local) {
+        r.ok = true;
+        r.message = "本地动作，无报文";
+        return r;
+    }
+    unsigned int addr = 0;
+    if (!ParseRegOffset(sp->reg, addr)) {
+        r.message = "动作表登记地址无法解析：" + sp->reg + "，指令未下发";
+        Logger::SerialLog().Warn("PLC action rejected: " + r.message);
+        return r;
+    }
+    const std::vector<unsigned int> words =
+        (sp->kind == ActionKind::Batch) ? args : std::vector<unsigned int>{sp->value};
+
+    std::string why;
+    if (!Validate(*sp, addr, words, why)) {
+        r.message = why;
+        Logger::SerialLog().Warn("PLC action blocked (" + sp->name + "): " + why);
+        return r;
+    }
+    return WriteRegisters(addr, words);
+}
+
+// 校验钩子。目前的规则（都能在动作表里查得到，不是手抄的）：
+//   1) 地址+字数必须在动作表里有一条对应项（表被改错时这里会立刻失败）；
+//   2) 批量动作字数必须正好等于表里的 count；
+//   3) 定位坐标上限 12000（安全位置，不是 65535）。
+bool FuelDevice::Validate(const ActionSpec& sp, unsigned int addr,
+                          const std::vector<unsigned int>& words, std::string& why) const {
+    const unsigned int count = static_cast<unsigned int>(words.size());
+    if (!BuiltinTable().IsAllowed(addr, count)) {
+        why = "指令 D" + omron::FormatAddress(addr, omron::kPlcEncoding) + " x" +
+              std::to_string(count) + " 不在动作表登记范围内，指令未下发";
+        return false;
+    }
+    if (sp.kind == ActionKind::Batch && count != sp.count) {
+        why = sp.name + " 需要正好 " + std::to_string(sp.count) + " 个字，收到 " +
+              std::to_string(count) + " 个，指令未下发";
+        return false;
+    }
+    if (sp.kind == ActionKind::Batch) {
+        for (size_t i = 0; i < words.size(); ++i) {
+            if (words[i] > 12000u) {
+                why = "拒绝写入：D" + omron::FormatAddress(addr, omron::kPlcEncoding) + " 第 " +
+                      std::to_string(i + 1) + " 个字 " + std::to_string(words[i]) +
+                      " 超过坐标安全上限 12000，指令未下发";
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 std::string FuelDevice::PreviewFrame(int unit, omron::AddrEncoding enc,
                                     unsigned int addr, const std::vector<unsigned int>& words) {
     (void)enc;   // FA frames are always hex-addressed; kept for signature compatibility
