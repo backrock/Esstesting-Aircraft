@@ -23,11 +23,11 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "platform/serial_port.h"
-#include "protocol/modbus_rtu.h"
+#include "serial/serial_port.h"
+#include "modbus_rtu.h"
 #include "util/json_min.h"
 
-namespace device {
+namespace analog {
 
 // 一台从站模块：从站号 + 功能码 + 起始寄存器 + 字数。
 struct AnalogModuleConfig {
@@ -55,10 +55,6 @@ struct ChannelConfig {
     std::string type = "int16";
     bool enabled = true;
 };
-
-// 解析一个串口段（plc / analog / serial）成 SerialConfig。
-// 放在这里是为了让 COM1 和 COM2 用同一套字段名，不再各自复制一遍。
-platform::SerialConfig ParseSerialSection(const jsonx::Value& v, const std::string& defaultPort);
 
 class AnalogBus {
 public:
@@ -93,8 +89,8 @@ private:
     std::vector<AnalogModuleConfig> modules_;
     std::vector<ChannelConfig> channels_;
     platform::SerialConfig busCfg_;
-    modbus::RtuMaster bus_;
+    analog::RtuMaster bus_;
     bool open_ = false;
 };
 
-} // namespace device
+} // namespace analog

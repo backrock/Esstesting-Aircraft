@@ -18,9 +18,9 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include "device/device_bus.h"
-#include "device/fuel_device.h"
-#include "device/modbus_hub.h"
+#include "device/plc/device_bus.h"
+#include "device/plc/fuel_device.h"
+#include "device/modbus/modbus_hub.h"
 #include "util/json_min.h"
 
 struct DetectData {
@@ -51,7 +51,7 @@ public:
     using StatusCb = std::function<void(const DetectData&)>;
     DetectFlow() = default;
     ~DetectFlow();
-    bool Init(device::FuelDevice* dev, const jsonx::Value& cfg, std::string& err);
+    bool Init(const jsonx::Value& cfg, std::string& err);
     bool AcquireStart();
     void AcquireStop();
     void StartTest(const std::string& tag = std::string());
@@ -62,19 +62,18 @@ public:
     void SetDataCallback(DataCb cb) { dataCb_ = std::move(cb); }
     void SetLogCallback(LogCb cb) { logCb_ = std::move(cb); }
     void SetStatusCallback(StatusCb cb) { statusCb_ = std::move(cb); }
-    void SetModbus(device::ModbusHub* hub) { modbus_ = hub; }
-    void SetBus(device::DevBus* bus) { bus_ = bus; }
+    void SetModbus(modbus::ModbusHub* hub) { modbus_ = hub; }
+    void SetBus(plc::DevBus* bus) { bus_ = bus; }
     bool SampleOnce(DetectData& out);
 
 private:
     void Loop();
-    void BuildData(const device::DeviceSnapshot& s, DetectData& out);
+    void BuildData(const plc::DeviceSnapshot& s, DetectData& out);
     void MergeModbus(DetectData& out);
     void EmitLog(const std::string& text);
     static std::string FormatDouble(double v, int decimals);
-    device::FuelDevice* dev_ = nullptr;
-    device::DevBus* bus_ = nullptr;
-    device::ModbusHub* modbus_ = nullptr;
+    plc::DevBus* bus_ = nullptr;     // PLC 唯一入口：本类不持有 FuelDevice，不碰串口
+    modbus::ModbusHub* modbus_ = nullptr;
     jsonx::Value cfg_;
     int intervalMs_ = 500;
     std::string dataDir_ = "data";

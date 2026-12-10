@@ -289,21 +289,21 @@ code, .mono { font-family: Consolas,"Courier New",monospace; font-size:7.8pt; }
 
 <div class="pagebreak"></div>
 <h2>§12　与 AeroFuelDetect 程序的对照差异（待确认，未改动任何代码）</h2>
-<div class="sub">「程序现状」= 当前 <span class="mono">CppService\src\device\ 下各文件的实际行为；「PLC 实际」= 本表 §4~§7 的依据。</div>
+<div class="sub">「程序现状」= 当前 <span class="mono">CppService\src\device\{plc,analog,modbus} 下各文件的实际行为；「PLC 实际」= 本表 §4~§7 的依据。</div>
 <table>
 <thead><tr><th style="width:6%">编号</th><th style="width:20%">位置</th><th style="width:27%">程序现状</th><th style="width:26%">PLC 实际</th><th>影响 / 建议</th></tr></thead>
 
-<tr><td>D-01</td><td>fuel_device.h W_T1~W_T10</td><td>只取 D0000~D0009（10 路）</td><td>PLC 有 12 路：D0000~D000B</td><td>T11/T12 未显示；若现场 12 路都接，缺 2 路。建议补两路或明确不显示</td></tr>
+<tr><td>D-01</td><td>device\plc\fuel_device.h W_T1~W_T10</td><td>只取 D0000~D0009（10 路）</td><td>PLC 有 12 路：D0000~D000B</td><td>T11/T12 未显示；若现场 12 路都接，缺 2 路。建议补两路或明确不显示</td></tr>
 
 <tr><td>D-02</td><td>温度来源</td><td>t1~t7 直接取 D0000~D0006 ×0.1</td><td>v1.0 §9.1 推断 D0000~D000B 恒 0（CIO 3 无人写、IO 表为空）；但现场 7 路有值</td><td><b>矛盾点</b>：现场有值说明 CIO 3 实际有单元在写（温度单元/扩展 AD）。需现场读一帧确认，再决定 v1.0 §9.1 是否作废</td></tr>
 
-<tr><td>D-03</td><td>fuel_device.cpp · FuelDevice::Poll（t_water_in 段）</td><td><span class="mono">t_water_in = w[12] * 0.01</span></td><td>D000C 是<b>状态加权字 1</b>（I:0.00~0.03 打包，1/2 编码）</td><td>显示成 11.11 / 22.22 这类「像温度」的假值，语义全错。界面这四项旧工程是手填（TextBox6~9），建议解绑</td></tr>
+<tr><td>D-03</td><td>device\plc\fuel_device.cpp · FuelDevice::Poll（t_water_in 段）</td><td><span class="mono">t_water_in = w[12] * 0.01</span></td><td>D000C 是<b>状态加权字 1</b>（I:0.00~0.03 打包，1/2 编码）</td><td>显示成 11.11 / 22.22 这类「像温度」的假值，语义全错。界面这四项旧工程是手填（TextBox6~9），建议解绑</td></tr>
 
 <tr><td>D-04</td><td>同上 385 行</td><td><span class="mono">t_water_out = w[14] * 0.01</span></td><td>D000E 是状态加权字 2</td><td>同上</td></tr>
 
 <tr><td>D-05</td><td>同上 386 行</td><td><span class="mono">t_liquid = w[16] * 0.01</span></td><td>D0010 是状态加权字 3</td><td>同上（且「流体温度」现为只读显示，应改手填）</td></tr>
 
-<tr><td>D-06</td><td>fuel_device.h 62/63 行</td><td>W_RS1 = 17、W_TA2 = 19，声明后从未使用</td><td>D0011 / D0013 是内置 AI 202 / AI 203 的过滤值（0~12000）</td><td>死定义；注释「热流原始值 / 温度校准原始值」与 PLC 语义不符。建议删除或改注释</td></tr>
+<tr><td>D-06</td><td>device\plc\fuel_device.h 62/63 行</td><td>W_RS1 = 17、W_TA2 = 19，声明后从未使用</td><td>D0011 / D0013 是内置 AI 202 / AI 203 的过滤值（0~12000）</td><td>死定义；注释「热流原始值 / 温度校准原始值」与 PLC 语义不符。建议删除或改注释</td></tr>
 
 <tr><td>D-07</td><td>通道映射</td><td>D0012（加权字 4）、D000D、D000F 未映射</td><td>分别是加权字 4、AI 200、AI 201</td><td>若界面不显示可不动；若要显示 AI 值，这三字是唯一来源</td></tr>
 
@@ -311,7 +311,7 @@ code, .mono { font-family: Consolas,"Courier New",monospace; font-size:7.8pt; }
 
 <tr><td>D-09</td><td>detect_flow.cpp 21~31 行</td><td>kind1=十位、kind2=百位、kind3=千位，只认 1</td><td>D0018：十位=D0140 热电偶、百位=D0141 热流、千位=D0142 样品，1=到位</td><td><b>一致，无需改</b>（与旧工程 Mid(DT24,3/2/1,1) 也一致）</td></tr>
 
-<tr><td>D-10</td><td>fuel_device.cpp · FuelDevice::Poll（statusOutRaw 取位段）</td><td>D001A 十进制取位，1=通、2=断</td><td>D001A 四位分别为 风机/点火/磨油门/zdxfczz</td><td><b>一致，无需改</b></td></tr>
+<tr><td>D-10</td><td>device\plc\fuel_device.cpp · FuelDevice::Poll（statusOutRaw 取位段）</td><td>D001A 十进制取位，1=通、2=断</td><td>D001A 四位分别为 风机/点火/磨油门/zdxfczz</td><td><b>一致，无需改</b></td></tr>
 
 <tr><td>D-11</td><td>仿真 <span class="mono">W_OUT_STATUS = 2211</span></td><td>个位 1 风机通、十位 1 点火通、百位 2、千位 2</td><td>与 §5 编码规则自洽</td><td>仿真初值正确</td></tr>
 
@@ -329,7 +329,7 @@ code, .mono { font-family: Consolas,"Courier New",monospace; font-size:7.8pt; }
 
 <tr><td>D-18</td><td>serial.json</td><td>COM2 / 38400 / 7 / E / 2 / unit 0 / fins_fa / hex</td><td>串口1：38400-7-E-2，HostLink，单元号 0</td><td><b>一致，无需改</b>（注意 PLC 侧配置名叫「串口1」，现场标签叫 COM2，是同一个口）</td></tr>
 
-<tr><td>D-19</td><td>fuel_device.cpp · FuelDevice::Poll（ReadDM(0,50) 处）</td><td>ReadDM(0, 50)，地址与字数固定</td><td>读帧 D0000 起 50 字（0032），永不改</td><td><b>一致，无需改</b></td></tr>
+<tr><td>D-19</td><td>device\plc\fuel_device.cpp · FuelDevice::Poll（ReadDM(0,50) 处）</td><td>ReadDM(0, 50)，地址与字数固定</td><td>读帧 D0000 起 50 字（0032），永不改</td><td><b>一致，无需改</b></td></tr>
 
 <tr><td>D-20</td><td>仿真写分支</td><td>只处理 0096/0097/0098；写 0014/0015/0016 不联动 D001A</td><td>真机由 D0020/21/22 ==1 → OUT 101.04/05/06 → D001A 千位以下随之变化</td><td>仿真里点「关」灯不灭（已知）；按你的口径「仿真不用给正确值」暂不修</td></tr>
 

@@ -17,10 +17,10 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include "device/fuel_device.h"   // device::NowMs()
 #include "util/logger.h"
+#include "util/time.h"
 
-namespace device {
+namespace modbus {
 namespace {
 
 // 按小数位格式化工程值，用于 JSON 输出（避免 0.30000000000004 这种浮点尾巴）。
@@ -267,7 +267,7 @@ void ModbusHub::PollOnce() {
     for (const auto& d : devices_) {
         if (d.cfg.enabled && !d.cfg.fallback && d.online) { primaryUp = true; break; }
     }
-    const long long now = NowMs();
+    const long long now = util::NowMs();
 
     for (auto& d : devices_) {
         if (!d.cfg.enabled) continue;
@@ -291,7 +291,7 @@ void ModbusHub::PollOnce() {
                 ++d.errCount;
                 d.online = false;
                 d.error = cerr;
-                if (!d.cfg.fallback) d.retryAfterMs = NowMs() + 5000;
+                if (!d.cfg.fallback) d.retryAfterMs = util::NowMs() + 5000;
                 DropDevice(d);
                 if (wasOnline) util::Logger::ModbusLog().Warn("modbus " + d.cfg.key + " offline: " + cerr);
                 continue;
@@ -305,7 +305,7 @@ void ModbusHub::PollOnce() {
             d.online = false;
             d.error = rerr;
             if (!d.client.Connected()) d.client.Close();
-            if (!d.cfg.fallback) d.retryAfterMs = NowMs() + 5000;
+            if (!d.cfg.fallback) d.retryAfterMs = util::NowMs() + 5000;
             DropDevice(d);
             if (wasOnline) util::Logger::ModbusLog().Warn("modbus " + d.cfg.key + " read failed: " + rerr);
             continue;
@@ -313,7 +313,7 @@ void ModbusHub::PollOnce() {
         d.online = true;
         d.error.clear();
         d.retryAfterMs = 0;
-        d.updatedMs = NowMs();
+        d.updatedMs = util::NowMs();
         ++d.okCount;
 
         std::map<std::string, double> add;
@@ -451,6 +451,6 @@ jsonx::Value ModbusHub::JsonValue() const {
 
 std::string ModbusHub::Json() const { return JsonValue().dump(false, true); }
 
-} // namespace device
+} // namespace modbus
 
 

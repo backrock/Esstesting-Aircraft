@@ -48,7 +48,8 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <table>
 <tr><th>路径</th><th>内容</th><th>读取方</th></tr>
 <tr><td class="mono">Engine\config\core.json</td><td>采集节拍、报告通道名、日志切分</td><td>C++ CoreEngine</td></tr>
-<tr><td class="mono">Serial\config\serial.json</td><td>COM2 Host Link、COM1 模拟量模块与通道换算；<code>simulate</code> / <code>write_enabled</code> 只在这里</td><td>C++ FuelDevice / ModbusRtu</td></tr>
+<tr><td class="mono">Serial\config\serial.json</td><td>只放 COM2（PLC Host Link）；<code>simulate</code> / <code>write_enabled</code> 只在这里</td><td>C++ FuelDevice（device\plc）</td></tr>
+<tr><td class="mono">Serial\config\analog.json</td><td>只放 COM1（RS485 模拟量仪表）：<code>analog.modules</code> 五模块 + <code>channels</code> 六通道。可选文件，缺了不影响启动；正式引擎不读，只有 <code>tools\tool_serial.cpp</code> 探针读</td><td>C++ <code>analog::AnalogBus</code>（tools 探针）/ 当前无人调用</td></tr>
 <tr><td class="mono">Modbus\config\modbus.json、acq_params.json</td><td>以太网两台模块地址与通道；界面可覆盖</td><td>C++ ModbusHub</td></tr>
 <tr><td class="mono">Ui\config\IniSetting.ini</td><td>基本信息 10 键、定位 8 项、试验 9 项（GBK）</td><td>WPF IniSettingStore（引擎不读盘）</td></tr>
 <tr><td class="mono">Ui\config\*.xlsx</td><td>检测报告模板</td><td>WPF ReportService</td></tr>
@@ -60,7 +61,15 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 </table>
 
 <h2 id="s3">3 C++ 文件索引</h2>
-<p>50 个源文件，行数为 2026-12-10 实测。分层：<code>core</code> → <code>business</code> → <code>device</code> → <code>protocol/platform</code> → <code>util/config</code>；<code>tools</code> 是命令行探针，不在界面链路里。</p>
+<p>57 个源文件（31 个 .cpp + 26 个 .h），行数为 2026-12-10 实测。分层：<code>core</code> → <code>business</code> → <code>device</code> → <code>serial</code> → <code>util/config</code>；<code>tools</code> 是命令行探针，不在界面链路里。<code>device</code> 下按设备物理分目录，三套设备互不所属：</p>
+<pre>src\
+  device\analog\    analog_bus.*  analog_service.*  modbus_rtu.*      ← COM1，RS485 模拟量仪表
+  device\plc\       fuel_device.*  device_bus.*      hostlink.*        ← COM2，欧姆龙 PLC
+  device\modbus\    modbus_hub.*   modbus_tcp.*      modbus_loopslave.* ← 以太网 Modbus TCP
+  serial\           serial_port.*                                     ← 串口驱动，三套共用
+  business\  core\  config\  util\  tools\
+</pre>
+<p>构建脚本递归扫 <code>src</code>，新增目录无需改 <code>build.ps1</code> / <code>CMakeLists.txt</code>；<code>#include</code> 一律从 <code>src</code> 根写相对路径。命名空间按设备/协议分，与目录一一对应：<code>analog</code>（COM1 仪表：RTU 栈 + 会话类 <code>AnalogBus</code>/<code>AnalogService</code>）、<code>plc</code>（COM2 欧姆龙：<code>FuelDevice</code>/<code>DeviceSnapshot</code>/<code>DevBus</code>/<code>PlcOpResult</code>）、<code>modbus</code>（以太网 Modbus TCP：<code>Client</code>/<code>LoopbackSlave</code>/<code>ModbusHub</code>）、<code>omron</code>（FINS/FA 帧编解码）、<code>platform</code>（串口驱动）。不再存在跨设备的 <code>device</code> 命名空间。</p>
 <table>
 <tr><th>文件</th><th class="mono">行</th><th>职责</th><th>关键符号</th></tr>
 <tr><td class="mono">core\core_api.h/.cpp</td><td class="mono">69/118</td><td>DLL 唯一门面，<code>extern "C"</code>，校验参数 + 写 JSON 缓冲</td><td>Core_*（12 个）</td></tr>
@@ -70,21 +79,24 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td class="mono">business\action_map.h/.cpp</td><td class="mono">65/186</td><td>动作名 → 寄存器/值/字数；全工程唯一知道指令字的地方</td><td>ActionMap / ActionSpec</td></tr>
 <tr><td class="mono">business\write_guard.h/.cpp</td><td class="mono">12/40</td><td>写白名单 + 地址边界 0x0000–0x7FFF</td><td>WriteGuard</td></tr>
 <tr><td class="mono">business\detect_flow.h/.cpp</td><td class="mono">90/164</td><td>采集线程：一拍取 PLC + Modbus，拉平成 DetectData</td><td>DetectFlow / DetectData</td></tr>
-<tr><td class="mono">device\fuel_device.h/.cpp</td><td class="mono">166/684</td><td>PLC 门面：开 COM2、读 50 字、DM 解码、写寄存器、仿真、快照组装</td><td>FuelDevice / DeviceSnapshot</td></tr>
-<tr><td class="mono">device\analog_bus.h/.cpp</td><td class="mono">98/183</td><td><b>COM1 专用</b>：RS485 仪表模块表、轮询、通道两点标定。只读不写，与 PLC/以太网互不所属</td></tr>
-<tr><td class="mono">device\device_bus.h/.cpp</td><td class="mono">130/208</td><td>单线程独占 I/O，三优先级队列，忙不排队</td><td>DevBus / DevRequest / DevResult</td></tr>
-<tr><td class="mono">device\modbus_hub.h/.cpp</td><td class="mono">141/418</td><td>以太网轮询、两点标定、在线统计</td><td>ModbusHub / MbDeviceState</td></tr>
-<tr><td class="mono">protocol\hostlink.h/.cpp</td><td class="mono">147/510</td><td>FINS/FA：组帧、FCS、解析、结束码</td><td>HostLink / BuildFinsReadFrame</td></tr>
-<tr><td class="mono">protocol\modbus_rtu.h/.cpp</td><td class="mono">63/182</td><td>RTU 主站（COM1 备用），功能码 03/04/06/10</td><td>Crc16 / RtuMaster</td></tr>
-<tr><td class="mono">platform\serial_port.h/.cpp</td><td class="mono">52/207</td><td>串口独占打开、精确读、端口枚举、错误码转 GBK</td><td>SerialPort</td></tr>
-<tr><td class="mono">platform\modbus_tcp.h/.cpp</td><td class="mono">72/224</td><td>MBAP+PDU；事务号必须回显一致，否则丢包记 stale</td><td>mbnet::Client</td></tr>
-<tr><td class="mono">platform\modbus_loopslave.h/.cpp</td><td class="mono">46/157</td><td>本机假模块服务端，仅 --selftest 用</td><td>mbnet::LoopSlave</td></tr>
-<tr><td class="mono">config\config_bundle.h/.cpp</td><td class="mono">22/40</td><td>把四份 json 读成一份配置视图</td><td>ConfigBundle</td></tr>
+<tr><td class="mono">device\plc\fuel_device.h/.cpp</td><td class="mono">166/684</td><td>PLC 门面：开 COM2、读 50 字、DM 解码、写寄存器、仿真、快照组装</td><td>FuelDevice / DeviceSnapshot</td></tr>
+<tr><td class="mono">device\plc\device_bus.h/.cpp</td><td class="mono">130/208</td><td>单线程独占 I/O，三优先级队列，忙不排队</td><td>DevBus / DevRequest / DevResult</td></tr>
+<tr><td class="mono">device\plc\hostlink.h/.cpp</td><td class="mono">147/510</td><td>FINS/FA：组帧、FCS、解析、结束码</td><td>omron::HostLink / BuildFinsReadFrame</td></tr>
+<tr><td class="mono">device\analog\analog_service.h/.cpp</td><td class="mono">—</td><td>COM1 会话类：独占 AnalogBus 的开关/轮询节奏。<b>当前无任何引用</b>——正式引擎（core / business）已把 COM1 全部摘除，COM1 只在 <code>tools\tool_serial.cpp</code> 探针里用（探针直接用 <code>analog::RtuMaster</code>）</td><td>AnalogService</td></tr>
+<tr><td class="mono">device\analog\analog_bus.h/.cpp</td><td class="mono">98/183</td><td><b>COM1 专用</b>：RS485 仪表模块表、轮询、通道两点标定。只读不写，与 PLC/以太网互不所属</td><td>AnalogBus</td></tr>
+<tr><td class="mono">device\analog\modbus_rtu.h/.cpp</td><td class="mono">63/182</td><td>RTU 主站（COM1），功能码 03/04/06/10</td><td>analog::Crc16 / RtuMaster</td></tr>
+<tr><td class="mono">device\modbus\modbus_hub.h/.cpp</td><td class="mono">141/418</td><td>以太网轮询、两点标定、在线统计</td><td>ModbusHub / MbDeviceState</td></tr>
+<tr><td class="mono">device\modbus\modbus_tcp.h/.cpp</td><td class="mono">72/224</td><td>MBAP+PDU；事务号必须回显一致，否则丢包记 stale</td><td>modbus::Client</td></tr>
+<tr><td class="mono">device\modbus\modbus_loopslave.h/.cpp</td><td class="mono">46/157</td><td>本机假模块服务端，仅 --selftest 用</td><td>modbus::LoopbackSlave</td></tr>
+<tr><td class="mono">serial\serial_port.h/.cpp</td><td class="mono">52/207</td><td>串口独占打开、精确读、端口枚举、错误码转 GBK（COM1/COM2 共用）</td><td>platform::SerialPort</td></tr>
+<tr><td class="mono">config\config_bundle.h/.cpp</td><td class="mono">22/40</td><td>把四份 json 读成一份配置视图（analog.json 为可选项）</td><td>ConfigBundle</td></tr>
+<tr><td class="mono">config\serial_section.h/.cpp</td><td class="mono">—</td><td>串口段解析：port/baud/parity/timeout，COM1 与 COM2 共用</td><td>config::ParseSerialSection</td></tr>
 <tr><td class="mono">util\json_min.h/.cpp</td><td class="mono">81/404</td><td>全工程唯一 JSON 实现</td><td>jsonx::Value</td></tr>
 <tr><td class="mono">util\logger.h/.cpp</td><td class="mono">95/227</td><td>分级日志、后台攒批、按日/20MB 滚动、内存环</td><td>Logger / frameToText</td></tr>
 <tr><td class="mono">util\fileio、paths</td><td class="mono">32/29</td><td>UTF-8 路径读写与 UTF-16 互转</td><td>FopenUtf8 / U8ToW</td></tr>
+<tr><td class="mono">util\time.h/.cpp</td><td class="mono">—</td><td>全工程唯一 <code>NowMs()</code> 实现</td><td>util::NowMs</td></tr>
 <tr><td class="mono">tools\tool_*.cpp</td><td class="mono">约 2000</td><td>串口/设备/引擎/Modbus/探针 命令行实现</td><td>tool_serial / tool_probe …</td></tr>
-<tr><td class="mono">main.cpp / selftest.cpp</td><td class="mono">79/442</td><td>命令行分发；87 条断言</td><td>wmain / RunSelfTest</td></tr>
+<tr><td class="mono">main.cpp / selftest.cpp</td><td class="mono">79/442</td><td>命令行分发；111 条断言</td><td>wmain / RunSelfTest</td></tr>
 </table>
 
 <h2 id="s4">4 WPF 文件索引</h2>
@@ -136,7 +148,7 @@ MainWindow.MainWindow() → CoreBridge.StartAsync → CoreApi.Start → Core_Sta
                        → HostLink::Open → SerialPort::Open(COM2, 38400/7E2)
   → DetectFlow::Init、DevBus::Attach + Start、ModbusHub::Init + Start
 
-读取（DetectFlow 线程，默认 500 ms 一拍）
+读取（DetectFlow 线程，默认 300 ms 一拍）
 DetectFlow::Loop → SampleOnce → DevBus::Submit(ReqKind::Poll) → DevBus::Push
   → DevBus::Pop → DevBus::Loop → FuelDevice::Poll → EnsurePlcOpen
   → HostLink::ReadDM(0, 50) → HostLink::FinsRead → BuildFinsReadFrame + ComputeFcs
@@ -184,7 +196,7 @@ CoreBridge.StartAsync → CoreApi.Config → Core_GetConfig → CoreEngine::Conf
   + TestFlowEngine 的相位判断；DLL 只通过 DevResult.why 回 "device busy"</pre>
 <h3>6.3 曲线：实时（Modbus 实测）</h3>
 <pre>ModbusHub::Loop（默认 400 ms）→ ModbusHub::PollOnce
-→ mbnet::Client::ReadRegisters（FC4，socket 502，事务号校验）
+→ modbus::Client::ReadRegisters（FC4，socket 502，事务号校验）
 → ModbusHub::Scale（两点标定）→ values_
 → DetectFlow::SampleOnce → FuelDevice::Poll + DetectFlow::MergeModbus(modbus_->JsonValue())
 → DetectData → 快照 modbus 段
@@ -229,7 +241,7 @@ SimulatePoll 生成：
 模拟不覆盖的部分：
   · 以太网曲线通道（ModbusHub 不读 simulate），curveP/T/F 为 NaN，曲线空
   · 不进 WriteDmLiveRow，dm_live_*.csv 不产生
-  · 日志照写：SerialLog 里 SIM write D0014 <- 帧文本</pre>
+  · 日志照写：SerialLog 里 SIM write D0014 t- 帧文本</pre>
 
 <h3>6.7 其他数据获取路径</h3>
 <table>
@@ -258,14 +270,14 @@ SimulatePoll 生成：
 3. 页面 XAML 加按钮 + Click 里 UIRunner.Run("动作名")
 4. Lang.cs 加中英词条（按钮文字、提示）
 5. 《协议与报文》第 4 章报文清单补一行
-改完跑 --selftest（87 条）+ 界面点一遍</pre>
+改完跑 --selftest（111 条）+ 界面点一遍</pre>
 
 <h2 id="s7">7 配置与落盘节奏</h2>
 <table>
 <tr><th>项</th><th>值</th><th>在哪改</th></tr>
 <tr><td>界面轮询</td><td><code>MainWindow._pollTimer</code> 300 ms；对外发布快照有 1 s 节流</td><td>MainWindow.xaml.cs</td></tr>
 <tr><td>数据表行</td><td>1 s 一行；5 s 日志抽样</td><td>MainWindow / C++</td></tr>
-<tr><td>PLC 采集</td><td><code>DetectFlow::intervalMs_</code> 500 ms（最小值 50）</td><td>core.json <code>sample_interval_ms</code></td></tr>
+<tr><td>PLC 采集</td><td><code>DetectFlow::intervalMs_</code> 300 ms（最小值 50）</td><td>core.json <code>sample_interval_ms</code></td></tr>
 <tr><td>以太网轮询</td><td><code>ModbusHub::pollMs_</code> 400 ms</td><td>modbus.json</td></tr>
 <tr><td>日志落盘</td><td>满 200 行立即写；否则 idle 1 s 一次；按日或 20 MB 换文件</td><td>logger.cpp 常量</td></tr>
 <tr><td>关机收尾</td><td><code>CoreEngine::Stop</code> 里 <code>Logger::Shutdown</code></td><td>—</td></tr>
@@ -295,7 +307,7 @@ SimulatePoll 生成：
 <table>
 <tr><th>改动位置</th><th>会波及</th><th>必须同步做</th></tr>
 <tr><td class="mono">action_map / serial.json 动作表</td><td>所有页面按钮、协议文档</td><td>同步《协议与链路总册》与白名单</td></tr>
-<tr><td class="mono">hostlink.*</td><td>fuel_device、selftest、探针</td><td>跑 --selftest（87 条）</td></tr>
+<tr><td class="mono">device\plc\hostlink.*</td><td>device\plc\fuel_device、selftest、tools</td><td>跑 --selftest（111 条）</td></tr>
 <tr><td class="mono">DetectFlow::BuildData 字段</td><td>快照、数据表、报告、曲线</td><td>四处一起改，否则静默丢字段</td></tr>
 <tr><td class="mono">core_api.h 签名</td><td>CoreApi.cs 的 DllImport</td><td>两侧同版本发布，缓冲长度对齐</td></tr>
 <tr><td class="mono">MainViewModel 属性名</td><td>所有 XAML 绑定</td><td>改名不报错但绑定静默失效，必须开界面点一遍</td></tr>
@@ -307,7 +319,7 @@ SimulatePoll 生成：
 <tr><td>C++</td><td class="mono">& "CppService\build.ps1" -Configuration Debug</td><td>Build OK，产出 bin\CommonLib.dll、CppService.exe</td></tr>
 <tr><td>WPF</td><td class="mono">dotnet build WpfUiClient\WpfAppUI.csproj -c Debug -p:Platform=x64</td><td>0 错误（6 条既有警告）</td></tr>
 <tr><td>一键</td><td class="mono">.\build_all.ps1</td><td>只出 Debug-x64</td></tr>
-<tr><td>自检</td><td class="mono">CppService.exe --selftest</td><td>87/87</td></tr>
+<tr><td>自检</td><td class="mono">CppService.exe --selftest</td><td>111/111</td></tr>
 <tr><td>冒烟</td><td class="mono">WpfAppUI.exe --smoke</td><td>约 40 s 后 bin\smoke.txt：MISS=0、FAIL=0、末行 SMOKE DONE</td></tr>
 </table>
 
@@ -320,6 +332,6 @@ SimulatePoll 生成：
 <li><b>自动时序永久移除</b>：不允许程序到点自动点火/开阀/停机，写设备只走人工逐条。</li>
 </ul>
 
-<footer>版本 2026-12-10 · 依据当前源码实测（12 个导出 / 13 个页面 / 51 个源文件（.cpp+.h）/ 28 个 .cpp）· 文档目录：Doc\01_总览</footer>
+<footer>版本 2026-12-10 · 依据当前源码实测（12 个导出 / 13 个页面 / 57 个源文件（.cpp+.h）/ 31 个 .cpp）· 文档目录：Doc\01_总览</footer>
 </body>
 </html>

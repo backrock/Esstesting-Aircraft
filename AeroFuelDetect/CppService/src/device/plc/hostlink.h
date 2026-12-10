@@ -49,7 +49,7 @@
 #include <vector>
 #include <mutex>
 #include <functional>
-#include "platform/serial_port.h"
+#include "serial/serial_port.h"
 
 namespace omron {
 

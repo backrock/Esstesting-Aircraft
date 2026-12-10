@@ -2,7 +2,7 @@
 // 采集循环 + 试验会话实现
 //
 // 一次循环（Loop）：
-//   SampleOnce -> BuildData（把 PLC 快照转 DetectData）-> MergeModbus（补模拟量工程值）
+//   SampleOnce -> BuildData（把 PLC 快照转 DetectData）-> MergeModbus（取 Modbus 快照 JSON）
 //   -> dataCb_ 通知上层 -> 日志节流（采集 5s 一条，PLC 连续失败 5s 一条）
 //
 // 注意事项：
@@ -18,6 +18,7 @@
 #include "util/fileio.h"
 #include "util/logger.h"
 #include "util/paths.h"
+#include "util/time.h"
 
 using util::Logger;
 
@@ -67,10 +68,9 @@ DetectFlow::~DetectFlow() {
     StopTest();
 }
 
-bool DetectFlow::Init(device::FuelDevice* dev, const jsonx::Value& cfg, std::string& err) {
-    if (!dev) { err = "null device"; return false; }
+bool DetectFlow::Init(const jsonx::Value& cfg, std::string& err) {
     std::lock_guard<std::mutex> lk(mu_);
-    dev_ = dev; cfg_ = cfg;
+    cfg_ = cfg;   // 设备对象不归本类持有：PLC 只经 bus_ 取数（SetBus 注入）
     intervalMs_ = static_cast<int>(cfg.get("sample_interval_ms").asInt(500));
     if (intervalMs_ < 50) intervalMs_ = 50;
     // 数据目录由调度在启动时注入运行视图；兜底值同样写死在 util::paths。
@@ -98,7 +98,7 @@ void DetectFlow::EmitLog(const std::string& text) {
 
 // 快照 -> DetectData：数值取自 PLC 同一帧；到位三位按 LimitDigitIsOne 从 DM0024 取；
 // 试验计时只在 testActive_ 为真时累加（停止后 elapsedMs 归零，界面不再计时）。
-void DetectFlow::BuildData(const device::DeviceSnapshot& s, DetectData& out) {
+void DetectFlow::BuildData(const plc::DeviceSnapshot& s, DetectData& out) {
     out.timestamp=s.ts; out.t1=s.t1; out.t2=s.t2;
     out.pressure=s.channels.count("pressure")?s.channels.at("pressure"):0.0; out.flow=s.channels.count("flow")?s.channels.at("flow"):0.0;
     out.channels=s.channels; out.plcOk=s.plcOk; out.plcEndCode=s.plcEndCode; out.plcMessage=s.plcMessage; out.rawFrame=s.plcRx; out.regText=s.plcRegText;
@@ -117,13 +117,14 @@ void DetectFlow::MergeModbus(DetectData& out) {
 }
 
 bool DetectFlow::SampleOnce(DetectData& out) {
-    if(!dev_)return false;
-    device::DeviceSnapshot snap;
-    if(bus_&&bus_->Running()){
-        device::DevRequest req;req.kind=device::ReqKind::Poll;req.prio=device::ReqPrio::Poll;req.tag="poll";
-        const device::DevResult r=bus_->Submit(req);if(r.abandoned)return false;snap=r.snap;
+    // 采集线程不碰串口：设备总线没在跑就当这一拍没数据（不再有直读 FuelDevice 的兜底）。
+    if(!bus_||!bus_->Running())return false;
+    plc::DeviceSnapshot snap;
+    {
+        plc::DevRequest req;req.kind=plc::ReqKind::Poll;req.prio=plc::ReqPrio::Poll;req.tag="poll";
+        const plc::DevResult r=bus_->Submit(req);if(r.abandoned)return false;snap=r.snap;
         if(!r.ok){snap.plcOk=false;snap.plcMessage=r.why.empty()?"device busy":r.why;}
-    }else dev_->Poll(snap);
+    }
     DetectData data;BuildData(snap,data);MergeModbus(data);
     std::string log;
     {
@@ -149,7 +150,7 @@ void DetectFlow::StartTest(const std::string& tag) {
     {
         std::lock_guard<std::mutex> lk(mu_);
         if (testActive_.load()) return;
-        testStartMs_ = device::NowMs(); testActive_ = true; idx_ = 0;
+        testStartMs_ = util::NowMs(); testActive_ = true; idx_ = 0;
     }
     EmitLog("test session started (data rows belong to the WPF table)");
 }

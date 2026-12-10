@@ -262,16 +262,16 @@ MBAP = 事务号(2) + 协议(2) + 长度(2) + unit(1)</pre>
 <table>
 <tr><th>机制</th><th>实现</th><th>要点</th></tr>
 <tr><td>轮询</td><td class="mono">ModbusHub::Loop → PollOnce</td><td>400 ms 一拍，两台并行</td></tr>
-<tr><td>事务号</td><td class="mono">mbnet::Client::Transact</td><td><b>必须回显一致</b>，否则丢包记 stale，不校验会导致压力小数乱跳</td></tr>
+<tr><td>事务号</td><td class="mono">modbus::Client::Transact</td><td><b>必须回显一致</b>，否则丢包记 stale，不校验会导致压力小数乱跳</td></tr>
 <tr><td>标定</td><td class="mono">ModbusHub::Scale</td><td>配置里<b>写了 <code>divide</code> 就以除法为准</b>（slave20 与 PT100 走这条）；<b>没写 divide 才走两点线性</b>，span=0 时退回 <code>fallback_divide</code></td></tr>
 <tr><td>离线</td><td class="mono">AnyOnline()</td><td>掉线即作废旧值，界面显示“无数据”，不拿上次值当新值</td></tr>
-<tr><td>模拟端</td><td class="mono">modbus_loopslave</td><td>端口 15020，仅自检演示，现场必须 mock=false</td></tr>
+<tr><td>模拟端</td><td class="mono">device\modbus\modbus_loopslave</td><td>端口 15020，仅自检演示，现场必须 mock=false</td></tr>
 </table>
 <div class="note"><b>压力/流量有两条链路，两套口径，别混着看：</b><br>
 ① <b>直连 192.168.1.11:502</b>（fc04，16 字）：4~20 mA 的<b>原始值</b>，raw 4000 = 4 mA、20000 = 20 mA。换算走两点线性：<code>压力 = (raw-4000)/16000 × 400 bar</code>、<code>流量 = (raw-4000)/16000 × 20 L/min</code>（流量满量程是占位值，待流量计铭牌）。<br>
 ② <b>汇总口 127.0.0.1:502</b>（从站 APP，fc03，24 字）：发布的是<b>已换算的工程量 ×100</b>（10000 = 100.00 bar），所以这条通道配的是 <code>divide:100</code>，直接 ÷100 就是物理量。它同时给了 raw_low/raw_high，但因为存在 <code>divide</code> 键，<code>Scale()</code> 会走除法分支，线性那组值不起作用。<br>
 两条链路同一次读数应满足：<code>127 的值 ÷100 = (11 的 raw - 4000)/16000 × 满量程</code>。现场拿这个等式一比对，就知道 11 的零点（4 mA 是否真落在 0）和满量程对不对，不用另做标定。<br>
-COM1 那套（RS485 仪表）的解析/轮询/换算已独立在 <span class="mono">device\analog_bus.cpp</span>，与 COM2 的 PLC、以太网的 Modbus TCP 都不在同一个文件。</div>
+COM1 那套（RS485 仪表）的解析/轮询/换算已独立在 <span class="mono">device\analog\analog_bus.cpp</span>，与 COM2 的 PLC、以太网的 Modbus TCP 都不在同一个文件。</div>
 
 <h2 id="a7">7 未实现 / 未确认</h2>
 <table>

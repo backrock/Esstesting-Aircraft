@@ -1,13 +1,15 @@
 ﻿// =============================================================================
-// 设备层实现：PLC（Host Link/FA 帧）+ 模拟量模块（Modbus RTU）+ DM 实时落盘
+// 设备层实现：PLC（Host Link/FA 帧）+ DM 实时落盘
 //
 // 一次 Poll 做的事（顺序固定）：
 //   1) 确保 COM2 打开（掉线自动重连，限速 1 次/秒）
 //   2) 读 DM0000 起 50 字（一帧 227 字符应答）
 //   3) 从这 50 字里拆：T1~T10、进/出水温、液温、状态字（到位/输出）
-//   4) 轮询模拟量总线 -> 每个通道两点标定 -> 工程值
-//   5) 扩展块（G 量程 / E/D/B 块）按节流周期补读，供 dm_live csv
-//   6) 组装 DeviceSnapshot 返回
+//   4) 扩展块（G 量程 / E/D/B 块）按节流周期补读，供 dm_live csv
+//   5) 组装 DeviceSnapshot 返回
+//
+// COM1（RS485 模拟量/仪表）已独立到 device/analog_service.*，
+// 本文件不再 include analog_bus、不再开关/轮询该串口。
 //
 // 仿真模式（cfg simulate=true）走 SimulatePoll，不碰任何串口，
 // 但输出的结构与真实模式完全一致，界面无法区分。
@@ -21,19 +23,15 @@
 #include <cstring>
 #include <ctime>
 #include <sstream>
+#include "config/serial_section.h"
 #include "util/fileio.h"
 #include "util/logger.h"
 #include "util/paths.h"
+#include "util/time.h"
 
-namespace device {
+namespace plc {
 
 using util::Logger;
-
-long long NowMs() {
-    return static_cast<long long>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::system_clock::now().time_since_epoch()).count());
-}
 
 // ---- DM 实时落盘（常驻进程启动后自动写，不需要手工跑探针）----
 // 每秒一行 <bin>\Engine\logs\dm_live_YYYYMMDD.csv；按天换文件，单文件满 10 MB
@@ -287,8 +285,8 @@ void WriteDmLiveRow(const DeviceSnapshot& out) {
 
 }  // namespace
 
-// 串口段解析已统一到 analog_bus.cpp 的 ParseSerialSection（COM1/COM2 共用一套字段名），
-// 本文件不再自己复制一份，避免两边默认值（data_bits/stop_bits）悄悄改歪。
+// 串口段解析统一在 config/serial_section（COM1/COM2 共用一套字段名），
+// 本文件不再自己复制一份，也不再为了这个函数去 include COM1 的头文件。
 
 bool FuelDevice::LoadConfig(const jsonx::Value& root, std::string& err) {
     raw_ = root;
@@ -300,7 +298,7 @@ bool FuelDevice::LoadConfig(const jsonx::Value& root, std::string& err) {
     dataDir_ = util::EngineDataDir();
 
     const jsonx::Value& plc = root.get("plc");
-    plcCfg_.serial = ParseSerialSection(plc, "COM2");
+    plcCfg_.serial = config::ParseSerialSection(plc, "COM2");
     plcCfg_.unit = static_cast<int>(plc.get("unit").asInt(0));
     // 2026-12-02 现场：一帧读 50 字（227 字符回应）在 38400-7E2 上偶发超过 600 ms，
     // 单帧超时就直接判"通讯丢失"。超时抬到 1200 ms，重试保持"失败后再发一帧"。
@@ -314,10 +312,7 @@ bool FuelDevice::LoadConfig(const jsonx::Value& root, std::string& err) {
 
     // PLC read block is fixed: DM0000..DM0049, one FA frame, 50 words.
     // No address, count or word-index config is kept here anymore.
-
-    // COM1 模拟量总线：模块表与通道标定全部交给 AnalogBus，这里只把两段配置传进去。
-    // 以前这段（模块表 + 通道表）是写在本文件里的，改一次 COM1 的仪表就要动 PLC 代码。
-    analog_.LoadConfig(root.get("analog"), root.get("channels"), err);
+    // COM1 的 analog/channels 两段不在这里读：正式引擎不碰 COM1（只在 tools 探针里用）。
 
     if (simulate_)
         Logger::SerialLog().Info("CONFIG: simulate=true -> no physical serial I/O will be performed");
@@ -332,7 +327,7 @@ bool FuelDevice::Open() {
         return true;
     }
     std::string e;
-    lastOpenAttemptMs_ = NowMs();
+    lastOpenAttemptMs_ = util::NowMs();
     if (!plc_.Open(plcCfg_, e)) {
         lastOpenError_ = e;
         Logger::SerialLog().Error("PLC open failed: " + e +
@@ -342,17 +337,14 @@ bool FuelDevice::Open() {
     lastOpenError_.clear();
     plc_.SetTraceCallback([](const std::string& s) { Logger::SerialLog().Trace("[PLC] " + s); });
 
-    // RS485 总线只在有模块启用时才开：以前这里对五个 disabled 模块也去开 COM1，
-    // 开失败把"设备没起来"的锅甩给 COM1，真正的问题（COM2 没接）反被盖住。
-    // 现在这段逻辑搬进 AnalogBus::Open，失败只影响模拟量，PLC 路继续跑。
-    analog_.Open();
+    // COM1 不在此开关；这里只管 COM2。
     return true;
 }
 
 bool FuelDevice::EnsurePlcOpen(std::string& err) {
     if (simulate_) return true;
     if (plc_.IsOpen()) return true;
-    const long long now = NowMs();
+    const long long now = util::NowMs();
     if (now - lastOpenAttemptMs_ < 2000) {          // retry at most every 2 s
         err = lastOpenError_.empty() ? "COM2 not open" : lastOpenError_;
         return false;
@@ -374,7 +366,6 @@ bool FuelDevice::EnsurePlcOpen(std::string& err) {
 void FuelDevice::Close() {
     std::lock_guard<std::mutex> lk(mu_);
     plc_.Close();
-    analog_.Close();
 }
 
 bool FuelDevice::IsOpen() const {
@@ -392,7 +383,7 @@ void FuelDevice::SimulateApplyLimitWrite(unsigned int addr) {
         return;
     }
     simLimitTarget_ = 7;
-    simLimitChangeMs_ = NowMs() + 1500;   // 模拟 PLC 执行机构的动作时间
+    simLimitChangeMs_ = util::NowMs() + 1500;   // 模拟 PLC 执行机构的动作时间
     Logger::SerialLog().Info("SIM 定位写 D" + omron::FormatAddress(addr, plcCfg_.encoding) +
                            " -> 1.5s 后 DM0024 置 7（回原点，到位状态清零）");
 }
@@ -453,7 +444,7 @@ void FuelDevice::SimulatePoll(DeviceSnapshot& out) {
 }
 
 void FuelDevice::PollDmExtensions() {
-    const long long now = NowMs();
+    const long long now = util::NowMs();
     // G 块（模拟量单元参数）：量程字 D0258 决定 AI 换算档位，60 秒刷新一次。
     if (g_dmLive.g.empty() || now - g_dmLive.lastRangeMs > 60000) {
         omron::HostLinkResult r = plc_.ReadDM(0x0258, 13);
@@ -479,25 +470,15 @@ void FuelDevice::PollDmExtensions() {
 bool FuelDevice::Poll(DeviceSnapshot& out) {
     std::lock_guard<std::mutex> lk(mu_);
     out = DeviceSnapshot();
-    out.ts = NowMs();
+    out.ts = util::NowMs();
 
     if (simulate_) {
         SimulatePoll(out);
         return true;
     }
 
-    // COM1 模拟量：一轮轮询 + 通道换算都在 AnalogBus 里完成（见 analog_bus.cpp）。
-    // 一台模块失败只记在该模块上，其余通道照常出值。
-    std::map<std::string, std::vector<int>> moduleValues;
-    std::string amErr;
-    analog_.ReadOnce(moduleValues, amErr);
-    analog_.ConvertAll(moduleValues, out.channels, out.rawChannels);
-    if (!amErr.empty() && !simulate_) {
-        // 只在有模块失败时留一行，成功不刷屏。
-        Logger::SerialLog().Warn("AI 部分模块未读到: " + amErr);
-    }
-    out.t1 = out.channels.count("t1") ? out.channels["t1"] : 0.0;
-    out.t2 = out.channels.count("t2") ? out.channels["t2"] : 0.0;
+    // COM1 不在本函数里：正式引擎不读 COM1，只在 tools 探针里读。
+    // 这里只保证 COM2 的 50 字与状态字。
 
     // PLC polling: one fixed block, DM0000..DM0049.
     bool plcReady = true;
@@ -590,8 +571,8 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
     }
     // 常驻轮询自动落盘，不需要用 --dm-map 手工跑。
     WriteDmLiveRow(out);
-    if (!amErr.empty()) out.error = "analog: " + amErr;
-    out.valid = out.plcOk || !moduleValues.empty();
+    // 快照有效与否只看 COM2。
+    out.valid = out.plcOk;
     return out.valid;
 }
 
@@ -681,4 +662,4 @@ std::string FuelDevice::PreviewFrame(int unit, omron::AddrEncoding enc,
     return omron::BuildFinsWriteFrame(unit, addr, words);
 }
 
-} // namespace device
+} // namespace plc

@@ -7,7 +7,7 @@
 #include <cmath>
 #include <filesystem>
 #include <vector>
-#include "platform/serial_port.h"
+#include "serial/serial_port.h"
 #include <cctype>
 #include <cstring>
 #include "util/fileio.h"
@@ -110,7 +110,7 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
         Logger::Instance().Warn("device open failed - continuing degraded "
                                 "(simulate=true runs without hardware)");
     }
-    if (!flow_.Init(&dev_, cfg, err)) {
+    if (!flow_.Init(cfg, err)) {
         Logger::Instance().Error("flow init failed: " + err);
         return false;
     }

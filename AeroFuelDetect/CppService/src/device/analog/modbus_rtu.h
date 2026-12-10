@@ -18,9 +18,9 @@
 #include <vector>
 #include <mutex>
 #include <functional>
-#include "platform/serial_port.h"
+#include "serial/serial_port.h"
 
-namespace modbus {
+namespace analog {
 
 struct RtuConfig {
     platform::SerialConfig serial;   // COM 口 + 波特率 + 校验（RS485 场景注意 8N1/8E1 与仪表一致）
@@ -70,4 +70,4 @@ private:
     bool traceEnabled_ = true;
 };
 
-} // namespace modbus
+} // namespace analog

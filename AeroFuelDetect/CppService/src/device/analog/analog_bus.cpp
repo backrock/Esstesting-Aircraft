@@ -15,32 +15,19 @@
 #include <cmath>
 #include <cstring>
 #include <vector>
+#include "config/serial_section.h"
 #include "util/logger.h"
 
-namespace device {
+namespace analog {
 
 using util::Logger;
-
-platform::SerialConfig ParseSerialSection(const jsonx::Value& v, const std::string& defaultPort) {
-    platform::SerialConfig sc;
-    sc.port = v.has("port") ? v.get("port").asString() : defaultPort;
-    sc.baud = static_cast<int>(v.get("baud").asInt(9600));
-    sc.dataBits = static_cast<int>(v.get("data_bits").asInt(7));
-    const std::string parity = v.get("parity").asString("E");
-    sc.parity = parity.empty() ? 'E'
-                               : static_cast<char>(std::toupper(static_cast<unsigned char>(parity[0])));
-    sc.stopBits = static_cast<int>(v.get("stop_bits").asInt(2));
-    sc.readTimeoutMs = static_cast<int>(v.get("timeout_ms").asInt(600));
-    sc.writeTimeoutMs = static_cast<int>(v.get("write_timeout_ms").asInt(500));
-    return sc;
-}
 
 bool AnalogBus::LoadConfig(const jsonx::Value& analogSection, const jsonx::Value& channelsSection,
                            std::string& err) {
     (void)err;
     modules_.clear();
     channels_.clear();
-    busCfg_ = ParseSerialSection(analogSection, "COM1");
+    busCfg_ = config::ParseSerialSection(analogSection, "COM1");
 
     const jsonx::Value& mods = analogSection.get("modules");
     for (size_t i = 0; i < mods.size(); ++i) {
@@ -91,7 +78,7 @@ bool AnalogBus::Open() {
         Logger::SerialLog().Info("Analog bus skipped: every RS485 module is enabled:false");
         return false;
     }
-    modbus::RtuConfig rc;
+    analog::RtuConfig rc;
     rc.serial = busCfg_;
     rc.responseTimeoutMs = busCfg_.readTimeoutMs;
     std::string e;
@@ -120,7 +107,7 @@ bool AnalogBus::ReadOnce(std::map<std::string, std::vector<int>>& moduleValues, 
     bool anyOk = false;
     for (auto& m : modules_) {
         if (!m.enabled) continue;
-        modbus::RtuResult r = (m.function == 4) ? bus_.ReadInput(m.slave, m.start, m.count)
+        analog::RtuResult r = (m.function == 4) ? bus_.ReadInput(m.slave, m.start, m.count)
                                                 : bus_.ReadHolding(m.slave, m.start, m.count);
         if (!r.ok) {
             err += m.name + "(" + r.message + ") ";
@@ -180,4 +167,4 @@ void AnalogBus::ConvertAll(const std::map<std::string, std::vector<int>>& module
     }
 }
 
-} // namespace device
+} // namespace analog

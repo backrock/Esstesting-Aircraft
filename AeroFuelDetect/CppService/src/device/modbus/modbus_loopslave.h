@@ -18,7 +18,7 @@
 #include <thread>
 #include <vector>
 
-namespace mbnet {
+namespace modbus {
 
 class LoopbackSlave {
 public:
@@ -50,7 +50,7 @@ private:
     std::map<int, std::vector<unsigned int>> unitWords_;
 };
 
-} // namespace mbnet
+} // namespace modbus
 
 
 

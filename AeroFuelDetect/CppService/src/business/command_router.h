@@ -11,18 +11,18 @@
 #include <string>
 #include "business/action_map.h"
 #include "business/detect_flow.h"
-#include "device/device_bus.h"
-#include "device/fuel_device.h"
+#include "device/plc/device_bus.h"
+#include "device/plc/fuel_device.h"
 #include "util/json_min.h"
 
 class CommandRouter {
 public:
-    void Init(device::FuelDevice* dev, DetectFlow* flow);
+    void Init(plc::FuelDevice* dev, DetectFlow* flow);
     void Configure(const jsonx::Value& cfg);
 
     // 设备线程（DevBus）。设置后所有写动作都投队列，由它独占串口执行；
     // 不设置时退回 dev_ 直写（只有单元测试/无引擎场景会这样）。
-    void SetBus(device::DevBus* bus) { bus_ = bus; }
+    void SetBus(plc::DevBus* bus) { bus_ = bus; }
 
     // 原始地址/值写入只给台架诊断用；默认关闭。只有 CppService.exe 带
     // --allow-raw-write 时 CoreEngine 才会打开它。
@@ -48,15 +48,15 @@ private:
 
     // 写动作的唯一出口：有 DevBus 就投队列（由设备线程独占串口执行），
     // 没有 DevBus 才直写（只有不经过 CoreEngine 的单元测试会走到）。
-    device::PlcOpResult WriteWord(const std::string& tag, unsigned int addr, unsigned int value, bool safety);
-    device::PlcOpResult WriteWords(const std::string& tag, unsigned int addr,
+    plc::PlcOpResult WriteWord(const std::string& tag, unsigned int addr, unsigned int value, bool safety);
+    plc::PlcOpResult WriteWords(const std::string& tag, unsigned int addr,
                                    const std::vector<unsigned int>& words, bool safety);
-    void ReportWrite(const device::PlcOpResult& r, const std::string& target);
+    void ReportWrite(const plc::PlcOpResult& r, const std::string& target);
     void ReportActionResult(bool ok, int code, const std::string& act,
                             const std::string& target, const std::string& detail);
 
-    device::FuelDevice* dev_ = nullptr;
-    device::DevBus* bus_ = nullptr;
+    plc::FuelDevice* dev_ = nullptr;
+    plc::DevBus* bus_ = nullptr;
     DetectFlow* flow_ = nullptr;
     bool allowRawWrite_ = false;
 

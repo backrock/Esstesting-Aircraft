@@ -29,9 +29,9 @@
 #include <thread>
 #include <vector>
 
-#include "device/fuel_device.h"
+#include "fuel_device.h"
 
-namespace device {
+namespace plc {
 
 // 请求类型：轮询（只读快照）/ 单次读 / 单次写 / 批量写。
 enum class ReqKind { Poll = 0, Read = 1, Write = 2, Batch = 3 };
@@ -140,4 +140,4 @@ private:
     std::shared_ptr<DevCall> poll_;
 };
 
-} // namespace device
+} // namespace plc

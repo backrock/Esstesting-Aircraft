@@ -135,8 +135,8 @@ int ProbeRtu(const std::string& cfgHint, const std::string& portOv, int baudOv,
     emit("# slaves   : " + std::to_string(slaveFrom) + ".." + std::to_string(slaveTo));
     emit("# note     : fc03 = holding registers, fc04 = input registers; ADAM-4117/4118 reject 04");
 
-    modbus::RtuMaster master;
-    modbus::RtuConfig rc;
+    analog::RtuMaster master;
+    analog::RtuConfig rc;
     rc.serial = sc;
     rc.responseTimeoutMs = timeoutMs;
     std::string err;
@@ -151,7 +151,7 @@ int ProbeRtu(const std::string& cfgHint, const std::string& portOv, int baudOv,
     for (int slave = slaveFrom; slave <= slaveTo; ++slave) {
         for (int fc : {3, 4}) {
             for (const auto& c : cands) {
-                modbus::RtuResult r = (fc == 4) ? master.ReadInput(slave, c.addr, c.count)
+                analog::RtuResult r = (fc == 4) ? master.ReadInput(slave, c.addr, c.count)
                                                 : master.ReadHolding(slave, c.addr, c.count);
                 if (r.message == "no response (timeout)") continue;   // keep the log short
                 ++answered;
@@ -357,18 +357,18 @@ int ProbeRtuSweep(const std::string& cfgHint, const std::string& portOv, int fro
             platform::SerialConfig sc = base;
             sc.baud = baud;
             sc.parity = par;
-            modbus::RtuConfig rc;
+            analog::RtuConfig rc;
             rc.serial = sc;
             rc.responseTimeoutMs = timeoutMs;
 
-            modbus::RtuMaster master;
+            analog::RtuMaster master;
             std::string err;
             if (!master.Open(rc, err)) {
                 L.Emit("* open " + platform::SerialPort::Describe(sc) + " failed: " + err);
                 continue;
             }
             for (int s = from; s <= to; ++s) {
-                modbus::RtuResult r = master.ReadHolding(s, 0, 1);
+                analog::RtuResult r = master.ReadHolding(s, 0, 1);
                 if (r.message.find("timeout") != std::string::npos) continue;
                 ++hits;
                 char head[256];
@@ -378,7 +378,7 @@ int ProbeRtuSweep(const std::string& cfgHint, const std::string& portOv, int fro
                 L.Emit("   TX " + util::frameToText(r.tx));
                 if (!r.rx.empty()) L.Emit("   RX " + util::frameToText(r.rx));
                 // A live slave usually answers the 8-channel map as well.
-                modbus::RtuResult r8 = master.ReadHolding(s, 0, 8);
+                analog::RtuResult r8 = master.ReadHolding(s, 0, 8);
                 if (r8.ok) {
                     std::string words;
                     for (size_t i = 0; i < master.LastWords().size(); ++i) {
@@ -408,7 +408,7 @@ ReplayFrame MakeRtuFrame(int unit, int fc, unsigned addr, unsigned count, const 
     f.push_back(static_cast<char>(addr & 0xFF));
     f.push_back(static_cast<char>((count >> 8) & 0xFF));
     f.push_back(static_cast<char>(count & 0xFF));
-    const unsigned crc = modbus::Crc16(f);
+    const unsigned crc = analog::Crc16(f);
     f.push_back(static_cast<char>(crc & 0xFF));          // low byte first
     f.push_back(static_cast<char>((crc >> 8) & 0xFF));
     ReplayFrame r;
@@ -553,7 +553,7 @@ int ProbeReplay(const std::string& cfgHint, const ReplayOpts& o) {
         }
         if (rx.size() >= 4) {
             const std::string body = rx.substr(0, rx.size() - 2);
-            const unsigned crc = modbus::Crc16(body);
+            const unsigned crc = analog::Crc16(body);
             const unsigned got = static_cast<unsigned>(static_cast<unsigned char>(rx[rx.size() - 2])) |
                                  (static_cast<unsigned>(static_cast<unsigned char>(rx[rx.size() - 1])) << 8);
             if (crc == got) {

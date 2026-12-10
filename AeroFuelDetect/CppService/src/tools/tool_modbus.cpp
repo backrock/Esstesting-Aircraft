@@ -6,7 +6,7 @@ int ProbeModbus(const std::string& cfgHint) {
     jsonx::Value root;
     std::string cfgPath;
     if (!LoadBundleRoot(cfgHint, root, cfgPath, std::cerr)) return 2;
-    device::ModbusHub hub;
+    modbus::ModbusHub hub;
     std::string err;
     if (!hub.Init(root.get("modbus_tcp"), err)) {
         std::cerr << "modbus config: " << err << "\n";
@@ -14,7 +14,7 @@ int ProbeModbus(const std::string& cfgHint) {
     }
     std::cout << "config: " << cfgPath << "\n";
     for (const auto& d : hub.Devices()) {
-        std::cout << mbnet::Client::PreviewFrame(d.cfg.unit, d.cfg.function,
+        std::cout << modbus::Client::PreviewFrame(d.cfg.unit, d.cfg.function,
                                                 static_cast<unsigned int>(d.cfg.start),
                                                 static_cast<unsigned int>(d.cfg.count))
                   << "  " << d.cfg.key << " " << d.cfg.ip << ":" << d.cfg.port << "\n";

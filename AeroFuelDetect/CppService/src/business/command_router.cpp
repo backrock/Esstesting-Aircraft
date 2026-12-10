@@ -18,7 +18,7 @@
 #include <cstdio>
 #include <sstream>
 #include "../core/message_def.h"
-#include "../protocol/hostlink.h"
+#include "device/plc/hostlink.h"
 #include "../util/logger.h"
 
 using util::Logger;
@@ -115,7 +115,7 @@ bool WordFromDecimal(const jsonx::Value& v, unsigned int& out) {
 }
 } // namespace
 
-void CommandRouter::Init(device::FuelDevice* dev, DetectFlow* flow) {
+void CommandRouter::Init(plc::FuelDevice* dev, DetectFlow* flow) {
     dev_ = dev;
     flow_ = flow;
     // 2026-12-01: 自动时序（SequenceRunner）已整体删除。任何到点自动下发帧的机制都不存在了，
@@ -222,7 +222,7 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
         okVal = WordFromValue(req.get("value"), value);
         if (!okAddr || !okVal) return ErrorReply("invalid reg/value literal");
         Logger::Instance().Info("RPC write D" + reg + " = " + omron::FormatWord(value));
-        const device::PlcOpResult r = WriteWord("rpc:D" + reg, addr, value, addr == 0x001F);
+        const plc::PlcOpResult r = WriteWord("rpc:D" + reg, addr, value, addr == 0x001F);
         ReportWrite(r, "D" + reg);
         jsonx::Value d = jsonx::Value::MakeObject();
         d.set("ok", r.ok);
@@ -252,7 +252,7 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
         }
         if (words.empty()) return ErrorReply("empty values array");
         Logger::Instance().Info("RPC batch write " + std::to_string(words.size()) + " words at D" + startText);
-        const device::PlcOpResult r = WriteWords("rpc:b" + startText, addr, words, false);
+        const plc::PlcOpResult r = WriteWords("rpc:b" + startText, addr, words, false);
         ReportWrite(r, "D" + startText + "+" + std::to_string(words.size()));
         jsonx::Value d = jsonx::Value::MakeObject();
         d.set("ok", r.ok);
@@ -272,20 +272,20 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
 //   1. 谁想动设备，就把请求交给设备线程，自己不碰串口 —— 这样就不存在
 //      "auto 线程和 UI 线程同时写、帧被撕开"的可能；
 //   2. 停止类（STOP_TEST / 停止按钮）走高优先级档，排在所有普通写之前。
-device::PlcOpResult CommandRouter::WriteWord(const std::string& tag, unsigned int addr, unsigned int value,
+plc::PlcOpResult CommandRouter::WriteWord(const std::string& tag, unsigned int addr, unsigned int value,
                                              bool safety) {
     // 白名单闸门：正常模式只允许动作表登记的地址/字数；原始诊断模式才放行。
     if (!allowRawWrite_ && !business::IsAllowedWrite(addr, 1)) {
-        device::PlcOpResult r;
+        plc::PlcOpResult r;
         r.ok = false;
         r.message = business::WriteRejectReason(addr, 1);
         Logger::Instance().Warn("PLC write blocked (" + tag + "): " + r.message);
         return r;
     }
     if (bus_ && bus_->Running()) {
-        const device::ReqPrio prio = safety ? device::ReqPrio::Safety : device::ReqPrio::Ops;
-        const device::DevResult d = bus_->Write(tag, addr, value, prio);
-        device::PlcOpResult r = d.plc;
+        const plc::ReqPrio prio = safety ? plc::ReqPrio::Safety : plc::ReqPrio::Ops;
+        const plc::DevResult d = bus_->Write(tag, addr, value, prio);
+        plc::PlcOpResult r = d.plc;
         r.ok = d.ok;
         if (!d.ok && r.message.empty()) r.message = d.why.empty() ? "device busy" : d.why;
         return r;
@@ -293,10 +293,10 @@ device::PlcOpResult CommandRouter::WriteWord(const std::string& tag, unsigned in
     return dev_->WriteRegister(addr, value);
 }
 
-device::PlcOpResult CommandRouter::WriteWords(const std::string& tag, unsigned int addr,
+plc::PlcOpResult CommandRouter::WriteWords(const std::string& tag, unsigned int addr,
                                               const std::vector<unsigned int>& words, bool safety) {
     if (!allowRawWrite_ && !business::IsAllowedWrite(addr, static_cast<unsigned int>(words.size()))) {
-        device::PlcOpResult r;
+        plc::PlcOpResult r;
         r.ok = false;
         r.message = business::WriteRejectReason(addr, static_cast<unsigned int>(words.size()));
         Logger::Instance().Warn("PLC write blocked (" + tag + "): " + r.message);
@@ -307,7 +307,7 @@ device::PlcOpResult CommandRouter::WriteWords(const std::string& tag, unsigned i
     if (!allowRawWrite_) {
         for (size_t i = 0; i < words.size(); ++i) {
             if (words[i] > 12000u) {
-                device::PlcOpResult r;
+                plc::PlcOpResult r;
                 r.ok = false;
                 char reg[16];
                 std::snprintf(reg, sizeof(reg), "D%04X", addr & 0xFFFFu);
@@ -320,9 +320,9 @@ device::PlcOpResult CommandRouter::WriteWords(const std::string& tag, unsigned i
         }
     }
     if (bus_ && bus_->Running()) {
-        const device::ReqPrio prio = safety ? device::ReqPrio::Safety : device::ReqPrio::Ops;
-        const device::DevResult d = bus_->WriteBatch(tag, addr, words, prio);
-        device::PlcOpResult r = d.plc;
+        const plc::ReqPrio prio = safety ? plc::ReqPrio::Safety : plc::ReqPrio::Ops;
+        const plc::DevResult d = bus_->WriteBatch(tag, addr, words, prio);
+        plc::PlcOpResult r = d.plc;
         r.ok = d.ok;
         if (!d.ok && r.message.empty()) r.message = d.why.empty() ? "device busy" : d.why;
         return r;
@@ -374,7 +374,7 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
         const unsigned int value = sp->value;
         Logger::Instance().Info("ACTION " + sp->name + ": write D" + sp->reg + " = " +
                                 omron::FormatWord(value) + " (" + sp->desc + ")");
-        const device::PlcOpResult r = WriteWord("act:" + sp->name, addr, value, upper == "STOP_TEST");
+        const plc::PlcOpResult r = WriteWord("act:" + sp->name, addr, value, upper == "STOP_TEST");
         ReportWrite(r, sp->name + " D" + sp->reg);
         ReportActionResult(r.ok, 4, sp->name, "D" + sp->reg, r.message);
 
@@ -449,7 +449,7 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
         Logger::Instance().Info("ACTION " + sp->name + ": write " + std::to_string(words.size()) +
                                 " words at D" + sp->reg + " values=" + WordListText(words));
         // 一批定位参数必须原子下发（8 个字一次写），所以走 WriteWords 而不是循环 WriteWord。
-        const device::PlcOpResult r = WriteWords("act:" + sp->name, addr, words, false);
+        const plc::PlcOpResult r = WriteWords("act:" + sp->name, addr, words, false);
         ReportWrite(r, sp->name + " D" + sp->reg + "+" + std::to_string(words.size()));
 
         // 写完立即按同一地址/字数回读一次，只记日志：坐标是“发出去”还是“设备真收到”
@@ -459,9 +459,9 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
             if (dev_->Simulate()) {
                 Log("回读跳过 " + sp->name + " D" + sp->reg + "：模拟模式");
             } else {
-                device::PlcOpResult rb;
+                plc::PlcOpResult rb;
                 if (bus_ && bus_->Running()) {
-                    device::DevResult d = bus_->Read("verify:" + sp->name, addr, sp->count);
+                    plc::DevResult d = bus_->Read("verify:" + sp->name, addr, sp->count);
                     rb = d.plc;
                     if (!d.ok && rb.message.empty()) rb.message = d.why.empty() ? "device busy" : d.why;
                 } else {
@@ -510,7 +510,7 @@ bool CommandRouter::HandleLegacyAction(const jsonx::Value& c) {
             return false;
         }
         Logger::Instance().Info("LEGACY action 4: write D" + ch + " = " + data);
-        const device::PlcOpResult r = WriteWord("legacy:D" + ch, addr, value, addr == 0x001F);
+        const plc::PlcOpResult r = WriteWord("legacy:D" + ch, addr, value, addr == 0x001F);
         ReportWrite(r, "D" + ch);
         ReportActionResult(r.ok, action, "(legacy)", "D" + ch, r.message);
         if (addr == 0x001F && value == 1) {
@@ -543,7 +543,7 @@ bool CommandRouter::HandleLegacyAction(const jsonx::Value& c) {
             dump << omron::FormatWord(v);
         }
         Logger::Instance().Info("LEGACY action 19: write 8 words at D" + ch1 + " values=" + dump.str());
-        const device::PlcOpResult r = WriteWords("legacy:b" + ch1, addr, words, false);
+        const plc::PlcOpResult r = WriteWords("legacy:b" + ch1, addr, words, false);
         ReportWrite(r, "D" + ch1 + "+8");
         ReportActionResult(r.ok, action, "(legacy)", "D" + ch1 + "+8", r.message);
         return r.ok;
@@ -561,7 +561,7 @@ void CommandRouter::HandleStartTest(const std::string& tag) {
         bool ok = false;
         const unsigned int addr = ParseRegisterLiteral(startRegister_, dev_->PlcAddressEncoding() != "bcd", ok);
         if (ok) {
-            const device::PlcOpResult r = WriteWord("start:" + startRegister_, addr, startValue_, false);
+            const plc::PlcOpResult r = WriteWord("start:" + startRegister_, addr, startValue_, false);
             ReportWrite(r, "START D" + startRegister_);
         }
     } else {
@@ -581,7 +581,7 @@ void CommandRouter::HandleStopTest() {
         bool ok = false;
         const unsigned int addr = ParseRegisterLiteral(stopRegister_, dev_->PlcAddressEncoding() != "bcd", ok);
         if (ok) {
-            const device::PlcOpResult r = WriteWord("stop:" + stopRegister_, addr, stopValue_, true);
+            const plc::PlcOpResult r = WriteWord("stop:" + stopRegister_, addr, stopValue_, true);
             ReportWrite(r, "STOP D" + stopRegister_);
         }
     }
@@ -596,7 +596,7 @@ void CommandRouter::Log(const std::string& text) {
     while (logRing_.size() > 400) logRing_.pop_front();
 }
 
-void CommandRouter::ReportWrite(const device::PlcOpResult& r, const std::string& target) {
+void CommandRouter::ReportWrite(const plc::PlcOpResult& r, const std::string& target) {
     std::ostringstream os;
     os << (r.ok ? "下发成功 " : "下发失败 ") << target
        << " tx=" << r.tx << " rx=" << r.rx << " end=" << r.endCode << " " << r.message;

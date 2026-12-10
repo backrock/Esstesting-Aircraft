@@ -7,7 +7,7 @@
 //   - 串口、Host Link / FINS 帧、Modbus RTU、Modbus TCP
 //   - 试验会话状态与采集线程
 //   - 日志
-//   - 设备线程（DevBus）：串口句柄的唯一所有者，见 device/device_bus.h
+//   - 设备线程（DevBus）：串口句柄的唯一所有者，见 device/plc/device_bus.h
 //
 // 线程模型：
 //   UI 线程 -> Core_* -> CoreEngine::Call（apiMu_ 串行化，保证同一时刻只有一次
@@ -23,7 +23,7 @@
 //   - serial ports, Host Link / FINS frames, Modbus RTU
 //   - test session state (acquisition thread)
 //   - logging
-//   - 设备线程（DevBus）：串口句柄的唯一所有者，见 device/device_bus.h
+//   - 设备线程（DevBus）：串口句柄的唯一所有者，见 device/plc/device_bus.h
 #include <atomic>
 #include <map>
 #include <mutex>
@@ -35,9 +35,9 @@
 #include "business/action_map.h"
 #include "business/command_router.h"
 #include "business/detect_flow.h"
-#include "device/device_bus.h"
-#include "device/fuel_device.h"
-#include "device/modbus_hub.h"
+#include "device/plc/device_bus.h"
+#include "device/plc/fuel_device.h"
+#include "device/modbus/modbus_hub.h"
 #include "util/json_min.h"
 
 class CoreEngine {
@@ -64,11 +64,11 @@ public:
     std::string ConfigJson();
     std::string LogsJson(long long since);
 
-    device::FuelDevice& Device() { return dev_; }
-    device::ModbusHub& Modbus() { return modbus_; }
+    plc::FuelDevice& Device() { return dev_; }
+    modbus::ModbusHub& Modbus() { return modbus_; }
     DetectFlow& Flow() { return flow_; }
     CommandRouter& Router() { return router_; }
-    device::DevBus& Bus() { return bus_; }
+    plc::DevBus& Bus() { return bus_; }
 
 private:
     CoreEngine() = default;
@@ -79,13 +79,13 @@ private:
     mutable std::mutex apiMu_;      // 串行化 UI 调用（同一时刻只允许一个业务请求在处理）
     std::atomic<bool> running_{false};
 
-    device::FuelDevice dev_;
-    device::ModbusHub modbus_;
+    plc::FuelDevice dev_;
+    modbus::ModbusHub modbus_;
     DetectFlow flow_;
     CommandRouter router_;
 
     // 设备线程必须比 dev_ 活得短：声明在 dev_ 之后，析构顺序反过来。
-    device::DevBus bus_;
+    plc::DevBus bus_;
 
 };
 

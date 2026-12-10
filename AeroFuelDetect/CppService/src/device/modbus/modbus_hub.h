@@ -38,10 +38,10 @@
 #include <thread>
 #include <vector>
 
-#include "platform/modbus_tcp.h"
+#include "modbus_tcp.h"
 #include "util/json_min.h"
 
-namespace device {
+namespace modbus {
 
 struct MbChannelConfig {
     std::string name;             // 工程名，如 "pt1" / "pressure" / "flow"，曲线上按这个名字取数
@@ -81,7 +81,7 @@ struct MbDeviceConfig {
 // 单个模块的运行态：配置 + 连接 + 最近一次原始字 + 工程值 + 健康计数。
 struct MbDeviceState {
     MbDeviceConfig cfg;
-    mbnet::Client client;
+    modbus::Client client;
     bool online = false;
     std::string error;
     std::vector<unsigned int> raw;
@@ -150,6 +150,6 @@ private:
     std::set<std::string> invalid_;         // 原始字为 0x8000（开路/未接线）的通道名
 };
 
-} // namespace device
+} // namespace modbus
 
 

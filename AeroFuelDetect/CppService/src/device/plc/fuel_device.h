@@ -1,9 +1,10 @@
 #pragma once
 // ============================================================================
-// 设备层：欧姆龙 CP1H（Host Link，COM2）+ ADAM 模拟量模块（Modbus RTU，COM1）
+// 设备层：欧姆龙 CP1H（Host Link，COM2）—— 只管 PLC，不碰 COM1
 // ----------------------------------------------------------------------------
-// 职责：把"一条 DM 字读/写"和"一块 50 字的 PLC 快照"变成结构化数据，
-// 并把模拟量通道的原始寄存器按两点标定换算成工程值。
+// 职责：把"一条 DM 字读/写"和"一块 50 字的 PLC 快照"变成结构化数据。
+// COM1（RS485 模拟量/仪表总线）已经独立成 device/analog_service.h，
+// 本文件既不持有它、也不驱动它，改 COM1 不需要动这里任何一行。
 // 不负责：排队调度（那是 DevBus 的事）、业务判断（那是 command_router 的事）。
 //
 // 关键约定：
@@ -23,11 +24,10 @@
 #include <vector>
 #include <map>
 #include <mutex>
-#include "device/analog_bus.h"     // COM1 模拟量总线（独立模块）
-#include "protocol/hostlink.h"
+#include "hostlink.h"
 #include "util/json_min.h"
 
-namespace device {
+namespace plc {
 
 // One FA frame reads DM0000..DM0049 (50 words, 227-char response), exactly the
 // constant in AForm4.cs. The enum is the block offset, not the PLC address:
@@ -139,10 +139,7 @@ private:
     omron::HostLink plc_;
     std::string addrEncodingText_ = "hex";
 
-    // ---- COM1 模拟量总线：已整体搬到 analog_bus.h/.cpp ----
-    // 这里只留一个实例，不碰它的内部实现。改 COM1 参数、加仪表、改通道标定，
-    // 全部去 analog_bus 那个文件，不用动 PLC 相关代码。
-    AnalogBus analog_;
+    // COM1（模拟量）不在这里：见 device/analog_service.h。
 
     long long lastOpenAttemptMs_ = 0;
     std::string lastOpenError_;
@@ -159,8 +156,5 @@ private:
     std::mutex mu_;
 };
 
-// Milliseconds since epoch.
-long long NowMs();
-
-} // namespace device
+} // namespace plc
 

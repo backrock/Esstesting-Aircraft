@@ -17,7 +17,7 @@
 #include <sstream>
 #pragma comment(lib, "ws2_32.lib")
 
-namespace mbnet {
+namespace modbus {
 namespace {
 
 std::mutex g_wsaMu;
@@ -241,5 +241,5 @@ bool Client::ReadRegisters(int unit, int fc, unsigned int start, unsigned int co
     return true;
 }
 
-} // namespace mbnet
+} // namespace modbus
 

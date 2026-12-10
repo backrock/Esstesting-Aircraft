@@ -1,5 +1,5 @@
 #include "action_map.h"
-#include "../protocol/hostlink.h"
+#include "device/plc/hostlink.h"
 #include <algorithm>
 #include <cctype>
 

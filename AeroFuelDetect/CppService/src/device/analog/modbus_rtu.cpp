@@ -23,7 +23,7 @@
 #include <sstream>
 #include "util/logger.h"
 
-namespace modbus {
+namespace analog {
 
 // 标准 Modbus CRC16：初值 0xFFFF，多项式 0xA001（0x8005 反转），逐位右移。
 // 传输时低字节先发，高字节后发，所以 AppendCrc 是先 push 低字节。
@@ -193,4 +193,4 @@ RtuResult RtuMaster::WriteMultiple(int slave, unsigned int addr, const std::vect
     return Transact(slave, pdu.str(), 0);
 }
 
-} // namespace modbus
+} // namespace analog

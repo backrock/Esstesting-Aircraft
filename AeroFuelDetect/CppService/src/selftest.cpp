@@ -11,11 +11,11 @@
 #include "business/detect_flow.h"
 #include "business/write_guard.h"
 #include "config/config_bundle.h"
-#include "device/fuel_device.h"
-#include "device/modbus_hub.h"
-#include "platform/modbus_loopslave.h"
-#include "protocol/hostlink.h"
-#include "protocol/modbus_rtu.h"
+#include "device/plc/fuel_device.h"
+#include "device/modbus/modbus_hub.h"
+#include "device/modbus/modbus_loopslave.h"
+#include "device/plc/hostlink.h"
+#include "device/analog/modbus_rtu.h"
 #include "util/fileio.h"
 #include "util/json_min.h"
 
@@ -170,7 +170,7 @@ int RunSelfTest(const std::string& configPath) {
         pdu.push_back(0x00);
         pdu.push_back(0x00);
         pdu.push_back(0x01);
-        const unsigned int crc = modbus::Crc16(pdu);
+        const unsigned int crc = analog::Crc16(pdu);
         Check(crc == 0x0A84, "CRC16(01 03 00 00 00 01) = 0x0A84", "got=0x" + std::to_string(crc));
     }
 
@@ -221,7 +221,7 @@ int RunSelfTest(const std::string& configPath) {
         Check(am.Find("NOT_AN_ACTION") == nullptr, "unknown action rejected");
 
         // A named action and the legacy literal must produce the identical frame.
-        const std::string byName = device::FuelDevice::PreviewFrame(
+        const std::string byName = plc::FuelDevice::PreviewFrame(
             0, omron::AddrEncoding::Hex, 0x14, {static_cast<unsigned int>(out1 ? out1->value : 0)});
         CheckEq(byName.substr(0, 34), "@00FA00000000001028200140000010001",
                 "OUT1_ON frame == legacy D_Channel 0014 / D_Data 0001 (FINS/FA)");
@@ -346,7 +346,7 @@ int RunSelfTest(const std::string& configPath) {
         std::string err;
         if (config::LoadBundle(configPath, cfg, err)) {
             Check(true, "core.json + serial.json + modbus.json merge", "");
-            device::FuelDevice dev;
+            plc::FuelDevice dev;
             std::string e;
             Check(dev.LoadConfig(cfg, e), "FuelDevice.LoadConfig ok", e);
             std::cout << "       simulate=" << (dev.Simulate() ? "true" : "false")
@@ -359,7 +359,7 @@ int RunSelfTest(const std::string& configPath) {
 
     // ---- Modbus TCP: loopback slave, MBAP framing, raw->engineering scaling
     {
-        mbnet::LoopbackSlave srv;
+        modbus::LoopbackSlave srv;
         std::string se;
         const bool started = srv.Start(0, &se);
         Check(started, "loopback slave starts on 127.0.0.1 (ephemeral port)", se);
@@ -393,7 +393,7 @@ int RunSelfTest(const std::string& configPath) {
             std::string perr;
             Check(jsonx::parse(cfgText, mbv, &perr), "modbus_tcp test config parses", perr);
 
-            device::ModbusHub hub;
+            modbus::ModbusHub hub;
             std::string e;
             Check(hub.Init(mbv, e), "ModbusHub.Init accepts the modbus.json modbus_tcp shape", e);
             hub.PollOnce();
@@ -442,7 +442,7 @@ int RunSelfTest(const std::string& configPath) {
 }
 
 void PrintFrameCookbook(const std::string& configPath) {
-    device::FuelDevice dev;
+    plc::FuelDevice dev;
     jsonx::Value cfg;
     // 三份配置合成后才有 plc / actions（Engine + Serial + Modbus）。
     std::string e, cfgErr;
@@ -478,7 +478,7 @@ void PrintFrameCookbook(const std::string& configPath) {
         const unsigned int addr = haveReg ? static_cast<unsigned int>(
             std::strtoul(s->reg.c_str(), nullptr, hexMode ? 16 : 10)) : 0u;
         const std::string frame = haveReg
-            ? device::FuelDevice::PreviewFrame(0, enc, addr, words)
+            ? plc::FuelDevice::PreviewFrame(0, enc, addr, words)
             : std::string();
         std::printf("%-20s %-6s %-9s %s\n", s->name.c_str(),
                     business::ActionKindName(s->kind), s->reg.c_str(),

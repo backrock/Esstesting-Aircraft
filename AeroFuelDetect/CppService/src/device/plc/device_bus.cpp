@@ -9,10 +9,10 @@
 //   已在设备上执行 -> 不能撤回（串口帧已经发出去了），只能判"结果未知"，
 //   由上层决定是否重发。这一点直接关系到"一条指令只写一次"，务必保持。
 // =============================================================================
-#include "device/device_bus.h"
+#include "device_bus.h"
 #include <chrono>
 
-namespace device {
+namespace plc {
 
 // 等结果。超时后：未开始的请求标记为"已取消"，已开始的标记为"结果未知"。
 // 两种超时都不会杀掉设备线程，设备线程会继续把当前这一帧做完。
@@ -226,4 +226,4 @@ size_t DevBus::Pending() const {
     return safety_.size() + ops_.size() + (poll_ ? 1u : 0u);
 }
 
-} // namespace device
+} // namespace plc

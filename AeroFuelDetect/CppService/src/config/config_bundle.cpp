@@ -41,6 +41,16 @@ bool LoadBundle(const std::string& corePath, jsonx::Value& out, std::string& err
         if (!LoadOne(p, side, err)) return false;
         for (const auto& kv : side.members()) out.set(kv.first, kv.second);
     }
+    // COM1（模拟量/仪表总线）的独立配置：analog + channels 两段。
+    // 与 serial.json 不同，这份是"有就合并、没有就跳过"：
+    // 老部署里这两段可能还留在 serial.json，不能因为少了新文件就起不来。
+    {
+        jsonx::Value analogSide;
+        std::string ignore;
+        if (LoadOne(util::JoinPath(root, "Serial\\config\\analog.json"), analogSide, ignore)) {
+            for (const auto& kv : analogSide.members()) out.set(kv.first, kv.second);
+        }
+    }
     return true;
 }
 

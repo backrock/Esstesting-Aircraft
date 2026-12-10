@@ -28,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-namespace mbnet {
+namespace modbus {
 
 // 一个 TCP 连接 = 一个从站地址（ip:port）。不可拷贝，只能移动（socket 句柄唯一）。
 // 断开重连由上层（WPF 的采集循环）负责，这里只做单次事务。
@@ -76,4 +76,4 @@ private:
     int port_ = 502;
 };
 
-} // namespace mbnet
+} // namespace modbus

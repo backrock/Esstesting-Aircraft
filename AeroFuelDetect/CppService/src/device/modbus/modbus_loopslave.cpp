@@ -6,7 +6,7 @@
 #include <map>
 #pragma comment(lib, "ws2_32.lib")
 
-namespace mbnet {
+namespace modbus {
 namespace {
 
 bool WsaInit(std::string* err) {
@@ -172,7 +172,7 @@ void LoopbackSlave::Serve(unsigned long long cs) {
     active_.fetch_sub(1);
 }
 
-} // namespace mbnet
+} // namespace modbus
 
 
 
