@@ -1,4 +1,4 @@
-<Page x:Class="WpfAppUI.Views.PageTrend"
+﻿<Page x:Class="WpfAppUI.Views.PageTrend"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Title="压力 / 温度 / 流量曲线">
@@ -10,10 +10,10 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="{StaticResource PanelBg}" BorderBrush="#33808080"
+        <Border Grid.Row="0" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="#33808080"
                 BorderThickness="1" Padding="10,6" CornerRadius="4">
             <WrapPanel>
-                <TextBlock Text="通道：" VerticalAlignment="Center" Foreground="{StaticResource TextGray}"/>
+                <TextBlock Text="通道：" VerticalAlignment="Center" Foreground="{DynamicResource Gray.Text.Brush}"/>
                 <RadioButton x:Name="RbP" Content="压力" GroupName="ch" IsChecked="True" Margin="4,0,10,0"
                              VerticalAlignment="Center" Checked="ChanChanged"/>
                 <RadioButton x:Name="RbT" Content="温度" GroupName="ch" Margin="0,0,10,0"
@@ -23,7 +23,7 @@
                 <RadioButton x:Name="RbAll" Content="全部（三条分格）" GroupName="ch" Margin="0,0,20,0"
                              VerticalAlignment="Center" Checked="ChanChanged"/>
 
-                <TextBlock Text="数据源：" VerticalAlignment="Center" Foreground="{StaticResource TextGray}"/>
+                <TextBlock Text="数据源：" VerticalAlignment="Center" Foreground="{DynamicResource Gray.Text.Brush}"/>
                 <RadioButton x:Name="RbLive" Content="实时采集" GroupName="src" IsChecked="True" Margin="4,0,10,0"
                              VerticalAlignment="Center" Checked="SourceChanged"/>
                 <RadioButton x:Name="RbHist" Content="历史文件（CSV）" GroupName="src"
@@ -58,17 +58,17 @@
                 <TextBlock Text="{Binding TrendTText}" Foreground="#FF8A8A" FontFamily="Consolas"
                            FontSize="22" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
 
-                <TextBlock x:Name="SrcInfo" Foreground="{StaticResource TextGray}"
+                <TextBlock x:Name="SrcInfo" Foreground="{DynamicResource Gray.Text.Brush}"
                            VerticalAlignment="Center" TextWrapping="Wrap"/>
             </WrapPanel>
         </Border>
 
-        <Border Grid.Row="2" BorderBrush="{StaticResource TextGray}" BorderThickness="1">
+        <Border Grid.Row="2" BorderBrush="{DynamicResource Gray.Text.Brush}" BorderThickness="1">
             <Grid>
-                <Canvas x:Name="ChartCanvas" Background="{StaticResource PanelBg}" ClipToBounds="True"/>
+                <Canvas x:Name="ChartCanvas" Background="{DynamicResource Panel.Background.Brush}" ClipToBounds="True"/>
                 <TextBlock x:Name="EmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center"
                            TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center"
-                           Foreground="{StaticResource TextGray}"/>
+                           Foreground="{DynamicResource Gray.Text.Brush}"/>
 
                 <!-- 当前值小看板：由工具栏「小看板」按钮开合，三块独立小曲线（压力/流量/温度）。
                      纯展示，不吃鼠标事件，只有右上角那个 ✕ 能点。 -->
@@ -128,7 +128,8 @@
             </Grid>
         </Border>
 
-        <TextBlock x:Name="Foot" Grid.Row="3" Margin="6,4,0,0" Foreground="{StaticResource TextGray}"
+        <TextBlock x:Name="Foot" Grid.Row="3" Margin="6,4,0,0" Foreground="{DynamicResource Gray.Text.Brush}"
                    TextWrapping="Wrap"/>
     </Grid>
 </Page>
+

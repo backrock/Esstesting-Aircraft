@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -27,11 +27,15 @@ namespace WpfAppUI.Controls
             public FontWeight NameWeight { get; init; } = FontWeights.Normal;
         }
 
-        private static readonly Brush Green = new SolidColorBrush(Color.FromRgb(46, 125, 69));
-        private static readonly Brush Blue = new SolidColorBrush(Color.FromRgb(35, 104, 178));
-        private static readonly Brush Gray = new SolidColorBrush(Color.FromRgb(119, 131, 145));
-        private static readonly Brush Orange = new SolidColorBrush(Color.FromRgb(169, 101, 0));
-        private static readonly Brush Red = new SolidColorBrush(Color.FromRgb(179, 38, 30));
+        /// <summary>
+        /// 取主题令牌画刷（颜色全部由主题库的 Tokens 定义，代码里不再写死任何色值）。
+        /// 每次刷新都取，切主题后下一帧就跟上；主题未加载时退为灰色，不会崩。
+        /// </summary>
+        private static Brush Token(string key)
+        {
+            if (Application.Current?.TryFindResource(key) is Brush b) return b;
+            return Brushes.Gray;
+        }
 
         // 步骤原名 → 现场能看懂的说法。查不到就用原名（去掉尾部的四位编号）。
         private static readonly Dictionary<string, string> Friendly = new(StringComparer.Ordinal)
@@ -212,6 +216,14 @@ namespace WpfAppUI.Controls
                 var failed = state.Phase == TestFlowPhase.FatalStop;
                 var en = Localization.Lang.IsEnglish;
 
+                // 一次性取本主题的颜色（深色下用亮一档的令牌，避免深绿/深棕压在深底上看不清）
+                var cOk = Token("Ok.State.Brush");
+                var cAccent = Token("Primary.Accent.Brush");
+                var cGray = Token("Gray.Text.Brush");
+                var cWarn = Token("Warn.State.Brush");
+                var cError = Token("Error.State.Brush");
+                var cText = Token("Primary.Text.Brush");
+
                 var rows = new List<StepItem>();
                 for (var i = 0; i < names.Count; i++)
                 {
@@ -224,27 +236,27 @@ namespace WpfAppUI.Controls
                     if (completed)
                     {
                         status = en ? "Completed" : "已完成";
-                        accent = Green;
+                        accent = cOk;
                     }
                     else if (isCurrent && state.Phase == TestFlowPhase.Stopping)
                     {
                         status = en ? "Finishing up" : "收尾中";
-                        accent = Orange;
+                        accent = cWarn;
                     }
                     else if (isCurrent && state.Phase == TestFlowPhase.Stopped)
                     {
                         status = en ? "Stopped before done" : "已停止，未做完";
-                        accent = Orange;
+                        accent = cWarn;
                     }
                     else if (isCurrent && state.Phase == TestFlowPhase.FatalStop)
                     {
                         status = en ? "Shutdown failed" : "收尾失败";
-                        accent = Red;
+                        accent = cError;
                     }
                     else if (isCurrent && state.ManualGate)
                     {
                         status = en ? "Waiting for arrival (manual release allowed)" : "等待设备到位（可人工放行）";
-                        accent = Orange;
+                        accent = cWarn;
                     }
                     else if (isCurrent)
                     {
@@ -260,17 +272,17 @@ namespace WpfAppUI.Controls
                         {
                             status = en ? "Running" : "进行中";
                         }
-                        accent = Blue;
+                        accent = cAccent;
                     }
                     else if (stopped && idx > state.Step)
                     {
                         status = en ? "Not run" : "未执行";
-                        accent = Gray;
+                        accent = cGray;
                     }
                     else
                     {
                         status = en ? "Pending" : "待执行";
-                        accent = Gray;
+                        accent = cGray;
                     }
 
                     rows.Add(new StepItem
@@ -279,7 +291,7 @@ namespace WpfAppUI.Controls
                         Name = StepNameText(ShownName(names[i])),
                         Status = status,
                         Accent = accent,
-                        NameBrush = isCurrent ? Brushes.Black : Gray,
+                        NameBrush = isCurrent ? cText : cGray,
                         NameWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal
                     });
                 }
@@ -304,7 +316,7 @@ namespace WpfAppUI.Controls
                     Headline.Text = en
                         ? $"Step {state.Step}/{rows.Count} · {StepNameText(ShownName(state.StepName))}"
                         : $"第 {state.Step}/{rows.Count} 步 · {ShownName(state.StepName)}";
-                    Headline.Foreground = state.ManualGate ? Orange : Blue;
+                    Headline.Foreground = state.ManualGate ? cWarn : cAccent;
                     Subline.Text = en
                         ? $"Elapsed {Elapsed(state.ElapsedMs)} · {completedCount}/{rows.Count} steps done ({percent}%)"
                         : $"已用 {Elapsed(state.ElapsedMs)} · 已完成 {completedCount}/{rows.Count} 步（{percent}%）";
@@ -312,7 +324,7 @@ namespace WpfAppUI.Controls
                 else if (done)
                 {
                     Headline.Text = en ? $"All done · {rows.Count} steps" : $"全部完成 · 共 {rows.Count} 步";
-                    Headline.Foreground = Green;
+                    Headline.Foreground = cOk;
                     Subline.Text = en ? $"Elapsed {Elapsed(state.ElapsedMs)}" : $"已用 {Elapsed(state.ElapsedMs)}";
                 }
                 else if (stopped)
@@ -320,7 +332,7 @@ namespace WpfAppUI.Controls
                     Headline.Text = failed
                         ? (en ? "Shutdown failed - check the equipment" : "收尾失败，请人工确认设备")
                         : (en ? "Stopped" : "已停止");
-                    Headline.Foreground = failed ? Red : Orange;
+                    Headline.Foreground = failed ? cError : cWarn;
                     if (string.IsNullOrWhiteSpace(state.Reason))
                     {
                         Subline.Text = en
@@ -337,7 +349,7 @@ namespace WpfAppUI.Controls
                 else
                 {
                     Headline.Text = en ? $"Not started · {rows.Count} steps" : $"未开始 · 共 {rows.Count} 步";
-                    Headline.Foreground = Gray;
+                    Headline.Foreground = cGray;
                     Subline.Text = en
                         ? "Press “Start test” to run the steps automatically"
                         : "点“开始试验”后按步骤自动推进";
@@ -365,10 +377,11 @@ namespace WpfAppUI.Controls
             Empty.Text = text;
             FlowTitle.Visibility = Visibility.Collapsed;
             Headline.Text = Localization.Lang.IsEnglish ? "Not started" : "未开始";
-            Headline.Foreground = Gray;
+            Headline.Foreground = Token("Gray.Text.Brush");
             Subline.Text = "";
             StepBar.Value = 0;
             BtnArrived.Visibility = Visibility.Collapsed;
         }
     }
 }
+

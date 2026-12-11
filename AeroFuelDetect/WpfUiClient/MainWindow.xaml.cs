@@ -614,6 +614,15 @@ namespace WpfAppUI
         private void BtnDarkTheme(object sender, RoutedEventArgs e) => ThemeHelper.ApplyTheme("Dark");
 
         /// <summary>
+        /// 窗口句柄刚建好时把系统标题栏染成当前主题色（启动时 App 里那次 ApplyTheme 早于本窗口）。
+        /// </summary>
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            AeroFuelDetect.Themes.TitleBarTheme.Apply(this, ThemeHelper.Current == "Dark");
+        }
+
+        /// <summary>
         /// 关窗不再"静默卡住"。Core_Stop 会等设备线程、采集线程、流程线程和报告子进程
         /// 收尾（报告最长可到 300 s），期间弹一个模态小窗：模态窗开着，主界面就一个字
         /// 都点不了，比逐个控件 disable 简单也可靠。收尾完成自动关掉模态窗再退出主窗。
@@ -637,18 +646,24 @@ namespace WpfAppUI
                 ResizeMode = ResizeMode.NoResize,
                 WindowStyle = WindowStyle.SingleBorderWindow,
                 ShowInTaskbar = false,
-                SizeToContent = SizeToContent.WidthAndHeight,
-                MinWidth = 380,
-                Background = SystemColors.WindowBrush,
+                // 固定尺寸：SizeToContent 在非 100% 系统缩放下会把外框算得远大于内容，
+                // 弹出时横着拉出屏幕。这里直接给宽高，字号/换行都在 420×176 内放得下。
+                Width = 420,
+                Height = 176,
             };
+            // 背景跟着主题令牌走（不能用 SystemColors.WindowBrush：深色主题下会闪一块白）。
+            dlg.SetResourceReference(Window.BackgroundProperty, "Window.Background.Brush");
 
             var panel = new StackPanel { Margin = new Thickness(24, 20, 24, 16) };
-            panel.Children.Add(new TextBlock
+            var msg = new TextBlock
             {
                 Text = Localization.Lang.IsEnglish ? "Closing: waiting for the device thread, acquisition thread and report finalization…" : "正在关闭：等待设备线程、采集线程与报告收尾…",
                 TextWrapping = TextWrapping.Wrap,
                 MaxWidth = 340,
-            });
+            };
+            // 文字色也走令牌，深色主题下不会出现黑字压深底。
+            msg.SetResourceReference(TextBlock.ForegroundProperty, "Primary.Text.Brush");
+            panel.Children.Add(msg);
             panel.Children.Add(new ProgressBar
             {
                 IsIndeterminate = true,

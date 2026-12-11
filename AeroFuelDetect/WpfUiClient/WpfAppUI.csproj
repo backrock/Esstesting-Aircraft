@@ -27,6 +27,16 @@
   <ItemGroup>
     <PackageReference Include="OxyPlot.Wpf" Version="2.2.0" />
   </ItemGroup>
+
+  <!-- 主题库随工程自带：dll 与 Theme.Light/Dark 两份入口字典都在 Themes 目录下，
+       不再引用 ..\..\..\Tools 里的外部工程，也不依赖任何外部路径。
+       Themes\Theme.*.xaml 里的 Source 指向本 dll 内的字典（pack URI）。 -->
+  <ItemGroup>
+    <Reference Include="AeroFuelDetect.Themes">
+      <HintPath>$(MSBuildThisFileDirectory)Themes\AeroFuelDetect.Themes.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
   <!-- CommonLib.dll is the whole business engine (serial + PLC + state machine +
        CSV + logs). It is loaded in-process: no service exe, no pipe, no pub/sub. -->
   <ItemGroup>

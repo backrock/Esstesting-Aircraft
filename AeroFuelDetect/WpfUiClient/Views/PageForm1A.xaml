@@ -1,4 +1,4 @@
-<Page x:Class="WpfAppUI.Views.PageForm1A"
+﻿<Page x:Class="WpfAppUI.Views.PageForm1A"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Title="燃油火焰冲击 - 子菜单">
@@ -11,7 +11,7 @@
         <StackPanel HorizontalAlignment="Center" Margin="0,0,0,14">
             <TextBlock x:Name="HeadText" Text="燃油火焰冲击" FontSize="22" FontWeight="SemiBold"
                        HorizontalAlignment="Center"/>
-            <TextBlock x:Name="SubText" FontSize="12" Foreground="{StaticResource TextGray}"
+            <TextBlock x:Name="SubText" FontSize="12" Foreground="{DynamicResource Gray.Text.Brush}"
                        HorizontalAlignment="Center" Margin="0,4,0,0" Text="Form1A"/>
         </StackPanel>
         <StackPanel Grid.Row="1" MaxWidth="460" HorizontalAlignment="Center">
@@ -27,3 +27,4 @@
         </StackPanel>
     </Grid>
 </Page>
+

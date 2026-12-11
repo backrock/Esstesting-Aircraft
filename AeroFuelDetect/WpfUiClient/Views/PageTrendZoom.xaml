@@ -1,4 +1,4 @@
-<Page x:Class="WpfAppUI.Views.PageTrendZoom"
+﻿<Page x:Class="WpfAppUI.Views.PageTrendZoom"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:oxy="http://oxyplot.org/wpf"
@@ -11,10 +11,10 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="{StaticResource PanelBg}" BorderBrush="#33808080"
+        <Border Grid.Row="0" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="#33808080"
                 BorderThickness="1" Padding="10,6" CornerRadius="4" Margin="0,0,0,6">
             <WrapPanel VerticalAlignment="Center">
-                <TextBlock Text="数据源：" VerticalAlignment="Center" Foreground="{StaticResource TextGray}"/>
+                <TextBlock Text="数据源：" VerticalAlignment="Center" Foreground="{DynamicResource Gray.Text.Brush}"/>
                 <RadioButton x:Name="RbLive" Content="实时采集" GroupName="zoomSource"
                              Margin="6,0,12,0" VerticalAlignment="Center" Checked="SourceChanged"/>
                 <RadioButton x:Name="RbHistory" Content="历史文件（CSV）" GroupName="zoomSource"
@@ -66,12 +66,13 @@
             <TextBlock x:Name="EmptyHint" Panel.ZIndex="5" HorizontalAlignment="Center"
                        VerticalAlignment="Center" MaxWidth="520" Padding="12"
                        TextAlignment="Center" TextWrapping="Wrap"
-                       Background="#EFFFFFFF" Foreground="{StaticResource TextGray}"
+                       Background="#EFFFFFFF" Foreground="{DynamicResource Gray.Text.Brush}"
                        Visibility="Collapsed"/>
         </Grid>
 
-        <TextBlock Grid.Row="3" Margin="2,6,0,0" Foreground="{StaticResource TextGray}"
+        <TextBlock Grid.Row="3" Margin="2,6,0,0" Foreground="{DynamicResource Gray.Text.Brush}"
                    Text="鼠标滚轮缩放时间轴，按住鼠标右键拖动平移；三个通道同步时间范围；Y 轴按整段数据上下限固定并留 20% 余量。"/>
     </Grid>
 </Page>
+
 
