@@ -53,6 +53,9 @@ std::string DetectData::ToJson() const {
     v.set("status_limit_raw", static_cast<int>(statusLimitRaw));
     v.set("status_out_raw", static_cast<int>(statusOutRaw)); v.set("ack_temp", ackTemp); v.set("ack_heat", ackHeat);
     v.set("ack_sample", ackSample); v.set("out1", out1); v.set("out2", out2); v.set("out3", out3);
+    // AR 区实时位置（只读，定位页三格显示用）
+    v.set("ar_ok", arOk);
+    v.set("ar_rot", arRot); v.set("ar_height", arHeight); v.set("ar_dist", arDist);
     jsonx::Value ch = jsonx::Value::MakeObject(); for (const auto& kv : channels) ch.set(kv.first, kv.second);
     v.set("channels", ch); jsonx::Value inv = jsonx::Value::MakeArray();
     for (const auto& n : invalidChannels) inv.push(jsonx::Value(n));
@@ -99,6 +102,7 @@ void DetectFlow::BuildData(const plc::DeviceSnapshot& s, DetectData& out) {
     out.statusLimitRaw=s.statusLimitRaw; out.statusOutRaw=s.statusOutRaw;
     out.ackTemp=LimitDigitIsOne(s.statusLimitRaw,1); out.ackHeat=LimitDigitIsOne(s.statusLimitRaw,2); out.ackSample=LimitDigitIsOne(s.statusLimitRaw,3);
     out.out1=s.out1; out.out2=s.out2; out.out3=s.out3;
+    out.arRot=s.arRot; out.arHeight=s.arHeight; out.arDist=s.arDist; out.arOk=s.arOk;
     out.running=testActive_.load(); const long long start=testStartMs_.load();
     out.elapsedMs=out.running&&start>0?s.ts-start:0;
 }

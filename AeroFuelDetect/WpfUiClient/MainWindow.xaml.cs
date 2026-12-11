@@ -5,7 +5,7 @@
 // 几个定时器（都跑在 UI 线程）：
 //   _pollTimer  拉快照与日志（CoreBridge.PullAsync，300ms 一次；
 //               快照对外发布另有 1 秒节流，见 CoreBridge）
-//   _rowTimer   表格/流程面板的每秒刷新（倒计时、已用时间）
+//   表格行不再用定时器：收满 1 秒的样本（按帧时间戳）就在 CoreBridge 里直接插一行
 //   _msgTimer   状态栏提示的自动消失
 //
 // 语言切换：Lang.Changed 触发 UpdateChrome + RefreshLangTexts，
@@ -24,6 +24,7 @@ using System.Windows.Threading;
 using WpfAppUI.Interop;
 using WpfAppUI.Localization;
 using WpfAppUI.Navigation;
+using WpfAppUI.Services;
 using WpfAppUI.ViewModels;
 using WpfAppUI.Views;
 
@@ -37,7 +38,6 @@ namespace WpfAppUI
     public partial class MainWindow : Window
     {
         private readonly DispatcherTimer _pollTimer;
-        private readonly DispatcherTimer _rowTimer;
         private readonly DispatcherTimer _msgTimer;
         private bool _syncing;
         private string _message = string.Empty;
@@ -62,20 +62,14 @@ namespace WpfAppUI
                     await CoreBridge.StartAsync(mainVm);
             };
 
-            // 采集快照 300 ms 一次（C++ 侧也是 300 ms 读 PLC），表格行由 _rowTimer 每秒平均一次。
+            // 采集快照 300 ms 一次（C++ 侧也是 300 ms 读 PLC）。
+            // 表格行不靠定时器：CoreBridge 按帧时间戳攒满 1 秒就插一行（见 FlushSecondRow 说明）。
             _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
             _pollTimer.Tick += async (_, _) =>
             {
                 if (DataContext is MainViewModel v) await CoreBridge.PullAsync(v);
             };
             _pollTimer.Start();
-
-            _rowTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            _rowTimer.Tick += (_, _) =>
-            {
-                if (DataContext is MainViewModel v) CoreBridge.FlushSecondRow(v);
-            };
-            _rowTimer.Start();
 
             _msgTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             _msgTimer.Tick += (_, _) =>
@@ -92,9 +86,77 @@ namespace WpfAppUI
                 RefreshLangTexts();
             };
             UpdateChrome();
+            // 校准流程「继续热流校准 / 回原点」的选择弹窗只在这里订阅一次。
+            // 页面每导航一次就 new 一个实例，若挂在页面上，旧实例不会退订，
+            // 同一时刻就会弹出两个对话框、要点两次。
+            TestFlowEngine.Instance.ChoiceRequested += OnCalChoiceRequested;
             Nav.Go(null, "PageStatus");
 
             if (_smokeMode) BeginSmoke();
+        }
+
+        private bool _calChoiceOpen;
+
+        /// <summary>热电偶段烧完：引擎在后台线程触发，切回 UI 线程弹一次选择框。</summary>
+        private void OnCalChoiceRequested()
+        {
+            var app = Application.Current;
+            if (app is null) return;
+            app.Dispatcher.BeginInvoke(new Action(ShowCalChoiceDialog));
+        }
+
+        private void ShowCalChoiceDialog()
+        {
+            if (_calChoiceOpen) return;     // 同一次等待只弹一个框
+            _calChoiceOpen = true;
+            try
+            {
+                var vm = DataContext as MainViewModel;
+                var dlg = new Window
+                {
+                    Title = Localization.Lang.Translate("热电偶校准完成"),
+                    Owner = this,
+                    SizeToContent = SizeToContent.WidthAndHeight,
+                    ResizeMode = ResizeMode.NoResize,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    ShowInTaskbar = false,
+                    Icon = Icon
+                };
+                var panel = new StackPanel { Margin = new Thickness(18) };
+                panel.Children.Add(new TextBlock
+                {
+                    Text = Localization.Lang.Translate("热电偶段已烧完。\n要继续跑热流校准，还是现在回原点？"),
+                    Margin = new Thickness(0, 0, 0, 14),
+                    TextWrapping = TextWrapping.Wrap
+                });
+                var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+                var goHeat = new Button { Content = Localization.Lang.Translate("继续热流校准"), MinWidth = 130, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 10, 0) };
+                var goOrigin = new Button { Content = Localization.Lang.Translate("回原点"), MinWidth = 90, Padding = new Thickness(8, 3, 8, 3) };
+                bool continueHeat = false;
+                goHeat.Click += (_, _) => { continueHeat = true; dlg.Close(); };
+                goOrigin.Click += (_, _) => { continueHeat = false; dlg.Close(); };
+                buttons.Children.Add(goHeat);
+                buttons.Children.Add(goOrigin);
+                panel.Children.Add(buttons);
+                dlg.Content = panel;
+
+                dlg.ShowDialog();
+
+                if (continueHeat)
+                {
+                    if (!TestFlowEngine.Instance.ChooseContinueHeat())
+                        vm?.AppendLog("选择继续热流校准失败：流程已不在等待选择状态。");
+                }
+                else
+                {
+                    if (!TestFlowEngine.Instance.ChooseOrigin())
+                        vm?.AppendLog("选择回原点失败：流程已不在等待选择状态。");
+                }
+            }
+            finally
+            {
+                _calChoiceOpen = false;
+            }
         }
         /// <summary>
         /// Internal navigation self-check (WpfAppUI.exe --smoke): walks every page,
@@ -117,7 +179,6 @@ namespace WpfAppUI
                 ("PageTrend", ""),
                 ("PageTrendZoom", ""),
                 ("PageThermoCal", "item=hose2"),
-                ("PageHeatCal", "item=hose2"),
                 ("PageAForm4", "")
             };
 
@@ -199,15 +260,17 @@ namespace WpfAppUI
             {
                 var axisTicks = string.Join("|", new[]
                 {
-                    PageTrend.TimeTickLabel(6240, 0),
-                    PageTrend.TimeTickLabel(6240, 1),
-                    PageTrend.TimeTickLabel(6240, 2),
-                    PageTrend.TimeTickLabel(6240, 3),
-                    PageTrend.TimeTickLabel(6240, 4)
+                    PageTrend.TimeTickLabel(6240, 1, 0),
+                    PageTrend.TimeTickLabel(6240, 2, 0),
+                    PageTrend.TimeTickLabel(6240, 3, 0),
+                    PageTrend.TimeTickLabel(6240, 4, 0)
                 });
-                report.AppendLine(axisTicks == "0s|1.6s|3.1s|4.7s|6.2s"
+                report.AppendLine(axisTicks == "1.6s|3.1s|4.7s|6.2s"
                     ? "OK   X axis tick formatter handles fractional seconds"
                     : "FAIL X axis tick spacing: " + axisTicks);
+                report.AppendLine(PageTrend.TimeTickLabel(6240, 0, 0).Length == 8
+                    ? "OK   X axis left tick shows start clock (HH:mm:ss)"
+                    : "FAIL X axis start clock: " + PageTrend.TimeTickLabel(6240, 0, 0));
 
                 var historyFile = FindSmokeHistoryFile();
                 string expectedLastTick = "";
@@ -233,7 +296,7 @@ namespace WpfAppUI
                     if (histPoints.Count >= 2)
                     {
                         var spanSeconds = (histPoints[histPoints.Count - 1].Ts - histPoints[0].Ts) / 1000.0;
-                        expectedLastTick = PageTrend.TimeTickLabel((long)Math.Round(spanSeconds * 1000), 4);
+                        expectedLastTick = PageTrend.TimeTickLabel((long)Math.Round(spanSeconds * 1000), 4, histPoints[0].Ts);
                         report.AppendLine(string.Format(
                             System.Globalization.CultureInfo.InvariantCulture,
                             "HISTORY FILE source={0} points={1} span={2:0.##}s file={3}",

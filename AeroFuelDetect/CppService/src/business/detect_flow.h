@@ -37,6 +37,9 @@ struct DetectData {
     unsigned int statusLimitRaw = 0, statusOutRaw = 0;
     bool ackTemp = false, ackHeat = false, ackSample = false;
     bool out1 = false, out2 = false, out3 = false;
+    // AR 区实时位置（只读）：旋转 ±4348 ↔ ±90°，高度/距离 ÷10 即界面坐标。
+    int arRot = 0, arHeight = 0, arDist = 0;
+    bool arOk = false;
     std::string ToJson() const;
 };
 

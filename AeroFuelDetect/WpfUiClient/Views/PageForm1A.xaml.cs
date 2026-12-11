@@ -33,7 +33,6 @@ namespace WpfAppUI.Views
         private void Go1C(object s, RoutedEventArgs e) => Nav.Go(this, "PageLocation", "item=" + _item);
         private void Go1D(object s, RoutedEventArgs e) => Nav.Go(this, "PageForm1D", "item=" + _item);
         private void GoThermo(object s, RoutedEventArgs e) => Nav.Go(this, "PageThermoCal", "item=" + _item);
-        private void GoHeat(object s, RoutedEventArgs e) => Nav.Go(this, "PageHeatCal", "item=" + _item);
         private void Go8F(object s, RoutedEventArgs e)
         {
             // 报告查询：检测报告固定写在 ReportDir（Ui\data\RYREPT2），直接开这个目录，不判断内容。

@@ -10,11 +10,12 @@ using WpfAppUI.Services;
 namespace WpfAppUI.Views
 {
     /// <summary>
-    /// 热电偶校准：独立页面，只写本页 ThermoRows，不与样品测试/热流校准共用表格。
+    /// 校准测试（热电偶 + 热流合并）：一条 CAL 流程、一张 CalRows 表。
+    /// 热电偶段烧完弹窗问「继续热流校准 / 回原点」，选继续就跑热流段，跑完自动回原点。
     /// </summary>
     public partial class PageThermoCal : Page
     {
-        private const string FlowId = "TEMP_CAL";
+        private const string FlowId = "CAL";
         private string _item = "hose";
 
         public PageThermoCal()
@@ -24,9 +25,29 @@ namespace WpfAppUI.Views
             {
                 var it = Nav.Get("item");
                 _item = string.IsNullOrEmpty(it) ? "hose" : it;
-                if (DataContext is MainViewModel vm) vm.SetActiveRows("thermo");
+                if (DataContext is MainViewModel vm)
+                {
+                    vm.SetActiveRows("cal");
+                    // 表格永远停在最后一行：新数据一到就把滚动条拉到最底部。
+                    vm.CalRows.CollectionChanged -= RowsChanged;
+                    vm.CalRows.CollectionChanged += RowsChanged;
+                }
             };
         }
+
+        /// <summary>新行一进来就把表格滚到最新一行，滚动条始终贴底（和样品测试页同一套做法）。</summary>
+        private void RowsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            if (e.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Add) return;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                var items = SampleGrid.Items;
+                if (items.Count > 0) SampleGrid.ScrollIntoView(items[items.Count - 1]);
+            }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        // 「继续热流校准 / 回原点」的弹窗已移到 MainWindow（全工程只订阅一次），
+        // 不再挂在页面上：页面每次导航都 new 实例，旧实例不退订就会弹两个框。
 
         private Task<bool> ActAsync(Button button, string act, string label, bool safetyCommand = false)
         {
@@ -66,8 +87,9 @@ namespace WpfAppUI.Views
             if (DataContext is not MainViewModel vm) return;
             await UiCommandRunner.RunAsync((Button)s, vm, async () =>
             {
-                vm.ThermoRows.Clear();
-                vm.SetActiveRows("thermo");
+                vm.ResetAverages();          // 新一次试验：清掉上一轮冻结的 2 分钟平均值
+                vm.CalRows.Clear();
+                vm.SetActiveRows("cal");
                 var result = await CoreApi.RunAsync(() =>
                 {
                     var testStarted = TestFlowEngine.Instance.Start(FlowId, vm, out var testDetail);
@@ -77,7 +99,7 @@ namespace WpfAppUI.Views
                 vm.ReportArmed = false;
                 vm.AppendLog(result.testStarted ? $"开始试验：{result.testDetail}" : $"开始试验失败：{result.testDetail}");
                 if (result.testStarted)
-                    vm.AppendLog("到位后开始按秒记录 T1~T7；回原点或关火后自动导出本页 Excel（不出检测报告）。");
+                    vm.AppendLog("定位到位后按秒记录整表数据（热电偶段 / 热流段同一张表，中间插分隔行）；回原点或关火后自动导出本页 Excel（不出检测报告）。");
             });
         }
 

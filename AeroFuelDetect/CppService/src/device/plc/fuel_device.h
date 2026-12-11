@@ -96,6 +96,15 @@ struct DeviceSnapshot {
     unsigned int statusOutRaw = 0;
     unsigned int statusLimitRaw = 0;
     bool out1 = false, out2 = false, out3 = false;
+
+    // AR 区实时位置（只读）：低字在前拼成 32 位有符号数。
+    //   旋转 A0275/A0276：±4348 ↔ ±90°
+    //   高度 A0277/A0278：÷10 = 界面坐标（3450 -> 345）
+    //   距离 A0322/A0323：÷10 = 界面坐标（7370 -> 737）
+    int arRot = 0;
+    int arHeight = 0;
+    int arDist = 0;
+    bool arOk = false;
 };
 
 class FuelDevice : public module::DeviceModule {

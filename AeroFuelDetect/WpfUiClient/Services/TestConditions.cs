@@ -62,8 +62,19 @@ namespace WpfAppUI.Services
 
             vm.CalPreBurnSeconds = ParseInt(ini, "SCANSHUC30", vm.CalPreBurnSeconds);
             vm.CalBurnSeconds = ParseInt(ini, "SCANSHUC31", vm.CalBurnSeconds);
-            vm.HeatPreBurnSeconds = ParseInt(ini, "SCANSHUC32", vm.HeatPreBurnSeconds);
+            // SCANSHUC32 是旧“热流页预燃等待”，两页合并后只剩一个预燃，键保留在 ini 里但不再读写。
             vm.HeatBurnSeconds = ParseInt(ini, "SCANSHUC33", vm.HeatBurnSeconds);
+
+            // 样品测试（MAIN）三段保温时长，单位秒：37 预热、38 温度段保温、39 热流段保温。
+            // 旧 34/35/36 是分钟口径，已弃用（不再读也不再写），避免 5 被当成 5 秒。
+            vm.PreheatSeconds = ParseInt(ini, "SCANSHUC37", vm.PreheatSeconds);
+            vm.TempHoldSeconds = ParseInt(ini, "SCANSHUC38", vm.TempHoldSeconds);
+            vm.HeatHoldSeconds = ParseInt(ini, "SCANSHUC39", vm.HeatHoldSeconds);
+            // 样品段秒数：有 40 就用 40（精确到秒），没有就按 10 的分钟数折算（老配置兼容）。
+            var sampleSec = ini.TryGetValue("SCANSHUC40", out var s40) && int.TryParse((s40 ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v40)
+                ? Math.Clamp(v40, 0, 36000)
+                : Math.Clamp(vm.TestMinutes, 0, 600) * 60;
+            vm.SampleSeconds = sampleSec;
         }
 
         /// <summary>
@@ -86,10 +97,14 @@ namespace WpfAppUI.Services
                                      CultureInfo.InvariantCulture, out _))
                     return Fields[i].Name + " 不是有效数字，未保存。";
             }
-            if (vm.CalPreBurnSeconds < 0) return "热电偶校准的预燃等待时间不能为负数，未保存。";
-            if (vm.CalBurnSeconds < 0) return "热电偶校准的燃烧时间不能为负数，未保存。";
-            if (vm.HeatPreBurnSeconds < 0) return "热流校准的预燃等待时间不能为负数，未保存。";
-            if (vm.HeatBurnSeconds < 0) return "热流校准的燃烧时间不能为负数，未保存。";
+            if (vm.CalPreBurnSeconds < 0) return "校准测试的预燃等待时间不能为负数，未保存。";
+            if (vm.CalBurnSeconds < 0) return "热电偶段的燃烧时间不能为负数，未保存。";
+            if (vm.HeatBurnSeconds < 0) return "热流段的燃烧时间不能为负数，未保存。";
+            if (vm.PreheatSeconds < 0 || vm.PreheatSeconds > 36000) return "预热时间要在 0~36000 秒之间，未保存。";
+            if (vm.TempHoldSeconds < 0 || vm.TempHoldSeconds > 36000) return "温度段保温时间要在 0~36000 秒之间，未保存。";
+            if (vm.HeatHoldSeconds < 0 || vm.HeatHoldSeconds > 36000) return "热流段保温时间要在 0~36000 秒之间，未保存。";
+            if (vm.TestMinutes < 0 || vm.TestMinutes > 600) return "样品段时长要在 0~600 分钟之间，未保存。";
+            if (vm.SampleSeconds < 0 || vm.SampleSeconds > 36000) return "样品段时长要在 0~36000 秒之间，未保存。";
             return null;
         }
 
@@ -101,8 +116,13 @@ namespace WpfAppUI.Services
                 kvs[KeyOf(i)] = (vals[i] ?? "").Trim();
             kvs["SCANSHUC30"] = vm.CalPreBurnSeconds.ToString(CultureInfo.InvariantCulture);
             kvs["SCANSHUC31"] = vm.CalBurnSeconds.ToString(CultureInfo.InvariantCulture);
-            kvs["SCANSHUC32"] = vm.HeatPreBurnSeconds.ToString(CultureInfo.InvariantCulture);
             kvs["SCANSHUC33"] = vm.HeatBurnSeconds.ToString(CultureInfo.InvariantCulture);
+            // 样品测试（MAIN）三段保温秒数 + 样品段时长（防火时间 SCANSHUC10，基本信息页同一份值）。
+            kvs["SCANSHUC37"] = vm.PreheatSeconds.ToString(CultureInfo.InvariantCulture);
+            kvs["SCANSHUC38"] = vm.TempHoldSeconds.ToString(CultureInfo.InvariantCulture);
+            kvs["SCANSHUC39"] = vm.HeatHoldSeconds.ToString(CultureInfo.InvariantCulture);
+            kvs["SCANSHUC40"] = vm.SampleSeconds.ToString(CultureInfo.InvariantCulture);
+            kvs["SCANSHUC10"] = Math.Max(0, (int)Math.Round(vm.SampleSeconds / 60.0, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture);
             IniSettingStore.Save(kvs);
             return kvs.Count;
         }

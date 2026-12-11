@@ -68,12 +68,37 @@
                     <TextBox x:Name="Bc9" Grid.Row="2" Grid.Column="1" Text="{Binding BC9, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
                     <TextBlock Text="L/min" Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" Foreground="{StaticResource TextGray}"/>
 
-                    <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="13"
-                                Orientation="Horizontal" HorizontalAlignment="Right"
-                                VerticalAlignment="Center" Margin="0,6,92,0">
-                        <Button Content="保存" ToolTip="保存边界条件到 IniSetting.ini" Click="BtnSaveConditions_Click" Width="150" FontSize="12" Padding="8,2" Margin="0,0,8,0"/>
-                        <TextBlock x:Name="CondResult" VerticalAlignment="Center" Foreground="{StaticResource TextGray}"/>
-                    </StackPanel>
+                    <!-- 第 3 行：左边是样品测试流程里可手填的四段时间（分钟），右边是保存按钮。
+                         预热 = 流程第 2 步；温度 = 温度段保温（第 5、17 步）；热流 = 热流段保温（第 8、14 步）；
+                         样品 = 样品段运行时长，写回 SCANSHUC10（基本信息页的“防火时间”同一份值）。 -->
+                    <Grid Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="13" Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="预热" VerticalAlignment="Center" Margin="2,0,4,0"/>
+                            <TextBox x:Name="PreheatBox" Width="54" TextAlignment="Center" Margin="0,0,2,0"
+                                     Text="{Binding PreheatSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Text="秒" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource TextGray}"/>
+                            <TextBlock Text="温度" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <TextBox x:Name="TempHoldBox" Width="54" TextAlignment="Center" Margin="0,0,2,0"
+                                     Text="{Binding TempHoldSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Text="秒" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource TextGray}"/>
+                            <TextBlock Text="热流" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <TextBox x:Name="HeatHoldBox" Width="54" TextAlignment="Center" Margin="0,0,2,0"
+                                     Text="{Binding HeatHoldSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Text="秒" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource TextGray}"/>
+                            <TextBlock Text="样品" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <TextBox x:Name="SampleMinutesBox" Width="54" TextAlignment="Center" Margin="0,0,2,0"
+                                     Text="{Binding SampleSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Text="秒" VerticalAlignment="Center" Foreground="{StaticResource TextGray}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="保存" ToolTip="保存边界条件与流程时长到 IniSetting.ini" Click="BtnSaveConditions_Click" Width="110" FontSize="12" Padding="8,2" Margin="12,0,8,0"/>
+                            <TextBlock x:Name="CondResult" VerticalAlignment="Center" Foreground="{StaticResource TextGray}" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+                        </StackPanel>
+                    </Grid>
                 </Grid>
             </GroupBox>
 
@@ -102,13 +127,14 @@
                         <StackPanel Margin="4"><TextBlock Text="T6 ℃"/><TextBlock Text="{Binding T6Display}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="T7 ℃"/><TextBlock Text="{Binding T7Display}" FontWeight="SemiBold"/></StackPanel>
                         <TextBlock Text="热电偶平均值" VerticalAlignment="Center" Margin="12,0,6,0" Foreground="{StaticResource TextGray}"/>
-                        <StackPanel Margin="4"><TextBlock Text="1#"/><TextBlock Text="{Binding SecAvgT1Display}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4"><TextBlock Text="2#"/><TextBlock Text="{Binding SecAvgT2Display}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4"><TextBlock Text="3#"/><TextBlock Text="{Binding SecAvgT3Display}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4"><TextBlock Text="4#"/><TextBlock Text="{Binding SecAvgT4Display}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4"><TextBlock Text="5#"/><TextBlock Text="{Binding SecAvgT5Display}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4"><TextBlock Text="6#"/><TextBlock Text="{Binding SecAvgT6Display}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4"><TextBlock Text="7#"/><TextBlock Text="{Binding SecAvgT7Display}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="1#"/><TextBlock Text="{Binding AvgT1Display}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="2#"/><TextBlock Text="{Binding AvgT2Display}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="3#"/><TextBlock Text="{Binding AvgT3Display}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="4#"/><TextBlock Text="{Binding AvgT4Display}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="5#"/><TextBlock Text="{Binding AvgT5Display}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="6#"/><TextBlock Text="{Binding AvgT6Display}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="7#"/><TextBlock Text="{Binding AvgT7Display}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="AVG"/><TextBlock Text="{Binding AvgFiveDisplay}" FontWeight="SemiBold"/></StackPanel>
                     </WrapPanel>
                 </StackPanel>
             </GroupBox>

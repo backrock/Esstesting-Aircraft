@@ -26,15 +26,16 @@ namespace WpfAppUI.Services
         /// Time 是“测试时间，s”（模板原始数据页第 2 列就是秒），Clock 是时刻，只在简表里当“时间”。
         /// </summary>
         private const string CsvHeader =
-            "TDATE,Time,T1,T2,T3,T4,T5,T6,T7,T进口水温,T出口水温,水L/min,W,KW/M2,KPA,T液体温度,液体流量L/min,Sec,Clock";
+            "TDATE,Time,T1,T2,T3,T4,T5,T6,T7,T进口水温,T出口水温,水L/min,W,KW/M2,KPA,T液体温度,液体流量L/min,Sec,Clock,Note";
 
         public static string DataDir => Path.Combine(AppContext.BaseDirectory, "Ui", "data", "RYDATA");
         public static string ReportDir => Path.Combine(AppContext.BaseDirectory, "Ui", "data", "RYREPT2");
 
         /// <summary>热电偶校准 / 热流校准 / 样品纯数据表（都不套检测报告模板）。</summary>
-        public static (bool Ok, string Path, string Error) ExportTable(IReadOnlyList<SampleRow> rows, string mode)
+        public static (bool Ok, string Path, string Error) ExportTable(IReadOnlyList<SampleRow> rows, string mode,
+                                                                      string? suffixOverride = null)
         {
-            var suffix = mode == "thermo" ? "热电偶校准" : mode == "heat" ? "热流校准" : "数据";
+            var suffix = suffixOverride ?? (mode == "thermo" ? "热电偶校准" : mode == "heat" ? "热流校准" : "数据");
             var outPath = Path.Combine(DataDir, DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_" + suffix + ".xlsx");
             return Run(rows, outPath, mode, null);
         }
@@ -135,7 +136,8 @@ namespace WpfAppUI.Services
                   .Append(N(r.HeatFlux)).Append(',').Append(N(r.PressureKpa)).Append(',')
                   .Append(N(r.FluidTemp)).Append(',').Append(N(r.Flow)).Append(',')
                   .Append(r.TestSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(',')
-                  .Append(Csv(r.Time)).AppendLine();
+                  .Append(Csv(r.Time)).Append(',')
+                  .Append(Csv(r.Note)).AppendLine();
             }
             return sb.ToString();
         }

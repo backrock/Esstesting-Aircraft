@@ -75,14 +75,14 @@ namespace WpfAppUI.Services
                     return;
                 }
 
-                var flowId = mode == "thermo" ? "TEMP_CAL" : mode == "heat" ? "HEATFLUX_CAL" : "MAIN";
+                var flowId = mode == "sample" ? "MAIN" : "CAL";
                 var fullSuccess = TestFlowEngine.Instance.GetState(flowId).Phase == TestFlowPhase.Done;
 
                 vm.AppendLog($"试验结束（{why}）：本段 {rows.Count} 行，开始导出…");
 
-                // 1) 数据 Excel：三个页面都出（样品页用 17 列纯数据表，字段与检测报告原始数据页一致）
-                var tableMode = mode == "sample" ? "data" : mode;
-                var table = await Task.Run(() => ReportService.ExportTable(rows, tableMode));
+                // 1) 数据 Excel：三个页面都出（样品页与合并校准页都用 17 列纯数据表）
+                var table = await Task.Run(() => ReportService.ExportTable(rows, "data",
+                    mode == "cal" ? "校准测试" : null));
                 vm.AppendLog(table.Ok ? "Excel 已导出：" + table.Path : "Excel 导出失败：" + table.Error);
 
                 // 2) 检测报告：只有样品测试、且流程完整跑完才出

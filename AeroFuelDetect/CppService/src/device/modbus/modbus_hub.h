@@ -121,6 +121,7 @@ public:
     bool Running() const { return running_.load(); }
 
     void PollOnce();                    // one synchronous pass (thread body + --modbus-probe)
+    bool Simulate() const { return simulate_; }   // 仿真：只给值，不发帧
     int DeviceCount() const { return static_cast<int>(devices_.size()); }
     const std::vector<MbDeviceState>& Devices() const { return devices_; }
     bool Enabled() const { return enabled_; }
@@ -139,6 +140,8 @@ public:
 
 private:
     void Loop();
+    // 仿真：不组 MBAP、不开 socket，按时间直接生成压力/流量/温度三路工程值。
+    void SimulatePoll();
     // 断链：把该模块上一次的读数作废，防止旧值继续冒充在线数据。
     // 现场表现过"模块没接但曲线还在动"，根因就是没作废旧值。
     void DropDevice(MbDeviceState& d);
@@ -149,6 +152,8 @@ private:
     static std::string DeviceJson(const MbDeviceState& d);
 
     bool enabled_ = false;
+    bool simulate_ = false;                 // true => 只给物理值，不发任何报文
+    long long simStartMs_ = 0;              // 仿真起点，用于算曲线相位
     int pollMs_ = 400;                      // 轮询周期，与老 LabVIEW 的 ~400ms 对齐
     std::vector<MbDeviceState> devices_;
     std::atomic<bool> running_{false};

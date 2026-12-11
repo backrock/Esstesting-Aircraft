@@ -50,6 +50,8 @@ struct DmLiveState {
     std::vector<unsigned int> g;   // G 块 D0258~D0264（[0] = 模拟量量程字）
     std::vector<unsigned int> b;   // B 块 D003C~D004C（端口 1/2 脉冲参数）
     std::vector<unsigned int> d;   // D 块 D006E~D0075（8 个坐标字）
+    // AR 区实时位置（只读）：A0275~A0278 + A0322~A0323，给定位页显示当前坐标用。
+    std::vector<unsigned int> ar;  // [0..1] 旋转，[2..3] 高度，[4..5] 距离（低字在前）
 };
 
 DmLiveState g_dmLive;
@@ -421,6 +423,21 @@ void FuelDevice::SimulatePoll(DeviceSnapshot& out) {
     out.plcWords[W_WATER_IN] = 2221;    // 22.21 ℃，与现场实测同量级
     out.plcWords[W_WATER_OUT] = 2212;   // 22.12 ℃
     out.plcWords[W_LIQUID] = 2222;      // 22.22 ℃，与现场实测 DM16=2222 同值
+    // 通道工程值必须跟着 plcWords 一起给全：UI 只读 channels，仿真若只填 t1/t2，
+    // 校准页的 T3~T9、进水/出水、液温在界面上就全是 0，看着像“没数据”。
+    for (int i = 0; i <= 9; ++i) {
+        const std::string key = "t" + std::to_string(i + 1);
+        out.channels[key] = static_cast<double>(out.plcWords[W_T1 + i]) * 0.1;
+    }
+    out.channels["t_water_in"] = static_cast<double>(out.plcWords[W_WATER_IN]) * 0.01;
+    out.channels["t_water_out"] = static_cast<double>(out.plcWords[W_WATER_OUT]) * 0.01;
+    out.channels["t_liquid"] = static_cast<double>(out.plcWords[W_LIQUID]) * 0.01;
+    // 仿真也给 AR 区位置：高度 3450（345）、距离 7370（737）、旋转 4348（+90°），
+    // 让定位页三格实时值在没有 PLC 时也能出数。
+    out.arRot = 4348;
+    out.arHeight = 3450;
+    out.arDist = 7370;
+    out.arOk = true;
     out.plcWords[W_LIMIT_STATUS] = simLimit_;     // 7 = 未定位；2010/2100/1000 按旧工程取位各亮一灯
     out.plcWords[W_OUT_STATUS] = 2211;    // 十进制加权：个位1=风机通，十位1=点火通，百位2=循环油门断，千位2=zdxfczz 断
     out.statusOutRaw = out.plcWords[W_OUT_STATUS];
@@ -456,6 +473,22 @@ void FuelDevice::PollDmExtensions() {
         if (rb.ok) g_dmLive.b = plc_.LastWords();
         omron::HostLinkResult rd = plc_.ReadDM(0x006E, 8);
         if (rd.ok) g_dmLive.d = plc_.LastWords();
+    }
+    // AR 区实时位置：A0275~A0278（旋转低/高 + 高度低/高）、A0322~A0323（距离低/高）。
+    // 只读，不参与任何动作判定；每轮都读，界面才能跟着机构走。
+    // FINS 区码 "B3" = AR 区，字地址按十六进制给（0275 / 0322）。
+    // 两次读之间 LastWords 会被覆盖，所以每读一次立刻搬走。
+    omron::HostLinkResult r1 = plc_.FinsReadArea("B3", 0x0275, 4);
+    if (r1.ok) {
+        if (g_dmLive.ar.size() != 6) g_dmLive.ar.assign(6, 0u);
+        const auto& w1 = plc_.LastWords();
+        for (size_t i = 0; i < w1.size() && i < 4; ++i) g_dmLive.ar[i] = w1[i];
+    }
+    omron::HostLinkResult r2 = plc_.FinsReadArea("B3", 0x0322, 2);
+    if (r2.ok) {
+        if (g_dmLive.ar.size() != 6) g_dmLive.ar.assign(6, 0u);
+        const auto& w2 = plc_.LastWords();
+        for (size_t i = 0; i < w2.size() && i < 2; ++i) g_dmLive.ar[4 + i] = w2[i];
     }
 }
 
@@ -516,6 +549,14 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
 
     // 主块读完、A 块已拷贝后，再补读扩展块（E/D/B/G）；不覆盖 out.plcWords。
     if (out.plcOk) PollDmExtensions();
+
+    // AR 区实时位置（旋转 / 高度 / 距离），低字在前拼 32 位有符号。
+    if (out.plcOk && g_dmLive.ar.size() == 6) {
+        out.arRot = static_cast<int>(LowHigh32(g_dmLive.ar, 0));
+        out.arHeight = static_cast<int>(LowHigh32(g_dmLive.ar, 2));
+        out.arDist = static_cast<int>(LowHigh32(g_dmLive.ar, 4));
+        out.arOk = true;
+    }
 
     // Hard-coded word map. These are block offsets, not PLC addresses.
     // T1..T10: x0.1; water/liquid: x0.01 (same as the old Form1D labels).

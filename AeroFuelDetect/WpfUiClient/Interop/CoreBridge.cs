@@ -42,6 +42,15 @@ namespace WpfAppUI.Interop
         private static bool _captureClosed;   // 关火/回原点后锁住，直到下一次 START_TEST
         private static readonly double[] _sumT = new double[7];
         private static int _sumN;
+        private static long _sumBaseTs;          // 当前这批样本的第一帧时间戳，用来判"跨满 1 秒"
+        // 1.1 版热流：本段按秒计数（旧 JS3 / JS5），满 120 秒后开始累加 T8/T9（旧 SUMTH1/2、SUMTHB1/2）。
+        private static int _segSec;
+        private static double _segSumIn;
+        private static double _segSumOut;
+        private static int _segAvgN;
+        // 顶部进/出水最近一次非 0 的有效均值：读到 0 的那一秒不乱覆盖显示。
+        private static double _lastWaterIn;
+        private static double _lastWaterOut;
         private static DateTime _lastSampleAt;
         private static JsonElement? _latestSnapshot;
         private static DateTime _lastSnapshotPublishedAt;
@@ -232,6 +241,11 @@ namespace WpfAppUI.Interop
             // 后面括号补十六进制便于和报文对照。
             vm.StatusLimitText = StatusWordText("DM0024", c, "status_limit_raw");
             vm.StatusOutText = StatusWordText("DM0026", c, "status_out_raw");
+            // 定位页实时位置：AR 区三轴（只读），旋转按 ±4348↔±90° 换算，高度/距离 ÷10。
+            vm.ArOk = GetBool(c, "ar_ok", false);
+            vm.ArRot = (int)GetDouble(c, "ar_rot", vm.ArRot);
+            vm.ArHeight = (int)GetDouble(c, "ar_height", vm.ArHeight);
+            vm.ArDist = (int)GetDouble(c, "ar_dist", vm.ArDist);
             vm.TickModeWatch();
 
             var ts = (long)GetDouble(c, "timestamp", 0);
@@ -245,6 +259,13 @@ namespace WpfAppUI.Interop
             var modules = new System.Collections.Generic.Dictionary<string, double>(StringComparer.Ordinal);
             if (c.TryGetProperty("modbus", out var mbv) && mbv.ValueKind == JsonValueKind.Object)
             {
+                // 仿真开关只在 C++ 侧（modbus.json 的 simulate）；这里只读标志做提示，
+                // 不参与任何计算——仿真和真机走的是同一套 values 字段。
+                var mbSim = mbv.TryGetProperty("simulate", out var simv) &&
+                            simv.ValueKind == JsonValueKind.True;
+                vm.ModbusSimulateText = mbSim
+                    ? WpfAppUI.Localization.Lang.Translate("Modbus 仿真（无报文）")
+                    : "";
                 if (mbv.TryGetProperty("invalid", out var inv) && inv.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var one in inv.EnumerateArray())
@@ -271,10 +292,13 @@ namespace WpfAppUI.Interop
                     curveF = ModuleValue(mv, invalid, "flow");
                 }
                 vm.TrendSource = DescribeSource(mbv);
+                vm.TrendSourceBrief = DescribeSourceBrief(mbv);
             }
             else
             {
+                vm.ModbusSimulateText = "";
                 vm.TrendSource = "无采集链路（快照里没有 modbus 段）";
+                vm.TrendSourceBrief = vm.TrendSource;
             }
             vm.TrendP = curveP;
             vm.TrendT = curveT;
@@ -292,20 +316,18 @@ namespace WpfAppUI.Interop
                 vm.T6 = GetDouble(ch, "t6", vm.T6);
                 vm.T7 = GetDouble(ch, "t7", vm.T7);
                 vm.T8 = GetDouble(ch, "t8", vm.T8);
-                // 进水 / 出水温度：照旧工程 Form1D 的 LabelDT12 / LabelDT14（D000C / D000E），
-                // 现场实测 2221 / 2212 -> 22.21 / 22.12 ℃。
-                vm.WaterIn = GetDouble(ch, "t_water_in", vm.WaterIn);
-                vm.WaterOut = GetDouble(ch, "t_water_out", vm.WaterOut);
+                vm.T9 = GetDouble(ch, "t9", vm.T9);
+                // 进水 / 出水温度：1.1 版 Form1D 顶部两格（TextBox10 / TextBox11）显示的是
+                // LabelT8 / LabelT9（DM0007 / DM0008 ×0.1）的段内均值，不是 DM000C / DM000E 的真水温，
+                // 所以这里只取原始通道，顶部由 FlushSecondRow 的累计器给值。
                 // 液温：旧工程 Form1D 的 LabelDT16（D0010），同一口径 x0.01。
                 vm.Liquid = GetDouble(ch, "t_liquid", vm.Liquid);
                 vm.O2 = GetDouble(ch, "o2_pct", vm.O2);
                 vm.CO = GetDouble(ch, "co_ppm", vm.CO);
             }
 
-            // 热流速率与旧 Form1D 的 HOTA1 同式：热容 ×（出水 − 进水）。两路都为 0 时
-            // 说明 PLC 没给数，保留 0 而不是算出负值；异常 ΔT 也按 0 处理。
-            var dT = vm.WaterOut - vm.WaterIn;
-            vm.HeatRate = Math.Abs(dT) < 1e-9 ? 0 : Math.Round(vm.HeatCapacity * dT, 1);
+            // 热流速率：1.1 版是「本段满 120 秒后开始累计 T8/T9，取均值再乘热容」，
+            // 这里不再按实时 ΔT 算，改由 FlushSecondRow 的累计器给值（见该方法注释）。
 
             // 记录范围＝三个试验位置上的燃烧保温段，不是整条流程：
             // MAIN 第 5 步温度段、第 8 步热流段、第 11 步样品段，以及第 14/17 步回到
@@ -313,13 +335,25 @@ namespace WpfAppUI.Interop
             // 预热、切位置、等 DM0024 到位、开始/停止这些步骤一概不记。
             // 校准子流程则是定位到位后的燃烧计时段（第 5 步）。
             var running = vm.LabelRUN1 == 1;
-            if (running && !_wasRunning) _captureClosed = false;
+            if (running && !_wasRunning)
+            {
+                _captureClosed = false;
+                // 新一轮试验从 0 起：旧工程复位处把 SUMTH/SUMTHB 两组和计数一起清 0。
+                ResetHeatAccumulators(vm);
+            }
             var mode = vm.ActiveReportMode;
-            var flowId = mode == "thermo" ? "TEMP_CAL" : mode == "heat" ? "HEATFLUX_CAL" : "MAIN";
+            var flowId = mode == "sample" ? "MAIN" : "CAL";
             var flow = TestFlowEngine.Instance.GetState(flowId);
+            // 平均值什么时候出数，只听右侧那个倒计时（第 5 步燃烧计时）：
+            // StepElapsedMs 走到 StepWaitMs 就是倒计时归零，和 FlowProgressView 用的是同两个量。
+            // 只置真不置假：段一结束流程就跳到第 6 步，若允许回退会把刚到的信号冲掉。
+            if (flow.Step == 5 && flow.StepWaitMs > 0 && flow.StepElapsedMs >= flow.StepWaitMs)
+                vm.AvgCountDownDone = true;
+            // MAIN：三段保温 + 回热流/回温度两段燃烧；
+            // CAL（合并校准）：第 5 步热电偶段燃烧、第 9 步热流段燃烧，中间的选择步不记。
             var inTestSegment = mode == "sample"
                 ? flow.Step == 5 || flow.Step == 8 || flow.Step == 11 || flow.Step == 14 || flow.Step == 17
-                : flow.Step >= 5;
+                : flow.Step == 5 || flow.Step == 9;
             var capture = running && !_captureClosed &&
                           flow.Phase == TestFlowPhase.Running && inTestSegment;
 
@@ -334,6 +368,11 @@ namespace WpfAppUI.Interop
                 });
                 vm.AppendLog($"{flow.StepName}：开始按秒记录试验数据。");
                 StartCaptureReport(vm);
+                // 换段＝新一组累计（旧工程热流校准段 SUMTH、样品段 SUMTHB），计数从 0 起。
+                _segSec = 0;
+                _segSumIn = 0;
+                _segSumOut = 0;
+                _segAvgN = 0;
             }
 
             if (vm.CaptureActive && out2Before && !vm.Out2)
@@ -349,29 +388,56 @@ namespace WpfAppUI.Interop
 
             if (!vm.CaptureActive)
             {
+                // 收尾：段结束时不满 1 秒的那几帧也写一条（"倒计时停了再塞一条"），
+                // 之后才清累加器，避免最后半秒的数据丢掉。
+                if (_sumN > 0) FlushSecondRow(vm);
                 _lastSampleTimestamp = 0;
                 _sumN = 0;
                 Array.Clear(_sumT, 0, _sumT.Length);
+                _sumBaseTs = 0;
             }
             else if (vm.PlcOk && ts > _lastSampleTimestamp)
             {
-                // C++ 侧 300 ms 采一次；这里只累加，满 1 秒由 FlushSecondRow 求平均后追加一行。
+                // C++ 侧 300 ms 采一次，每帧自带时间戳；这里只做累加。
+                // 表格行不再由外部 1 秒定时器触发（定时器与帧节拍会错位，导致漏条），
+                // 改成"这段样本跨满 1 秒就立刻求平均、插一行"。
                 _sumT[0] += vm.T1; _sumT[1] += vm.T2; _sumT[2] += vm.T3; _sumT[3] += vm.T4;
                 _sumT[4] += vm.T5; _sumT[5] += vm.T6; _sumT[6] += vm.T7;
                 _sumN++;
+                if (_sumN == 1) _sumBaseTs = ts;
                 _lastSampleAt = DateTimeOffset.FromUnixTimeMilliseconds(ts).LocalDateTime;
                 _lastSampleTimestamp = ts;
+                if (ts - _sumBaseTs >= 1000)
+                    FlushSecondRow(vm);     // 满 1 秒：这一秒的 3~4 帧求平均后直接插进表格
             }
         }
 
-        /// <summary>每秒调用一次：把这一秒内累到的 T1~T7 求平均，追加一行，并刷新第二行平均值。</summary>
+        /// <summary>把当前这段时间内累到的 T1~T7 求平均，追加一行，并刷新第二行平均值。</summary>
         public static void FlushSecondRow(MainViewModel vm)
         {
-            if (!vm.CaptureActive || _sumN <= 0) return;
+            if (_sumN <= 0) return;
             var n = _sumN;
             var t1 = _sumT[0] / n; var t2 = _sumT[1] / n; var t3 = _sumT[2] / n; var t4 = _sumT[3] / n;
             var t5 = _sumT[4] / n; var t6 = _sumT[5] / n; var t7 = _sumT[6] / n;
             vm.SetSecondAverages(t1, t2, t3, t4, t5, t6, t7);
+
+            // 顶部进水/出水：段内从第一秒起就累计 T8/T9，显示"到目前为止的段内均值"。
+            // 1.1 版是"计数过 120 秒才开始累加"，可校准段正好 120 秒时永远进不去，
+            // 顶部就一直是 0（表格列是瞬时值，所以会出现"表格有数、顶部为 0"）。
+            // 分母用实际累计秒数，段结束即停；换段时由下方清零重新累计。
+            _segSec++;
+            _segSumIn += vm.T8;
+            _segSumOut += vm.T9;
+            _segAvgN++;
+            var meanIn = Math.Round(_segSumIn / _segAvgN, 1, MidpointRounding.AwayFromZero);
+            var meanOut = Math.Round(_segSumOut / _segAvgN, 1, MidpointRounding.AwayFromZero);
+            // 本秒读到 0 视为该路没刷上（换段/定位瞬间 PLC 那一拍没给温度），
+            // 显示沿用上一次有效值，不把顶部数字打成 0；真值本来就是 0 时保持 0。
+            if (meanIn > 0) _lastWaterIn = meanIn;
+            if (meanOut > 0) _lastWaterOut = meanOut;
+            vm.WaterIn = _lastWaterIn;
+            vm.WaterOut = _lastWaterOut;
+            vm.HeatRate = vm.HeatCapacity * (meanOut - meanIn);
 
             var when = _lastSampleAt == default ? DateTime.Now : _lastSampleAt;
             var row = new SampleRow
@@ -380,7 +446,7 @@ namespace WpfAppUI.Interop
                 Date = when.ToString("yyyy-MM-dd"),
                 Time = when.ToString("HH:mm:ss.fff"),
                 T1 = t1, T2 = t2, T3 = t3, T4 = t4, T5 = t5, T6 = t6, T7 = t7,
-                WaterIn = vm.WaterIn, WaterOut = vm.WaterOut,
+                WaterIn = vm.T8, WaterOut = vm.T9,
                 TestSeconds = (int)(vm.ElapsedMs / 1000),
                 WaterRate = vm.WaterRate, HeatRate = vm.HeatRate, HeatFlux = vm.HeatFlux,
                 Pressure = double.IsFinite(vm.TrendP) ? vm.TrendP : double.NaN,
@@ -394,12 +460,31 @@ namespace WpfAppUI.Interop
             Array.Clear(_sumT, 0, _sumT.Length);
         }
 
+        /// <summary>
+        /// 清空热流累计器并让顶部「进水口 / 出水口 / 平均热流速率」回 0，
+        /// 对应旧工程复位处把 SUMTH1/2、SUMTHB1/2、TSTJS2/3、PJTH1/2 全清 0。
+        /// </summary>
+        private static void ResetHeatAccumulators(MainViewModel vm)
+        {
+            _segSec = 0;
+            _segSumIn = 0;
+            _segSumOut = 0;
+            _segAvgN = 0;
+            _lastWaterIn = 0;
+            _lastWaterOut = 0;
+            vm.WaterIn = 0;
+            vm.WaterOut = 0;
+            vm.HeatRate = 0;
+        }
+
         /// <summary>把步骤名归成三个试验位置之一，供表内分隔行显示。</summary>
         private static string SegmentLabel(string stepName)
         {
             var T = WpfAppUI.Localization.Lang.Translate;
+            // 合并校准流程的两段：热电偶段 / 热流段（旧工程里是两张表，现在同一张）。
+            if (stepName.Contains("热电偶", StringComparison.Ordinal)) return T("热电偶校准段");
+            if (stepName.Contains("热流", StringComparison.Ordinal)) return T("热流校准段");
             if (stepName.Contains("样品", StringComparison.Ordinal)) return T("样品段");
-            if (stepName.Contains("热流", StringComparison.Ordinal)) return T("热流段");
             if (stepName.Contains("温度", StringComparison.Ordinal)) return T("温度段");
             return stepName;
         }
@@ -467,6 +552,36 @@ namespace WpfAppUI.Interop
                 ? string.Join(",", rawParts.GetRange(0, 6)) + ",…"
                 : string.Join(",", rawParts);
             return " · raw " + rawText + " → " + string.Join(" / ", engParts) + tail;
+        }
+
+        /// <summary>
+        /// 精简版数据源摘要，一行说完：每台设备只写角色 + ip:port + 状态，不带 raw 与逐通道工程量。
+        /// 顶部小看板与底部状态行只用这个，免得每次刷新都刷出一屏数字把曲线区域挤掉。
+        /// </summary>
+        private static string DescribeSourceBrief(JsonElement mb)
+        {
+            var T = WpfAppUI.Localization.Lang.Translate;
+            if (!mb.TryGetProperty("devices", out var devs) || devs.ValueKind != JsonValueKind.Array)
+                return T("未知（快照里没有 devices）");
+
+            var parts = new System.Collections.Generic.List<string>();
+            foreach (var d in devs.EnumerateArray())
+            {
+                string role = GetString(d, "role", "");
+                string kind = role == "aggregator" ? T("汇总口(APP)") : T("直连模块");
+                string addr = string.Format(CultureInfo.InvariantCulture, "{0}:{1}",
+                    GetString(d, "ip", "?"), (int)GetDouble(d, "port", 502));
+                bool enabled = GetBool(d, "enabled", true);
+                bool online = GetBool(d, "online", false);
+                string err = GetString(d, "error", "");
+                string state;
+                if (!enabled) state = T("未启用");
+                else if (online) state = T("在线");
+                else if (err.IndexOf("standby", StringComparison.OrdinalIgnoreCase) >= 0) state = T("待命");
+                else state = T("离线");
+                parts.Add(kind + " " + addr + " " + state);
+            }
+            return parts.Count > 0 ? string.Join(" · ", parts) : T("下位机未连接（无设备在线）");
         }
 
         private static void ApplyState(MainViewModel vm, JsonElement c)

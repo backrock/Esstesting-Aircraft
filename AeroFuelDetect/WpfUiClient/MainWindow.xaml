@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:WpfAppUI.ViewModels"
         Title="Aircraft Materials Fire Test 2.0" Height="880" Width="1440"
-        WindowStartupLocation="CenterScreen" Icon="{StaticResource AircraftAppIcon}">
+        WindowStartupLocation="CenterScreen" Icon="Assets/app.ico">
     <Window.DataContext>
         <vm:MainViewModel/>
     </Window.DataContext>
@@ -57,7 +57,12 @@
 
                 <Border Grid.Column="5" Margin="10,0,0,0" Padding="10,3" CornerRadius="10"
                         BorderBrush="{StaticResource AccentBlue}" BorderThickness="1" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding DeviceState}" Foreground="{StaticResource AccentBlue}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding DeviceState}" Foreground="{StaticResource AccentBlue}"/>
+                        <!-- 仿真提示：真机模式为空串，不占位 -->
+                        <TextBlock Text="{Binding ModbusSimulateText}" Margin="8,0,0,0" FontWeight="SemiBold"
+                                   Foreground="#C08A00"/>
+                    </StackPanel>
                 </Border>
             </Grid>
         </Border>

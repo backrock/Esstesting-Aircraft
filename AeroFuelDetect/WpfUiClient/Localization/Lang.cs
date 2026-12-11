@@ -235,6 +235,7 @@ namespace WpfAppUI.Localization
 
             // status page
             ["状态监视"] = "Status monitor",
+            ["Modbus 仿真（无报文）"] = "Modbus simulation (no frames)",
             ["COM1｜传感器温度采集（ADAM / Modbus RTU）"] = "COM1 | sensor temperatures (ADAM / Modbus RTU)",
             ["COM1｜模拟量通道（压力 / 流量）"] = "COM1 | analogue channels (pressure / flow)",
             ["COM2｜欧姆龙 PLC Host-Link 状态"] = "COM2 | Omron PLC Host-Link status",
@@ -491,6 +492,39 @@ namespace WpfAppUI.Localization
             // placeholder page
             ["（旧工程此页面的控件按原布局保留占位，功能未接线；按钮点击无动作）"] =
                 "(Legacy page kept as a layout placeholder; the controls are not wired)",
+
+            // ---- 2026-12-11 新增界面（定位页实时位置 / 合并校准页 / 选择弹窗）----
+            ["当前位置（实时）"] = "Live position",
+            ["旋转"] = "Rotation",
+            ["读 A0275~A0278、A0322~A0323，每秒刷新；PLC 无应答时显示 --。"] =
+                "Reads A0275~A0278 and A0322~A0323, refreshed every second; shows -- when the PLC does not answer.",
+            ["一次下发 8 个连续寄存器字，起始字由程序固定，无需填写。"] =
+                "Sends 8 consecutive register words; the start word is fixed in code, nothing to fill in.",
+            ["热电偶校准 + 热流校准"] = "Thermocouple calibration + heat-flux calibration",
+            ["热电偶燃烧 s"] = "Thermocouple burn (s)",
+            ["热流燃烧 s"] = "Heat-flux burn (s)",
+            ["导出是自动的（回原点 / 关火就落盘）：点击打开数据表目录；本页不出检测报告。"] =
+                "Export is automatic (written on origin / flame-off): click to open the data folder; this page produces no test report.",
+            ["预热"] = "Preheat",
+            ["热流"] = "Heat flux",
+            ["样品"] = "Sample",
+            ["秒"] = "s",
+            ["保存边界条件与流程时长到 IniSetting.ini"] =
+                "Save test conditions and step durations to IniSetting.ini",
+            ["旧工程里此入口是空页"] = "Empty page in the legacy project",
+            ["曲线（缩放平移）"] = "Curves (zoom / pan)",
+            ["燃油火焰冲击 - 子菜单"] = "Fuel flame impingement - submenu",
+            ["保存（写 config\\acq_params.json）"] = "Save (writes config\\acq_params.json)",
+            ["对应旧 LabVIEW「参数」页（旧 .NET 上位机没有这一页，压力/流量是 LabVIEW 单独采集的）。保存后写入 config\\acq_params.json，重启程序生效。"] =
+                "Corresponds to the legacy LabVIEW “Parameters” page (the legacy .NET HMI has no such page; pressure/flow were acquired by LabVIEW). Written to config\\acq_params.json and takes effect after restart.",
+            ["回读状态字（只读）：DM0018 是位置加权字，十位==1 温度到位、百位==1 热流计到位、千位==1 样品到位；DM001A 是输出侧加权字，个位==1 风机（供气）通、十位==1 点火通、百位==1 循环油门（喷油）通，其余数值（含 2）都算断。每秒刷新一次。"] =
+                "Read-back status words (read-only): DM0018 is the position word — tens digit==1 temperature in place, hundreds==1 heat-flux sensor in place, thousands==1 sample in place; DM001A is the output word — units==1 blower (air) on, tens==1 ignition on, hundreds==1 circulating fuel valve (injection) on; any other value (including 2) counts as off. Refreshed once per second.",
+
+            // 选择弹窗（MainWindow 代码里 new Window 拼出来的那几个字符串）
+            ["热电偶校准完成"] = "Thermocouple calibration finished",
+            ["热电偶段已烧完。\n要继续跑热流校准，还是现在回原点？"] =
+                "Thermocouple stage finished.\nContinue with heat-flux calibration, or return to origin now?",
+            ["继续热流校准"] = "Continue heat-flux calibration",
         };
 
         private static string? Lookup(string zh)

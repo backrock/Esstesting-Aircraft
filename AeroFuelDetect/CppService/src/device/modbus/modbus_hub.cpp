@@ -15,6 +15,7 @@
 // =============================================================================
 #include "modbus_hub.h"
 #include <chrono>
+#include <cmath>
 #include "util/logger.h"
 #include "util/time.h"
 
@@ -40,8 +41,13 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
     values_.clear();
     valueTs_.clear();
     enabled_ = cfg.get("enabled").asBool(false);
+    simulate_ = cfg.get("simulate").asBool(false);
+    simStartMs_ = util::NowMs();
     pollMs_ = static_cast<int>(cfg.get("poll_ms").asInt(400));
     if (pollMs_ < 100) pollMs_ = 100;
+    if (simulate_)
+        util::Logger::ModbusLog().Info("modbus simulate = true (values only, no frames, poll " +
+                                 std::to_string(pollMs_) + " ms)");
 
     const jsonx::Value& arr = cfg.get("devices");
     for (size_t i = 0; i < arr.size(); ++i) {
@@ -114,6 +120,7 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
 
 // 模块接口：一行状态（进快照 modules 段，UI 只做展示，不改协议）
 std::string ModbusHub::Info() const {
+    if (simulate_) return "Modbus TCP · 仿真 · 三路值（无报文）";
     int on = 0;
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -268,8 +275,59 @@ void ModbusHub::DropDevice(MbDeviceState& d) {
     }
 }
 
+// 仿真：只产出物理值，不组 MBAP、不开 socket。三路曲线按时序缓慢摆动：
+//   压力 0.55~0.65 bar（120 s 周期）、流量 75~85 L/min（90 s）、温度 24.5~25.5 ℃（180 s）。
+// 数值写进 values_（曲线/快照都从这里取），设备状态标成 online + "simulated"，
+// 这样界面既能画出曲线，又能一眼看出不是真机数据。
+void ModbusHub::SimulatePoll() {
+    const long long now = util::NowMs();
+    const double t = static_cast<double>(now - simStartMs_) / 1000.0;
+    const double pi2 = 2.0 * 3.14159265358979323846;
+    const double pressure = 0.60 + 0.05 * std::sin(pi2 * t / 120.0);
+    const double flow = 80.0 + 5.0 * std::sin(pi2 * t / 90.0 + 1.0);
+    const double temp = 25.0 + 0.5 * std::sin(pi2 * t / 180.0);
+
+    std::lock_guard<std::mutex> lk(mu_);
+    values_.clear();
+    invalid_.clear();
+
+    const auto put = [&](const std::string& name, double v) {
+        values_[name] = v;
+        valueTs_[name] = now;
+    };
+    put("pressure", pressure);
+    put("flow", flow);
+    for (int i = 1; i <= 8; ++i) {
+        const std::string n = std::to_string(i);
+        put("pressure" + n, pressure + 0.01 * (i - 1));   // 支路间给一点差异，别八路完全一样
+        put("flow" + n, flow + 0.5 * (i - 1));
+        put("pt" + n, temp + 0.1 * (i - 1));
+    }
+
+    // 设备状态：显示在线但带 simulated 标记；raw 按通道反算，采集参数页也能看到工程量。
+    for (auto& d : devices_) {
+        if (!d.cfg.enabled) continue;
+        d.raw.assign(static_cast<size_t>(d.cfg.count), 0u);
+        for (const auto& ch : d.cfg.channels) {
+            const auto it = values_.find(ch.name);
+            const double eng = (it != values_.end()) ? it->second : 0.0;
+            if (ch.index >= 0 && ch.index < static_cast<int>(d.raw.size()))
+                d.raw[static_cast<size_t>(ch.index)] = RawFromEng(ch, eng);
+        }
+        d.online = true;
+        d.error = "simulated (no frame)";
+        d.updatedMs = now;
+        ++d.okCount;
+        d.errCount = 0;
+    }
+}
+
 void ModbusHub::PollOnce() {
-    // 主源优先：从站 APP 的汇总口（24 字）在线时，备用模块（.11/.12 直连）完全不轮询，
+    // 仿真：完全不走 TCP，按时间直接给值（压力/流量/温度三路）。
+    if (simulate_) {
+        SimulatePoll();
+        return;
+    }    // 主源优先：从站 APP 的汇总口（24 字）在线时，备用模块（.11/.12 直连）完全不轮询，
     // 既省一次 TCP 连接，也不会和从站 APP 抢 MT3A 的两个客户端名额。
     bool primaryUp = false;
     for (const auto& d : devices_) {
@@ -435,6 +493,7 @@ std::string ModbusHub::DeviceJson(const MbDeviceState& d) {
 jsonx::Value ModbusHub::JsonValue() const {
     jsonx::Value root = jsonx::Value::MakeObject();
     root.set("enabled", enabled_);
+    root.set("simulate", simulate_);   // true => 值来自仿真，没有报文；界面据此显示“仿真”
     root.set("poll_ms", pollMs_);
     root.set("ok", AnyOnline());
 

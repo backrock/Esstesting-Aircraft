@@ -24,9 +24,9 @@
                              VerticalAlignment="Center" Checked="ChanChanged"/>
 
                 <TextBlock Text="数据源：" VerticalAlignment="Center" Foreground="{StaticResource TextGray}"/>
-                <RadioButton x:Name="RbLive" Content="实时采集" GroupName="src" Margin="4,0,10,0"
+                <RadioButton x:Name="RbLive" Content="实时采集" GroupName="src" IsChecked="True" Margin="4,0,10,0"
                              VerticalAlignment="Center" Checked="SourceChanged"/>
-                <RadioButton x:Name="RbHist" Content="历史文件（CSV）" GroupName="src" IsChecked="True"
+                <RadioButton x:Name="RbHist" Content="历史文件（CSV）" GroupName="src"
                              Margin="0,0,10,0" VerticalAlignment="Center" Checked="SourceChanged"/>
                 <Button x:Name="BtnChooseHistory" Content="选择历史文件…" Padding="10,3"
                         Click="BtnChooseHistory_Click" ToolTip="选择报告 CSV、试验/采集 CSV 或旧格式历史 CSV"/>

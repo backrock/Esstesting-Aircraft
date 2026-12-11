@@ -118,7 +118,6 @@ namespace WpfAppUI.Navigation
             "PageForm1B" => new PageForm1B(),
             "PageForm1D" => new PageForm1D(),
             "PageThermoCal" => new PageThermoCal(),
-            "PageHeatCal" => new PageHeatCal(),
             "PageLocation" => new PageLocation(),
             "PageAcqParams" => new PageAcqParams(),
             "PageStatus" => new PageStatus(),
@@ -207,12 +206,6 @@ namespace WpfAppUI.Navigation
                     parts.Add(ItemKey());
                     parts.Add(Lang.Key("nav.thermoCal"));
                     break;
-                case "PageHeatCal":
-                    parts.Add(Lang.Key("nav.root"));
-                    parts.Add(Lang.Key("nav.flame"));
-                    parts.Add(ItemKey());
-                    parts.Add(Lang.Key("nav.heatFluxCal"));
-                    break;
                 case "PageAcqParams":
                     parts.Add(Lang.Key("nav.root"));
                     parts.Add(Lang.Key("nav.grpCurve"));
@@ -236,7 +229,6 @@ namespace WpfAppUI.Navigation
             hose2.Children.Add(new NavNode(Lang.Key("nav.position"), "PageLocation", "item=hose2"));
             hose2.Children.Add(new NavNode(Lang.Key("nav.sample"), "PageForm1D", "item=hose2"));
             hose2.Children.Add(new NavNode(Lang.Key("nav.thermoCal"), "PageThermoCal", "item=hose2"));
-            hose2.Children.Add(new NavNode(Lang.Key("nav.heatFluxCal"), "PageHeatCal", "item=hose2"));
 
             var flame = new NavNode(Lang.Key("nav.flame"), "PageForm6");
             flame.Children.Add(hose2);

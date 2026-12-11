@@ -49,9 +49,32 @@ namespace WpfAppUI.Views
         private int _lastPaintWindow = -1;
         private string _lastPaintSource = "";
 
+        // ---- 自绘页的缩放 / 平移（滚轮缩放、左键拖动平移、右键复位、单击读数）----
+        private bool _zoomMode;             // true = 已被人为缩放/平移，窗口由下面两个值决定；false = 自动跟随
+        private long _viewStartTs;          // 人选定窗口的起点时间戳
+        private long _viewSpanMs;           // 人选定窗口的跨度
+        private long _curStartTs;           // 本次绘制实际用的窗口（滚轮以它为基准）
+        private long _curSpanMs;
+        private long _viewLagMs;            // 窗口右端落后最新数据多少毫秒：拖完保持这个落差继续往前滑，不跳回
+        private long _dataFirstTs, _dataLastTs;
+        private bool _dragging;
+        private bool _clickMoved;           // 这次按下后有拖动位移：用来区分「拖动」和「点一下看数值」
+        private Point _dragLast;
+        private double _dragDownX;
+        private long _dragStartTs;
+        private long _dragSpanMs;
+        private List<TrendPoint>? _lastSeries;   // 最近一次绘制的数据，点击取值用
+
+        // 点击读数（自绘页的“提示框”）：显示约 1 秒后自己消失
+        private int _probeChan = -1;
+        private long _probeTs;
+        private double _probeVal;
+        private DateTime _probeHideAt = DateTime.MinValue;
+        private readonly DispatcherTimer _probeTimer;
+
         // ---- 跨页面存活的状态（每次导航都会新建 PageTrend，靠它们恢复）----
         private static int s_chan;          // 0 压力 / 1 温度 / 2 流量 / 3 全部
-        private static bool s_live;
+        private static bool s_live = true;  // 默认实时采集；历史文件必须由操作员手动选
         private static bool s_userPick;
         private static bool s_auto;
         private static bool s_mini;
@@ -81,9 +104,21 @@ namespace WpfAppUI.Views
 
         public PageTrend()
         {
+            // XAML 里给默认单选按钮置 IsChecked 会触发 Checked 事件，
+            // 那时后面的控件还没建出来（RbLive 为 null），SaveState 会把 s_live 写成 false。
+            // 所以先压住事件，等控件全部建好、RestoreState 再按静态状态恢复。
+            _suppress = true;
             InitializeComponent();
             _repaint = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             _repaint.Tick += (_, _) => RedrawIfChanged();
+            _probeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _probeTimer.Tick += (_, _) =>
+            {
+                _probeTimer.Stop();
+                _probeChan = -1;
+                _probeHideAt = DateTime.MinValue;
+                Redraw();      // 到点就重绘一遍，把读数框和十字线抹掉
+            };
             RestoreState();
             AxisSync.Changed += OnAxisChanged;
             Loaded += async (_, _) =>
@@ -92,11 +127,15 @@ namespace WpfAppUI.Views
                 // 只靠构造函数里的 RestoreState 有时会被后续布局/事件覆盖回默认值。
                 _suppress = true;
                 CbAuto.IsChecked = s_auto;
+                // 数据源再按静态状态钉一次：默认实时，只有操作员亲手选过历史才恢复历史。
+                RbLive.IsChecked = s_live;
+                RbHist.IsChecked = !s_live;
                 _suppress = false;
                 if (!_axisLoaded) LoadAxisRange();
                 _repaint.Start();
                 SizeChanged += OnSizeChanged;
-                if (!_loadedHist) await LoadHistoryAsync(s_selectedHistoryPath);
+                BindChartMouse();
+                // 历史文件一律手动加载：不自动挑文件、不进历史模式，空着就给“请选择历史 CSV 文件”。
                 Redraw();
             };
             Unloaded += (_, _) =>
@@ -124,7 +163,8 @@ namespace WpfAppUI.Views
             CbAuto.IsChecked = s_auto;
             _suppress = false;
 
-            if (s_live) _userPick = s_userPick;
+            // 记住"是不是用户亲手选的"：选了历史就保持历史，别被自动逻辑改回实时。
+            _userPick = s_userPick;
             MiniPanel.Visibility = s_mini ? Visibility.Visible : Visibility.Collapsed;
             ApplyMiniHeight();
         }
@@ -147,6 +187,8 @@ namespace WpfAppUI.Views
 
         private void SaveState()
         {
+            // 构造期控件还没建全时不记账，免得把默认值（假）写进静态状态。
+            if (RbLive is null || RbHist is null) return;
             s_chan = RbAll?.IsChecked == true ? 3
                    : RbT?.IsChecked == true ? 1
                    : RbF?.IsChecked == true ? 2 : 0;
@@ -332,13 +374,13 @@ namespace WpfAppUI.Views
             if (IsLoaded) Redraw();
         }
 
-        private async void SourceChanged(object sender, RoutedEventArgs e)
+        private void SourceChanged(object sender, RoutedEventArgs e)
         {
             // XAML sets the default radio before the page is loaded; that is not a pick.
             if (_suppress || !IsLoaded) return;
             _userPick = true;
             SaveState();
-            if (!IsLive && !_loadedHist) await LoadHistoryAsync(s_selectedHistoryPath);
+            // 切到「历史文件」不自动加载任何文件，等操作员点「选择历史文件…」。
             Redraw();
         }
 
@@ -402,22 +444,16 @@ namespace WpfAppUI.Views
             if (IsLive && vm != null)
             {
                 var points = vm.GetTrendSnapshot();
-                if (points.Length > 0)
-                {
-                    long windowStart = points[^1].Ts - Math.Max(10, vm.TimeWindowSec) * 1000L;
-                    series = new List<TrendPoint>(points.Length);
-                    foreach (var point in points)
-                        if (point.Ts >= windowStart) series.Add(point);
-                }
-                else
-                {
-                    series = new List<TrendPoint>();
-                }
+                // 不能只保留“最近 120 秒”了：放大/平移要能回看更早的点，所以整段交给绘制层，
+                // 由 SeriesWindow + PlotLine 只画窗口内的部分。
+                series = new List<TrendPoint>(points.Length);
+                series.AddRange(points);
             }
             else
             {
                 series = _hist;
             }
+            _lastSeries = series;   // 点击读数要用到当前这批点
 
             if (w >= 80 && h >= 60)
             {
@@ -472,20 +508,26 @@ namespace WpfAppUI.Views
 
         private void UpdateTexts(MainViewModel? vm, List<TrendPoint> series, bool linked, bool mbUp)
         {
-            string src = vm?.TrendSource ?? "";
+            string src = vm?.TrendSourceBrief ?? "";
             var en = Localization.Lang.IsEnglish;
             if (IsLive)
             {
                 string via = linked
                     ? (en ? "Live" : "实时采集")
                     : (en ? "Live (device offline - showing the last frame)" : "实时采集（下位机未在线，显示最后一帧）");
-                SrcInfo.Text = "　|　" + via + (string.IsNullOrEmpty(src) ? "" : "\n" + src);
+                SrcInfo.Text = "　|　" + via + (string.IsNullOrEmpty(src) ? "" : "\n" + src)
+                    + (string.IsNullOrEmpty(vm?.ModbusSimulateText) ? "" : "\n" + vm!.ModbusSimulateText);
 
                 int win = vm?.TimeWindowSec ?? 120;
+                // 底部只留一行：点数 + 窗口 + 数据源摘要（设备明细/raw/逐通道工程量不再往这里堆）。
                 Foot.Text = string.Format(CultureInfo.InvariantCulture,
-                    "live  {0} pts  window {1} s  simulate={2}  |  {3}",
-                    series.Count, win, vm?.Simulate == true ? "true" : "false",
+                    "live  {0} pts  window {1} s  |  {2}",
+                    series.Count, win,
                     string.IsNullOrEmpty(src) ? (en ? "source unknown" : "数据源未知") : src);
+                Foot.Text += _zoomMode
+                    ? (en ? "   [zoomed " + (_curSpanMs / 1000.0).ToString("0.#") + " s, right-click to reset]"
+                          : "   [已缩放 " + (_curSpanMs / 1000.0).ToString("0.#") + " s，右键复位]")
+                    : (en ? "   wheel = zoom, drag = pan" : "   滚轮缩放 / 左键拖动平移");
             }
             else
             {
@@ -547,19 +589,40 @@ namespace WpfAppUI.Views
             }
         }
 
-        private void SeriesWindow(List<TrendPoint> series, out long startTs, out long spanMs)
+        private void SeriesWindow(List<TrendPoint> series, out long startTs, out long spanMs, bool ignoreZoom = false)
         {
             long firstTs = series[0].Ts;
             long lastTs = series[series.Count - 1].Ts;
             spanMs = Math.Max(1, lastTs - firstTs);
             var vm = DataContext as MainViewModel;
-            if (IsLive && vm != null) spanMs = Math.Max(10, vm.TimeWindowSec) * 1000L;
+            if (IsLive && vm != null)
+            {
+                // 弹性窗口：先随数据从 0 长到窗口上限（TimeWindowSec），到顶后宽度固定、整体右移。
+                long cap = (long)Math.Max(10, vm.TimeWindowSec) * 1000L;
+                spanMs = Math.Min(cap, Math.Max(spanMs, 1000L));
+            }
             startTs = IsLive ? lastTs - spanMs : firstTs;
+
+            // 缩放只改窗口宽度；拖动改的是「落后最新多少秒」。两者都不让窗口停住：
+            // 拖动松手后窗口保持这个落差继续往前滑，不会跳回原位置。
+            if (!ignoreZoom && _zoomMode && _viewSpanMs > 0)
+            {
+                spanMs = Math.Min(_viewSpanMs, Math.Max(1000L, lastTs - firstTs));
+                startTs = _dragging ? _viewStartTs : lastTs - _viewLagMs - spanMs;
+                if (startTs < firstTs) startTs = firstTs;
+                if (startTs + spanMs > lastTs) startTs = Math.Max(firstTs, lastTs - spanMs);
+            }
+
+            if (ignoreZoom) return;   // 小看板用不到主图的窗口基准
+            _dataFirstTs = firstTs;
+            _dataLastTs = lastTs;
+            _curStartTs = startTs;
+            _curSpanMs = spanMs;
         }
 
         /// <summary>画网格 + 左侧刻度 + 底部时间刻度。</summary>
         private void DrawFrame(Canvas c, double left, double top, double plotW, double plotH,
-                               double mn, double mx, string fmt, long spanMs, bool yLabels)
+                               double mn, double mx, string fmt, long spanMs, bool yLabels, long startTs)
         {
             for (int i = 0; i <= 4; i++)
             {
@@ -586,25 +649,58 @@ namespace WpfAppUI.Views
             for (int i = 0; i <= 4; i++)
             {
                 double x = left + plotW * i / 4.0;
+                // 两端贴真实时刻（带日期看需要），中间只给「多久」——这是自绘画布，可以自由混排。
+                bool leftEnd = i == 0, rightEnd = i == 4;
                 var t = new TextBlock
                 {
-                    Text = TimeTickLabel(spanMs, i),
+                    Text = TimeTickLabel(spanMs, i, startTs),
                     FontSize = 11,
                     Foreground = AxisBrush,
-                    Width = 44,
-                    TextAlignment = TextAlignment.Center
+                    Width = leftEnd || rightEnd ? 84 : 54,
+                    TextAlignment = leftEnd ? TextAlignment.Left
+                                  : rightEnd ? TextAlignment.Right
+                                  : TextAlignment.Center
                 };
-                Canvas.SetLeft(t, x - 22);
+                Canvas.SetLeft(t, leftEnd ? x
+                                   : rightEnd ? x - 84
+                                   : x - 27);
                 Canvas.SetTop(t, top + plotH + 4);
                 c.Children.Add(t);
             }
         }
 
-        internal static string TimeTickLabel(long spanMs, int index)
+        /// <summary>不带起点时间的重载：只用于自检等场景，等价于起点为 1970 基准。</summary>
+        internal static string TimeTickLabel(long spanMs, int index) => TimeTickLabel(spanMs, index, 0);
+
+        /// <summary>
+        /// 时间轴刻度（自绘画布，允许混排）：两端贴真实时刻，中间只给「从开始过了多久」。
+        /// 跨度 ≤150 秒：全秒数，左端给起点钟点；
+        /// ≤10 分钟：中间 分:秒；≤24 小时：中间 时:分（跨整点自然显示几点）；
+        /// >24 小时：两端带日期。
+        /// </summary>
+        internal static string TimeTickLabel(long spanMs, int index, long startTs)
         {
-            double seconds = spanMs * (index / 4.0) / 1000.0;
-            string format = spanMs % 4000 == 0 ? "0" : "0.#";
-            return seconds.ToString(format, CultureInfo.InvariantCulture) + "s";
+            double elapsedMs = spanMs * index / 4.0;
+            double seconds = elapsedMs / 1000.0;
+            if (spanMs <= 150_000L)
+            {
+                if (index == 0)
+                {
+                    var start = DateTimeOffset.FromUnixTimeMilliseconds(startTs).ToLocalTime();
+                    return start.ToString("HH:mm:ss");
+                }
+                string format = spanMs % 4000 == 0 ? "0" : "0.#";
+                return seconds.ToString(format, CultureInfo.InvariantCulture) + "s";
+            }
+
+            long absMs = startTs + (long)Math.Round(elapsedMs);
+            var when = DateTimeOffset.FromUnixTimeMilliseconds(absMs).ToLocalTime();
+            bool atEnd = index == 0 || index == 4;
+            if (spanMs > 24L * 3600 * 1000) return when.ToString(atEnd ? "MM-dd HH:mm" : "HH:mm");
+            if (atEnd) return when.ToString("HH:mm:ss");
+            if (spanMs <= 600_000L)
+                return string.Format(CultureInfo.InvariantCulture, "{0}:{1:00}", (int)(seconds / 60), (int)(seconds % 60));
+            return when.ToString("HH:mm");
         }
 
         private void PlotLine(Canvas c, List<TrendPoint> series, Func<TrendPoint, double> sel, Brush brush,
@@ -616,7 +712,7 @@ namespace WpfAppUI.Views
             var cur = new List<Point>();
             foreach (var p in series)
             {
-                if (p.Ts < startTs) continue;
+                if (p.Ts < startTs || p.Ts > startTs + spanMs) continue;   // 只画窗口内的点
                 double v = sel(p);
                 if (!double.IsFinite(v))
                 {
@@ -639,6 +735,259 @@ namespace WpfAppUI.Views
             }
         }
 
+        // ===================== 自绘页缩放 / 平移 =====================
+        private const double PlotLeft = 64, PlotRight = 14;   // 与 DrawSingle / DrawStacked 的左边距、右边距一致
+
+        private void BindChartMouse()
+        {
+            if (ChartCanvas is null) return;
+            ChartCanvas.PreviewMouseWheel -= ChartCanvas_PreviewMouseWheel;
+            ChartCanvas.PreviewMouseWheel += ChartCanvas_PreviewMouseWheel;
+            ChartCanvas.MouseLeftButtonDown -= ChartCanvas_MouseLeftButtonDown;
+            ChartCanvas.MouseLeftButtonDown += ChartCanvas_MouseLeftButtonDown;
+            ChartCanvas.MouseMove -= ChartCanvas_MouseMove;
+            ChartCanvas.MouseMove += ChartCanvas_MouseMove;
+            ChartCanvas.MouseLeftButtonUp -= ChartCanvas_MouseLeftButtonUp;
+            ChartCanvas.MouseLeftButtonUp += ChartCanvas_MouseLeftButtonUp;
+            ChartCanvas.MouseRightButtonUp -= ChartCanvas_MouseRightButtonUp;
+            ChartCanvas.MouseRightButtonUp += ChartCanvas_MouseRightButtonUp;   // 右键单击 = 复位（比双击稳，不会误触发）
+        }
+
+        /// <summary>当前要画的数据：实时取缓冲，历史取已载入的 CSV。</summary>
+        private List<TrendPoint> CurrentSeries()
+        {
+            var vm = DataContext as MainViewModel;
+            if (IsLive && vm != null)
+            {
+                var points = vm.GetTrendSnapshot();
+                return new List<TrendPoint>(points);
+            }
+            return _hist;
+        }
+
+        /// <summary>未缩放时的默认窗口宽度（毫秒）：取 120 秒与数据全长里较小的那个。</summary>
+        private long DefaultSpanMs()
+        {
+            long dataSpan = Math.Max(1000L, _dataLastTs - _dataFirstTs);
+            var vm = DataContext as MainViewModel;
+            long cap = (long)Math.Max(10, vm?.TimeWindowSec ?? 120) * 1000L;
+            return Math.Min(cap, dataSpan);
+        }
+
+        private double ChartPlotWidth()
+        {
+            double w = ChartCanvas?.ActualWidth ?? 0;
+            return w - PlotLeft - PlotRight;
+        }
+
+        /// <summary>把 (x 像素) 换算成窗口内的相对位置 0~1。</summary>
+        private double ChartFrac(double x)
+        {
+            double plotW = ChartPlotWidth();
+            if (plotW < 40) return 0.5;
+            double f = (x - PlotLeft) / plotW;
+            return f < 0 ? 0 : f > 1 ? 1 : f;
+        }
+
+        private void ClampView(ref long start, ref long span)
+        {
+            long maxSpan = Math.Max(2000L, _dataLastTs - _dataFirstTs);
+            if (span < 2000L) span = 2000L;
+            if (span > maxSpan) span = maxSpan;
+            if (start + span > _dataLastTs) start = _dataLastTs - span;
+            if (start < _dataFirstTs) start = _dataFirstTs;
+        }
+
+        /// <summary>滚轮缩放时间轴：以鼠标位置为中心放大/缩小；第一次滚轮以「当前窗口」或默认 120 秒为基准。</summary>
+        private void ChartCanvas_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+        {
+            if (_dataLastTs <= _dataFirstTs) return;
+            long span = _viewSpanMs > 0 ? _viewSpanMs : DefaultSpanMs();
+            long start = _viewSpanMs > 0
+                ? _dataLastTs - _viewLagMs - _viewSpanMs
+                : _dataFirstTs;
+            if (start < _dataFirstTs) start = _dataFirstTs;
+            double frac = ChartFrac(e.GetPosition(ChartCanvas).X);
+            long anchor = start + (long)(span * frac);
+
+            double factor = e.Delta > 0 ? 0.8 : 1.25;    // 上滚放大，下滚缩小
+            long newSpan = (long)Math.Round(span * factor);
+            long newStart = anchor - (long)(newSpan * frac);
+            ClampView(ref newStart, ref newSpan);
+
+            _zoomMode = true;
+            _viewSpanMs = newSpan;
+            _viewLagMs = Math.Max(0, _dataLastTs - (newStart + newSpan));
+            _viewStartTs = newStart;
+            Redraw();
+            e.Handled = true;
+        }
+
+        private void ChartCanvas_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (_dataLastTs <= _dataFirstTs) return;
+            _dragging = true;
+            _clickMoved = false;
+            _dragLast = e.GetPosition(ChartCanvas);
+            _dragDownX = _dragLast.X;
+            _dragStartTs = _curSpanMs > 0 ? _curStartTs : _dataFirstTs;
+            _dragSpanMs = _curSpanMs > 0 ? _curSpanMs : DefaultSpanMs();
+            ChartCanvas.CaptureMouse();
+        }
+
+        private void ChartCanvas_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+        {
+            if (!_dragging) return;
+            var p = e.GetPosition(ChartCanvas);
+            double dx = p.X - _dragDownX;      // 相对按下的总位移（用增量会和起点叠加，导致跳）
+            if (Math.Abs(dx) > 3) _clickMoved = true;
+            if (Math.Abs(dx) < 1) return;
+            double plotW = ChartPlotWidth();
+            if (plotW < 40) return;
+
+            // 拖动方向和时间轴相反：往右拖 = 看更早的数据
+            long start = _dragStartTs - (long)(dx / plotW * _dragSpanMs);
+            long span = _dragSpanMs;
+            ClampView(ref start, ref span);
+
+            _zoomMode = true;
+            _viewStartTs = start;
+            _viewSpanMs = span;
+            Redraw();
+        }
+
+        private void ChartCanvas_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (!_dragging) return;
+            _dragging = false;
+            ChartCanvas.ReleaseMouseCapture();
+
+            if (_clickMoved)
+            {
+                // 拖完记住「落后最新多少秒」，窗口保持这个落差继续往前滑（不会跳回原位）
+                _viewLagMs = Math.Max(0, _dataLastTs - (_viewStartTs + _viewSpanMs));
+                _zoomMode = true;
+            }
+            else
+            {
+                ShowProbePoint(e.GetPosition(ChartCanvas));   // 只是点一下：显示当前值，1 秒后自动收起
+            }
+            Redraw();
+        }
+
+        /// <summary>点一下画布：找出时间上最近的点，记下值和时间，交给重绘去画十字线 + 读数框。</summary>
+        private void ShowProbePoint(Point p)
+        {
+            if (_dataLastTs <= _dataFirstTs || _curSpanMs <= 0) return;
+            var series = _lastSeries;
+            if (series is null || series.Count < 2) return;
+
+            double plotW = ChartPlotWidth();
+            if (plotW < 40) return;
+
+            const double top1 = 16, bottom1 = 28, leftS = 64, rightS = 14, topS = 8, bottomS = 26, gap = 8;
+            int chan;
+            if (RbAll?.IsChecked == true)
+            {
+                double bandH = (ChartCanvas.ActualHeight - topS - bottomS - gap * 2) / 3.0;
+                if (bandH < 24) return;
+                int idx = (int)Math.Floor((p.Y - topS) / (bandH + gap));
+                if (idx < 0) idx = 0;
+                if (idx > 2) idx = 2;
+                chan = idx == 0 ? 0 : idx == 1 ? 2 : 1;   // 上压力 / 中流量 / 下温度
+                if (p.X < leftS || p.X > leftS + plotW) return;
+            }
+            else
+            {
+                double plotH = ChartCanvas.ActualHeight - top1 - bottom1;
+                if (p.Y < top1 || p.Y > top1 + plotH) return;
+                if (p.X < leftS || p.X > leftS + plotW) return;
+                chan = RbT?.IsChecked == true ? 1 : RbF?.IsChecked == true ? 2 : 0;
+            }
+
+            Func<TrendPoint, double> sel = chan == 1 ? s => s.Temperature
+                : chan == 2 ? s => s.Flow : s => s.Pressure;
+
+            long start = _curStartTs, span = _curSpanMs;
+            double frac = (p.X - leftS) / plotW;
+            long targetTs = start + (long)(span * frac);
+            TrendPoint? best = null;
+            long bestDiff = long.MaxValue;
+            foreach (var pt in series)
+            {
+                if (pt.Ts < start || pt.Ts > start + span) continue;
+                long d = Math.Abs(pt.Ts - targetTs);
+                if (d < bestDiff) { bestDiff = d; best = pt; }
+            }
+            if (best is null) return;
+
+            _probeChan = chan;
+            _probeTs = best.Ts;
+            _probeVal = sel(best);
+            _probeHideAt = DateTime.Now;      // 计时从这一刻起
+            _probeTimer.Stop();
+            _probeTimer.Start();
+        }
+
+
+        private void ChartCanvas_MouseRightButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            _zoomMode = false;
+            _viewSpanMs = 0;
+            _viewLagMs = 0;
+            _probeChan = -1;
+            Redraw();
+            e.Handled = true;
+        }
+
+        /// <summary>画「点击读数」：十字线 + 数值/时刻文本框。约 1 秒后由计时器清掉。</summary>
+        private void DrawProbe(Canvas c, double left, double top, double plotW, double plotH,
+                               double mn, double mx, string fmt, string unit, int chan,
+                               long startTs, long spanMs)
+        {
+            if (_probeChan != chan) return;
+            if (_probeTs < startTs || _probeTs > startTs + spanMs) return;
+
+            double x = left + (_probeTs - startTs) / (double)spanMs * plotW;
+            double y = top + plotH * (1 - (_probeVal - mn) / (mx - mn));
+
+            var guide = new SolidColorBrush(Color.FromArgb(0x80, 0x60, 0x60, 0x60));
+            c.Children.Add(new Line { X1 = x, X2 = x, Y1 = top, Y2 = top + plotH, Stroke = guide, StrokeThickness = 1 });
+            if (y >= top && y <= top + plotH)
+                c.Children.Add(new Line { X1 = left, X2 = left + plotW, Y1 = y, Y2 = y, Stroke = guide, StrokeThickness = 1 });
+
+            var clock = DateTimeOffset.FromUnixTimeMilliseconds(_probeTs).ToLocalTime();
+            double rel = (_probeTs - startTs) / 1000.0;
+            string head = _probeVal.ToString(fmt, CultureInfo.InvariantCulture) + " " + unit;
+            string tail = clock.ToString("HH:mm:ss") + "  (+" + rel.ToString("0.0", CultureInfo.InvariantCulture) + " s)";
+
+            var box = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(0xF0, 0xFF, 0xFF, 0xE0)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0xB0, 0x80, 0x80, 0x00)),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(6, 4, 6, 4),
+                Child = new TextBlock
+                {
+                    Text = head + "\n" + tail,
+                    FontSize = 11,
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33))
+                }
+            };
+            box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double bw = box.DesiredSize.Width, bh = box.DesiredSize.Height;
+            // 值超出纵轴量程时 y 会落到画布外，指示框要拉回可见区域，否则整块看不见。
+            double yAnchor = Math.Min(Math.Max(y, top + 10), top + plotH - 10);
+            double bx = x + 10, by = yAnchor - bh - 8;
+            if (bx + bw > left + plotW) bx = x - bw - 10;
+            if (bx < left) bx = left;
+            if (by < top) by = yAnchor + 10;
+            if (by + bh > top + plotH) by = top + plotH - bh;
+            Canvas.SetLeft(box, bx);
+            Canvas.SetTop(box, by);
+            c.Children.Add(box);
+        }
+
         private void DrawSingle(List<TrendPoint> series, double w, double h)
         {
             const double left = 64, right = 14, top = 16, bottom = 28;
@@ -656,8 +1005,10 @@ namespace WpfAppUI.Views
             SeriesWindow(series, out long startTs, out long spanMs);
 
             DrawFrame(ChartCanvas, left, top, plotW, plotH, mn, mx,
-                      chan == 1 ? "0" : chan == 2 ? "0.0" : "0.##", spanMs, true);
+                      chan == 1 ? "0" : chan == 2 ? "0.0" : "0.##", spanMs, true, startTs);
             PlotLine(ChartCanvas, series, sel, brush, left, top, plotW, plotH, mn, mx, startTs, spanMs);
+            DrawProbe(ChartCanvas, left, top, plotW, plotH, mn, mx,
+                      chan == 1 ? "0" : chan == 2 ? "0.0" : "0.##", unit, chan, startTs, spanMs);
 
             var axis = new TextBlock { Text = unit, FontSize = 12, Foreground = AxisBrush };
             Canvas.SetLeft(axis, 4);
@@ -692,9 +1043,12 @@ namespace WpfAppUI.Views
                 RangeFor(bands[i].chan, series, out double mn, out double mx);
 
                 DrawFrame(ChartCanvas, left, bandTop, plotW, bandH, mn, mx,
-                          bands[i].chan == 1 ? "0" : bands[i].chan == 2 ? "0.0" : "0.##", spanMs, true);
+                          bands[i].chan == 1 ? "0" : bands[i].chan == 2 ? "0.0" : "0.##", spanMs, true, startTs);
                 PlotLine(ChartCanvas, series, bands[i].sel, bands[i].brush, left, bandTop, plotW, bandH,
                          mn, mx, startTs, spanMs);
+                DrawProbe(ChartCanvas, left, bandTop, plotW, bandH, mn, mx,
+                          bands[i].chan == 1 ? "0" : bands[i].chan == 2 ? "0.0" : "0.##",
+                          bands[i].unit, bands[i].chan, startTs, spanMs);
 
                 var tag = new TextBlock
                 {
@@ -730,7 +1084,7 @@ namespace WpfAppUI.Views
             // 小看板永远按数据自适应：它的作用是"看这三路现在长什么样"，不是量程尺。
             if (!DataRange(series, sel, out mn, out mx)) { mn = 0; mx = 1; }
 
-            SeriesWindow(series, out long startTs, out long spanMs);
+            SeriesWindow(series, out long startTs, out long spanMs, true);
 
             const double pad = 4;
             double plotW = w - pad * 2, plotH = h - pad * 2;

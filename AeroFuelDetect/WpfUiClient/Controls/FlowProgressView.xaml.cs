@@ -134,17 +134,39 @@ namespace WpfAppUI.Controls
         private string StepNameText(string zh)
         {
             var en = Localization.Lang.IsEnglish;
-            var isHeat = string.Equals(FlowId, "HEATFLUX_CAL", StringComparison.OrdinalIgnoreCase);
-            int pre = 0, burn = 0;
+            int pre = 0, burnThermo = 0, burnHeat = 0;
             if (DataContext is ViewModels.MainViewModel vm)
             {
-                pre = Math.Max(0, isHeat ? vm.HeatPreBurnSeconds : vm.CalPreBurnSeconds);
-                burn = Math.Max(0, isHeat ? vm.HeatBurnSeconds : vm.CalBurnSeconds);
+                pre = Math.Max(0, vm.CalPreBurnSeconds);
+                burnThermo = Math.Max(0, vm.CalBurnSeconds);
+                burnHeat = Math.Max(0, vm.HeatBurnSeconds);
             }
 
             // 未开始时引擎拿不到页面秒数，这里按当前页面配置补成真实数字。
             if (zh == "预燃等待（按页面设定）") return en ? $"Pre-burn wait {pre} s" : $"预燃等待 {pre} 秒";
-            if (zh == "燃烧计时（按页面设定）") return en ? $"Burn timing {burn} s" : $"燃烧计时 {burn} 秒";
+            if (zh == "燃烧计时（按页面设定）") return en ? $"Thermo burn {burnThermo} s" : $"热电偶燃烧计时 {burnThermo} 秒";
+            if (zh == "热流燃烧计时（按页面设定）") return en ? $"Heat-flux burn {burnHeat} s" : $"热流燃烧计时 {burnHeat} 秒";
+
+            // 样品测试三段保温：输入与 ini 是秒，面板显示“X 分 Y 秒”；样品段仍是分钟。
+            if (en)
+            {
+                var label = (string s) => s switch
+                {
+                    "预热" => "Preheat",
+                    "温度段保温" => "Temp phase",
+                    "热流段保温" => "Heat-flux phase",
+                    _ => "Sample phase"
+                };
+                var m1 = Regex.Match(zh, "^(预热|温度段保温|热流段保温|样品段) (\\d+) 分 (\\d+) 秒$");
+                if (m1.Success)
+                    return $"{label(m1.Groups[1].Value)} {m1.Groups[2].Value} min {m1.Groups[3].Value} s";
+                var m2 = Regex.Match(zh, "^(预热|温度段保温|热流段保温|样品段) (\\d+) (秒|分|分钟)$");
+                if (m2.Success)
+                {
+                    var unit = m2.Groups[3].Value == "秒" ? "s" : "min";
+                    return $"{label(m2.Groups[1].Value)} {m2.Groups[2].Value} {unit}";
+                }
+            }
 
             if (!en) return zh;
             if (EnSteps.TryGetValue(zh, out var mapped)) return mapped;
@@ -175,7 +197,7 @@ namespace WpfAppUI.Controls
             _refreshing = true;
             try
             {
-                var state = TestFlowEngine.Instance.GetState(FlowId);
+                var state = TestFlowEngine.Instance.GetState(FlowId, DataContext as ViewModels.MainViewModel);
                 if (!IsLoaded) return Task.CompletedTask;
                 if (state.StepCount == 0)
                 {

@@ -166,6 +166,9 @@ namespace WpfAppUI.Views
                 CondResult.Foreground = System.Windows.Media.Brushes.DimGray;
                 CondResult.Text = "已保存 " + result.count + " 项到 Ui\\config\\IniSetting.ini。";
                 vm.AppendLog("试验边界条件已保存：" + result.detail);
+                // 样品段时长对外仍写 SCANSHUC10（分钟），基本信息页那份“防火时间”同步成四舍五入后的分钟数。
+                vm.TestMinutes = Math.Max(0, (int)Math.Round(vm.SampleSeconds / 60.0, MidpointRounding.AwayFromZero));
+                vm.BasicInfo.FireMinutes = vm.TestMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
             else
             {

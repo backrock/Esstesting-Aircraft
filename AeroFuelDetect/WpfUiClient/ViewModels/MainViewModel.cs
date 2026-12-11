@@ -155,19 +155,48 @@ namespace WpfAppUI.ViewModels
         public int TestMinutes
         {
             get => _testMinutes;
-            set { if (Set(ref _testMinutes, value)) OnPropertyChanged(nameof(RemainingText)); }
+            set
+            {
+                if (!Set(ref _testMinutes, value)) return;
+                OnPropertyChanged(nameof(RemainingText));
+                // 试验时长对外仍是分钟（防火时间 SCANSHUC10 / 报告 / C++ test_minutes），
+                // 样品测试页上手填的是秒，两者在 setter 里保持同步。
+                if (_sampleSeconds != value * 60)
+                {
+                    _sampleSeconds = value * 60;
+                    OnPropertyChanged(nameof(SampleSeconds));
+                }
+            }
+        }
+
+        // 样品段运行时长（秒）：页面直接填秒，流程按秒等待；保存时另存 SCANSHUC40，
+        // 同时把四舍五入后的分钟数写回 SCANSHUC10，保证基本信息页/报告那边仍是分钟口径。
+        private int _sampleSeconds = 300;
+        public int SampleSeconds
+        {
+            get => _sampleSeconds;
+            set { if (Set(ref _sampleSeconds, value)) OnPropertyChanged(nameof(RemainingText)); }
         }
         // 校准页的两个可配置时间：点火后先等待，再移动到校准位；到位后开始计燃烧时间。
-        // 热电偶校准页、热流校准页各存一套，互不影响：
-        //   热电偶 → SCANSHUC30/31，热流 → SCANSHUC32/33，点“保存”各自写回 ini。
+        // 校准测试（热电偶 + 热流合并后只有一套）：
+        //   预燃等待 → SCANSHUC30；热电偶燃烧 → SCANSHUC31；热流燃烧 → SCANSHUC33。
         private int _calPreBurnSeconds = 60;
         public int CalPreBurnSeconds { get => _calPreBurnSeconds; set => Set(ref _calPreBurnSeconds, value); }
         private int _calBurnSeconds = 120;
         public int CalBurnSeconds { get => _calBurnSeconds; set => Set(ref _calBurnSeconds, value); }
-        private int _heatPreBurnSeconds = 60;
-        public int HeatPreBurnSeconds { get => _heatPreBurnSeconds; set => Set(ref _heatPreBurnSeconds, value); }
         private int _heatBurnSeconds = 120;
         public int HeatBurnSeconds { get => _heatBurnSeconds; set => Set(ref _heatBurnSeconds, value); }
+
+        // 样品测试（MAIN 流程）的三段保温时长，单位“秒”（用户口径：流程时间是按秒走的）。
+        //   预热（第 2 步）、温度段保温（第 5 / 17 步）、热流段保温（第 8 / 14 步，前后两段共用本值）；
+        //   ini 键 SCANSHUC37/38/39（旧 34/35/36 是分钟口径，已弃用不再读）；
+        //   样品段时长不在这里，仍走 TestMinutes（= IniSetting.ini SCANSHUC10「防火时间」，单位分钟）。
+        private int _preheatSeconds = 300;
+        public int PreheatSeconds { get => _preheatSeconds; set => Set(ref _preheatSeconds, value); }
+        private int _tempHoldSeconds = 300;
+        public int TempHoldSeconds { get => _tempHoldSeconds; set => Set(ref _tempHoldSeconds, value); }
+        private int _heatHoldSeconds = 300;
+        public int HeatHoldSeconds { get => _heatHoldSeconds; set => Set(ref _heatHoldSeconds, value); }
         public double HeatCapacity { get; set; } = 227;
         public double SafeMove { get; set; } = 1800;
 
@@ -189,7 +218,7 @@ namespace WpfAppUI.ViewModels
             get
             {
                 if (ElapsedMs <= 0) return $"{TestMinutes:00}:00";
-                var remain = Math.Max(0L, (long)TestMinutes * 60000L - ElapsedMs);
+                var remain = Math.Max(0L, (long)SampleSeconds * 1000L - ElapsedMs);
                 return remain <= 0 ? "00:00" : $"{remain / 1000 / 60:00}:{remain / 1000 % 60:00}";
             }
         }
@@ -201,6 +230,8 @@ namespace WpfAppUI.ViewModels
         private double _t6; public double T6 { get => _t6; set { if (Set(ref _t6, value)) OnPropertyChanged(nameof(T6Display)); } }
         private double _t7; public double T7 { get => _t7; set { if (Set(ref _t7, value)) OnPropertyChanged(nameof(T7Display)); } }
         private double _t8; public double T8 { get => _t8; set => Set(ref _t8, value); }
+        // 旧 Form1D LabelT9：DM0008 ×0.1。1.1 版顶部「出水口温度」就是它的段内均值。
+        private double _t9; public double T9 { get => _t9; set => Set(ref _t9, value); }
 
         // 旧 Form1D 第二行「每个热电偶温度平均值℃」：试验开始 120 s 后按采集行累计，
         // 与旧工程跳过前 120 s 再累加的口径一致；AvgFive 即旧 LabelW8（T2..T6 五个平均）。
@@ -232,6 +263,20 @@ namespace WpfAppUI.ViewModels
         private double _waterIn; public double WaterIn { get => _waterIn; set { if (Set(ref _waterIn, value)) OnPropertyChanged(nameof(WaterInDisplay)); } }
         private double _waterOut; public double WaterOut { get => _waterOut; set { if (Set(ref _waterOut, value)) OnPropertyChanged(nameof(WaterOutDisplay)); } }
         private double _liquid; public double Liquid { get => _liquid; set { if (Set(ref _liquid, value)) OnPropertyChanged(nameof(LiquidDisplay)); } }
+
+        // ---- 定位页实时位置（AR 区只读，A0275~A0278 / A0322~A0323）----
+        // 旋转：±4348 ↔ ±90°，显示成角度；高度/距离：1 坐标 = 10 脉冲，÷10 显示。
+        private int _arRot; public int ArRot { get => _arRot; set { if (Set(ref _arRot, value)) OnPropertyChanged(nameof(ArRotDisplay)); } }
+        private int _arHeight; public int ArHeight { get => _arHeight; set { if (Set(ref _arHeight, value)) OnPropertyChanged(nameof(ArHeightDisplay)); } }
+        private int _arDist; public int ArDist { get => _arDist; set { if (Set(ref _arDist, value)) OnPropertyChanged(nameof(ArDistDisplay)); } }
+        private bool _arOk; public bool ArOk { get => _arOk; set { if (Set(ref _arOk, value)) { OnPropertyChanged(nameof(ArRotDisplay)); OnPropertyChanged(nameof(ArHeightDisplay)); OnPropertyChanged(nameof(ArDistDisplay)); } } }
+        public string ArRotDisplay => ArOk
+            ? (ArRot / 4348.0 * 90.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + "°"
+            : "--";
+        public string ArHeightDisplay => ArOk
+            ? (ArHeight / 10.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string ArDistDisplay => ArOk
+            ? (ArDist / 10.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         private double _airVelocity; public double AirVelocity { get => _airVelocity; set => Set(ref _airVelocity, value); }
         private double _heatFlux; public double HeatFlux { get => _heatFlux; set { if (Set(ref _heatFlux, value)) OnPropertyChanged(nameof(HeatFluxDisplay)); } }
         private double _heatRate; public double HeatRate { get => _heatRate; set { if (Set(ref _heatRate, value)) OnPropertyChanged(nameof(HeatRateDisplay)); } }
@@ -269,14 +314,14 @@ namespace WpfAppUI.ViewModels
         // 17 column real-time table, appended per acquisition sample while a test runs.
         // 三条试验路径各一份，切换页面不串数据；ActiveRows 指向当前页面正在跑的那一份。
         public ObservableCollection<SampleRow> SampleRows { get; } = new();
-        public ObservableCollection<SampleRow> ThermoRows { get; } = new();
-        public ObservableCollection<SampleRow> HeatRows { get; } = new();
+        // 校准测试（热电偶 + 热流合并成一页一条流程）：两段共用这一份表，中间插分隔行。
+        public ObservableCollection<SampleRow> CalRows { get; } = new();
         public ObservableCollection<SampleRow> Rows => SampleRows;
         private ObservableCollection<SampleRow> _activeRows = null!;
         public ObservableCollection<SampleRow> ActiveRows => _activeRows ??= SampleRows;
         public const int RowCapacity = 2000;
 
-        // 当前页面属于哪条试验：sample / thermo / heat。停止时自动出报告按它选模板。
+        // 当前页面属于哪条试验：sample / cal。停止时自动出报告按它选模板。
         public string ActiveReportMode { get; private set; } = "sample";
 
         // 点「开始试验」且到位后才开始记数据行；任何停止路径只允许出一次报告。
@@ -287,8 +332,7 @@ namespace WpfAppUI.ViewModels
             ActiveReportMode = mode;
             _activeRows = mode switch
             {
-                "thermo" => ThermoRows,
-                "heat" => HeatRows,
+                "cal" => CalRows,
                 _ => SampleRows
             };
             OnPropertyChanged(nameof(ActiveRows));
@@ -296,31 +340,89 @@ namespace WpfAppUI.ViewModels
         }
 
         /// <summary>
-        /// 旧 Form1D 的「每个热电偶温度平均值」：只累计试验 120 s 之后的采集行。
-        /// 前 120 s 或还没有数据时全部显示 0，不做“拿瞬时值冒充平均值”。
+        /// 顶部「热电偶平均值」：累加本段燃烧开始后的前 120 秒（2 分钟）的每一个采集行，
+        /// 烧满 2 分钟才用「累加值 ÷ 累加次数」出数；不满 2 分钟一律显示 "--"。
+        /// 段起点 = 表格里最后一个分段（—— xxx段 ——）之后的第一个采集行；
+        /// 2 分钟窗口满了之后的行走不进累加，数值自然固定；段结束后仍保留这一段的结果。
         /// </summary>
         public void RecalculateAverages()
         {
             var rows = ActiveRows;
+            // 热电偶段的平均值只要算出过一次就冻结：之后进入热流段、中间插分隔行、
+            // 来回切页面都不再重算，更不会退回 "--"；只有重新「开始试验」才 ResetAverages()。
+            if (rows == CalRows && _avgFrozen) return;
+            int startIdx = 0;
+            string lastNote = "";
+            for (int i = rows.Count - 1; i >= 0; i--)
+            {
+                if (rows[i].IsNote) { startIdx = i + 1; lastNote = rows[i].Note ?? ""; break; }
+            }
+            // CAL 页只有一段"热电偶平均值"：它只属于热电偶段。热流段哪怕热电偶段没烧满
+            // 120 秒也不能拿热流段的数据去顶，直接保持原样（"--" 或已冻结的值）。
+            if (rows == CalRows && lastNote.Contains("热流")) return;
+            // 什么时候该出数：只听右侧那个倒计时（第 5 步燃烧计时，StepElapsedMs 到 StepWaitMs）。
+            // 倒计时没归零 → 保持 "--"；归零 → 手上几行就按几行算，n==0 之外的都必须显示。
+            if (rows == CalRows && !AvgCountDownDone) return;
             double s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0;
             var n = 0;
-            foreach (var r in rows)
+            for (int i = startIdx; i < rows.Count; i++)
             {
+                var r = rows[i];
                 if (r.IsNote) continue;         // 段分隔行没有数据，不参与平均
-                if (r.TestSeconds < 120) continue;
                 s1 += r.T1; s2 += r.T2; s3 += r.T3; s4 += r.T4;
                 s5 += r.T5; s6 += r.T6; s7 += r.T7;
                 n++;
             }
             if (n == 0)
             {
+                // 一行都没有：确实算不出来，保持 "--"。
                 AvgT1 = AvgT2 = AvgT3 = AvgT4 = AvgT5 = AvgT6 = AvgT7 = 0;
                 AvgFive = 0;
+                SetAvgReady(false);
                 return;
             }
             AvgT1 = s1 / n; AvgT2 = s2 / n; AvgT3 = s3 / n; AvgT4 = s4 / n;
             AvgT5 = s5 / n; AvgT6 = s6 / n; AvgT7 = s7 / n;
             AvgFive = (AvgT2 + AvgT3 + AvgT4 + AvgT5 + AvgT6) / 5.0;
+            SetAvgReady(true);
+            if (rows == CalRows && !_avgFrozen)
+            {
+                _avgFrozen = true;   // 热电偶段 2 分钟平均值定版
+                AppendLog($"热电偶 2 分钟平均值已定版：累加 {n} 次。");
+            }
+        }
+
+        /// <summary>倒计时是否已归零（由 CoreBridge 每帧按第 5 步 StepElapsedMs/StepWaitMs 写入）。</summary>
+        public bool AvgCountDownDone { get; set; }
+
+        private bool _avgFrozen;
+
+        /// <summary>重新开始一次试验时把平均值彻底清掉（连同冻结标志），回到 "--"。</summary>
+        public void ResetAverages()
+        {
+            _avgFrozen = false;
+            AvgCountDownDone = false;
+            AvgT1 = AvgT2 = AvgT3 = AvgT4 = AvgT5 = AvgT6 = AvgT7 = 0;
+            AvgFive = 0;
+            SetAvgReady(false);
+        }
+
+        private bool _avgReady;
+        /// <summary>本段是否已经有可用的平均值（有数据才显示，段结束后保持显示）。</summary>
+        public bool AvgReady => _avgReady;
+        private void SetAvgReady(bool ready)
+        {
+            if (_avgReady == ready) return;
+            _avgReady = ready;
+            foreach (var n in new[]
+                     {
+                         nameof(AvgReady), nameof(AvgT1Display), nameof(AvgT2Display), nameof(AvgT3Display),
+                         nameof(AvgT4Display), nameof(AvgT5Display), nameof(AvgT6Display), nameof(AvgT7Display),
+                         nameof(AvgFiveDisplay)
+                     })
+            {
+                OnPropertyChanged(n);
+            }
         }
 
 
@@ -559,6 +661,10 @@ namespace WpfAppUI.ViewModels
         private bool _modbusOk;
         public bool ModbusOk { get => _modbusOk; set => Set(ref _modbusOk, value); }
 
+        // Modbus 仿真提示：none 时为空串（状态栏不占位），仿真时显示“Modbus 仿真（无报文）”。
+        private string _modbusSimulateText = "";
+        public string ModbusSimulateText { get => _modbusSimulateText; set => Set(ref _modbusSimulateText, value); }
+
         // ---- 网口模块（以太网 I/O，192.168.1.11/.12）自己的实时值 ----
         // 曲线页顶部只显示这一路的数：模块断线、通道未接、模块报 0x8000 时是 NaN，
         // 界面显示 "--"，绝不回退到 PLC 串口的读数（两套系统互不相干）。
@@ -621,11 +727,15 @@ namespace WpfAppUI.ViewModels
         public string T5Display => PlcOk ? T5.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string T6Display => PlcOk ? T6.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string T7Display => PlcOk ? T7.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
-        public string WaterInDisplay => PlcOk ? WaterIn.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
-        public string WaterOutDisplay => PlcOk ? WaterOut.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        // 进/出水不再跟 PlcOk 联动：定位/换段时串口忙会导致 PlcOk 瞬时 false，
+        // 一 false 就把已经出来的温度显示成 “--”，看上去就是“消失了”。
+        // 有值就一直显示到下次试验开始清 0 为止。
+        public string WaterInDisplay => WaterIn != 0 ? WaterIn.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string WaterOutDisplay => WaterOut != 0 ? WaterOut.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string LiquidDisplay => PlcOk ? Liquid.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string WaterRateDisplay => PlcOk ? WaterRate.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
-        public string HeatRateDisplay => PlcOk ? HeatRate.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        // 旧 LabelHOT 用 Strings.Format(...,"0.00")，所以热流速率显示两位小数。
+        public string HeatRateDisplay => PlcOk ? HeatRate.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string HeatFluxDisplay => PlcOk ? HeatFlux.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string PressureDisplay => double.IsFinite(_trendP) ? _trendP.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "--";
         // 三个试验页的流体温度/压力/流量只认曲线（网口 I/O 模块）那一份，曲线没值就显示 “--”，
@@ -634,13 +744,14 @@ namespace WpfAppUI.ViewModels
             ? _trendT.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string FlowDisplay => double.IsFinite(_trendF)
             ? _trendF.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) : "--";
-        public string AvgT1Display => CaptureActive ? AvgT1.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
-        public string AvgT2Display => CaptureActive ? AvgT2.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
-        public string AvgT3Display => CaptureActive ? AvgT3.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
-        public string AvgT4Display => CaptureActive ? AvgT4.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
-        public string AvgT5Display => CaptureActive ? AvgT5.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
-        public string AvgT6Display => CaptureActive ? AvgT6.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
-        public string AvgT7Display => CaptureActive ? AvgT7.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string AvgT1Display => AvgReady ? AvgT1.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string AvgT2Display => AvgReady ? AvgT2.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string AvgT3Display => AvgReady ? AvgT3.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string AvgT4Display => AvgReady ? AvgT4.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string AvgT5Display => AvgReady ? AvgT5.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string AvgT6Display => AvgReady ? AvgT6.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string AvgT7Display => AvgReady ? AvgT7.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
+        public string AvgFiveDisplay => AvgReady ? AvgFive.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string SecAvgT1Display => CaptureActive && _secAvgSet ? _secAvgT1.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string SecAvgT2Display => CaptureActive && _secAvgSet ? _secAvgT2.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
         public string SecAvgT3Display => CaptureActive && _secAvgSet ? _secAvgT3.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "--";
@@ -658,6 +769,14 @@ namespace WpfAppUI.ViewModels
             set => Set(ref _trendSource, value);
         }
 
+        // 精简版（一行）：角色 + ip:port + 状态，不含 raw 与逐通道工程量，给小看板和底部状态行用。
+        private string _trendSourceBrief = "";
+        public string TrendSourceBrief
+        {
+            get => _trendSourceBrief;
+            set => Set(ref _trendSourceBrief, value);
+        }
+
         public bool ShowPressure { get; set; } = true;
         public bool ShowTemperature { get; set; } = true;
         public bool ShowFlow { get; set; } = true;
@@ -665,7 +784,9 @@ namespace WpfAppUI.ViewModels
         // ---------------- trend buffer ----------------
         private readonly List<TrendPoint> _trend = new();
         private readonly object _trendLock = new();
-        public const int TrendCapacity = 5000;
+        // 内存里保留约 12000 个点（按 2~3 点/秒约 70~100 分钟），够一次试验的回看；
+        // 更长的时间跨度靠 Ui\data\RYCURVE 的 CSV + “选择历史文件”，内存不无限攒。
+        public const int TrendCapacity = 12000;
 
         public void AddTrendPoint(long ts, double pressure, double temperature, double flow,
                                   IReadOnlyDictionary<string, double>? modules = null)
