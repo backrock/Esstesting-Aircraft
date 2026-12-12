@@ -136,15 +136,6 @@ omron::HostLinkConfig PlcHostCfg(const jsonx::Value& root, int timeoutMs) {
     return cfg;
 }
 
-// Absolute path for a config directory that may be relative to the exe.
-
-std::string ResolveDir(const jsonx::Value& root, const char* key, const char* dflt) {
-    std::string d = root.get(key).asString(dflt);
-    if (d.empty()) d = dflt;
-    if (d.size() > 1 && d[1] == ':') return d;            // already absolute
-    if (!d.empty() && (d[0] == '\\' || d[0] == '/')) return d;
-    return ExeDir() + "\\" + d;
-}
 std::string BytesFromHex(const std::string& text) {
     std::string out;
     int hi = -1;

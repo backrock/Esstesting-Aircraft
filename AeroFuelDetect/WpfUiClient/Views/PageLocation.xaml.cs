@@ -91,12 +91,12 @@ namespace WpfAppUI.Views
         private static (bool Ok, int Raw, string Text) DescribeDm0024(string moment, JsonElement? snap)
         {
             if (snap is null)
-                return (false, 0, $"探针[{moment}] 读取 DM0024 失败：快照为空（PLC 可能未通讯）。");
+                return (false, 0, $"探针[{moment}] 读取 DM0018 失败：快照为空（PLC 可能未通讯）。");
 
             var root = snap.Value;
             if (!root.TryGetProperty("status_limit_raw", out var rawElement) ||
                 rawElement.ValueKind != JsonValueKind.Number)
-                return (false, 0, $"探针[{moment}] 读取 DM0024 失败：快照里没有 status_limit_raw。");
+                return (false, 0, $"探针[{moment}] 读取 DM0018 失败：快照里没有 status_limit_raw。");
 
             var raw = rawElement.GetInt32();
             var low4 = (raw % 10000 + 10000) % 10000;
@@ -116,14 +116,14 @@ namespace WpfAppUI.Views
             }
 
             var text = Localization.Lang.IsEnglish
-                ? $"Probe [{moment}] DM0024 raw={raw} (decimal) / 0x{raw:X4} (hex); "
+                ? $"Probe [{moment}] DM0018 raw=0x{raw:X4} (hex) / {raw} (decimal); "
                   + $"four decimal digits={digits} (legacy bit picking): "
                   + $"digit1={d1}-> 0098 sample locate [{Judge(d1)}]; "
                   + $"digit2={d2}-> 0097 heat-flux locate [{Judge(d2)}]; "
                   + $"digit3={d3}-> 0096 temp locate [{Judge(d3)}]; "
                   + $"digit4={d4} (not used by the legacy project); "
                   + $"engine ack_temp={Ack("ack_temp")}, ack_heat={Ack("ack_heat")}, ack_sample={Ack("ack_sample")}."
-                : $"探针[{moment}] DM0024 原始值={raw}（十进制）/0x{raw:X4}（十六进制）；"
+                : $"探针[{moment}] DM0018 原始值=0x{raw:X4}（十六进制）/{raw}（十进制）；"
                   + $"四位十进制={digits}（旧工程取位）："
                   + $"第1位={d1}→0098样品定位[{Judge(d1)}]；"
                   + $"第2位={d2}→0097热流定位[{Judge(d2)}]；"

@@ -455,7 +455,7 @@ namespace WpfAppUI.ViewModels
         public bool Simulate { get => _simulate; set => Set(ref _simulate, value); }
 
         // ---------------- 回读提示（只读：界面只改文字和颜色，绝不下发） ----------------
-        // DM0024 的三个到位灯，判据与旧程序一致（十六进制串左数第 3/2/1 位 == 1）。
+        // DM0024 的三个到位灯：C++ 按旧工程口径取十进制位（右起第 3/2/1 位 == 1）算成 bool，界面只显示。
         // DM0026 是 D0014/D0015/D0016 的输出回读灯。
         private bool _ackTemp; public bool AckTemp { get => _ackTemp; set => Set(ref _ackTemp, value); }
         private bool _ackHeat; public bool AckHeat { get => _ackHeat; set => Set(ref _ackHeat, value); }
@@ -464,10 +464,10 @@ namespace WpfAppUI.ViewModels
         private bool _out2; public bool Out2 { get => _out2; set => Set(ref _out2, value); }
         private bool _out3; public bool Out3 { get => _out3; set => Set(ref _out3, value); }
 
-        private string _statusLimitText = "DM0024=----";
+        private string _statusLimitText = "DM0018=----";
         public string StatusLimitText { get => _statusLimitText; set => Set(ref _statusLimitText, value); }
 
-        private string _statusOutText = "DM0026=----";
+        private string _statusOutText = "DM001A=----";
         public string StatusOutText { get => _statusOutText; set => Set(ref _statusOutText, value); }
 
         // 到位后才开始显示/记录；回原点、关火或试验停止后立即关闭，界面回到 “--”。
@@ -784,7 +784,7 @@ namespace WpfAppUI.ViewModels
         // ---------------- trend buffer ----------------
         private readonly List<TrendPoint> _trend = new();
         private readonly object _trendLock = new();
-        // 内存里保留约 12000 个点（按 2~3 点/秒约 70~100 分钟），够一次试验的回看；
+        // 内存里保留约 12000 个点（按 300ms 一帧约 3.3 点/秒、约 60 分钟），够一次试验的回看；
         // 更长的时间跨度靠 Ui\data\RYCURVE 的 CSV + “选择历史文件”，内存不无限攒。
         public const int TrendCapacity = 12000;
 
@@ -814,11 +814,6 @@ namespace WpfAppUI.ViewModels
             {
                 return _trend.ToArray();
             }
-        }
-
-        public void ClearTrend()
-        {
-            lock (_trendLock) { _trend.Clear(); }
         }
 
         // ---------------- log ----------------
@@ -878,11 +873,6 @@ namespace WpfAppUI.ViewModels
             rows.Add(row);
             while (rows.Count > RowCapacity) rows.RemoveAt(0);
             RecalculateAverages();
-        }
-
-        public void RaiseAll()
-        {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
         }
     }
 }

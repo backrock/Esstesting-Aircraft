@@ -1,4 +1,4 @@
-﻿<Page x:Class="WpfAppUI.Views.PageLocation"
+<Page x:Class="WpfAppUI.Views.PageLocation"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Title="位置定位设置（Form1C）">
@@ -91,7 +91,7 @@
             </GroupBox>
 
             <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                <Button x:Name="BtnSave" Content="保存（下发坐标 + 回写 ini）"
+                <Button Content="保存（下发坐标 + 回写 ini）"
                         Background="{DynamicResource Primary.Accent.Brush}" Foreground="{DynamicResource OnAccent.Text.Brush}"
                         Click="BtnSave_Click" Margin="0,0,12,0"/>
                 <Button Content="返回" Width="110" Click="GoBack"/>

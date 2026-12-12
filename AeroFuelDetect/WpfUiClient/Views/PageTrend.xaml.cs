@@ -18,7 +18,7 @@ namespace WpfAppUI.Views
     /// Pressure / temperature / flow trend.
     ///
     /// 数据源两种（页面上的「数据源」单选）：
-    ///   live  实时：来自 MainViewModel 里 500ms 采集的环形缓冲，只取 Modbus TCP 实测值；
+    ///   live  实时：来自 MainViewModel 里 300ms 采集的环形缓冲（C++ 侧也是 300ms 一帧），只取 Modbus TCP 实测值；
     ///   hist  历史：操作员选一个 CSV，由 TrendCsvStore 解析后画出来。
     /// 约定：
     ///   - 曲线只用 Modbus TCP 的工程值；串口（PLC DM）数值不进曲线；
@@ -27,7 +27,7 @@ namespace WpfAppUI.Views
     ///     滚轮缩放 / 按住拖动平移也由本页自己算。
     /// </summary>
     /// Two data sources:
-    ///   live  - the 500 ms acquisition ring buffer inside the view model;
+    ///   live  - the 300 ms acquisition ring buffer inside the view model;
     ///   hist  - a CSV selected by the operator and parsed by the DLL.
     /// 通道选择、数据源、Y 轴自适应、小看板开合 这四个状态放在静态字段里：导航每
     /// 次都会 new 一个新页面，不记住的话来回点一次菜单就全丢（曲线"变没了"、量程
@@ -40,7 +40,6 @@ namespace WpfAppUI.Views
         private string _histSource = "";
         private string _histFile = "";
         private string _histError = "";
-        private bool _loadedHist;
         private bool _loadingHist;
         private bool _userPick;        // the operator clicked a data-source radio
         private bool _suppress;        // a source radio is being set by code
@@ -225,7 +224,6 @@ namespace WpfAppUI.Views
         {
             if (_loadingHist) return;
             _loadingHist = true;
-            _loadedHist = true;
             BtnChooseHistory.IsEnabled = false;
             try
             {
@@ -394,7 +392,6 @@ namespace WpfAppUI.Views
             _suppress = false;
             _userPick = true;
             SaveState();
-            _loadedHist = false;
             await LoadHistoryAsync(filePath);
             Redraw();
         }
@@ -742,18 +739,6 @@ namespace WpfAppUI.Views
             ChartCanvas.MouseRightButtonUp += ChartCanvas_MouseRightButtonUp;   // 右键单击 = 复位（比双击稳，不会误触发）
         }
 
-        /// <summary>当前要画的数据：实时取缓冲，历史取已载入的 CSV。</summary>
-        private List<TrendPoint> CurrentSeries()
-        {
-            var vm = DataContext as MainViewModel;
-            if (IsLive && vm != null)
-            {
-                var points = vm.GetTrendSnapshot();
-                return new List<TrendPoint>(points);
-            }
-            return _hist;
-        }
-
         /// <summary>未缩放时的默认窗口宽度（毫秒）：取 120 秒与数据全长里较小的那个。</summary>
         private long DefaultSpanMs()
         {
@@ -874,7 +859,7 @@ namespace WpfAppUI.Views
             double plotW = ChartPlotWidth();
             if (plotW < 40) return;
 
-            const double top1 = 16, bottom1 = 28, leftS = 64, rightS = 14, topS = 8, bottomS = 26, gap = 8;
+            const double top1 = 16, bottom1 = 28, leftS = 64, topS = 8, bottomS = 26, gap = 8;
             int chan;
             if (RbAll?.IsChecked == true)
             {

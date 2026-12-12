@@ -108,7 +108,7 @@ namespace WpfAppUI.Services
 
                 var run = RunProcess("pwsh.exe", args.ToArray());
                 if (run.Code < 0) run = RunProcess("powershell.exe", args.ToArray());
-                try { File.Delete(csv); } catch { }
+                try { File.Delete(csv); } catch (Exception ex) { UiLogFile.Append("报告临时 CSV 删除失败：" + ex.Message); }
                 if (run.Code < 0) return (false, "", "无法启动 PowerShell（pwsh.exe / powershell.exe）。");
                 if (run.Code != 0) return (false, "", "报告脚本失败，rc=" + run.Code + "：" + run.Output);
                 if (!File.Exists(outPath)) return (false, "", "脚本返回 0 但没有生成文件：" + outPath);
@@ -174,7 +174,7 @@ namespace WpfAppUI.Services
                 var se = p.StandardError.ReadToEndAsync();
                 if (!p.WaitForExit(300_000))
                 {
-                    try { p.Kill(true); } catch { }
+                    try { p.Kill(true); } catch (Exception ex) { UiLogFile.Append("报告进程终止失败：" + ex.Message); }
                     return (124, "timeout");
                 }
                 var output = (so.GetAwaiter().GetResult() + " " + se.GetAwaiter().GetResult()).Trim();

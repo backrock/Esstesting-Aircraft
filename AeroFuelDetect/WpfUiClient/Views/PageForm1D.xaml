@@ -33,39 +33,39 @@
                     </Grid.RowDefinitions>
 
                     <TextBlock Text="试件位置气流速度" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox x:Name="Bc1" Grid.Row="0" Grid.Column="1" Text="{Binding BC1, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
+                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding BC1, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
                     <TextBlock Text="m/s" Grid.Row="0" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
 
                     <TextBlock Text="软管内径" Grid.Row="0" Grid.Column="3" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox x:Name="Bc2" Grid.Row="0" Grid.Column="4" Text="{Binding BC2, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
+                    <TextBox Grid.Row="0" Grid.Column="4" Text="{Binding BC2, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
                     <TextBlock Text="寸" Grid.Row="0" Grid.Column="5" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
 
                     <TextBlock Text="振动频率" Grid.Row="0" Grid.Column="6" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox x:Name="Bc3" Grid.Row="0" Grid.Column="7" Text="{Binding BC3, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
+                    <TextBox Grid.Row="0" Grid.Column="7" Text="{Binding BC3, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
                     <TextBlock Text="Hz" Grid.Row="0" Grid.Column="8" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
 
                     <TextBlock Text="振幅" Grid.Row="0" Grid.Column="9" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox x:Name="Bc4" Grid.Row="0" Grid.Column="10" Text="{Binding BC4, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
+                    <TextBox Grid.Row="0" Grid.Column="10" Text="{Binding BC4, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
                     <TextBlock Text="mm" Grid.Row="0" Grid.Column="11" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
 
                     <TextBlock Text="加速度" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox x:Name="Bc5" Grid.Row="1" Grid.Column="1" Text="{Binding BC5, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BC5, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
                     <TextBlock Text="g" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
 
                     <TextBlock Text="流体压力" Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox x:Name="Bc6" Grid.Row="1" Grid.Column="4" Text="{Binding BC6, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
+                    <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding BC6, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
                     <TextBlock Text="kPa" Grid.Row="1" Grid.Column="5" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
 
                     <TextBlock Text="流量" Grid.Row="1" Grid.Column="6" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox x:Name="Bc7" Grid.Row="1" Grid.Column="7" Text="{Binding BC7, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
+                    <TextBox Grid.Row="1" Grid.Column="7" Text="{Binding BC7, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
                     <TextBlock Text="L/min" Grid.Row="1" Grid.Column="8" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
 
                     <TextBlock Text="温度" Grid.Row="1" Grid.Column="9" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox x:Name="Bc8" Grid.Row="1" Grid.Column="10" Text="{Binding BC8, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
+                    <TextBox Grid.Row="1" Grid.Column="10" Text="{Binding BC8, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
                     <TextBlock Text="℃" Grid.Row="1" Grid.Column="11" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
 
                     <TextBlock Text="水流速率" Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox x:Name="Bc9" Grid.Row="2" Grid.Column="1" Text="{Binding BC9, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BC9, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
                     <TextBlock Text="L/min" Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
 
                     <!-- 第 3 行：左边是样品测试流程里可手填的四段时间（分钟），右边是保存按钮。
@@ -78,19 +78,19 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="2,10,0,0">
                             <TextBlock Text="预热" VerticalAlignment="Center" Margin="2,0,8,0"/>
-                            <TextBox x:Name="PreheatBox" Width="76" TextAlignment="Center" Margin="0,0,6,0"
+                            <TextBox Width="76" TextAlignment="Center" Margin="0,0,6,0"
                                      Text="{Binding PreheatSeconds, UpdateSourceTrigger=PropertyChanged}"/>
                             <TextBlock Text="秒" VerticalAlignment="Center" Margin="0,0,28,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
                             <TextBlock Text="温度" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBox x:Name="TempHoldBox" Width="76" TextAlignment="Center" Margin="0,0,6,0"
+                            <TextBox Width="76" TextAlignment="Center" Margin="0,0,6,0"
                                      Text="{Binding TempHoldSeconds, UpdateSourceTrigger=PropertyChanged}"/>
                             <TextBlock Text="秒" VerticalAlignment="Center" Margin="0,0,28,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
                             <TextBlock Text="热流" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBox x:Name="HeatHoldBox" Width="76" TextAlignment="Center" Margin="0,0,6,0"
+                            <TextBox Width="76" TextAlignment="Center" Margin="0,0,6,0"
                                      Text="{Binding HeatHoldSeconds, UpdateSourceTrigger=PropertyChanged}"/>
                             <TextBlock Text="秒" VerticalAlignment="Center" Margin="0,0,28,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
                             <TextBlock Text="样品" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBox x:Name="SampleMinutesBox" Width="76" TextAlignment="Center" Margin="0,0,6,0"
+                            <TextBox Width="76" TextAlignment="Center" Margin="0,0,6,0"
                                      Text="{Binding SampleSeconds, UpdateSourceTrigger=PropertyChanged}"/>
                             <TextBlock Text="秒" VerticalAlignment="Center" Foreground="{DynamicResource Gray.Text.Brush}"/>
                         </StackPanel>
@@ -210,7 +210,7 @@
                 <Button Content="点火 关" Margin="0,0,14,0" Click="IgniteOff"/>
                 <Button Content="喷油 开" Margin="0,0,6,0" Click="OilOn"/>
                 <Button Content="喷油 关" Margin="0,0,14,0" Click="OilOff"/>
-                <Button x:Name="StartButton" Content="开始试验" Background="{DynamicResource Primary.Accent.Brush}" Foreground="{DynamicResource OnAccent.Text.Brush}" Margin="0,0,8,0" Click="StartTest"/>
+                <Button Content="开始试验" Background="{DynamicResource Primary.Accent.Brush}" Foreground="{DynamicResource OnAccent.Text.Brush}" Margin="0,0,8,0" Click="StartTest"/>
                 <Button Content="回原点" Margin="0,0,8,0" Click="Origin"/>
                 <Button Content="查看报告" Margin="0,0,8,0" Click="OpenReport" ToolTip="导出是自动的（试验结束就落盘）：点击打开报告与数据表所在目录。"/>
                 <Button Content="返回" Click="GoBack"/>

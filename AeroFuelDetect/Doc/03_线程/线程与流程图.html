@@ -49,7 +49,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <rect x="542" y="44" width="220" height="60" rx="6" fill="#fdf3ec" stroke="#d8a883"/>
 <text x="554" y="64">语言 / 主题刷新</text><text x="554" y="82" fill="#5c6672">ILangRefresh 重建文本</text>
 <rect x="542" y="120" width="220" height="60" rx="6" fill="#fdf3ec" stroke="#d8a883"/>
-<text x="554" y="140">PageTrend 重绘</text><text x="554" y="158" fill="#5c6672">OxyPlot 不接管交互</text>
+<text x="554" y="140">PageTrend 重绘</text><text x="554" y="158" fill="#5c6672">自绘 Canvas，缩放平移自算</text>
 <rect x="782" y="44" width="228" height="150" rx="6" fill="#f7f7f9" stroke="#c9d3dd"/>
 <text x="794" y="64" font-weight="bold">P/Invoke（同步，阻塞 UI）</text>
 <text x="794" y="86" fill="#5c6672">Core_GetSnapshot / State</text>
@@ -273,7 +273,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>写超时不重发</td><td>超时结果是“未知”，重发可能重复点火 / 重复定位</td></tr>
 <tr><td>P/Invoke 长调用必须 <code>RunAsync</code></td><td>同步调用会卡 UI 线程，表现为界面“假死”但定时器仍在跑</td></tr>
 <tr><td>快照对外 1 s 节流</td><td>300 ms 采样 + 每拍都刷绑定会让表格与曲线抖动、CPU 偏高</td></tr>
-<tr><td>OxyPlot 交互不接管</td><td>右键平移、滚轮缩放是原生行为，重写会破坏手感</td></tr>
+<tr><td>曲线自绘、缩放平移自算</td><td>滚轮缩放、左键拖动平移都由页面自己计算，三条通道同步时间范围，不依赖第三方图表控件</td></tr>
 <tr><td>Lang 刷新走 <code>ILangRefresh</code></td><td>代码里拼出来的文字不会自动重算，切语言后留中文</td></tr>
 </table>
 

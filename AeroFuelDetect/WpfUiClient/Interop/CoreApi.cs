@@ -166,9 +166,6 @@ namespace WpfAppUI.Interop
         public static bool StartTest(out string detail)
             => Call(sb => Core_StartTest(sb, BufSize), out detail);
 
-        public static bool StopTest(out string detail)
-            => Call(sb => Core_StopTest(sb, BufSize), out detail);
-
         public static bool SendPosition(string[] values, out string detail)
         {
             var json = JsonSerializer.Serialize(values);
@@ -247,21 +244,6 @@ namespace WpfAppUI.Interop
             var data = rc == 0 ? UnwrapData(sb.ToString()) : null;
             detail = rc != 0 ? FailureText(sb.ToString(), rc, "调用失败") : ExtractDetail(data);
             return rc == 0 && data is not null;
-        }
-
-        /// <summary>Same as Call but pulls data.path (the generated xlsx file).</summary>
-        private static bool CallPath(Func<StringBuilder, int> call, out string path, out string detail)
-        {
-            var sb = new StringBuilder(BufSize);
-            var rc = call(sb);
-            var data = rc == 0 ? UnwrapData(sb.ToString()) : null;
-            path = "";
-            detail = rc != 0 ? FailureText(sb.ToString(), rc, "调用失败") : ExtractDetail(data);
-            if (rc != 0 || data is null) return false;
-            if (data.Value.ValueKind == JsonValueKind.Object &&
-                data.Value.TryGetProperty("path", out var p) && p.ValueKind == JsonValueKind.String)
-                path = p.GetString() ?? "";
-            return true;
         }
 
         private static bool CallWithAct(string act, string? argsJson,

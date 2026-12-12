@@ -291,8 +291,7 @@ SimulatePoll 生成：
 <tr><td class="mono">PageHeatCal</td><td>热流校准流程</td><td>同上</td></tr>
 <tr><td class="mono">PageAcqParams</td><td>模块地址、量程、标定、在线状态</td><td>acq_params.json / config</td></tr>
 <tr><td class="mono">PageStatus</td><td>设备状态总览（COM1 模拟量 + COM2 PLC）</td><td>snapshot</td></tr>
-<tr><td class="mono">PageTrend</td><td>三通道曲线、实时/历史切换</td><td>TrendPoints / TrendCsvStore</td></tr>
-<tr><td class="mono">PageTrendZoom</td><td>曲线放大视图（不改 OxyPlot 原生交互）</td><td>同上</td></tr>
+<tr><td class="mono">PageTrend</td><td>三通道曲线（Canvas 自绘，滚轮缩放/拖动平移自算）、实时/历史切换</td><td>TrendPoints / TrendCsvStore</td></tr>
 <tr><td class="mono">PageProbeConsole</td><td>探针台：串口/PLC/RTU 只读诊断</td><td>tools 命令行能力</td></tr>
 </table>
 <div class="note">已删除页面：<code>PageForm8</code>（旧 8A~8E 宿主，入口按钮已 Collapsed）、<code>PagePlaceholder</code>（材料燃烧试验 / AI-SQL-ERP 占位）、<code>PageOperation</code>、<code>PageGasAnalysis</code>。删页要同步四处：Nav.Create、Nav.Tree、Nav.Crumb、MainWindow.BeginSmoke。</div>

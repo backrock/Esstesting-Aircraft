@@ -77,13 +77,6 @@ namespace WpfAppUI.Services
             catch { return ""; }
         }
 
-        /// <summary>读 WPF 自己的曲线 CSV；不是这个格式（比如用户挑的旧台架文件）返回 false。</summary>
-        public static bool TryLoad(string path, out List<TrendPoint> points, out string error)
-        {
-            var ok = TryLoadAny(path, out points, out _, out error);
-            return ok;
-        }
-
         /// <summary>
         /// 按内容识别格式并读出曲线点。source 供界面显示来源（curve / session / legacy / report）。
         /// 没有这一路通道的行（例如旧工程只有热电偶的文件）对应通道是 NaN，曲线断开，不画 0 线。

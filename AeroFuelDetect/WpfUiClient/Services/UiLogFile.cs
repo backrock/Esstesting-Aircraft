@@ -55,7 +55,11 @@ namespace WpfAppUI.Services
                     _writer.Dispose();
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                // 自己就是日志器，不能回调自己，只能走 Debug 输出。
+                System.Diagnostics.Debug.WriteLine("ui 日志切换失败：" + ex.Message);
+            }
             _writer = null;
             _day = day;
             try

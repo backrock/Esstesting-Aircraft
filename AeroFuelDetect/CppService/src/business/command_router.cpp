@@ -422,15 +422,15 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
                     rb = dev_->ReadRegisters(addr, sp->count);
                 }
                 if (!rb.ok) {
-                    Log("回读失败 " + sp->name + " D" + sp->reg + " x" +
-                        std::to_string(sp->count) + "：" + rb.message);
+                    Warn("回读失败 " + sp->name + " D" + sp->reg + " x" +
+                         std::to_string(sp->count) + "：" + rb.message);
                 } else if (rb.words == words) {
                     Log("回读一致 " + sp->name + " D" + sp->reg + " x" +
                         std::to_string(sp->count) + " = " + WordListText(rb.words));
                 } else {
-                    Log("回读不一致 " + sp->name + " D" + sp->reg + " x" +
-                        std::to_string(sp->count) + " 写=[" + WordListText(words) +
-                        "] 读回=[" + WordListText(rb.words) + "]");
+                    Warn("回读不一致 " + sp->name + " D" + sp->reg + " x" +
+                         std::to_string(sp->count) + " 写=[" + WordListText(words) +
+                         "] 读回=[" + WordListText(rb.words) + "]");
                 }
             }
         }
@@ -537,11 +537,18 @@ void CommandRouter::Log(const std::string& text) {
     while (logRing_.size() > 400) logRing_.pop_front();
 }
 
+void CommandRouter::Warn(const std::string& text) {
+    Logger::Instance().Warn(text);
+    std::lock_guard<std::mutex> lk(logMu_);
+    logRing_.push_back({++logSeq_, text});
+    while (logRing_.size() > 400) logRing_.pop_front();
+}
+
 void CommandRouter::ReportWrite(const plc::PlcOpResult& r, const std::string& target) {
     std::ostringstream os;
     os << (r.ok ? "下发成功 " : "下发失败 ") << target
        << " tx=" << r.tx << " rx=" << r.rx << " end=" << r.endCode << " " << r.message;
-    Log(os.str());
+    if (r.ok) Log(os.str()); else Warn(os.str());
 }
 
 void CommandRouter::ReportActionResult(bool ok, int code, const std::string& act,
@@ -553,7 +560,7 @@ void CommandRouter::ReportActionResult(bool ok, int code, const std::string& act
     }
     std::ostringstream os;
     os << "动作 " << act << " target=" << target << " " << (ok ? "OK" : "FAIL") << " : " << detail;
-    Log(os.str());
+    if (ok) Log(os.str()); else Warn(os.str());
 }
 
 jsonx::Value CommandRouter::ButtonState() const {

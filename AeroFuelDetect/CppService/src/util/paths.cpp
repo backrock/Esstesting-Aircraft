@@ -35,13 +35,6 @@ std::string ModuleDir() {
     return slash == std::string::npos ? std::string(".") : path.substr(0, slash);
 }
 
-bool IsRelativePath(const std::string& p) {
-    if (p.empty()) return true;
-    if (p.size() > 1 && (p[1] == ':')) return false;      // "D:\..."
-    if (p.rfind("\\\\", 0) == 0) return false;            // UNC
-    return p[0] != '\\' && p[0] != '/';
-}
-
 std::string JoinPath(const std::string& a, const std::string& b) {
     if (a.empty()) return b;
     if (b.empty()) return a;

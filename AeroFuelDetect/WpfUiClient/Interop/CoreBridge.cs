@@ -236,11 +236,10 @@ namespace WpfAppUI.Interop
             vm.Out1 = GetBool(c, "out1", vm.Out1);
             vm.Out2 = GetBool(c, "out2", vm.Out2);
             vm.Out3 = GetBool(c, "out3", vm.Out3);
-            // 状态字按旧工程口径显示：旧工程 LabelDT24/26 是“十进制字符串”，
-            // 到位/输出灯全靠 Mid(十进制串, N, 1) 取位。所以主显示用十进制四位，
-            // 后面括号补十六进制便于和报文对照。
-            vm.StatusLimitText = StatusWordText("DM0024", c, "status_limit_raw");
-            vm.StatusOutText = StatusWordText("DM0026", c, "status_out_raw");
+            // 状态字显示：主值十六进制（与报文逐字对照），括号里补十进制四位
+            // （旧工程 LabelDT24/26 曾按十进制串取位，留作对照）。到位灯由 C++ 算成 bool。
+            vm.StatusLimitText = StatusWordText("DM0018", c, "status_limit_raw");
+            vm.StatusOutText = StatusWordText("DM001A", c, "status_out_raw");
             // 定位页实时位置：AR 区三轴（只读），旋转按 ±4348↔±90° 换算，高度/距离 ÷10。
             vm.ArOk = GetBool(c, "ar_ok", false);
             vm.ArRot = (int)GetDouble(c, "ar_rot", vm.ArRot);
@@ -643,25 +642,17 @@ namespace WpfAppUI.Interop
             return double.NaN;
         }
 
-        /// <summary>原始状态字按 4 位十六进制显示；缺字段时显示 "----"，不假装成 0000。</summary>
-        private static string GetHex4(JsonElement e, string name, string def)
-        {
-            if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out var p)) return def;
-            if (p.ValueKind != JsonValueKind.Number) return def;
-            var v = (int)p.GetDouble();
-            return (v & 0xFFFF).ToString("X4", CultureInfo.InvariantCulture);
-        }
-
         /// <summary>
-        /// 状态字标签："DM0024=2010（0x07DA）"。旧工程把状态字当十进制串取位，
-        /// 所以主值用十进制四位；括号里的十六进制只用于和报文逐字对照。
+        /// 状态字标签："DM0018=0x07DA（2010）"。主值按全工程约定用四位十六进制，
+        /// 括号里补十进制；到位灯的取位在 C++ 侧已算成 bool，这里只是显示。
+        /// 地址一律写十六进制：D0018（十进制写作 0024）是 plcWords[24]，D001A 是 [26]。
         /// </summary>
         private static string StatusWordText(string tag, JsonElement e, string name)
         {
             if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out var p)) return tag + "=----";
             if (p.ValueKind != JsonValueKind.Number) return tag + "=----";
             var v = (int)p.GetDouble() & 0xFFFF;
-            return tag + "=" + v.ToString("D4", CultureInfo.InvariantCulture) + "（0x" + v.ToString("X4", CultureInfo.InvariantCulture) + "）";
+            return tag + "=0x" + v.ToString("X4", CultureInfo.InvariantCulture) + "（" + v.ToString("D4", CultureInfo.InvariantCulture) + "）";
         }
 
         private static bool GetBool(JsonElement e, string name, bool def)
@@ -675,20 +666,6 @@ namespace WpfAppUI.Interop
                 JsonValueKind.String => p.GetString() == "true" || p.GetString() == "1",
                 _ => def
             };
-        }
-
-        /// <summary>
-        /// Number → invariant text (no trailing .0) for editable input boxes, so the
-        /// ini value 2 does not come back as "2.0" when the operator saves it again.
-        /// </summary>
-        private static string GetNumText(JsonElement e, string name, string def = "")
-        {
-            if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out var p)) return def;
-            if (p.ValueKind != JsonValueKind.Number) return GetString(e, name, def);
-            var d = p.GetDouble();
-            return Math.Abs(d - Math.Round(d)) < 1e-9
-                ? ((long)Math.Round(d)).ToString(CultureInfo.InvariantCulture)
-                : p.ToString();
         }
 
         private static string GetString(JsonElement e, string name, string def)

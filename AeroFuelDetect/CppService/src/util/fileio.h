@@ -28,8 +28,6 @@ bool EnsureDirUtf8(const std::string& dir);
 
 // Size in bytes, -1 when the file does not exist.
 long long FileSizeUtf8(const std::string& path);
-bool FileExistsUtf8(const std::string& path);
-bool DirExistsUtf8(const std::string& path);
 // Full paths of the regular files directly inside dir (empty when missing).
 std::vector<std::string> ListDirUtf8(const std::string& dir);
 

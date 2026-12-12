@@ -60,7 +60,6 @@ std::string DmWordHint(unsigned dm);
 void PlcSerialFromConfig(const jsonx::Value& plc, platform::SerialConfig& sc);
 bool HasFlag(const std::vector<std::string>& args, const std::string& key);
 std::string SafeText(const std::string& s);
-std::string ResolveDir(const jsonx::Value& root, const char* key, const char* dflt);
 omron::HostLinkConfig PlcHostCfg(const jsonx::Value& root, int timeoutMs);
 std::string BytesFromHex(const std::string& text);
 void PrintHelp();

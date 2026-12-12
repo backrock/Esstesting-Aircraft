@@ -35,6 +35,8 @@ public:
 
     // Appends a line to the log ring the UI polls with {"cmd":"logs"}.
     void Log(const std::string& text);
+    // 同上，但按 WARN 落盘：回读失败/不一致、下发失败这类"该被看见"的行不能用 INFO 埋掉。
+    void Warn(const std::string& text);
 
     jsonx::Value ButtonState() const;
 

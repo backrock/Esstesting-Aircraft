@@ -47,9 +47,7 @@ namespace WpfAppUI.Localization
             ["app.light"] = ("浅色", "Light"),
             ["app.dark"] = ("深色", "Dark"),
             ["app.back"] = ("← 后退", "← Back"),
-            ["app.home"] = ("主菜单", "Main menu"),
             ["app.status"] = ("就绪。左侧菜单或页面按钮均可跳转。", "Ready. Use the left menu or the page buttons."),
-            ["app.placeholder"] = ("该按钮为旧系统占位，功能未接入。", "Legacy placeholder button - no function wired yet."),
             ["app.noFrame"] = ("导航容器未就绪。", "Navigation host is not ready."),
             ["app.pageError"] = ("页面打开失败：{0}（{1}）", "Cannot open page: {0} ({1})"),
             ["app.notImpl"] = ("页面 {0} 尚未实现。", "Page {0} is not implemented yet."),
@@ -58,23 +56,13 @@ namespace WpfAppUI.Localization
             ["nav.basic"] = ("基本信息", "Basic info"),
             ["nav.position"] = ("位置定位", "Positioning"),
             ["nav.sample"] = ("样品测试", "Sample test"),
-            ["nav.report"] = ("报告查询", "Report query"),
-            ["nav.gas"] = ("气体分析", "Gas analysis"),
-            ["nav.gasBurn"] = ("气体分析（材料燃烧）", "Gas analysis (material burning)"),
-            ["nav.material"] = ("材料燃烧试验", "Material burning test"),
-            ["nav.param"] = ("参数设置", "Parameter setup"),
             ["nav.acqParams"] = ("采集参数（模块/标定）", "Acquisition parameters"),
-            ["nav.tempCal"] = ("温度校准", "Temperature calibration"),
-            ["nav.heatCal"] = ("热流校准", "Heat-flux calibration"),
-            ["nav.energyCal"] = ("热量校准", "Heat calibration"),
-            ["nav.erp"] = ("AI-SQL-ERP 接口", "AI-SQL-ERP interface"),
             ["nav.status"] = ("状态监视", "Status monitor"),
             ["nav.trend"] = ("曲线", "Trend"),
             ["nav.grpTest"] = ("① 试验业务", "Test business"),
             ["nav.grpParam"] = ("参数与标定", "Parameters & calibration"),
             ["nav.grpCurve"] = ("② 曲线与采集", "Curve & acquisition"),
             ["nav.grpLab"] = ("④ 临时测试（现场）", "Lab / on-site"),
-            ["nav.sampleParams"] = ("样品测试参数", "Sample test parameters"),
             ["nav.overview"] = ("试验总览", "Test overview"),
             ["nav.hose2"] = ("动力软管组件 2", "Power hose assembly 2"),
             ["nav.penetration"] = ("动力火焰穿透", "Power flame penetration"),
@@ -83,9 +71,7 @@ namespace WpfAppUI.Localization
             ["nav.cargo"] = ("货舱衬垫试验", "Cargo liner test"),
             ["nav.insulation"] = ("隔音隔热抗烧穿", "Acoustic/thermal burn-through"),
             ["nav.hose"] = ("动力软管组件", "Power hose assembly"),
-            ["nav.sub"] = ("子菜单（1A）", "Sub menu (1A)"),
             ["nav.thermoCal"] = ("热电偶校准", "Thermocouple calibration"),
-            ["nav.heatFluxCal"] = ("热流校准", "Heat-flux calibration"),
             ["nav.probe"] = ("探针台", "Probe console"),
         };
 
@@ -121,21 +107,13 @@ namespace WpfAppUI.Localization
             ["开始"] = "Start",
             ["开始试验"] = "Start test",
             ["停止"] = "Stop",
-            ["停止试验 / 熄火回原点"] = "Stop test / flame off, origin",
-            ["清空曲线"] = "Clear trend",
-            ["保存并下发 8 个定位参数"] = "Save and send 8 position values",
 
             // AForm4
             ["Aircraft Materials Fire Test"] = "Aircraft Materials Fire Test",
             ["燃油火焰冲击"] = "Fuel flame impact",
-            ["材料燃烧试验"] = "Material burning test",
             ["气体分析"] = "Gas analysis",
-            ["气体分析（材料燃烧）"] = "Gas analysis (material burning)",
-            ["参数设置"] = "Parameter setup",
-            ["校准（温度/热流/热量）"] = "Calibration (temp / heat flux / heat)",
             ["样品测试"] = "Sample test",
             ["报告查询"] = "Report query",
-            ["AI-SQL-ERP 系统接口"] = "AI-SQL-ERP interface",
 
             // Form6
             ["动力软管组件 2"] = "Power hose assembly 2",
@@ -148,21 +126,13 @@ namespace WpfAppUI.Localization
 
             // Form1B
             ["测试基本信息"] = "Test basic information",
-            ["测试基本信息（来自 IniSetting.ini）"] = "Test basic information (from IniSetting.ini)",
-            ["样品/软管编号："] = "Sample / hose No.:",
-            ["试验日期："] = "Test date:",
             ["环境温度："] = "Ambient temperature:",
             ["环境湿度："] = "Ambient humidity:",
             ["防火时间："] = "Fire resistance time:",
-            ["热容系数："] = "Heat capacity coefficient:",
-            ["软管型号："] = "Hose model:",
 
             // Form1C
             ["位置定位设置（Form1C）"] = "Positioning (Form1C)",
             ["位置定位设置"] = "Positioning setup",
-            ["起始 D 通道地址（C++ 侧下发）：{0}"] = "Start D-channel address (sent by C++): {0}",
-            ["定位坐标｜高度 / 距离（原 Form1C 数值取自 IniSetting.ini）"] =
-                "Position table | height / distance (values from IniSetting.ini)",
             ["原点"] = "Origin",
             ["高度"] = "Height",
             ["距离"] = "Distance",
@@ -170,29 +140,17 @@ namespace WpfAppUI.Localization
             ["热流校准"] = "Heat-flux calibration",
             ["安全移动"] = "Safe move",
             ["热容系数"] = "Heat capacity",
-            ["停止试验 / 火焰熄灭 / 回原点 → D001F=0001"] = "Stop / flame off / origin -> D001F=0001",
-            ["一次下发 8 个字：D006E..D0075 = 高度1 距离1 高度2 距离2 高度3 距离3 安全移动 热容系数"] =
-                "One 8-word frame: D006E..D0075 = h1 d1 h2 d2 h3 d3 safe-move heat-capacity",
-            ["功能：界面只发动作名 SEND_POSITION 与 8 个参数；起始地址、字数、FINS 报文均由 C++ 引擎决定。"] =
-                "The UI only sends SEND_POSITION plus 8 values; address, word count and FINS frame are decided in C++",
 
             // Form1D
-            ["测试界面（Form1D）"] = "Test screen (Form1D)",
-            ["测试界面"] = "Test screen",
-            ["试验条件（IniSetting.ini / 实时通道）"] = "Test conditions (IniSetting.ini / live channels)",
             ["气流速度"] = "Air velocity",
             ["软管内径"] = "Hose inner diameter",
             ["振动"] = "Vibration",
             ["压力"] = "Pressure",
             ["流量"] = "Flow",
-            ["已运行"] = "Elapsed",
             ["剩余"] = "Remaining",
             ["状态"] = "State",
-            ["温度｜7 路热电偶 + 进/出水"] = "Temperature | 7 thermocouples + water in/out",
             ["进水温度"] = "Water in",
             ["出水温度"] = "Water out",
-            ["热流密度"] = "Heat flux",
-            ["序号"] = "No.",
             ["日期"] = "Date",
             ["时间"] = "Time",
             ["压力 bar"] = "Pressure bar",
@@ -205,38 +163,6 @@ namespace WpfAppUI.Localization
             ["喷油 关"] = "Oil off",
 
             // Form8
-            ["校准 / 参数 / 报告（原 Form8A ~ Form8F）"] = "Calibration / parameters / reports (Form8A-8F)",
-            ["数值来自 IniSetting.ini 的 [Parameter] 段（CANSHUAxx）"] =
-                "Values come from [Parameter] of IniSetting.ini (CANSHUAxx)",
-            ["8A 参数设置"] = "8A Parameters",
-            ["8B 温度校准"] = "8B Temp calibration",
-            ["8C 热流校准"] = "8C Heat-flux calibration",
-            ["8D 热量校准"] = "8D Heat calibration",
-            ["8E 样品测试"] = "8E Sample test",
-            ["8F 报告查询"] = "8F Report query",
-            ["下发 4 个参数（D002D..D0030）"] = "Send 4 parameters (D002D..D0030)",
-            ["启动子过程 A（D0022）"] = "Start sub-process A (D0022)",
-            ["启动子过程 B（D0023）"] = "Start sub-process B (D0023)",
-            ["启动子过程 C（D0024）"] = "Start sub-process C (D0024)",
-            ["启动子过程 D（D0025）"] = "Start sub-process D (D0025)",
-            ["模式：温度校准 → D0096=0001；燃烧器组 → D001E"] = "Mode: temp calibration -> D0096=0001; burner -> D001E",
-            ["温度校准模式"] = "Temperature calibration mode",
-            ["燃烧器 开"] = "Burner on",
-            ["燃烧器 关"] = "Burner off",
-            ["校准曲线与系数：CANSHUA31..39（1.1 ~ 9.1），待标定表接入后绘制"] =
-                "Curves and coefficients: CANSHUA31..39 (1.1-9.1), drawn once the calibration table is wired",
-            ["模式：热流校准 → D0097=0001"] = "Mode: heat-flux calibration -> D0097=0001",
-            ["热流校准模式"] = "Heat-flux calibration mode",
-            ["热量校准使用同一套热流通道，记录 180 s 段（D0024 子过程）"] =
-                "Heat calibration uses the same heat-flux channel, 180 s segment (sub-process D0024)",
-            ["热量校准模式（D0097）"] = "Heat calibration mode (D0097)",
-            ["启动子过程 C（D0024）"] = "Start sub-process C (D0024)",
-            ["模式：样品测试 → D0098=0001；时长取 SCANSHUC10"] =
-                "Mode: sample test -> D0098=0001; duration from SCANSHUC10",
-            ["剩余时间：{0}"] = "Remaining: {0}",
-            ["样品测试模式"] = "Sample test mode",
-            ["旧系统报告由 Excel 模板生成：RYTestReport1~4.xlsx + 检测报告.xlsx（已迁到 Assets\\Legacy）。xlsx 直填导出待实现，本页先列出可用模板。"] =
-                "Reports were built from Excel templates (RYTestReport1-4.xlsx, 检测报告.xlsx, now in Assets\\Legacy). Direct xlsx export is next; this page lists the templates.",
 
             // status page
             ["状态监视"] = "Status monitor",
@@ -248,44 +174,16 @@ namespace WpfAppUI.Localization
             ["温度T2："] = "Temperature T2:",
             ["PLC 原始应答帧："] = "PLC raw response frame:",
             ["寄存器解析值："] = "Decoded registers:",
-            ["结束码：{0}"] = "End code: {0}",
-            ["当前数据文件：{0}"] = "Current data file: {0}",
             ["系统运行日志"] = "System log",
 
             // trend page
             ["压力 / 温度 / 流量曲线"] = "Pressure / temperature / flow trend",
-            ["曲线量程配置（各通道按自身量程归一化显示）"] =
-                "Range setup (each channel normalised to its own range)",
-            ["压力下限"] = "Pressure min",
-            ["压力上限"] = "Pressure max",
-            ["温度下限"] = "Temperature min",
-            ["温度上限"] = "Temperature max",
-            ["流量下限"] = "Flow min",
-            ["流量上限"] = "Flow max",
-            ["时间窗(s)"] = "Time window (s)",
             ["温度"] = "Temperature",
             ["温度段"] = "Temperature stage",
             ["热流段"] = "Heat-flux stage",
             ["样品段"] = "Sample stage",
-            ["等待数据…（CppService 未运行或未连接）"] = "Waiting for data... (engine not running / no link)",
 
             // operation page
-            ["试验操作"] = "Test operation",
-            ["试验流程控制"] = "Test flow control",
-            ["试验运行标记："] = "Run flag:",
-            ["输出控制｜点火 / 电磁阀"] = "Outputs | ignition / solenoid",
-            ["输出1 打开(点火1)"] = "Output 1 on (ignition 1)",
-            ["输出1 关闭"] = "Output 1 off",
-            ["输出2 打开(点火2)"] = "Output 2 on (ignition 2)",
-            ["输出2 关闭"] = "Output 2 off",
-            ["输出3 打开(电磁阀)"] = "Output 3 on (solenoid)",
-            ["输出3 关闭"] = "Output 3 off",
-            ["说明：按钮只下发动作名（OUT1_ON / OUT2_ON / OUT3_ON …），寄存器与报文由服务端 action_map 决定"] =
-                "Buttons only send an action name; registers and frames are resolved by the action map in C++",
-            ["模式切换（底层 PLC）"] = "Mode switch (PLC)",
-            ["热流校准模式"] = "Heat-flux calibration mode",
-            ["对应动作名：MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST"] =
-                "Action names: MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST",
 
             // ---------- 样品测试 / 热电偶校准 / 热流校准（三个试验页共用同一批标签） ----------
             ["样品测试（Form1D）"] = "Test screen (Form1D)",
@@ -299,7 +197,6 @@ namespace WpfAppUI.Localization
             ["水流速率"] = "Water flow rate",
             ["寸"] = "in",
             ["预燃等待 s"] = "Pre-burn wait (s)",
-            ["燃烧时间 s"] = "Burn time (s)",
             ["保存边界条件到 IniSetting.ini"] = "Save boundary conditions to IniSetting.ini",
             ["读取设备数据"] = "Live device data",
             ["水流速率 L/min"] = "Water flow rate L/min",
@@ -320,7 +217,6 @@ namespace WpfAppUI.Localization
             ["5#热电偶 ℃"] = "TC5 (C)",
             ["6#热电偶 ℃"] = "TC6 (C)",
             ["7#热电偶 ℃"] = "TC7 (C)",
-            ["热电偶平均值 ℃"] = "TC average (C)",
             ["进口水温 ℃"] = "Inlet water (C)",
             ["出口水温 ℃"] = "Outlet water (C)",
             ["水流量 L/min"] = "Water flow L/min",
@@ -330,8 +226,6 @@ namespace WpfAppUI.Localization
             ["查看报告"] = "Open report",
             ["导出是自动的（试验结束就落盘）：点击打开报告与数据表所在目录。"] =
                 "Export is automatic (written when the test ends): click to open the report / data folder.",
-            ["导出是自动的（回原点 / 关火就落盘）：点击打开本页 Excel 所在目录；本页不出检测报告。"] =
-                "Export is automatic (origin / flame off): click to open this page's Excel folder; no test report from this page.",
 
             // ---------- 测试基本信息 ----------
             ["现场手填，点“保存”写回 IniSetting.ini，下次打开自动带入；生成报告时使用。"] =
@@ -380,8 +274,6 @@ namespace WpfAppUI.Localization
             // ---------- 采集参数 ----------
             ["采集参数（模块与标定）"] = "Acquisition parameters (modules & calibration)",
             ["采集参数（Ethernet I/O 模块 + 标定）"] = "Acquisition parameters (Ethernet I/O modules + calibration)",
-            ["对应旧 LabVIEW「参数」页（旧 .NET 上位机没有这一页，压力/流量是 LabVIEW 单独采集的）。保存后写入 config\\acq_params.json，重启程序生效。"] =
-                "Corresponds to the old LabVIEW “Parameters” page (the old .NET host had no such page; pressure/flow were acquired in LabVIEW). Saving writes config\\acq_params.json; restart the program to apply.",
             ["数据源（曲线取哪一路）"] = "Data source (which path the trend uses)",
             ["从站汇总口 127.0.0.1:502（APP 已算好的 24 个工程量）"] =
                 "Slave aggregator 127.0.0.1:502 (24 engineering values computed by the APP)",
@@ -404,7 +296,6 @@ namespace WpfAppUI.Localization
             ["原值 2"] = "Raw 2",
             ["压力 (bar)"] = "Pressure (bar)",
             ["流量 (L/min)"] = "Flow (L/min)",
-            ["保存（写 config\\acq_params.json）"] = "Save (writes config\\acq_params.json)",
             ["刷新状态"] = "Refresh status",
             ["尚未刷新。"] = "Not refreshed yet.",
             ["模块状态（来自引擎实时快照）"] = "Module status (live snapshot from the engine)",
@@ -447,8 +338,6 @@ namespace WpfAppUI.Localization
                 "Off by default: the Y range uses the pressure min/max and flow min/max configured on the Acquisition parameters page. When checked it follows the current data and those limits are ignored.",
             ["在图上叠三块小曲线：压力 / 流量 / 温度各一条，各自纵轴。再点一次收起。"] =
                 "Overlays three mini curves on the chart - pressure / flow / temperature, each with its own axis. Click again to hide.",
-            ["压力 (bar)"] = "Pressure (bar)",
-            ["流量 (L/min)"] = "Flow (L/min)",
 
             // ---------- 状态页 ----------
             ["压力："] = "Pressure:",
@@ -473,7 +362,6 @@ namespace WpfAppUI.Localization
             ["当前曲线文件："] = "Current curve file:",
 
             // ---------- 位置定位 ----------
-            ["起始 D 通道地址（C++ 侧下发）："] = "Start D-channel address (sent by the C++ side):",
             ["定位坐标｜高度 / 距离（单位：50 = 1 毫米，十进制填写）"] =
                 "Position table | height / distance (unit: 50 = 1 mm, decimal)",
             ["高度坐标"] = "Height",
@@ -491,8 +379,6 @@ namespace WpfAppUI.Localization
                 "“Locate” sends only one mode word (0096/0097/0098=0001) and the mechanism moves to the coordinates already stored in the PLC; “Save” first writes the 8 values above back to IniSetting.ini, then writes them as the 8-word block D006E..D0075 (word 8 is always 0000; the heat-capacity factor is written to ini only, never sent). If the PLC does not respond the coordinates are still kept in ini and nothing is lost.",
 
             // placeholder page
-            ["（旧工程此页面的控件按原布局保留占位，功能未接线；按钮点击无动作）"] =
-                "(Legacy page kept as a layout placeholder; the controls are not wired)",
 
             // ---- 2026-12-11 新增界面（定位页实时位置 / 合并校准页 / 选择弹窗）----
             ["当前位置（实时）"] = "Live position",
@@ -514,9 +400,6 @@ namespace WpfAppUI.Localization
                 "Save test conditions and step durations to IniSetting.ini",
             ["旧工程里此入口是空页"] = "Empty page in the legacy project",
             ["燃油火焰冲击 - 子菜单"] = "Fuel flame impingement - submenu",
-            ["保存（写 config\\acq_params.json）"] = "Save (writes config\\acq_params.json)",
-            ["对应旧 LabVIEW「参数」页（旧 .NET 上位机没有这一页，压力/流量是 LabVIEW 单独采集的）。保存后写入 config\\acq_params.json，重启程序生效。"] =
-                "Corresponds to the legacy LabVIEW “Parameters” page (the legacy .NET HMI has no such page; pressure/flow were acquired by LabVIEW). Written to config\\acq_params.json and takes effect after restart.",
             ["回读状态字（只读）：DM0018 是位置加权字，十位==1 温度到位、百位==1 热流计到位、千位==1 样品到位；DM001A 是输出侧加权字，个位==1 风机（供气）通、十位==1 点火通、百位==1 循环油门（喷油）通，其余数值（含 2）都算断。每秒刷新一次。"] =
                 "Read-back status words (read-only): DM0018 is the position word — tens digit==1 temperature in place, hundreds==1 heat-flux sensor in place, thousands==1 sample in place; DM001A is the output word — units==1 blower (air) on, tens==1 ignition on, hundreds==1 circulating fuel valve (injection) on; any other value (including 2) counts as off. Refreshed once per second.",
 
@@ -647,13 +530,6 @@ namespace WpfAppUI.Localization
                     setter(zh);
                 }
             }
-        }
-
-        /// <summary>Translate a literal set from code (Chinese) into the current UI language.</summary>
-        public static string Map(string zh)
-        {
-            if (!IsEnglish) return zh;
-            return Lookup(zh) ?? zh;
         }
     }
 }

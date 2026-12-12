@@ -15,7 +15,6 @@ std::wstring ToWide(const std::string& utf8);
 // 取不到 CommonLib.dll 时退回宿主 exe 目录。
 std::string ModuleDir();
 
-bool IsRelativePath(const std::string& p);
 std::string JoinPath(const std::string& a, const std::string& b);
 std::string ParentDirOf(const std::string& path);
 

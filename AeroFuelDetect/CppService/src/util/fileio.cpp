@@ -59,18 +59,6 @@ long long FileSizeUtf8(const std::string& path) {
     return (static_cast<long long>(d.nFileSizeHigh) << 32) | static_cast<long long>(d.nFileSizeLow);
 }
 
-bool FileExistsUtf8(const std::string& path) {
-    WIN32_FILE_ATTRIBUTE_DATA d;
-    if (!StatsUtf8(path, d)) return false;
-    return (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
-}
-
-bool DirExistsUtf8(const std::string& path) {
-    WIN32_FILE_ATTRIBUTE_DATA d;
-    if (!StatsUtf8(path, d)) return false;
-    return (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-}
-
 std::vector<std::string> ListDirUtf8(const std::string& dir) {
     std::vector<std::string> out;
     if (dir.empty()) return out;

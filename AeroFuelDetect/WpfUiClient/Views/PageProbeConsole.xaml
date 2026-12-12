@@ -1,4 +1,4 @@
-﻿<Page x:Class="WpfAppUI.Views.PageProbeConsole"
+<Page x:Class="WpfAppUI.Views.PageProbeConsole"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Title="探针台">
@@ -9,7 +9,7 @@
         </Grid.ColumnDefinitions>
 
         <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="ButtonPanel">
+            <StackPanel >
                 <TextBlock Text="本页只跑只读探针，不发任何写帧" Foreground="{DynamicResource Gray.Text.Brush}"
                            TextWrapping="Wrap" Margin="0,0,0,4"/>
                 <TextBlock Text="写设备请用命令行：--io-on / --io-off 各发一帧、人工分两条敲"

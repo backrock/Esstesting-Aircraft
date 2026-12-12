@@ -42,7 +42,7 @@ enum PlcWordIndex : unsigned int {
     W_T5 = 4,              // 旧 LabelT5，x0.1 ℃
     W_T6 = 5,              // 旧 LabelT6，x0.1 ℃
     W_T7 = 6,              // 旧 LabelT7，x0.1 ℃
-    W_T8 = 7,              // 旧 LabelT8，原工程按 x0.00001，现场以实测标定为准
+    W_T8 = 7,              // 旧 LabelT8，x0.1 ℃（与 T1..T7 一致；原工程 x0.00001 已废弃）
     W_T9 = 8,              // 旧 LabelT9，x0.1 ℃
     W_T10 = 9,             // 旧 LabelT10 / TextBox8，x0.1，报告里作液体流量
 

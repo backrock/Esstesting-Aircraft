@@ -62,7 +62,7 @@ namespace WpfAppUI.Services
 
             vm.CalPreBurnSeconds = ParseInt(ini, "SCANSHUC30", vm.CalPreBurnSeconds);
             vm.CalBurnSeconds = ParseInt(ini, "SCANSHUC31", vm.CalBurnSeconds);
-            // SCANSHUC32 是旧“热流页预燃等待”，两页合并后只剩一个预燃，键保留在 ini 里但不再读写。
+            // SCANSHUC32 是旧“热流页预燃等待”，两页合并后只剩一个预燃；该键已从 ini 清掉，代码不再读写。
             vm.HeatBurnSeconds = ParseInt(ini, "SCANSHUC33", vm.HeatBurnSeconds);
 
             // 样品测试（MAIN）三段保温时长，单位秒：37 预热、38 温度段保温、39 热流段保温。
