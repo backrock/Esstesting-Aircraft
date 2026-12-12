@@ -104,6 +104,12 @@ namespace WpfAppUI.Localization
         public static string Translate(string zh)
             => IsEnglish && !string.IsNullOrEmpty(zh) ? (Lookup(zh) ?? zh) : zh;
 
+        /// <summary>
+        /// 带变量拼出来的句子用这个：中文 / 英文各写一份，按当前语言取一条。
+        /// 例：Pick($"已保存 {n} 项…", $"Saved {n} item(s)…")。
+        /// </summary>
+        public static string Pick(string zh, string en) => IsEnglish ? en : zh;
+
         // ---------- literal table (Chinese -> English) ----------
         private static readonly Dictionary<string, string> Zh2En = new()
         {

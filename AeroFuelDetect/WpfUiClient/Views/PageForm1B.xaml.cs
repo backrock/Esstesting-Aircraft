@@ -33,12 +33,13 @@ namespace WpfAppUI.Views
                 if (int.TryParse(vm.BasicInfo.FireMinutes, NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes)
                     && minutes > 0)
                     vm.TestMinutes = minutes;
-                SaveHint.Text = $"已保存到 IniSetting.ini（{count} 项），下次打开自动带入。";
+                SaveHint.Text = Localization.Lang.Pick($"已保存到 IniSetting.ini（{count} 项），下次打开自动带入。",
+                    $"Saved to IniSetting.ini ({count} item(s)); loaded automatically next time.");
                 vm.AppendLog($"Form1B 基本信息已写回 IniSetting.ini：{count} 项");
             }
             catch (Exception ex)
             {
-                SaveHint.Text = "保存失败：" + ex.Message;
+                SaveHint.Text = Localization.Lang.Pick("保存失败：" + ex.Message, "Save failed: " + ex.Message);
                 vm.AppendLog("Form1B 基本信息保存失败：" + ex.Message);
             }
         }

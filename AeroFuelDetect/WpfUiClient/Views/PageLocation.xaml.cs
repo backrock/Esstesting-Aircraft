@@ -106,20 +106,30 @@ namespace WpfAppUI.Views
             var d3 = digits[2];   // 十位 -> 温度
             var d4 = digits[3];   // 个位 -> 旧工程不取
 
-            string Judge(char c) => c == '1' ? "到位" : "未到位（判据只认1）";
+            string Judge(char c) => c == '1'
+                ? Localization.Lang.Pick("到位", "in place")
+                : Localization.Lang.Pick("未到位（判据只认1）", "not in place (only 1 counts)");
             string Ack(string name)
             {
-                if (!root.TryGetProperty(name, out var e)) return "未提供";
+                if (!root.TryGetProperty(name, out var e)) return Localization.Lang.Pick("未提供", "not provided");
                 return e.ValueKind == JsonValueKind.True ? "true" : e.ValueKind == JsonValueKind.False ? "false" : e.ToString();
             }
 
-            var text = $"探针[{moment}] DM0024 原始值={raw}（十进制）/0x{raw:X4}（十六进制）；"
-                 + $"四位十进制={digits}（旧工程取位）："
-                 + $"第1位={d1}→0098样品定位[{Judge(d1)}]；"
-                 + $"第2位={d2}→0097热流定位[{Judge(d2)}]；"
-                 + $"第3位={d3}→0096温度定位[{Judge(d3)}]；"
-                 + $"第4位={d4}（旧工程不取）；"
-                 + $"引擎ack_temp={Ack("ack_temp")}, ack_heat={Ack("ack_heat")}, ack_sample={Ack("ack_sample")}。";
+            var text = Localization.Lang.IsEnglish
+                ? $"Probe [{moment}] DM0024 raw={raw} (decimal) / 0x{raw:X4} (hex); "
+                  + $"four decimal digits={digits} (legacy bit picking): "
+                  + $"digit1={d1}-> 0098 sample locate [{Judge(d1)}]; "
+                  + $"digit2={d2}-> 0097 heat-flux locate [{Judge(d2)}]; "
+                  + $"digit3={d3}-> 0096 temp locate [{Judge(d3)}]; "
+                  + $"digit4={d4} (not used by the legacy project); "
+                  + $"engine ack_temp={Ack("ack_temp")}, ack_heat={Ack("ack_heat")}, ack_sample={Ack("ack_sample")}."
+                : $"探针[{moment}] DM0024 原始值={raw}（十进制）/0x{raw:X4}（十六进制）；"
+                  + $"四位十进制={digits}（旧工程取位）："
+                  + $"第1位={d1}→0098样品定位[{Judge(d1)}]；"
+                  + $"第2位={d2}→0097热流定位[{Judge(d2)}]；"
+                  + $"第3位={d3}→0096温度定位[{Judge(d3)}]；"
+                  + $"第4位={d4}（旧工程不取）；"
+                  + $"引擎ack_temp={Ack("ack_temp")}, ack_heat={Ack("ack_heat")}, ack_sample={Ack("ack_sample")}。";
             return (true, raw, text);
         }
 
@@ -168,7 +178,9 @@ namespace WpfAppUI.Views
                 });
                 if (!IsLoaded) return;
                 var (ok, detail) = result;
-                var text = ok ? $"回原点 / 停止：D001F=0001 已下发。{detail}" : $"回原点失败：{detail}";
+                var text = ok
+                    ? Localization.Lang.Pick($"回原点 / 停止：D001F=0001 已下发。{detail}", $"Origin / stop: D001F=0001 sent. {detail}")
+                    : Localization.Lang.Pick($"回原点失败：{detail}", $"Origin failed: {detail}");
                 vm.AppendLog(text);
                 Show(text, ok);
                 ProbeDm0024("回原点后", force: true);
@@ -250,15 +262,25 @@ namespace WpfAppUI.Views
                                       detail.Contains("未下发") ||
                                       detail.Contains("err="));
             if (sent && !sendFailed && saveResult.FileSaved)
-                text = $"保存：D006E..D0075 已下发 [{string.Join(",", values)}]；IniSetting.ini 已保存。{detail}";
+                text = Localization.Lang.Pick(
+                    $"保存：D006E..D0075 已下发 [{string.Join(",", values)}]；IniSetting.ini 已保存。{detail}",
+                    $"Save: D006E..D0075 sent [{string.Join(",", values)}]; IniSetting.ini saved. {detail}");
             else if (sent && !sendFailed)
-                text = $"保存：D006E..D0075 已下发，但 IniSetting.ini 写入失败：{saveResult.Detail}";
+                text = Localization.Lang.Pick(
+                    $"保存：D006E..D0075 已下发，但 IniSetting.ini 写入失败：{saveResult.Detail}",
+                    $"Save: D006E..D0075 sent, but writing IniSetting.ini failed: {saveResult.Detail}");
             else if (saveResult.FileSaved && sent)
-                text = $"保存：坐标已写入 IniSetting.ini；D006E..D0075 下发未成功：{detail}";
+                text = Localization.Lang.Pick(
+                    $"保存：坐标已写入 IniSetting.ini；D006E..D0075 下发未成功：{detail}",
+                    $"Save: coordinates written to IniSetting.ini; D006E..D0075 not sent: {detail}");
             else if (saveResult.FileSaved)
-                text = $"保存：坐标已写入 IniSetting.ini；下发失败（PLC 未应答）：{detail}";
+                text = Localization.Lang.Pick(
+                    $"保存：坐标已写入 IniSetting.ini；下发失败（PLC 未应答）：{detail}",
+                    $"Save: coordinates written to IniSetting.ini; sending failed (no PLC reply): {detail}");
             else
-                text = $"保存失败：坐标未下发（{detail}），IniSetting.ini 也未写入（{saveResult.Detail}）。";
+                text = Localization.Lang.Pick(
+                    $"保存失败：坐标未下发（{detail}），IniSetting.ini 也未写入（{saveResult.Detail}）。",
+                    $"Save failed: coordinates not sent ({detail}) and IniSetting.ini not written ({saveResult.Detail}).");
 
             vm.AppendLog(text);
             if (!saveResult.FileSaved)

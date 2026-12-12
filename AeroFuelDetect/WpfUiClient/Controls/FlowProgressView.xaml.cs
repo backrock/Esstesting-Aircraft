@@ -150,6 +150,14 @@ namespace WpfAppUI.Controls
             if (zh == "预燃等待（按页面设定）") return en ? $"Pre-burn wait {pre} s" : $"预燃等待 {pre} 秒";
             if (zh == "燃烧计时（按页面设定）") return en ? $"Thermo burn {burnThermo} s" : $"热电偶燃烧计时 {burnThermo} 秒";
             if (zh == "热流燃烧计时（按页面设定）") return en ? $"Heat-flux burn {burnHeat} s" : $"热流燃烧计时 {burnHeat} 秒";
+            // CAL 合并子流程的两段燃烧：引擎已经把秒数拼进名字，这里只翻前缀。
+            if (zh == "等待选择：继续热流校准 / 回原点")
+                return en ? "Choice: continue heat-flux / return to origin" : zh;
+            var mBurn = Regex.Match(zh, "^(热电偶燃烧计时|热流燃烧计时) (\\d+) 秒$");
+            if (mBurn.Success)
+                return en
+                    ? (mBurn.Groups[1].Value == "热电偶燃烧计时" ? "Thermo burn " : "Heat-flux burn ") + mBurn.Groups[2].Value + " s"
+                    : zh;
 
             // 样品测试三段保温：输入与 ini 是秒，面板显示“X 分 Y 秒”；样品段仍是分钟。
             if (en)
@@ -191,6 +199,7 @@ namespace WpfAppUI.Controls
                 "样品测试（旧 Form1D）" => "Sample test (legacy Form1D)",
                 "热电偶校准（新增子流程）" => "Thermocouple calibration (sub-flow)",
                 "热流校准（新增子流程）" => "Heat-flux calibration (sub-flow)",
+                "热电偶校准 + 热流校准（合并子流程）" => "Thermocouple + heat-flux calibration (merged sub-flow)",
                 _ => Localization.Lang.Translate(zh)
             };
         }

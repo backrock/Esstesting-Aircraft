@@ -164,7 +164,9 @@ namespace WpfAppUI.Views
             if (result.saved)
             {
                 CondResult.Foreground = AeroFuelDetect.Themes.ThemeBrushes.Get("Gray.Text.Brush");
-                CondResult.Text = "已保存 " + result.count + " 项到 Ui\\config\\IniSetting.ini。";
+                CondResult.Text = Localization.Lang.Pick(
+                    "已保存 " + result.count + " 项到 Ui\\config\\IniSetting.ini。",
+                    "Saved " + result.count + " item(s) to Ui\\config\\IniSetting.ini.");
                 vm.AppendLog("试验边界条件已保存：" + result.detail);
                 // 样品段时长对外仍写 SCANSHUC10（分钟），基本信息页那份“防火时间”同步成四舍五入后的分钟数。
                 vm.TestMinutes = Math.Max(0, (int)Math.Round(vm.SampleSeconds / 60.0, MidpointRounding.AwayFromZero));
@@ -173,7 +175,7 @@ namespace WpfAppUI.Views
             else
             {
                 CondResult.Foreground = AeroFuelDetect.Themes.ThemeBrushes.Get("Error.State.Brush");
-                CondResult.Text = "保存失败：" + result.detail;
+                CondResult.Text = Localization.Lang.Pick("保存失败：" + result.detail, "Save failed: " + result.detail);
                 vm.AppendLog("试验边界条件保存失败：" + result.detail);
             }
         }

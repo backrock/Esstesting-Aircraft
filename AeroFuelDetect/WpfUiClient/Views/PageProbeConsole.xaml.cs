@@ -32,10 +32,10 @@ namespace WpfAppUI.Views
         private void OnOpenLogs(object sender, RoutedEventArgs e)
         {
             var exe = FindServiceExe();
-            if (exe is null) { Output.Text = "找不到 CppService.exe（先编译 CppService）"; return; }
+            if (exe is null) { Output.Text = Localization.Lang.Pick("找不到 CppService.exe（先编译 CppService）", "CppService.exe not found (build CppService first)"); return; }
             var logs = Path.Combine(Path.GetDirectoryName(exe)!, "Engine", "logs");
             if (Directory.Exists(logs)) Process.Start(new ProcessStartInfo("explorer.exe", logs) { UseShellExecute = true });
-            else Output.Text = "日志目录还不存在：" + logs;
+            else Output.Text = Localization.Lang.Pick("日志目录还不存在：" + logs, "Log folder does not exist yet: " + logs);
         }
 
         private void OnProbe(object sender, RoutedEventArgs e)
@@ -50,12 +50,13 @@ namespace WpfAppUI.Views
             var exe = FindServiceExe();
             if (exe is null)
             {
-                Output.Text = "找不到 CppService.exe。先编译 CppService（build.ps1），再回来点。";
+                Output.Text = Localization.Lang.Pick("找不到 CppService.exe。先编译 CppService（build.ps1），再回来点。",
+                    "CppService.exe not found. Build CppService (build.ps1) first, then come back.");
                 return;
             }
 
             _running = true;
-            RunTitle.Text = "执行中：" + title + "   (" + args + ")";
+            RunTitle.Text = Localization.Lang.Pick("执行中：" + title, "Running: " + title) + "   (" + args + ")";
             Output.Clear();
             Output.AppendText("> CppService.exe " + args + "\r\n\r\n");
 
@@ -88,14 +89,17 @@ namespace WpfAppUI.Views
                 await System.Threading.Tasks.Task.Run(() => proc.WaitForExit());
 
                 Append("");
-                Append("--- 退出码 " + proc.ExitCode +
-                       (proc.ExitCode == 0 ? "（命中/正常）" : "（静默或失败，详见 logs 目录）") + " ---");
-                RunTitle.Text = "完成：" + title;
+                var en = Localization.Lang.IsEnglish;
+                Append("--- " + (en ? "exit code " : "退出码 ") + proc.ExitCode +
+                       (proc.ExitCode == 0
+                           ? (en ? " (hit / normal)" : "（命中/正常）")
+                           : (en ? " (silent or failed, see logs folder)" : "（静默或失败，详见 logs 目录）")) + " ---");
+                RunTitle.Text = Localization.Lang.Pick("完成：" + title, "Done: " + title);
             }
             catch (Exception ex)
             {
-                Append("! 启动失败: " + ex.Message);
-                RunTitle.Text = "失败：" + title;
+                Append((Localization.Lang.IsEnglish ? "! start failed: " : "! 启动失败: ") + ex.Message);
+                RunTitle.Text = Localization.Lang.Pick("失败：" + title, "Failed: " + title);
             }
             finally
             {

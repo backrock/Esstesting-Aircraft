@@ -390,8 +390,9 @@ namespace WpfAppUI.Views
         {
             var dialog = new OpenFileDialog
             {
-                Title = "选择历史曲线 CSV 文件",
-                Filter = "CSV 文件 (*.csv)|*.csv|所有文件 (*.*)|*.*",
+                Title = Localization.Lang.Pick("选择历史曲线 CSV 文件", "Select a history CSV file"),
+                Filter = Localization.Lang.Pick("CSV 文件 (*.csv)|*.csv|所有文件 (*.*)|*.*",
+                                                "CSV files (*.csv)|*.csv|All files (*.*)|*.*"),
                 CheckFileExists = true,
                 Multiselect = false
             };

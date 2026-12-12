@@ -513,7 +513,7 @@ namespace WpfAppUI
                 IsEnabled = node.Enabled,
                 Margin = new Thickness(0, 1, 0, 1)
             };
-            if (!node.Enabled) item.ToolTip = "旧工程里此入口无内容";
+            if (!node.Enabled) item.ToolTip = Localization.Lang.Pick("旧工程里此入口无内容", "No content at this entry in the legacy project");
             foreach (var child in node.Children)
             {
                 item.Items.Add(BuildItem(child));

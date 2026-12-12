@@ -342,8 +342,9 @@ namespace WpfAppUI.Views
         {
             var dialog = new OpenFileDialog
             {
-                Title = "选择历史曲线 CSV 文件",
-                Filter = "CSV 文件 (*.csv)|*.csv|所有文件 (*.*)|*.*",
+                Title = Localization.Lang.Pick("选择历史曲线 CSV 文件", "Select a history CSV file"),
+                Filter = Localization.Lang.Pick("CSV 文件 (*.csv)|*.csv|所有文件 (*.*)|*.*",
+                                                "CSV files (*.csv)|*.csv|All files (*.*)|*.*"),
                 CheckFileExists = true,
                 Multiselect = false
             };
@@ -454,7 +455,9 @@ namespace WpfAppUI.Views
             UpdateSeries(points, _liveOriginTimestamp);
             ApplyFollowWindow(points, vm);
 
-            var status = string.IsNullOrEmpty(vm?.TrendSourceBrief) ? "等待实时数据" : vm!.TrendSourceBrief;
+            var status = string.IsNullOrEmpty(vm?.TrendSourceBrief)
+                ? Localization.Lang.Pick("等待实时数据", "Waiting for live data")
+                : vm!.TrendSourceBrief;
             var en = Localization.Lang.IsEnglish;
             var started = _liveOriginTimestamp.HasValue
                 ? " · " + (en ? "start " : "开始 ") +

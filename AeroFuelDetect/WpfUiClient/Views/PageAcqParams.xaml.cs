@@ -102,7 +102,8 @@ namespace WpfAppUI.Views
             }
             catch (Exception ex)
             {
-                ResultText.Text = "读取 Modbus\\config\\acq_params.json 失败：" + ex.Message;
+                ResultText.Text = Localization.Lang.Pick("读取 Modbus\\config\\acq_params.json 失败：" + ex.Message,
+                    "Reading Modbus\\config\\acq_params.json failed: " + ex.Message);
             }
         }
 
@@ -161,10 +162,15 @@ namespace WpfAppUI.Views
                 var json = JsonSerializer.Serialize(doc, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(FilePath, json, new UTF8Encoding(false));
 
-                ResultText.Text = "已保存到 " + FilePath +
+                ResultText.Text = Localization.Lang.Pick(
+                    "已保存到 " + FilePath +
                     "\n· 数据源（从站汇总 / 直连模块）：引擎启动时读取，改完要重启程序。"
                     + "\n· 曲线 Y 轴量程（min/max）：切回曲线页立即生效，不用重启。"
-                    + "\n· 传感器两点标定（原值1/原值2）：引擎启动时读取，改完要重启程序。";
+                    + "\n· 传感器两点标定（原值1/原值2）：引擎启动时读取，改完要重启程序。",
+                    "Saved to " + FilePath +
+                    "\n· Data source (slave summary / direct module): read when the engine starts — restart after changes."
+                    + "\n· Curve Y range (min/max): takes effect as soon as you go back to the curve page, no restart."
+                    + "\n· Two-point sensor calibration (raw1/raw2): read when the engine starts — restart after changes.");
                 if (DataContext is MainViewModel vm)
                     vm.AppendLog("采集参数已保存：analog " + AnalogIp.Text + " / pt100 " + PtIp.Text);
                 // 曲线页立刻用新量程重画，不用切页、不用重启。
@@ -172,7 +178,7 @@ namespace WpfAppUI.Views
             }
             catch (Exception ex)
             {
-                ResultText.Text = "保存失败：" + ex.Message;
+                ResultText.Text = Localization.Lang.Pick("保存失败：" + ex.Message, "Save failed: " + ex.Message);
             }
         }
 
@@ -186,10 +192,10 @@ namespace WpfAppUI.Views
             {
                 var snap = CoreBridge.LatestSnapshot;
                 if (!IsLoaded) return Task.CompletedTask;
-                if (snap is null) { StatusText.Text = "引擎未运行或没有快照。"; return Task.CompletedTask; }
+                if (snap is null) { StatusText.Text = Localization.Lang.Pick("引擎未运行或没有快照。", "The engine is not running or has no snapshot."); return Task.CompletedTask; }
                 if (!snap.Value.TryGetProperty("modbus", out var mb) || mb.ValueKind != JsonValueKind.Object)
                 {
-                    StatusText.Text = "快照里没有 modbus 段。";
+                    StatusText.Text = Localization.Lang.Pick("快照里没有 modbus 段。", "The snapshot has no modbus section.");
                     return Task.CompletedTask;
                 }
                 var sb = new StringBuilder();
@@ -200,8 +206,12 @@ namespace WpfAppUI.Views
                         var key = Str(d, "key");
                         var ip = Str(d, "ip");
                         var online = Bool(d, "online");
-                        string tag = Str(d, "role") == "aggregator" ? "[主源]" : "[备用]";
-                        sb.AppendLine($"{tag} {key,-8} {ip,-16} {(online ? "在线" : "离线/无应答")}" +
+                        string tag = Str(d, "role") == "aggregator"
+                            ? Localization.Lang.Pick("[主源]", "[primary]")
+                            : Localization.Lang.Pick("[备用]", "[backup]");
+                        sb.AppendLine($"{tag} {key,-8} {ip,-16} " +
+                                      (online ? Localization.Lang.Pick("在线", "online")
+                                              : Localization.Lang.Pick("离线/无应答", "offline / no reply")) +
                                       $"  ok={Num(d, "ok_count")} err={Num(d, "err_count")}" +
                                       (Str(d, "error") is { Length: > 0 } er ? "  err:" + er : ""));
                         if (d.TryGetProperty("raw", out var raw) && raw.ValueKind == JsonValueKind.Array)
@@ -210,11 +220,13 @@ namespace WpfAppUI.Views
                             sb.AppendLine("         eng = " + eng.ToString());
                     }
                 }
-                StatusText.Text = sb.Length == 0 ? "没有配置任何模块。" : sb.ToString();
+                StatusText.Text = sb.Length == 0
+                    ? Localization.Lang.Pick("没有配置任何模块。", "No module configured.")
+                    : sb.ToString();
             }
             catch (Exception ex)
             {
-                StatusText.Text = "读取快照失败：" + ex.Message;
+                StatusText.Text = Localization.Lang.Pick("读取快照失败：" + ex.Message, "Reading snapshot failed: " + ex.Message);
             }
             finally
             {
