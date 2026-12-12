@@ -426,7 +426,7 @@ namespace WpfAppUI.Localization
             ["点火输出回读"] = "Ignition output read-back",
             ["喷油输出回读"] = "Fuel-injection output read-back",
 
-            // ---------- 曲线页（实时 / 缩放平移） ----------
+            // ---------- 曲线页（自绘，实时 / 历史） ----------
             ["通道："] = "Channel:",
             ["全部（三条分格）"] = "All (three panes)",
             ["数据源："] = "Data source:",
@@ -447,12 +447,8 @@ namespace WpfAppUI.Localization
                 "Off by default: the Y range uses the pressure min/max and flow min/max configured on the Acquisition parameters page. When checked it follows the current data and those limits are ignored.",
             ["在图上叠三块小曲线：压力 / 流量 / 温度各一条，各自纵轴。再点一次收起。"] =
                 "Overlays three mini curves on the chart - pressure / flow / temperature, each with its own axis. Click again to hide.",
-            ["重置缩放"] = "Reset zoom",
             ["压力 (bar)"] = "Pressure (bar)",
             ["流量 (L/min)"] = "Flow (L/min)",
-            ["温度 (℃)"] = "Temp (℃)",
-            ["鼠标滚轮缩放时间轴，按住鼠标右键拖动平移；三个通道同步时间范围；Y 轴按整段数据上下限固定并留 20% 余量。"] =
-                "Mouse wheel zooms the time axis, hold the right button to pan; all three channels share the same time range; the Y axis is fixed to the whole data range with 20% headroom.",
 
             // ---------- 状态页 ----------
             ["压力："] = "Pressure:",
@@ -517,7 +513,6 @@ namespace WpfAppUI.Localization
             ["保存边界条件与流程时长到 IniSetting.ini"] =
                 "Save test conditions and step durations to IniSetting.ini",
             ["旧工程里此入口是空页"] = "Empty page in the legacy project",
-            ["曲线（缩放平移）"] = "Curves (zoom / pan)",
             ["燃油火焰冲击 - 子菜单"] = "Fuel flame impingement - submenu",
             ["保存（写 config\\acq_params.json）"] = "Save (writes config\\acq_params.json)",
             ["对应旧 LabVIEW「参数」页（旧 .NET 上位机没有这一页，压力/流量是 LabVIEW 单独采集的）。保存后写入 config\\acq_params.json，重启程序生效。"] =

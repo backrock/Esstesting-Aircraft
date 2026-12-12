@@ -81,21 +81,6 @@ namespace WpfAppUI.Views
         private static bool s_mini;
         private static double s_miniH = 130.0;   // 小看板每块曲线的高度，拖拽手柄改它，切页保持
         private static string s_selectedHistoryPath = "";
-        internal static string SelectedHistoryPath => s_selectedHistoryPath;
-        internal static bool IsLiveSelected => s_live;
-
-        internal static void RememberSourceSelection(bool live, string? historyPath = null)
-        {
-            s_live = live;
-            s_userPick = true;
-            if (!string.IsNullOrWhiteSpace(historyPath))
-                s_selectedHistoryPath = historyPath;
-        }
-
-        internal static void RememberAutomaticLiveSelection() => s_live = true;
-
-        internal static bool ShouldAutoSelectLive(MainViewModel? vm) =>
-            vm is not null && !s_userPick && !s_live && HasSignal(vm) && (vm.PlcOk || vm.ModbusOk);
 
         // 三条系列色走主题令牌（Canvas 是代码手绘，拿不到 DynamicResource，按 key 取）；
         // 网格 / 轴线这种图表叠加色主题库暂无对应令牌，仍留原值。
