@@ -114,11 +114,12 @@ namespace WpfAppUI.Services
         private long _stepWaitMs;      // 当前等待步计划总时长（0 = 无固定等待）
         private long _endElapsedMs;    // 流程结束后的定格用时（运行中为 0）
         private bool _choiceActive;    // 正处于“等待选择”步
+        private bool _choiceOrigin;    // 该步选了“回原点”，跳过热流段、直接落到最后一步
         private TaskCompletionSource<bool>? _choiceTcs;
 
         /// <summary>
         /// 流程走到“等待选择”步时触发（后台线程），页面订阅后弹窗问
-        /// 「继续热流校准 / 回原点」；点继续调 ChooseContinueHeat()，点回原点调 RequestStop()。
+        /// 「继续热流校准 / 回原点」；点继续调 ChooseContinueHeat()，点回原点调 ChooseOrigin()。
         /// </summary>
         public event Action? ChoiceRequested;
 
@@ -273,6 +274,7 @@ namespace WpfAppUI.Services
                 _endElapsedMs = 0;
                 _gateActive = false;
                 _manualArrival = false;
+                _choiceOrigin = false;
             }
 
             _task = Task.Run(() => RunAsync(def, vm, cts.Token));
@@ -324,15 +326,20 @@ namespace WpfAppUI.Services
             return true;
         }
 
-        /// <summary>“等待选择”步：操作员选「回原点」，等价于停止流程（发 STOP_TEST 收尾）。</summary>
+        /// <summary>“等待选择”步：操作员选「回原点」，跳过热流段，直接执行最后一步“停止 / 回原点 001F”。</summary>
         public bool ChooseOrigin()
         {
+            TaskCompletionSource<bool>? tcs;
             lock (_mu)
             {
                 if (_phase != TestFlowPhase.Running || !_choiceActive) return false;
+                _choiceActive = false;         // 立刻藏掉弹窗触发点，避免连点两次
+                _choiceOrigin = true;
+                tcs = _choiceTcs;
             }
-            UiLog(_vm, "选择：回原点");
-            return RequestStop();
+            UiLog(_vm, "选择：回原点（跳过热流段，直接执行停止 / 回原点）");
+            tcs?.TrySetResult(true);
+            return true;
         }
 
         private async Task<bool> WaitChoiceAsync(CancellationToken token)
@@ -342,6 +349,7 @@ namespace WpfAppUI.Services
             {
                 _choiceTcs = tcs;
                 _choiceActive = true;
+                _choiceOrigin = false;
             }
             var reg = token.Register(() => tcs.TrySetCanceled(token));
             try
@@ -439,9 +447,13 @@ namespace WpfAppUI.Services
                     else if (step.WaitChoice)
                     {
                         // 热电偶段烧完，停下来等人选：继续热流校准 / 回原点。
-                        // 选回原点走 RequestStop（发 001F、收尾），选继续就往下跑热流段。
+                        // 选继续就往下跑热流段；选回原点就把 i 挪到最后一步之前，
+                        // 循环 i++ 后正好落到“停止 / 回原点 001F”，按正常流程走完。
                         var go = await WaitChoiceAsync(token);
                         if (!go) throw new OperationCanceledException(token);
+                        bool origin;
+                        lock (_mu) { origin = _choiceOrigin; _choiceOrigin = false; }
+                        if (origin) i = def.Steps.Count - 2;
                     }
                     else if (!string.IsNullOrEmpty(step.WaitVmSeconds))
                     {
