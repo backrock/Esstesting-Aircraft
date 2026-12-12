@@ -122,7 +122,6 @@ namespace WpfAppUI.Navigation
             "PageAcqParams" => new PageAcqParams(),
             "PageStatus" => new PageStatus(),
             "PageTrend" => new PageTrend(),
-            "PageTrendZoom" => new PageTrendZoom(),
             "PageProbeConsole" => new PageProbeConsole(),            _ => null
         };
 
@@ -166,10 +165,9 @@ namespace WpfAppUI.Navigation
             {
                 case "PageStatus": parts.Add(Lang.Key("nav.status")); break;
                 case "PageTrend":
-                case "PageTrendZoom":
                     parts.Add(Lang.Key("nav.root"));
                     parts.Add(Lang.Key("nav.grpCurve"));
-                    parts.Add(Lang.Key(CurrentView == "PageTrendZoom" ? "nav.trendZoom" : "nav.trend"));
+                    parts.Add(Lang.Key("nav.trend"));
                     break;
                 case "PageProbeConsole": parts.Add(Lang.Key("nav.grpLab")); parts.Add(Lang.Key("nav.probe")); break;
                 case "PageAForm4": parts.Add(Lang.Key("nav.root")); break;
@@ -254,9 +252,6 @@ namespace WpfAppUI.Navigation
             // 因为它决定的是曲线画什么、怎么换算，跟试验参数无关。
             var curveGroup = new NavNode(Lang.Key("nav.grpCurve"));
             curveGroup.Children.Add(new NavNode(Lang.Key("nav.trend"), "PageTrend"));
-            // 缩放平移版用 OxyPlot 的 PlotView（X 轴可缩放/平移），控件不同所以单独一页；
-            // 等验证稳定后由它替代普通曲线页。页面内是压力/流量/温度三个页签。
-            curveGroup.Children.Add(new NavNode(Lang.Key("nav.trendZoom"), "PageTrendZoom"));
             curveGroup.Children.Add(new NavNode(Lang.Key("nav.acqParams"), "PageAcqParams"));
 
             // ④ 临时测试：探针台（CLI --probe* 的按钮版，行为完全一致）。

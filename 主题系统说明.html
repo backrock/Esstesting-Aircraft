@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroFuelDetect 界面主题系统说明</title>
+<style>
+  :root{
+    --ink:#1e1e1e; --ink2:#4a4f57; --gray:#6b7280; --line:#e4e6eb;
+    --bg:#ffffff; --panel:#f7f8fa; --card:#ffffff;
+    --accent:#2173dd; --ok:#28a745; --warn:#c07a10; --err:#dd3333;
+    --code-bg:#f4f6f8;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Microsoft YaHei UI","PingFang SC","Helvetica Neue",Arial,sans-serif;
+    font-size:14px; line-height:1.75; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px; margin:0 auto; padding:48px 32px 96px}
+  header{border-bottom:2px solid var(--line); padding-bottom:24px; margin-bottom:8px}
+  h1{font-size:26px; margin:0 0 8px; letter-spacing:.3px}
+  .sub{color:var(--gray); font-size:13px}
+  .badges{margin-top:16px; display:flex; gap:8px; flex-wrap:wrap}
+  .badge{
+    font-size:12px; padding:3px 10px; border-radius:20px;
+    background:var(--panel); border:1px solid var(--line); color:var(--ink2);
+  }
+  nav{
+    margin:28px 0 40px; padding:16px 20px; background:var(--panel);
+    border:1px solid var(--line); border-radius:8px;
+  }
+  nav b{display:block; font-size:12px; color:var(--gray); margin-bottom:8px; letter-spacing:.5px}
+  nav a{color:var(--accent); text-decoration:none; font-size:13px; margin-right:18px; white-space:nowrap}
+  nav a:hover{text-decoration:underline}
+  nav .row{margin-top:4px}
+
+  h2{font-size:19px; margin:56px 0 4px; padding-top:20px; border-top:1px solid var(--line)}
+  h2 .no{color:var(--accent); font-weight:600; margin-right:8px}
+  h3{font-size:15px; margin:28px 0 8px; color:var(--ink)}
+  p{margin:10px 0}
+  .muted{color:var(--gray)}
+
+  table{
+    width:100%; border-collapse:collapse; margin:14px 0 8px;
+    font-size:13px; background:var(--card); border:1px solid var(--line);
+  }
+  th,td{padding:8px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top}
+  th{background:var(--panel); font-weight:600; font-size:12.5px; color:var(--ink2); white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td code,th code{background:var(--code-bg); padding:1px 5px; border-radius:3px; font-size:12px;
+    font-family:Consolas,"Cascadia Mono",monospace}
+
+  pre{
+    background:var(--code-bg); border:1px solid var(--line); border-left:3px solid var(--accent);
+    border-radius:6px; padding:14px 16px; overflow-x:auto; margin:12px 0;
+    font-family:Consolas,"Cascadia Mono",monospace; font-size:12.5px; line-height:1.65; color:#24303f;
+  }
+  pre .c{color:#8a94a6}
+  pre .k{color:#0b62c4}
+
+  .note{background:#fdf8ec; border:1px solid #f0e0bd; border-left:3px solid var(--warn);
+    border-radius:6px; padding:12px 16px; margin:14px 0; font-size:13px}
+  .note b{color:var(--warn)}
+
+  .ok{background:#f1faf3; border:1px solid #cde9d5; border-left:3px solid var(--ok);
+    border-radius:6px; padding:12px 16px; margin:14px 0; font-size:13px}
+  .ok b{color:var(--ok)}
+
+  .danger{background:#fdf3f3; border:1px solid #f2d4d4; border-left:3px solid var(--err);
+    border-radius:6px; padding:12px 16px; margin:14px 0; font-size:13px}
+  .danger b{color:var(--err)}
+
+  ul,ol{margin:8px 0 8px 22px; padding:0}
+  li{margin:5px 0}
+  .tight li{margin:2px 0}
+
+  .steps{counter-reset:s}
+  .steps li{counter-increment:s; list-style:none; margin:14px 0; padding-left:36px; position:relative}
+  .steps li::before{
+    content:counter(s); position:absolute; left:0; top:0;
+    width:24px; height:24px; border-radius:50%; background:var(--accent); color:#fff;
+    font-size:12px; font-weight:600; display:flex; align-items:center; justify-content:center;
+  }
+
+  .swatch{display:inline-block; width:14px; height:14px; border-radius:3px;
+    border:1px solid rgba(0,0,0,.12); vertical-align:-2px; margin-right:6px}
+
+  footer{margin-top:64px; padding-top:20px; border-top:1px solid var(--line);
+    color:var(--gray); font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>AeroFuelDetect 界面主题系统说明</h1>
+  <div class="sub">工程：AeroFuelDetect / WpfUiClient　·　主题库：AeroFuelDetect.Themes　·　整理日期：2026-12-12</div>
+  <div class="badges">
+    <span class="badge">浅色 / 深色 双主题</span>
+    <span class="badge">36 个控件字典 · 160 个样式</span>
+    <span class="badge">74 个令牌</span>
+    <span class="badge">工程内自带，零外部依赖</span>
+    <span class="badge">只改视觉，零功能改动</span>
+  </div>
+</header>
+
+<nav>
+  <b>目录</b>
+  <div class="row">
+    <a href="#s1">1 改造范围</a>
+    <a href="#s2">2 文件结构</a>
+    <a href="#s3">3 支持的主题</a>
+    <a href="#s4">4 令牌</a>
+    <a href="#s5">5 控件覆盖</a>
+  </div>
+  <div class="row">
+    <a href="#s6">6 工程里怎么用</a>
+    <a href="#s7">7 美工怎么替换</a>
+    <a href="#s8">8 改完怎么做验证</a>
+    <a href="#s9">9 已完成改动清单</a>
+    <a href="#s10">10 还没改的部分</a>
+  </div>
+</nav>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1"><span class="no">1</span>改造范围</h2>
+
+<p>本次只做视觉层改造，业务逻辑、指令收发、数据采集、Excel 导出、Modbus 通信一行没动。范围按优先级分了四档，<strong>只做了 P0 / P1 / P2，P3 未做</strong>：</p>
+
+<table>
+  <tr><th>档位</th><th>内容</th><th>本次是否完成</th></tr>
+  <tr><td><b>P0</b></td><td>颜色体系：全部硬编码颜色换成主题令牌，浅/深两套值</td><td>已完成</td></tr>
+  <tr><td><b>P1</b></td><td>控件外观：所有标准控件统一走主题库隐式样式（按钮、输入框、表格、页签、滚动条等）</td><td>已完成</td></tr>
+  <tr><td><b>P2</b></td><td>通用组件下沉：状态灯、状态胶囊、卡片、系统标题栏这些到处复用的东西移进主题库</td><td>已完成</td></tr>
+  <tr><td><b>P3</b></td><td>曲线页 <code>PageTrendZoom</code>（OxyPlot 缩放平移页）</td><td>未做，该页计划后续删除</td></tr>
+</table>
+
+<div class="ok"><b>当前状态：</b>除 <code>PageTrendZoom</code> 一页外，全工程 11 个页面 + 主窗口的颜色已经 100% 走主题令牌，浅/深切换全部生效；XAML 里裸写的十六进制颜色只剩 <code>PageTrendZoom.xaml</code> 的 10 处。</div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2"><span class="no">2</span>文件结构（工程内自带，不依赖外部路径）</h2>
+
+<p>主题不再从 <code>Tools\Themes</code> 外部目录引用，所有东西都拷进了工程，交付时整个 <code>WpfUiClient</code> 目录拷走即可独立运行。</p>
+
+<pre>WpfUiClient\
+├─ Themes\
+│   ├─ AeroFuelDetect.Themes.dll   <span class="c">主题库本体（样式模板、令牌、附加属性、标题栏着色）</span>
+│   ├─ Theme.Light.xaml            <span class="c">浅色入口，按顺序合并 36 个字典</span>
+│   ├─ Theme.Dark.xaml             <span class="c">深色入口</span>
+│   ├─ LightTheme.xaml             <span class="c">旧文件，已改成转发壳，保留只为兼容</span>
+│   └─ DarkTheme.xaml              <span class="c">同上</span>
+├─ ThemeHelper.cs                  <span class="c">切换入口：替换 MergedDictionaries[0]</span>
+├─ MainWindow.xaml                 <span class="c">6 个状态灯 + 状态胶囊 + 顶栏</span>
+├─ Views\                          <span class="c">11 个页面</span>
+└─ Controls\FlowProgressView.xaml.cs <span class="c">流程进度条（取令牌上色）</span></pre>
+
+<div class="note"><b>注意：</b>主题库有源码工程 <code>D:\esstesting\燃油检测\Tools\Themes\</code>，改样式要在那边改、重新编译，再把 <code>AeroFuelDetect.Themes.dll</code> <b>手动拷</b>到 <code>WpfUiClient\Themes\</code>。工程编译<b>不会</b>自动同步这个 DLL。两份 DLL 必须字节数一致（当前 163328 B）。</div>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3"><span class="no">3</span>支持哪些主题</h2>
+
+<table>
+  <tr><th>主题</th><th>入口文件</th><th>说明</th></tr>
+  <tr><td>浅色 <b>Light</b></td><td><code>Theme.Light.xaml</code></td><td>默认主题，白底 + 蓝主色，工控机强光环境下用</td></tr>
+  <tr><td>深色 <b>Dark</b></td><td><code>Theme.Dark.xaml</code></td><td>深灰底（#1B1D21）+ 提亮主色，暗室/夜间用</td></tr>
+</table>
+
+<h3>切换方式</h3>
+<p>主窗口顶栏有两个按钮「浅色 / 深色」，点一下即刻切换，不需要重启。背后只调一个方法：</p>
+
+<pre><span class="c">// ThemeHelper.cs</span>
+<span class="k">public static void</span> ApplyTheme(<span class="k">string</span> theme)   <span class="c">// "Light" / "Dark"</span></pre>
+
+<p>它做三件事：把 <code>Application.Current.Resources.MergedDictionaries[0]</code> 换成对应入口字典；把当前主题名记到 <code>ThemeHelper.Current</code>；遍历所有已开窗口，调 <code>TitleBarTheme.Apply</code> 让 Windows 原生标题栏（最小化/关闭那一行）跟着变深浅。</p>
+
+<p class="muted">界面里所有引用颜色的地方都用 <code>DynamicResource</code>，所以换字典即换色，不需要重建控件。</p>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4"><span class="no">4</span>令牌（颜色 / 尺寸 / 字体）</h2>
+
+<p><code>Tokens\Tokens.Light.xaml</code> 与 <code>Tokens.Dark.xaml</code> 是唯一改颜色的地方，共 74 个 key。下面是颜色部分（浅色 / 深色）：</p>
+
+<table>
+  <tr><th>令牌 key</th><th>浅色</th><th>深色</th><th>用在哪</th></tr>
+  <tr><td><code>Window.Background.Brush</code></td><td><span class="swatch" style="background:#FFFFFF"></span>#FFFFFF</td><td><span class="swatch" style="background:#1B1D21"></span>#1B1D21</td><td>窗口底色</td></tr>
+  <tr><td><code>Panel.Background.Brush</code></td><td><span class="swatch" style="background:#F7F8FA"></span>#F7F8FA</td><td><span class="swatch" style="background:#23262B"></span>#23262B</td><td>页面分区底、凹槽</td></tr>
+  <tr><td><code>Card.Background.Brush</code></td><td><span class="swatch" style="background:#FFFFFF"></span>#FFFFFF</td><td><span class="swatch" style="background:#2A2E34"></span>#2A2E34</td><td>卡片、弹层、提示框</td></tr>
+  <tr><td><code>Input.Background.Brush</code></td><td><span class="swatch" style="background:#FFFFFF"></span>#FFFFFF</td><td><span class="swatch" style="background:#1F2227"></span>#1F2227</td><td>输入框底</td></tr>
+  <tr><td><code>Header.Background.Brush</code></td><td><span class="swatch" style="background:#EDEFF3"></span>#EDEFF3</td><td><span class="swatch" style="background:#212429"></span>#212429</td><td>主窗口顶栏、表头</td></tr>
+  <tr><td><code>Primary.Text.Brush</code></td><td><span class="swatch" style="background:#1E1E1E"></span>#1E1E1E</td><td><span class="swatch" style="background:#E8EAED"></span>#E8EAED</td><td>正文文字</td></tr>
+  <tr><td><code>Gray.Text.Brush</code></td><td><span class="swatch" style="background:#666666"></span>#666666</td><td><span class="swatch" style="background:#9AA0A6"></span>#9AA0A6</td><td>次要文字、单位</td></tr>
+  <tr><td><code>Disabled.Text.Brush</code></td><td><span class="swatch" style="background:#A8ADB5"></span>#A8ADB5</td><td><span class="swatch" style="background:#6B7076"></span>#6B7076</td><td>置灰文字</td></tr>
+  <tr><td><code>Divider.Line.Brush</code></td><td><span class="swatch" style="background:#E4E6EB"></span>#E4E6EB</td><td><span class="swatch" style="background:#34383F"></span>#34383F</td><td>分隔线、卡片边框</td></tr>
+  <tr><td><code>Input.Line.Brush</code></td><td><span class="swatch" style="background:#C9CDD4"></span>#C9CDD4</td><td><span class="swatch" style="background:#4A4F57"></span>#4A4F57</td><td>输入框边框</td></tr>
+  <tr><td><code>Primary.Accent.Brush</code></td><td><span class="swatch" style="background:#2173DD"></span>#2173DD</td><td><span class="swatch" style="background:#4C9AFF"></span>#4C9AFF</td><td>主色、焦点、选中</td></tr>
+  <tr><td><code>Ok.State.Brush</code></td><td><span class="swatch" style="background:#28A745"></span>#28A745</td><td><span class="swatch" style="background:#3DCE6A"></span>#3DCE6A</td><td>正常、通过、状态灯亮</td></tr>
+  <tr><td><code>Warn.State.Brush</code></td><td><span class="swatch" style="background:#E8A33D"></span>#E8A33D</td><td><span class="swatch" style="background:#F0B452"></span>#F0B452</td><td>预警</td></tr>
+  <tr><td><code>Error.State.Brush</code></td><td><span class="swatch" style="background:#DD3333"></span>#DD3333</td><td><span class="swatch" style="background:#FF5E5E"></span>#FF5E5E</td><td>错误、校验不通过</td></tr>
+  <tr><td><code>Blue / Green / Red.Series.Brush</code></td><td>#4285F4 / #34C759 / #F25C5C</td><td>#6FA8FF / #4CD964 / #FF7B7B</td><td>曲线、图例（另有 Amber/Violet/Teal）</td></tr>
+  <tr><td><code>ChartGrid.Line.Brush</code> / <code>ChartAxis.Text.Brush</code></td><td>#E4E6EB / #666666</td><td>#34383F / #9AA0A6</td><td>曲线网格、坐标轴文字</td></tr>
+</table>
+
+<p class="muted">尺寸类令牌：<code>Button.Height=32</code>、<code>Input.Height=28</code>、<code>Space.Tight/Normal/Loose/Wide=4/8/12/16</code>、<code>Button/Input.CornerRadius=4</code>、<code>Card.CornerRadius=8</code>；字体类：<code>Font.Ui.Family</code>（微软雅黑 UI）、<code>Font.Title=18</code>、<code>Font.Body=12</code>、<code>Font.Caption=11</code>、<code>Font.Body.LineHeight=20</code>。</p>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5"><span class="no">5</span>控件覆盖情况</h2>
+
+<p>主题库 <code>Controls\</code> 下 36 个字典、160 个样式（45 个隐式样式 + 115 个具名样式）。隐式样式意味着<strong>页面上写一个 <code>&lt;Button&gt;</code>、<code>&lt;TextBox&gt;</code> 什么都不用配，自动就是主题外观</strong>。</p>
+
+<table>
+  <tr><th>类别</th><th>控件</th><th>状态</th></tr>
+  <tr><td>基础输入</td><td>Button、TextBox、PasswordBox、CheckBox、RadioButton、ToggleButton、ComboBox、Slider、DatePicker</td><td>隐式样式全覆盖</td></tr>
+  <tr><td>文本</td><td>TextBlock、Label、RichTextBox、ToolTip</td><td>隐式样式全覆盖</td></tr>
+  <tr><td>容器</td><td>GroupBox、Expander、TabControl、ScrollViewer、ScrollBar、GridSplitter、Frame、Page、UserControl、Window</td><td>隐式样式全覆盖</td></tr>
+  <tr><td>列表表格</td><td>DataGrid、ListView、ListBox、TreeView</td><td>隐式样式全覆盖，另有 4 个具名的行/列头样式</td></tr>
+  <tr><td>进度反馈</td><td>ProgressBar、StatusBar、ToolBar、Menu、Steps、Validation、Dialog、Feedback、NavRail、Forms</td><td>隐式样式全覆盖</td></tr>
+  <tr><td>复合组件</td><td>Card、Card.Flat、Card.Floating、Card.Title、Card.Caption、Status.Dot、Indicator.Dot、Status.Pill、Chip</td><td>具名样式，按需 <code>Style="{DynamicResource ...}"</code> 引用</td></tr>
+</table>
+
+<p>页面里已经实际用上的具名样式：</p>
+<ul class="tight">
+  <li>状态灯 —— <code>Indicator.Dot</code> + 附加属性 <code>th:Annunciator.IsOn</code>（主窗口 6 个：气/点/温/热/样/油）</li>
+  <li>状态胶囊 —— <code>Status.Pill</code> + <code>Status.Pill.Text</code> + 附加属性 <code>th:PillState.State</code>（wait / ok / late 三态）</li>
+  <li>卡片 —— <code>Card</code>（曲线页信息条、工具栏）、<code>Card.Floating</code>（小看板，自带浮起阴影）、<code>Card.Title</code>、<code>Card.Caption</code></li>
+  <li>表格 —— <code>DataGridRowStyle</code>、<code>DataGridColumnHeaderStyle</code>（<code>PageForm1D</code>、<code>PageThermoCal</code> 两页，用 <code>BasedOn</code> 继承后覆盖 <code>Padding="0"</code> 适配窄列）</li>
+</ul>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6"><span class="no">6</span>工程里怎么用（3 条规则）</h2>
+
+<ol>
+  <li><b>颜色一律用 <code>DynamicResource</code>，不用 <code>StaticResource</code>，不写十六进制。</b><br>
+    <pre>Foreground="{DynamicResource Primary.Text.Brush}"   <span class="c">✓</span>
+Foreground="#1E1E1E"                                  <span class="c">✗ 换主题不会变</span></pre>
+    用 <code>DynamicResource</code> 才能在不重启的情况下跟着切主题变。
+  </li>
+  <li><b>标准控件什么都不用配，直接用。</b>需要改外观时用 <code>Style="{DynamicResource 具名样式}"</code>，不要在页面里手写 <code>&lt;Style&gt;</code>（项目里现在手写 Style 数量为 0，这个规矩要保持）。</li>
+  <li><b>C# 里取颜色用 <code>ThemeBrushes</code>，不要 <code>Brushes.Red</code> 或 <code>Color.FromRgb</code>。</b>
+    <pre>ThemeBrushes.Get(<span class="c">"Error.State.Brush"</span>)              <span class="c">// 返回 Brush</span>
+ThemeBrushes.GetColor(<span class="c">"ChartAxis.Text.Brush"</span>)    <span class="c">// 返回 Color?，给 OxyPlot 这类只吃颜色值的库</span></pre>
+  </li>
+</ol>
+
+<h3>附加属性速查</h3>
+<table>
+  <tr><th>属性</th><th>类型</th><th>用法</th></tr>
+  <tr><td><code>th:Annunciator.IsOn</code></td><td>bool</td><td>状态灯亮/灭，配合 <code>Indicator.Dot</code></td></tr>
+  <tr><td><code>th:PillState.State</code></td><td>string</td><td><code>wait</code> / <code>ok</code> / <code>late</code>，配合 <code>Status.Pill</code></td></tr>
+</table>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7"><span class="no">7</span>美工来替换 UI 时怎么做</h2>
+
+<p>按改动深度分三档。<strong>三档的共同铁律：只动 <code>.xaml</code> 的视觉属性和主题库文件，不动 <code>.xaml.cs</code> 里的任何逻辑，不删控件、不改控件名（<code>x:Name</code>）、不改数据绑定。</strong></p>
+
+<h3>A 档 · 只换配色（最常见，工作量最小）</h3>
+<p>适用：整体调色、换主色、调深浅对比。不需要碰任何页面。</p>
+<ol class="steps">
+  <li>打开 <code>Tools\Themes\Tokens\Tokens.Light.xaml</code> 和 <code>Tokens.Dark.xaml</code>，只改 <code>&lt;SolidColorBrush x:Key="..." Color="#......"/&gt;</code> 里的 Color 值，<b>key 名一个字都不能改</b>。</li>
+  <li>在 <code>Tools\Themes</code> 目录编译主题库（见第 8 节）。</li>
+  <li>把新生成的 <code>Tools\bin\AeroFuelDetect.Themes.dll</code> 覆盖到 <code>WpfUiClient\Themes\</code>。</li>
+  <li>重启程序，顶栏点「浅色 / 深色」各看一眼，11 个页面都要过一遍。</li>
+</ol>
+<p class="muted">改完这一个文件，全工程 11 个页面 + 主窗口 + 所有控件同时变色，因为页面里没有一个写死的颜色。</p>
+
+<h3>B 档 · 调控件外观（圆角、边距、高度、字体、悬停效果）</h3>
+<p>适用：按钮/输入框/表格/页签长得不好看，要改细节。改的是主题库的控件字典，一次改动全工程生效。</p>
+<table>
+  <tr><th>想改什么</th><th>改哪个文件</th><th>注意</th></tr>
+  <tr><td>按钮圆角、高度、悬停色</td><td><code>Controls\Button.xaml</code></td><td>高度优先改令牌 <code>Button.Height</code>，别写死数字</td></tr>
+  <tr><td>输入框边框、内边距、多行行为</td><td><code>Controls\TextBox.xaml</code></td><td><b>危险</b>：<code>PART_ContentHost</code> 的 Height/VerticalAlignment 必须是 <code>TemplateBinding</code>，写死会把多行日志框压成一行</td></tr>
+  <tr><td>表格行高、列头、选中色</td><td><code>Controls\DataGrid.xaml</code></td><td>列头 <code>Padding</code> 过大时窄列标题会折成三行</td></tr>
+  <tr><td>页签、分组框、滚动条</td><td><code>TabControl.xaml</code> / <code>GroupBox.xaml</code> / <code>ScrollBar.xaml</code></td><td>—</td></tr>
+  <tr><td>卡片圆角、阴影、内边距</td><td><code>Controls\Card.xaml</code></td><td><code>Shadow.Card</code> / <code>Shadow.Floating</code> 也在这个文件</td></tr>
+  <tr><td>窗口默认外观</td><td><code>Controls\Window.xaml</code></td><td><b>不要</b>给主窗口套 <code>Window.Default</code>：它带自绘标题栏，会和现在的原生标题栏冲突</td></tr>
+</table>
+
+<h3>C 档 · 换图标 / 调布局</h3>
+<p>适用：加图标、改页面排版。这是三档里唯一要碰页面 XAML 的。</p>
+<ul>
+  <li><b>图标</b>：主题库 <code>Tokens\Icons.xaml</code> 现在只有 4 个矢量几何（ChevronDown / Close / Play / Search），工程里一个都没引用。要换图标就在这个文件里加 <code>&lt;Geometry x:Key="Icon.XXX.Geometry"&gt;</code>，页面里用 <code>&lt;Path Data="{StaticResource Icon.XXX.Geometry}" Fill="{DynamicResource Primary.Text.Brush}"/&gt;</code>。不要用图片文件（会破坏深浅色自动换色）。</li>
+  <li><b>布局</b>：直接改页面的 <code>Margin</code> / <code>Padding</code> / <code>ColumnDefinition Width</code> / <code>RowDefinition Height</code>。<b>表格列宽要注意</b>：<code>PageForm1D</code> 13 列、<code>PageThermoCal</code> 14 列，列宽是算过的，改窄会把表头挤成多行。</li>
+  <li><b>不要动</b>：任何 <code>x:Name</code>、<code>Binding</code>、<code>Command</code>、<code>Click="..."</code>、<code>Visibility</code> 绑定、代码里 <code>FindName</code> 引用到的控件（改了会直接崩）。</li>
+</ul>
+
+<div class="danger"><b>绝对不能交给美工改的：</b><code>Views\*.xaml.cs</code>、<code>ThemeHelper.cs</code>、<code>Services\</code>、<code>Controls\FlowProgressView.xaml.cs</code>、<code>WpfAppUI.csproj</code>。这些是功能代码和构建配置，误改会直接影响设备通信和采集。</div>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8"><span class="no">8</span>改完怎么编译和验证</h2>
+
+<h3>编译主题库</h3>
+<pre><span class="k">cd</span> D:\esstesting\燃油检测\Tools\Themes
+<span class="c"># 本机 shell 的 PATH 里没有 dotnet，先补 PATH 再编</span>
+$env:PATH = <span class="c">"C:\Program Files\dotnet;C:\Windows\System32;"</span> + $env:PATH
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build.ps1</pre>
+<p class="muted">成功标志：末尾打印「字典文件：36 个」，产物 <code>Tools\bin\AeroFuelDetect.Themes.dll</code>。</p>
+
+<h3>拷进工程</h3>
+<pre><span class="k">copy</span> D:\esstesting\燃油检测\Tools\bin\AeroFuelDetect.Themes.dll `
+     D:\esstesting\燃油检测\Esstesting-Aircraft\AeroFuelDetect\WpfUiClient\Themes\ /Y</pre>
+
+<h3>编译项目（只出 Debug-x64）</h3>
+<pre><span class="k">cd</span> D:\esstesting\燃油检测\Esstesting-Aircraft\AeroFuelDetect
+dotnet build .\WpfUiClient\WpfAppUI.csproj -c Debug -p:Platform=x64 --nologo</pre>
+<p class="muted">正常结果：0 错误、12 个既有警告（都是历史遗留）；产物在 <code>AeroFuelDetect\bin\</code>。不出 Release、不出其他平台。</p>
+
+<h3>验收清单</h3>
+<table>
+  <tr><th>#</th><th>检查项</th><th>通过标准</th></tr>
+  <tr><td>1</td><td>浅色全页面</td><td>11 个页面逐个点开，无黑块、无看不清的白字</td></tr>
+  <tr><td>2</td><td>深色全页面</td><td>同上；重点看曲线页信息条、小看板、表格文字</td></tr>
+  <tr><td>3</td><td>标题栏</td><td>最小化/关闭那一行的底色跟着主题变，文字可读</td></tr>
+  <tr><td>4</td><td>多行输入框</td><td>探针台日志框是撑满的，不是被压成一行</td></tr>
+  <tr><td>5</td><td>关闭对话框</td><td>点关闭弹出的「等待后台线程结束」框是正常尺寸（420×176），不拉伸、不闪白</td></tr>
+  <tr><td>6</td><td>功能回归</td><td>仿真模式下连设备、下发指令、读回数值、导出 Excel 全部正常</td></tr>
+</table>
+
+<div class="note"><b>验证小技巧：</b><code>Tools\shots\</code> 下有一套 PrintWindow 截图脚本（<code>layout-check.ps1</code>、<code>trend-check.ps1</code>、<code>titlebar-check.ps1</code>），可以自动逐页截图到 <code>shots\layout-after\</code>，比手点快。<b>前提</b>：脚本必须是 UTF-8 with BOM 保存，否则 PowerShell 5.1 会把中文读成乱码。</div>
+
+<!-- ================= 9 ================= -->
+<h2 id="s9"><span class="no">9</span>本次已完成的改动清单</h2>
+
+<h3>主题库侧（<code>Tools\Themes\</code>）</h3>
+<table>
+  <tr><th>文件</th><th>改动</th></tr>
+  <tr><td><code>Helpers\TitleBarTheme.cs</code></td><td><b>新增</b>：<code>Apply(Window, bool dark)</code>，走 DWM 属性把 Windows 原生标题栏改成深浅色，颜色取自令牌，无硬编码兜底色</td></tr>
+  <tr><td><code>Helpers\Annunciator.cs</code></td><td><b>新增</b>：附加属性 <code>IsOn</code>，给状态灯用</td></tr>
+  <tr><td><code>Helpers\PillState.cs</code></td><td><b>新增</b>：附加属性 <code>State</code>（wait/ok/late），给状态胶囊用</td></tr>
+  <tr><td><code>Helpers\ThemeBrushes.cs</code></td><td><b>新增</b>：<code>Get(key)</code> / <code>GetColor(key)</code>，C# 侧取令牌的统一入口</td></tr>
+  <tr><td><code>Controls\Card.xaml</code></td><td>加 <code>Indicator.Dot</code>（状态灯）、<code>Status.Pill</code> + <code>Status.Pill.Text</code>（三态胶囊）</td></tr>
+  <tr><td><code>Controls\TextBox.xaml</code></td><td>模板 <code>PART_ContentHost</code> 的 Height / VerticalAlignment / 滚动条属性改成 <code>TemplateBinding</code>，修掉"多行框被压成一行"</td></tr>
+</table>
+
+<h3>工程侧（<code>WpfUiClient\</code>）</h3>
+<table>
+  <tr><th>文件</th><th>改动</th></tr>
+  <tr><td><code>WpfAppUI.csproj</code></td><td>加对 <code>Themes\AeroFuelDetect.Themes.dll</code> 的引用（<code>HintPath</code> + <code>Private=true</code>），不再依赖外部目录</td></tr>
+  <tr><td><code>ThemeHelper.cs</code></td><td>切换主题改为替换 <code>MergedDictionaries[0]</code>；暴露 <code>Current</code>；切换后遍历窗口调 <code>TitleBarTheme.Apply</code></td></tr>
+  <tr><td><code>MainWindow.xaml</code></td><td>顶栏底色 <code>Header.Background.Brush</code>；6 个状态灯改 <code>Indicator.Dot</code> + <code>Annunciator.IsOn</code>（原 20 行内联样式压成 1 行）；状态胶囊改 <code>Status.Pill</code>（原 20 行压成 2 行）；窗口级 背景/前景/字体/字号 令牌化</td></tr>
+  <tr><td><code>MainWindow.xaml.cs</code></td><td><code>OnSourceInitialized</code> 调 <code>TitleBarTheme.Apply</code>；关闭等待对话框固定 <code>420×176</code> + 令牌配色（修掉"被拉得很长 + 闪白"）</td></tr>
+  <tr><td>12 个页面 XAML</td><td>102 处 <code>StaticResource</code> → <code>DynamicResource</code>；7 个旧颜色 key 映射到新令牌（<code>MainBg→Window.Background</code>、<code>PanelBg→Panel.Background</code>、<code>TextNormal→Primary.Text</code>、<code>TextGray→Gray.Text</code>、<code>AccentBlue→Primary.Accent</code>、<code>DangerRed→Error.State</code>、<code>SuccessGreen→Ok.State</code>）</td></tr>
+  <tr><td><code>PageTrend.xaml</code></td><td><b>重点改造</b>：43 处硬编码颜色归零；工具栏和信息条改 <code>Card</code> 卡片；右下小看板改 <code>Card.Floating</code>（原来是整块纯黑）；迷你图凹槽改 <code>Panel.Background</code></td></tr>
+  <tr><td><code>PageTrend.xaml.cs</code></td><td>三条曲线改成 <code>Blue/Red/Green.Series.Brush</code>（浅色值与原来完全一致，深色自动变亮）；网格/坐标轴/十字线/提示框全走令牌</td></tr>
+  <tr><td><code>PageForm1D.xaml</code> / <code>PageThermoCal.xaml</code></td><td>拥挤修复：列宽重算（108/74/44、140/74/48 等）、行距 <code>2,5,2,5</code>、单位间距收紧；DataGrid 行/列头改 <code>BasedOn</code> 主题库样式</td></tr>
+  <tr><td><code>PageForm1D.xaml.cs</code> / <code>PageThermoCal.xaml.cs</code> / <code>PageLocation.xaml.cs</code></td><td>共 8 处 <code>Brushes.Firebrick</code> / <code>Brushes.DimGray</code> 改 <code>ThemeBrushes.Get</code>（校验结果文字色）</td></tr>
+  <tr><td><code>Controls\FlowProgressView.xaml.cs</code></td><td>删掉 5 个静态写死的 Brush（绿/蓝/灰/橙/红），改从令牌取色；进度步骤文字跟着主题走</td></tr>
+</table>
+
+<!-- ================= 10 ================= -->
+<h2 id="s10"><span class="no">10</span>还没改的部分（后续可做）</h2>
+
+<p>按"影响面 / 是否值得做"排序，都不影响现在使用：</p>
+
+<table>
+  <tr><th>#</th><th>项目</th><th>现状</th><th>要不要做</th></tr>
+  <tr>
+    <td>1</td>
+    <td><b>字号 / 字体没令牌化</b></td>
+    <td>XAML 里裸写 <code>FontSize</code> 56 处、<code>FontFamily</code> 12 处（其中 11 处是 <code>Consolas</code>，用在数值显示、日志框、状态栏）。主题库已有 <code>Font.Title/Body/Caption</code> 和 <code>Font.Ui.Family</code>，只是页面没用。</td>
+    <td>建议做。收益是"以后调字号一处改"，风险是字号变了会影响已经调好的布局，需要一页页回归。优先级低于颜色。</td>
+  </tr>
+  <tr>
+    <td>2</td>
+    <td><b>图标一套都没有</b></td>
+    <td>主题库 <code>Icons.xaml</code> 只有 4 个矢量（下拉箭头/关闭/播放/搜索），工程侧引用数 <b>0</b>。导航树是纯文字，顶栏按钮是纯文字，唯一一个 <code>Path</code> 是小看板的拖拽手柄装饰。</td>
+    <td>建议做，属于"看起来有没有设计感"的最大短板。做法：在 <code>Icons.xaml</code> 补齐一套（导航、播放/停止、刷新、导出、告警、连接状态等），页面里用 <code>Path</code> + <code>DynamicResource</code> 填充色，深浅色自动跟随。</td>
+  </tr>
+  <tr>
+    <td>3</td>
+    <td><b>间距 / 圆角仍有裸值</b></td>
+    <td><code>Margin</code> 394 处、<code>Padding</code> 41 处是写死的数字，没走 <code>Space.Tight/Normal/Loose/Wide</code> 令牌。</td>
+    <td>可不做。逐个替换工作量大、收益小（间距令牌主要给"整套 UI 统一调松紧"用），等美工定了间距规范再统一替换更划算。</td>
+  </tr>
+  <tr>
+    <td>4</td>
+    <td><b><code>PageTrendZoom</code> 整页</b></td>
+    <td>XAML 10 处裸十六进制、C# 13 个写死颜色值（图表底 <code>OxyColors.White</code>、坐标轴/网格灰阶、端点标注 60% 灰）。深色主题下这页仍是白底。</td>
+    <td><b>不做</b>。该页计划后续删除，改造等于白做。删除时记得同步清掉导航节点和 <code>PageTrendZoom.xaml.cs</code>。</td>
+  </tr>
+  <tr>
+    <td>5</td>
+    <td><b><code>FlowProgressView</code> 3 处兜底</b></td>
+    <td>2 处是 <code>StepItem</code> 的 <code>init</code> 默认值（每次构造都会被显式覆盖，运行时不生效）、1 处是 <code>Token()</code> 在 <code>Application.Current == null</code> 时返回 <code>Brushes.Gray</code>（只在设计器/启动极早期生效）。</td>
+    <td>可选。正常运行时一次都用不到，保留是为了"主题没加载时不至于画成透明"。要清就改成返回 <code>null</code> + 调用处判空。</td>
+  </tr>
+  <tr>
+    <td>6</td>
+    <td><b>窗口整体外观</b></td>
+    <td>主窗口仍是系统标准边框 + 原生标题栏（已跟着深浅色变），没用主题库的 <code>Window.Default</code>（自绘标题栏 + 圆角 + 阴影）。</td>
+    <td>可不做。自绘标题栏要接管最小化/最大化/拖拽/双击最大化，和工控机全屏模式容易打架。若要"现代感"，这是第二步再考虑的事。</td>
+  </tr>
+  <tr>
+    <td>7</td>
+    <td><b>页面右缘零散 1px 竖排字符</b></td>
+    <td>旧截图里能看到页面最右边有几个被挤成 1px 宽的字符，是原有布局溢出，不是主题引入的。</td>
+    <td>可做。属于布局收尾，找出来加个 <code>TextWrapping</code> 或收窄列宽即可。</td>
+  </tr>
+  <tr>
+    <td>8</td>
+    <td><b>未实机验证的两项</b></td>
+    <td>① 状态胶囊 <code>wait/ok/late</code> 三态配色：仿真模式下状态字段恒为空，只验过默认中性态；② 关闭等待对话框 420×176 的实际外观：仿真 <code>Stop()</code> 毫秒返回，截不到那一刻。</td>
+    <td>只是验证缺口，代码已就位。真机跑一次长时间任务就能确认。</td>
+  </tr>
+</table>
+
+<div class="ok"><b>一句话总结：</b>颜色层已经收干净（除待删的 Zoom 页），控件外观已全部统一。剩下三件事按价值排：<b>图标体系 &gt; 字号令牌化 &gt; 间距统一</b>。这三件都不影响功能，可以慢慢做。</div>
+
+<footer>
+  AeroFuelDetect 上位机 · 界面主题系统说明 · 2026-12-12 整理<br>
+  主题库源码：<code>D:\esstesting\燃油检测\Tools\Themes</code>　·　工程：<code>D:\esstesting\燃油检测\Esstesting-Aircraft\AeroFuelDetect\WpfUiClient</code>
+</footer>
+
+</div>
+</body>
+</html>

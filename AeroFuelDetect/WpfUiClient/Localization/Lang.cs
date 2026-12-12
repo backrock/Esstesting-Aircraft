@@ -70,7 +70,6 @@ namespace WpfAppUI.Localization
             ["nav.erp"] = ("AI-SQL-ERP 接口", "AI-SQL-ERP interface"),
             ["nav.status"] = ("状态监视", "Status monitor"),
             ["nav.trend"] = ("曲线", "Trend"),
-            ["nav.trendZoom"] = ("曲线（缩放平移）", "Trend (zoom/pan)"),
             ["nav.grpTest"] = ("① 试验业务", "Test business"),
             ["nav.grpParam"] = ("参数与标定", "Parameters & calibration"),
             ["nav.grpCurve"] = ("② 曲线与采集", "Curve & acquisition"),

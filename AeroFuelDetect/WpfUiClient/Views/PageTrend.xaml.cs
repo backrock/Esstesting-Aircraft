@@ -23,7 +23,8 @@ namespace WpfAppUI.Views
     /// 约定：
     ///   - 曲线只用 Modbus TCP 的工程值；串口（PLC DM）数值不进曲线；
     ///   - 无数据时显示「-- 无数据」（英文模式为 "no data"），不画假线；
-    ///   - OxyPlot 的原生交互（右键平移、滚轮缩放）保持不动，本页不接管鼠标。
+    ///   - 曲线全部自绘（Canvas 手画坐标轴、刻度、折线、提示框），不依赖任何第三方图表控件；
+    ///     滚轮缩放 / 按住拖动平移也由本页自己算。
     /// </summary>
     /// Two data sources:
     ///   live  - the 500 ms acquisition ring buffer inside the view model;

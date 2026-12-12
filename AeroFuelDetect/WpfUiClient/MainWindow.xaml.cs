@@ -177,7 +177,6 @@ namespace WpfAppUI
                 ("PageForm1A", "item=insulation"),
                 ("PageAcqParams", ""),
                 ("PageTrend", ""),
-                ("PageTrendZoom", ""),
                 ("PageThermoCal", "item=hose2"),
                 ("PageAForm4", "")
             };
@@ -313,7 +312,6 @@ namespace WpfAppUI
                     report.AppendLine("SKIP history-file smoke: no complete report CSV fixture");
                 }
 
-                await VerifyTrendZoom(report, historyFile);
                 await VerifyTrend(report, historyFile, expectedLastTick);
             }
             catch (Exception ex)
@@ -344,24 +342,6 @@ namespace WpfAppUI
                 if (lines >= 31) return file;
             }
             return "";
-        }
-
-        private async Task VerifyTrendZoom(System.Text.StringBuilder report, string historyFile)
-        {
-            Nav.Go(null, "PageTrendZoom");
-            await Task.Delay(250);
-            if (ContentFrame.Content is not PageTrendZoom page)
-            {
-                report.AppendLine("FAIL OxyPlot page did not load");
-                return;
-            }
-
-            if (!string.IsNullOrWhiteSpace(historyFile))
-                await page.SelectHistoryFileAsync(historyFile);
-            var dataLoaded = string.IsNullOrWhiteSpace(historyFile) || page.DisplayedPointCount >= 2;
-            report.AppendLine(page.HasZoomableCharts && dataLoaded
-                ? $"OK   OxyPlot charts zoom on X; shared history source loaded ({page.DisplayedPointCount} points)"
-                : "FAIL OxyPlot chart configuration or history data");
         }
 
         private static string SampleTexts(DependencyObject? root)
