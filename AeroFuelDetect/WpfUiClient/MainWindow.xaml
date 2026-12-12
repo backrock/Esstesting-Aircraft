@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:WpfAppUI.ViewModels"
+        xmlns:th="clr-namespace:AeroFuelDetect.Themes;assembly=AeroFuelDetect.Themes"
         Title="Aircraft Materials Fire Test 2.0" Height="880" Width="1440"
         WindowStartupLocation="CenterScreen" Icon="Assets/app.ico"
         Background="{DynamicResource Window.Background.Brush}"
@@ -113,132 +114,31 @@
                                Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
 
                     <TextBlock Text="温" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
-                    <Ellipse Width="9" Height="9" Margin="0,0,7,0" VerticalAlignment="Center">
-                        <Ellipse.Style>
-                            <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="{DynamicResource Disabled.Text.Brush}"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding AckTemp}" Value="True">
-                                        <Setter Property="Fill" Value="{DynamicResource Ok.State.Brush}"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Ellipse.Style>
-                    </Ellipse>
+                    <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding AckTemp}"/>
 
                     <TextBlock Text="热" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
-                    <Ellipse Width="9" Height="9" Margin="0,0,7,0" VerticalAlignment="Center">
-                        <Ellipse.Style>
-                            <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="{DynamicResource Disabled.Text.Brush}"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding AckHeat}" Value="True">
-                                        <Setter Property="Fill" Value="{DynamicResource Ok.State.Brush}"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Ellipse.Style>
-                    </Ellipse>
+                    <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding AckHeat}"/>
 
                     <TextBlock Text="样" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
-                    <Ellipse Width="9" Height="9" Margin="0,0,10,0" VerticalAlignment="Center">
-                        <Ellipse.Style>
-                            <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="{DynamicResource Disabled.Text.Brush}"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding AckSample}" Value="True">
-                                        <Setter Property="Fill" Value="{DynamicResource Ok.State.Brush}"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Ellipse.Style>
-                    </Ellipse>
+                    <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,10,0" th:Annunciator.IsOn="{Binding AckSample}"/>
 
                     <TextBlock Text="{Binding StatusOutText}" FontSize="11"
                                Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
 
                     <!-- DM0026 三个输出回读灯，与旧工程“供气/点火/喷油”三个按钮同判据 -->
                     <TextBlock Text="气" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="供气输出回读"/>
-                    <Ellipse Width="9" Height="9" Margin="0,0,7,0" VerticalAlignment="Center">
-                        <Ellipse.Style>
-                            <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="{DynamicResource Disabled.Text.Brush}"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Out1}" Value="True">
-                                        <Setter Property="Fill" Value="{DynamicResource Ok.State.Brush}"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Ellipse.Style>
-                    </Ellipse>
+                    <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding Out1}"/>
 
                     <TextBlock Text="点" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="点火输出回读"/>
-                    <Ellipse Width="9" Height="9" Margin="0,0,7,0" VerticalAlignment="Center">
-                        <Ellipse.Style>
-                            <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="{DynamicResource Disabled.Text.Brush}"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Out2}" Value="True">
-                                        <Setter Property="Fill" Value="{DynamicResource Ok.State.Brush}"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Ellipse.Style>
-                    </Ellipse>
+                    <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding Out2}"/>
 
                     <TextBlock Text="油" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="喷油输出回读"/>
-                    <Ellipse Width="9" Height="9" Margin="0,0,10,0" VerticalAlignment="Center">
-                        <Ellipse.Style>
-                            <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="{DynamicResource Disabled.Text.Brush}"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Out3}" Value="True">
-                                        <Setter Property="Fill" Value="{DynamicResource Ok.State.Brush}"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Ellipse.Style>
-                    </Ellipse>
+                    <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,10,0" th:Annunciator.IsOn="{Binding Out3}"/>
 
-                    <Border Padding="7,1" CornerRadius="7" BorderThickness="1">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="BorderBrush" Value="{DynamicResource Disabled.Text.Brush}"/>
-                                <Setter Property="Background" Value="Transparent"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ModeWatchState}" Value="wait">
-                                        <Setter Property="BorderBrush" Value="{DynamicResource Warn.State.Brush}"/>
-                                        <Setter Property="Background" Value="Transparent"/>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding ModeWatchState}" Value="ok">
-                                        <Setter Property="BorderBrush" Value="{DynamicResource Ok.State.Brush}"/>
-                                        <Setter Property="Background" Value="Transparent"/>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding ModeWatchState}" Value="late">
-                                        <Setter Property="BorderBrush" Value="{DynamicResource Error.State.Brush}"/>
-                                        <Setter Property="Background" Value="Transparent"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <TextBlock Text="{Binding ModeWatchText}" FontSize="11" VerticalAlignment="Center">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding ModeWatchState}" Value="wait">
-                                            <Setter Property="Foreground" Value="{DynamicResource Warn.State.Brush}"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding ModeWatchState}" Value="ok">
-                                            <Setter Property="Foreground" Value="{DynamicResource Ok.State.Brush}"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding ModeWatchState}" Value="late">
-                                            <Setter Property="Foreground" Value="{DynamicResource Error.State.Brush}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                    <Border Style="{DynamicResource Status.Pill}"
+                            th:PillState.State="{Binding ModeWatchState}">
+                        <TextBlock Text="{Binding ModeWatchText}" Style="{DynamicResource Status.Pill.Text}"
+                                   th:PillState.State="{Binding ModeWatchState}"/>
                     </Border>
                 </StackPanel>
 

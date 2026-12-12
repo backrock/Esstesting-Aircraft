@@ -96,11 +96,13 @@ namespace WpfAppUI.Views
         internal static bool ShouldAutoSelectLive(MainViewModel? vm) =>
             vm is not null && !s_userPick && !s_live && HasSignal(vm) && (vm.PlcOk || vm.ModbusOk);
 
-        private static readonly Brush PressureBrush = new SolidColorBrush(Color.FromRgb(0x42, 0x85, 0xF4));
-        private static readonly Brush TempBrush = new SolidColorBrush(Color.FromRgb(0xF2, 0x5C, 0x5C));
-        private static readonly Brush FlowBrush = new SolidColorBrush(Color.FromRgb(0x34, 0xC7, 0x59));
-        private static readonly Brush GridBrush = new SolidColorBrush(Color.FromArgb(0x60, 0x80, 0x80, 0x80));
-        private static readonly Brush AxisBrush = new SolidColorBrush(Color.FromArgb(0xB0, 0x90, 0x90, 0x90));
+        // 三条系列色走主题令牌（Canvas 是代码手绘，拿不到 DynamicResource，按 key 取）；
+        // 网格 / 轴线这种图表叠加色主题库暂无对应令牌，仍留原值。
+        private Brush PressureBrush => AeroFuelDetect.Themes.ThemeBrushes.Get("Blue.Series.Brush");
+        private Brush TempBrush => AeroFuelDetect.Themes.ThemeBrushes.Get("Red.Series.Brush");
+        private Brush FlowBrush => AeroFuelDetect.Themes.ThemeBrushes.Get("Green.Series.Brush");
+        private Brush GridBrush => AeroFuelDetect.Themes.ThemeBrushes.Get("ChartGrid.Line.Brush");
+        private Brush AxisBrush => AeroFuelDetect.Themes.ThemeBrushes.Get("ChartAxis.Text.Brush");
 
         public PageTrend()
         {
@@ -951,7 +953,9 @@ namespace WpfAppUI.Views
             double x = left + (_probeTs - startTs) / (double)spanMs * plotW;
             double y = top + plotH * (1 - (_probeVal - mn) / (mx - mn));
 
-            var guide = new SolidColorBrush(Color.FromArgb(0x80, 0x60, 0x60, 0x60));
+            // 十字线用主题轴色，压到 45% 透明度：深色下不会发亮，浅色下也不抢曲线。
+            var guide = new SolidColorBrush(
+                AeroFuelDetect.Themes.ThemeBrushes.GetColor("ChartAxis.Text.Brush") ?? Colors.Transparent) { Opacity = 0.45 };
             c.Children.Add(new Line { X1 = x, X2 = x, Y1 = top, Y2 = top + plotH, Stroke = guide, StrokeThickness = 1 });
             if (y >= top && y <= top + plotH)
                 c.Children.Add(new Line { X1 = left, X2 = left + plotW, Y1 = y, Y2 = y, Stroke = guide, StrokeThickness = 1 });
@@ -963,15 +967,15 @@ namespace WpfAppUI.Views
 
             var box = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(0xF0, 0xFF, 0xFF, 0xE0)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0xB0, 0x80, 0x80, 0x00)),
+                Background = AeroFuelDetect.Themes.ThemeBrushes.Get("Card.Background.Brush"),
+                BorderBrush = AeroFuelDetect.Themes.ThemeBrushes.Get("Divider.Line.Brush"),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(6, 4, 6, 4),
                 Child = new TextBlock
                 {
                     Text = head + "\n" + tail,
                     FontSize = 11,
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33))
+                    Foreground = AeroFuelDetect.Themes.ThemeBrushes.Get("Primary.Text.Brush")
                 }
             };
             box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));

@@ -289,8 +289,8 @@ namespace WpfAppUI.Views
         {
             ResultText.Text = text;
             ResultText.Foreground = ok
-                ? System.Windows.Media.Brushes.DimGray
-                : System.Windows.Media.Brushes.Firebrick;
+                ? AeroFuelDetect.Themes.ThemeBrushes.Get("Gray.Text.Brush")
+                : AeroFuelDetect.Themes.ThemeBrushes.Get("Error.State.Brush");
         }
 
         private void GoBack(object sender, RoutedEventArgs e) => Nav.Go(this, "PageForm1A", "item=" + _item);

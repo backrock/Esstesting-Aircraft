@@ -10,8 +10,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="#33808080"
-                BorderThickness="1" Padding="10,6" CornerRadius="4">
+        <Border Grid.Row="0" Style="{DynamicResource Card}" Padding="10,6" Margin="0,0,0,2">
             <WrapPanel>
                 <TextBlock Text="通道：" VerticalAlignment="Center" Foreground="{DynamicResource Gray.Text.Brush}"/>
                 <RadioButton x:Name="RbP" Content="压力" GroupName="ch" IsChecked="True" Margin="4,0,10,0"
@@ -40,22 +39,21 @@
         </Border>
 
         <!-- 三色数值条：常驻在页面上，不再是悬浮小窗口 -->
-        <Border Grid.Row="1" Background="#CC141414" BorderBrush="#33FFFFFF" BorderThickness="1"
-                CornerRadius="4" Padding="10,6" Margin="6,6,6,2">
+        <Border Grid.Row="1" Style="{DynamicResource Card}" Padding="10,6" Margin="6,6,6,2">
             <WrapPanel VerticalAlignment="Center">
-                <Ellipse Width="9" Height="9" Fill="#4285F4" VerticalAlignment="Center"/>
-                <TextBlock Text="压力 " Foreground="#D9FFFFFF" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding TrendPText}" Foreground="#7FB2FF" FontFamily="Consolas"
+                <Ellipse Width="9" Height="9" Fill="{DynamicResource Blue.Series.Brush}" VerticalAlignment="Center"/>
+                <TextBlock Text="压力 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
+                <TextBlock Text="{Binding TrendPText}" Foreground="{DynamicResource Blue.Series.Brush}" FontFamily="Consolas"
                            FontSize="22" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
 
-                <Ellipse Width="9" Height="9" Fill="#34C759" VerticalAlignment="Center"/>
-                <TextBlock Text="流量 " Foreground="#D9FFFFFF" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding TrendFText}" Foreground="#6FE08A" FontFamily="Consolas"
+                <Ellipse Width="9" Height="9" Fill="{DynamicResource Green.Series.Brush}" VerticalAlignment="Center"/>
+                <TextBlock Text="流量 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
+                <TextBlock Text="{Binding TrendFText}" Foreground="{DynamicResource Green.Series.Brush}" FontFamily="Consolas"
                            FontSize="22" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
 
-                <Ellipse Width="9" Height="9" Fill="#F25C5C" VerticalAlignment="Center"/>
-                <TextBlock Text="温度 " Foreground="#D9FFFFFF" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding TrendTText}" Foreground="#FF8A8A" FontFamily="Consolas"
+                <Ellipse Width="9" Height="9" Fill="{DynamicResource Red.Series.Brush}" VerticalAlignment="Center"/>
+                <TextBlock Text="温度 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
+                <TextBlock Text="{Binding TrendTText}" Foreground="{DynamicResource Red.Series.Brush}" FontFamily="Consolas"
                            FontSize="22" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
 
                 <TextBlock x:Name="SrcInfo" Foreground="{DynamicResource Gray.Text.Brush}"
@@ -74,41 +72,40 @@
                      纯展示，不吃鼠标事件，只有右上角那个 ✕ 能点。 -->
                 <Border x:Name="MiniPanel" Panel.ZIndex="20" HorizontalAlignment="Right" VerticalAlignment="Top"
                         Margin="0,10,12,0" Padding="10,8"
-                        Background="#F2141414" BorderBrush="#66FFFFFF" BorderThickness="1" CornerRadius="6"
+                        Style="{DynamicResource Card.Floating}"
                         Visibility="Collapsed">
                     <Grid>
                     <StackPanel Width="380">
                         <Grid Margin="0,0,0,6">
-                            <TextBlock Text="小看板（最近 120 秒）" FontSize="11" Foreground="#B3FFFFFF"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="小看板（最近 120 秒）" Style="{DynamicResource Card.Caption}"/>
                             <Button x:Name="BtnMiniClose" Content="✕" HorizontalAlignment="Right"
                                     Width="18" Height="18" Padding="0" FontSize="10"
                                     Click="BtnMini_Click" ToolTip="收起小看板"/>
                         </Grid>
 
                         <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
-                            <Ellipse Width="8" Height="8" Fill="#4285F4" VerticalAlignment="Center"/>
-                            <TextBlock Text=" 压力" FontSize="11" Foreground="#D9FFFFFF" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding TrendPText}" FontSize="11" Foreground="#7FB2FF"
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Blue.Series.Brush}" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 压力" Style="{DynamicResource Card.Caption}"/>
+                            <TextBlock Text="{Binding TrendPText}" FontSize="11" Foreground="{DynamicResource Blue.Series.Brush}"
                                        FontFamily="Consolas" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <Canvas x:Name="MiniP" Height="130" ClipToBounds="True" Background="#0DFFFFFF"/>
+                        <Canvas x:Name="MiniP" Height="130" ClipToBounds="True" Background="{DynamicResource Panel.Background.Brush}"/>
 
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,2">
-                            <Ellipse Width="8" Height="8" Fill="#34C759" VerticalAlignment="Center"/>
-                            <TextBlock Text=" 流量" FontSize="11" Foreground="#D9FFFFFF" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding TrendFText}" FontSize="11" Foreground="#6FE08A"
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Green.Series.Brush}" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 流量" Style="{DynamicResource Card.Caption}"/>
+                            <TextBlock Text="{Binding TrendFText}" FontSize="11" Foreground="{DynamicResource Green.Series.Brush}"
                                        FontFamily="Consolas" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <Canvas x:Name="MiniF" Height="130" ClipToBounds="True" Background="#0DFFFFFF"/>
+                        <Canvas x:Name="MiniF" Height="130" ClipToBounds="True" Background="{DynamicResource Panel.Background.Brush}"/>
 
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,2">
-                            <Ellipse Width="8" Height="8" Fill="#F25C5C" VerticalAlignment="Center"/>
-                            <TextBlock Text=" 温度" FontSize="11" Foreground="#D9FFFFFF" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding TrendTText}" FontSize="11" Foreground="#FF8A8A"
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Red.Series.Brush}" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 温度" Style="{DynamicResource Card.Caption}"/>
+                            <TextBlock Text="{Binding TrendTText}" FontSize="11" Foreground="{DynamicResource Red.Series.Brush}"
                                        FontFamily="Consolas" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <Canvas x:Name="MiniT" Height="130" ClipToBounds="True" Background="#0DFFFFFF"/>
+                        <Canvas x:Name="MiniT" Height="130" ClipToBounds="True" Background="{DynamicResource Panel.Background.Brush}"/>
                     </StackPanel>
                     <!-- 右下角拖拽手柄：上下拖改三块小曲线的高度（60~320 像素），切页后保持。 -->
                     <Thumb x:Name="ThumbMiniResize" Width="18" Height="18"
@@ -117,8 +114,8 @@
                            ToolTip="上下拖拽调整小看板高度">
                         <Thumb.Template>
                             <ControlTemplate TargetType="Thumb">
-                                <Border Background="#33FFFFFF" CornerRadius="3">
-                                    <Path Data="M 6,12 L 12,6 M 9,13 L 13,9" Stroke="#B3FFFFFF" StrokeThickness="1.2"/>
+                                <Border Background="{DynamicResource Hover.State.Brush}" CornerRadius="3">
+                                    <Path Data="M 6,12 L 12,6 M 9,13 L 13,9" Stroke="{DynamicResource Gray.Text.Brush}" StrokeThickness="1.2"/>
                                 </Border>
                             </ControlTemplate>
                         </Thumb.Template>

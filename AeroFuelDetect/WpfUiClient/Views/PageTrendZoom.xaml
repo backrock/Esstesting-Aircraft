@@ -31,17 +31,17 @@
                 CornerRadius="4" Padding="10,6" Margin="0,0,0,6">
             <StackPanel>
                 <WrapPanel VerticalAlignment="Center">
-                    <Ellipse Width="11" Height="11" Fill="#4285F4" VerticalAlignment="Center"/>
+                    <Ellipse Width="11" Height="11" Fill="{DynamicResource Blue.Series.Brush}" VerticalAlignment="Center"/>
                     <TextBlock Text="压力 " Foreground="#D9FFFFFF" FontSize="18" Margin="8,0,0,0" VerticalAlignment="Center"/>
                     <TextBlock Text="{Binding TrendPText}" Foreground="#7FB2FF" FontFamily="Consolas"
                                FontSize="24" FontWeight="Bold" Margin="0,0,24,0" VerticalAlignment="Center"/>
 
-                    <Ellipse Width="11" Height="11" Fill="#34C759" VerticalAlignment="Center"/>
+                    <Ellipse Width="11" Height="11" Fill="{DynamicResource Green.Series.Brush}" VerticalAlignment="Center"/>
                     <TextBlock Text="流量 " Foreground="#D9FFFFFF" FontSize="18" Margin="8,0,0,0" VerticalAlignment="Center"/>
                     <TextBlock Text="{Binding TrendFText}" Foreground="#6FE08A" FontFamily="Consolas"
                                FontSize="24" FontWeight="Bold" Margin="0,0,24,0" VerticalAlignment="Center"/>
 
-                    <Ellipse Width="11" Height="11" Fill="#F25C5C" VerticalAlignment="Center"/>
+                    <Ellipse Width="11" Height="11" Fill="{DynamicResource Red.Series.Brush}" VerticalAlignment="Center"/>
                     <TextBlock Text="温度 " Foreground="#D9FFFFFF" FontSize="18" Margin="8,0,0,0" VerticalAlignment="Center"/>
                     <TextBlock Text="{Binding TrendTText}" Foreground="#FF8A8A" FontFamily="Consolas"
                                FontSize="24" FontWeight="Bold" Margin="0,0,24,0" VerticalAlignment="Center"/>

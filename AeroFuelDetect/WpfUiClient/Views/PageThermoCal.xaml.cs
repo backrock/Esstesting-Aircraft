@@ -128,7 +128,7 @@ namespace WpfAppUI.Views
             var error = Services.TestConditions.Validate(vm);
             if (error != null)
             {
-                CondResult.Foreground = System.Windows.Media.Brushes.Firebrick;
+                CondResult.Foreground = AeroFuelDetect.Themes.ThemeBrushes.Get("Error.State.Brush");
                 CondResult.Text = error;
                 return;
             }
@@ -148,13 +148,13 @@ namespace WpfAppUI.Views
             if (!IsLoaded) return;
             if (result.saved)
             {
-                CondResult.Foreground = System.Windows.Media.Brushes.DimGray;
+                CondResult.Foreground = AeroFuelDetect.Themes.ThemeBrushes.Get("Gray.Text.Brush");
                 CondResult.Text = "已保存 " + result.count + " 项到 Ui\\config\\IniSetting.ini。";
                 vm.AppendLog("试验边界条件已保存：" + result.detail);
             }
             else
             {
-                CondResult.Foreground = System.Windows.Media.Brushes.Firebrick;
+                CondResult.Foreground = AeroFuelDetect.Themes.ThemeBrushes.Get("Error.State.Brush");
                 CondResult.Text = "保存失败：" + result.detail;
                 vm.AppendLog("试验边界条件保存失败：" + result.detail);
             }

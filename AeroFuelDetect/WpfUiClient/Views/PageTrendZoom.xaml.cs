@@ -85,14 +85,24 @@ namespace WpfAppUI.Views
             };
         }
 
+        /// <summary>
+        /// 主题令牌 → OxyColor。OxyPlot 只接受颜色值，这里从主题 Brush 的颜色转一次；
+        /// 取不到时返回 Undefined，OxyPlot 会按“不描画”处理，不会退回到某个写死的颜色。
+        /// </summary>
+        private static OxyColor ThemeOxy(string brushKey)
+        {
+            var c = AeroFuelDetect.Themes.ThemeBrushes.GetColor(brushKey);
+            return c is { } v ? OxyColor.FromArgb(v.A, v.R, v.G, v.B) : OxyColors.Undefined;
+        }
+
         private void ConfigureCharts()
         {
             var views = new[] { PressureChart, FlowChart, TemperatureChart };
             var colors = new[]
             {
-                OxyColor.Parse("#4285F4"),
-                OxyColor.Parse("#34C759"),
-                OxyColor.Parse("#F25C5C")
+                ThemeOxy("Blue.Series.Brush"),
+                ThemeOxy("Green.Series.Brush"),
+                ThemeOxy("Red.Series.Brush")
             };
             var unitTitles = new[] { "bar", "L/min", "℃" };
 
