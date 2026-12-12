@@ -29,8 +29,8 @@
        不再引用 ..\..\..\Tools 里的外部工程，也不依赖任何外部路径。
        Themes\Theme.*.xaml 里的 Source 指向本 dll 内的字典（pack URI）。 -->
   <ItemGroup>
-    <Reference Include="AeroFuelDetect.Themes">
-      <HintPath>$(MSBuildThisFileDirectory)Themes\AeroFuelDetect.Themes.dll</HintPath>
+    <Reference Include="Hmi.Themes">
+      <HintPath>$(MSBuildThisFileDirectory)Themes\Hmi.Themes.dll</HintPath>
       <Private>true</Private>
     </Reference>
   </ItemGroup>

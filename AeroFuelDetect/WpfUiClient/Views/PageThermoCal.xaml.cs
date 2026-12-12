@@ -95,8 +95,8 @@ namespace WpfAppUI.Views
                         "启动被拒绝：另一条试验流程（样品测试）还没结束。请等它跑完或先停止，再来做热电偶校准。",
                         "Start refused: the other test flow is still running. Wait for it to finish or stop it first.");
                     vm.AppendLog(busy);
-                    MessageBox.Show(busy, Localization.Lang.Pick("试验流程", "Test flow"),
-                                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Hmi.Themes.MessageDialog.Show(Window.GetWindow(this), Localization.Lang.Pick("试验流程", "Test flow"),
+                busy, Hmi.Themes.DialogKind.Warning, Localization.Lang.Pick("确定", "OK"));
                     return;
                 }
 
@@ -114,8 +114,8 @@ namespace WpfAppUI.Views
                 if (result.testStarted)
                     vm.AppendLog("定位到位后按秒记录整表数据（热电偶段 / 热流段同一张表，中间插分隔行）；回原点或关火后自动导出数据表 + 检测报告。");
                 else
-                    MessageBox.Show(result.testDetail, Localization.Lang.Pick("试验流程", "Test flow"),
-                                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Hmi.Themes.MessageDialog.Show(Window.GetWindow(this), Localization.Lang.Pick("试验流程", "Test flow"),
+                result.testDetail, Hmi.Themes.DialogKind.Warning, Localization.Lang.Pick("确定", "OK"));
             });
         }
 
@@ -144,7 +144,7 @@ namespace WpfAppUI.Views
             var error = Services.TestConditions.Validate(vm);
             if (error != null)
             {
-                CondResult.Foreground = AeroFuelDetect.Themes.ThemeBrushes.Get("Error.State.Brush");
+                CondResult.Foreground = Hmi.Themes.ThemeBrushes.Get("Error.State.Brush");
                 CondResult.Text = error;
                 return;
             }
@@ -164,7 +164,7 @@ namespace WpfAppUI.Views
             if (!IsLoaded) return;
             if (result.saved)
             {
-                CondResult.Foreground = AeroFuelDetect.Themes.ThemeBrushes.Get("Gray.Text.Brush");
+                CondResult.Foreground = Hmi.Themes.ThemeBrushes.Get("Gray.Text.Brush");
                 CondResult.Text = Localization.Lang.Pick(
                     "已保存 " + result.count + " 项到 Ui\\config\\IniSetting.ini。",
                     "Saved " + result.count + " item(s) to Ui\\config\\IniSetting.ini.");
@@ -172,7 +172,7 @@ namespace WpfAppUI.Views
             }
             else
             {
-                CondResult.Foreground = AeroFuelDetect.Themes.ThemeBrushes.Get("Error.State.Brush");
+                CondResult.Foreground = Hmi.Themes.ThemeBrushes.Get("Error.State.Brush");
                 CondResult.Text = Localization.Lang.Pick("保存失败：" + result.detail, "Save failed: " + result.detail);
                 vm.AppendLog("试验边界条件保存失败：" + result.detail);
             }

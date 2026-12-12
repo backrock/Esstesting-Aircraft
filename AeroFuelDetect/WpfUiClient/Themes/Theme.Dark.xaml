@@ -7,51 +7,51 @@
         保证两套的键一一对应；切换主题时不会出现"某个键找不到"。
     -->
     <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Tokens/Tokens.Dark.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Tokens/Icons.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Tokens/Tokens.Dark.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Tokens/Icons.xaml" />
 
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Button.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/TextBox.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/PasswordBox.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/CheckBox.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/RadioButton.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Label.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Text.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Containers.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/ToggleButton.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/RichTextBox.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Button.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/TextBox.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/PasswordBox.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/CheckBox.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/RadioButton.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Label.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Text.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Containers.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/ToggleButton.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/RichTextBox.xaml" />
 
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/ScrollBar.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/ComboBox.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/ListBox.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/TreeView.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/DataGrid.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/ScrollBar.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/ComboBox.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/ListBox.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/TreeView.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/DataGrid.xaml" />
 
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/TabControl.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/GroupBox.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Slider.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/ProgressBar.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/ToolTip.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/TabControl.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/GroupBox.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Slider.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/ProgressBar.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/ToolTip.xaml" />
 
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Expander.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/ListView.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/ScrollViewer.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/GridSplitter.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Expander.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/ListView.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/ScrollViewer.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/GridSplitter.xaml" />
 
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Card.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Menu.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/ToolBar.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/StatusBar.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Window.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Card.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Menu.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/ToolBar.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/StatusBar.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Window.xaml" />
 
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/DatePicker.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/NavRail.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Feedback.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Forms.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Dialog.xaml" />
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Steps.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/DatePicker.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/NavRail.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Feedback.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Forms.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Dialog.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Steps.xaml" />
 
-        <ResourceDictionary Source="/AeroFuelDetect.Themes;component/Controls/Validation.xaml" />
+        <ResourceDictionary Source="/Hmi.Themes;component/Controls/Validation.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
 </ResourceDictionary>

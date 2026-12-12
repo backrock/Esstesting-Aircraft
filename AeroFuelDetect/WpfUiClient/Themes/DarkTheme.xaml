@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- 兼容壳：主题已搬到 Theme.Dark.xaml（内部合并 AeroFuelDetect.Themes 的全部字典）。
+    <!-- 兼容壳：主题已搬到 Theme.Dark.xaml（内部合并 Hmi.Themes 的全部字典）。
          ThemeHelper 直接加载 Theme.Dark.xaml，这里只为老调用点保留。 -->
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Theme.Dark.xaml" />

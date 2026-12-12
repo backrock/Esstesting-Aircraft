@@ -599,7 +599,7 @@ namespace WpfAppUI
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
-            AeroFuelDetect.Themes.TitleBarTheme.Apply(this, ThemeHelper.Current == "Dark");
+            Hmi.Themes.TitleBarTheme.Apply(this, ThemeHelper.Current == "Dark");
         }
 
         /// <summary>
