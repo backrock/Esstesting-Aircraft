@@ -193,7 +193,7 @@
                 <Button Content="喷油 关" Margin="0,0,14,0" Click="OilOff"/>
                 <Button Content="开始试验" Background="{DynamicResource Primary.Accent.Brush}" Foreground="{DynamicResource OnAccent.Text.Brush}" Margin="0,0,8,0" Click="StartTest"/>
                 <Button Content="回原点" Margin="0,0,8,0" Click="Origin"/>
-                <Button Content="查看报告" Margin="0,0,8,0" Click="OpenReport" ToolTip="导出是自动的（回原点 / 关火就落盘）：点击打开数据表目录；本页不出检测报告。"/>
+                <Button Content="查看报告" Margin="0,0,8,0" Click="OpenReport" ToolTip="导出是自动的（回原点 / 关火就落盘）：点击打开数据表 + 检测报告目录。"/>
                 <Button Content="返回" Click="GoBack"/>
             </StackPanel>
         </Grid>

@@ -43,6 +43,10 @@ namespace WpfAppUI.Interop
         private static readonly double[] _sumT = new double[7];
         private static int _sumN;
         private static long _sumBaseTs;          // 当前这批样本的第一帧时间戳，用来判"跨满 1 秒"
+        // 2 分钟平均值：每收一帧就把 T1..T7 各自累进本段累加器（T1 只加 T1、T2 只加 T2 …），
+        // 与表格完全无关。段末用「Σ ÷ 帧数」结算，所以不需要回扫表格的 120 行。
+        private static readonly double[] _avgSumT = new double[7];
+        private static int _avgN;
         // 1.1 版热流：本段按秒计数（旧 JS3 / JS5），满 120 秒后开始累加 T8/T9（旧 SUMTH1/2、SUMTHB1/2）。
         private static int _segSec;
         private static double _segSumIn;
@@ -372,6 +376,7 @@ namespace WpfAppUI.Interop
                 _segSumIn = 0;
                 _segSumOut = 0;
                 _segAvgN = 0;
+                ResetAvgAccumulators();      // 换段＝平均值从 0 帧重新累（段与段之间不混）
             }
 
             if (vm.CaptureActive && out2Before && !vm.Out2)
@@ -390,10 +395,14 @@ namespace WpfAppUI.Interop
                 // 收尾：段结束时不满 1 秒的那几帧也写一条（"倒计时停了再塞一条"），
                 // 之后才清累加器，避免最后半秒的数据丢掉。
                 if (_sumN > 0) FlushSecondRow(vm);
+                // 段末"再算一条就结束"：倒计时已归零，就用累加器里所有帧结算最后这一次并定版冻结。
+                // 定版后（SetComputedAverages 里有 _avgFrozen 门）后面的段都改不动它，直到重新开始试验。
+                if (vm.AvgCountDownDone) PushAverages(vm, true);
                 _lastSampleTimestamp = 0;
                 _sumN = 0;
                 Array.Clear(_sumT, 0, _sumT.Length);
                 _sumBaseTs = 0;
+                ResetAvgAccumulators();
             }
             else if (vm.PlcOk && ts > _lastSampleTimestamp)
             {
@@ -402,6 +411,10 @@ namespace WpfAppUI.Interop
                 // 改成"这段样本跨满 1 秒就立刻求平均、插一行"。
                 _sumT[0] += vm.T1; _sumT[1] += vm.T2; _sumT[2] += vm.T3; _sumT[3] += vm.T4;
                 _sumT[4] += vm.T5; _sumT[5] += vm.T6; _sumT[6] += vm.T7;
+                // 同一帧同时进 2 分钟累加器（一帧算一次，绝不做 T1+T2 这种跨通道相加）。
+                _avgSumT[0] += vm.T1; _avgSumT[1] += vm.T2; _avgSumT[2] += vm.T3; _avgSumT[3] += vm.T4;
+                _avgSumT[4] += vm.T5; _avgSumT[5] += vm.T6; _avgSumT[6] += vm.T7;
+                _avgN++;
                 _sumN++;
                 if (_sumN == 1) _sumBaseTs = ts;
                 _lastSampleAt = DateTimeOffset.FromUnixTimeMilliseconds(ts).LocalDateTime;
@@ -455,8 +468,33 @@ namespace WpfAppUI.Interop
             };
             vm.AddSampleRow(row);
 
+            // 平均值出数时机：两个页面一致，只听右侧燃烧倒计时（第 5 步 2 分钟），
+            // 归零了才出数，没归零保持 "--"。
+            if (vm.AvgCountDownDone)
+                PushAverages(vm, false);
+
             _sumN = 0;
             Array.Clear(_sumT, 0, _sumT.Length);
+        }
+
+        /// <summary>清空 2 分钟平均值的段累加器（换段 / 重新开始试验时调用）。</summary>
+        public static void ResetAvgAccumulators()
+        {
+            _avgN = 0;
+            Array.Clear(_avgSumT, 0, _avgSumT.Length);
+        }
+
+        /// <summary>
+        /// 把段累加器结算成 7 个通道的平均值推给界面：Σ ÷ 帧数，不碰表格。
+        /// freeze=true 只在段末结算那一次用，界面据此把热电偶段的 2 分钟平均值定版。
+        /// </summary>
+        private static void PushAverages(MainViewModel vm, bool freeze)
+        {
+            if (_avgN <= 0) return;
+            var n = _avgN;
+            vm.SetComputedAverages(
+                _avgSumT[0] / n, _avgSumT[1] / n, _avgSumT[2] / n, _avgSumT[3] / n,
+                _avgSumT[4] / n, _avgSumT[5] / n, _avgSumT[6] / n, n, freeze);
         }
 
         /// <summary>
@@ -469,6 +507,7 @@ namespace WpfAppUI.Interop
             _segSumIn = 0;
             _segSumOut = 0;
             _segAvgN = 0;
+            ResetAvgAccumulators();
             _lastWaterIn = 0;
             _lastWaterOut = 0;
             vm.WaterIn = 0;

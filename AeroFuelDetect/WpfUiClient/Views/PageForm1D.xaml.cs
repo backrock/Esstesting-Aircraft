@@ -105,6 +105,20 @@ namespace WpfAppUI.Views
             if (DataContext is not MainViewModel vm) return;
             await UiCommandRunner.RunAsync((Button)s, vm, async () =>
             {
+                // 先把关（WPF 这一层）：另一条流程（热电偶校准）还在跑时，连"清表 / 清平均值"
+                // 都不许做，否则会把那条流程正在用的表格和冻结平均值一起清掉。
+                if (TestFlowEngine.Instance.IsBusy)
+                {
+                    var busy = Localization.Lang.Pick(
+                        "启动被拒绝：另一条试验流程（热电偶校准）还没结束。请等它跑完或先停止，再来做样品测试。",
+                        "Start refused: the other test flow is still running. Wait for it to finish or stop it first.");
+                    vm.AppendLog(busy);
+                    MessageBox.Show(busy, Localization.Lang.Pick("试验流程", "Test flow"),
+                                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                vm.ResetAverages();
                 vm.SampleRows.Clear();
                 vm.SetActiveRows("sample");
                 var result = await CoreApi.RunAsync(() =>
@@ -116,7 +130,10 @@ namespace WpfAppUI.Views
                 vm.ReportArmed = false;
                 vm.AppendLog(result.testStarted ? $"开始试验：{result.testDetail}" : $"开始试验失败：{result.testDetail}");
                 if (result.testStarted)
-                    vm.AppendLog("到位后开始按秒记录数据；结束（回原点 / 关火）后自动导出 Excel，完整跑完再出检测报告。");
+                    vm.AppendLog("到位后开始按秒记录数据；结束（回原点 / 关火）后自动导出数据表 + 检测报告。");
+                else
+                    MessageBox.Show(result.testDetail, Localization.Lang.Pick("试验流程", "Test flow"),
+                                    MessageBoxButton.OK, MessageBoxImage.Warning);
             });
         }
 

@@ -388,10 +388,12 @@ namespace WpfAppUI.Localization
             ["一次下发 8 个连续寄存器字，起始字由程序固定，无需填写。"] =
                 "Sends 8 consecutive register words; the start word is fixed in code, nothing to fill in.",
             ["热电偶校准 + 热流校准"] = "Thermocouple calibration + heat-flux calibration",
+            ["热电偶校准 + 热流校准（合并子流程）"] = "Thermocouple + heat-flux calibration (merged sub-flow)",
+            ["样品测试（旧 Form1D）"] = "Sample test (legacy Form1D)",
             ["热电偶燃烧 s"] = "Thermocouple burn (s)",
             ["热流燃烧 s"] = "Heat-flux burn (s)",
-            ["导出是自动的（回原点 / 关火就落盘）：点击打开数据表目录；本页不出检测报告。"] =
-                "Export is automatic (written on origin / flame-off): click to open the data folder; this page produces no test report.",
+            ["导出是自动的（回原点 / 关火就落盘）：点击打开数据表 + 检测报告目录。"] =
+                "Export is automatic (written on origin / flame-off): click to open the data and report folder.",
             ["预热"] = "Preheat",
             ["热流"] = "Heat flux",
             ["样品"] = "Sample",

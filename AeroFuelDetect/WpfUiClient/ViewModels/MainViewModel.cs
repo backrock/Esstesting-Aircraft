@@ -336,56 +336,26 @@ namespace WpfAppUI.ViewModels
                 _ => SampleRows
             };
             OnPropertyChanged(nameof(ActiveRows));
-            RecalculateAverages();
+            // 平均值的显示不随切页重算：数值由 CoreBridge 的段累加器推，切页只是换表格。
         }
 
         /// <summary>
-        /// 顶部「热电偶平均值」：累加本段燃烧开始后的前 120 秒（2 分钟）的每一个采集行，
-        /// 烧满 2 分钟才用「累加值 ÷ 累加次数」出数；不满 2 分钟一律显示 "--"。
-        /// 段起点 = 表格里最后一个分段（—— xxx段 ——）之后的第一个采集行；
-        /// 2 分钟窗口满了之后的行走不进累加，数值自然固定；段结束后仍保留这一段的结果。
+        /// 顶部「热电偶平均值」：数值由 CoreBridge 的段累加器（每收一帧就各自累加）结算后推过来，
+        /// 本方法只负责显示，不再回扫表格。T1 只累加 T1、T2 只累加 T2……7 个通道各自成均值，
+        /// AVG 取 T2~T6 五个的平均。n = 本段实际累到多少帧（300 ms 一帧）。
+        /// freeze=true 表示段已结束（倒计时归零后再结算这一条），此后显示定版不再变。
         /// </summary>
-        public void RecalculateAverages()
+        public void SetComputedAverages(double t1, double t2, double t3, double t4,
+                                        double t5, double t6, double t7, int n, bool freeze)
         {
-            var rows = ActiveRows;
-            // 热电偶段的平均值只要算出过一次就冻结：之后进入热流段、中间插分隔行、
-            // 来回切页面都不再重算，更不会退回 "--"；只有重新「开始试验」才 ResetAverages()。
-            if (rows == CalRows && _avgFrozen) return;
-            int startIdx = 0;
-            string lastNote = "";
-            for (int i = rows.Count - 1; i >= 0; i--)
-            {
-                if (rows[i].IsNote) { startIdx = i + 1; lastNote = rows[i].Note ?? ""; break; }
-            }
-            // CAL 页只有一段"热电偶平均值"：它只属于热电偶段。热流段哪怕热电偶段没烧满
-            // 120 秒也不能拿热流段的数据去顶，直接保持原样（"--" 或已冻结的值）。
-            if (rows == CalRows && lastNote.Contains("热流")) return;
-            // 什么时候该出数：只听右侧那个倒计时（第 5 步燃烧计时，StepElapsedMs 到 StepWaitMs）。
-            // 倒计时没归零 → 保持 "--"；归零 → 手上几行就按几行算，n==0 之外的都必须显示。
-            if (rows == CalRows && !AvgCountDownDone) return;
-            double s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0;
-            var n = 0;
-            for (int i = startIdx; i < rows.Count; i++)
-            {
-                var r = rows[i];
-                if (r.IsNote) continue;         // 段分隔行没有数据，不参与平均
-                s1 += r.T1; s2 += r.T2; s3 += r.T3; s4 += r.T4;
-                s5 += r.T5; s6 += r.T6; s7 += r.T7;
-                n++;
-            }
-            if (n == 0)
-            {
-                // 一行都没有：确实算不出来，保持 "--"。
-                AvgT1 = AvgT2 = AvgT3 = AvgT4 = AvgT5 = AvgT6 = AvgT7 = 0;
-                AvgFive = 0;
-                SetAvgReady(false);
-                return;
-            }
-            AvgT1 = s1 / n; AvgT2 = s2 / n; AvgT3 = s3 / n; AvgT4 = s4 / n;
-            AvgT5 = s5 / n; AvgT6 = s6 / n; AvgT7 = s7 / n;
+            if (n <= 0) return;
+            // 一旦定版（本段 2 分钟结算过），两个页面都不再改，一直到流程结束 / 下一次「开始试验」。
+            if (_avgFrozen) return;
+            AvgT1 = t1; AvgT2 = t2; AvgT3 = t3; AvgT4 = t4;
+            AvgT5 = t5; AvgT6 = t6; AvgT7 = t7;
             AvgFive = (AvgT2 + AvgT3 + AvgT4 + AvgT5 + AvgT6) / 5.0;
             SetAvgReady(true);
-            if (rows == CalRows && !_avgFrozen)
+            if (freeze && !_avgFrozen)
             {
                 _avgFrozen = true;   // 热电偶段 2 分钟平均值定版
                 AppendLog($"热电偶 2 分钟平均值已定版：累加 {n} 次。");
@@ -402,6 +372,7 @@ namespace WpfAppUI.ViewModels
         {
             _avgFrozen = false;
             AvgCountDownDone = false;
+            Interop.CoreBridge.ResetAvgAccumulators();   // 段累加器也归零，新一轮从 0 帧开始累
             AvgT1 = AvgT2 = AvgT3 = AvgT4 = AvgT5 = AvgT6 = AvgT7 = 0;
             AvgFive = 0;
             SetAvgReady(false);
@@ -872,7 +843,6 @@ namespace WpfAppUI.ViewModels
             var rows = ActiveRows;
             rows.Add(row);
             while (rows.Count > RowCapacity) rows.RemoveAt(0);
-            RecalculateAverages();
         }
     }
 }

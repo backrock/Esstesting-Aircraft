@@ -11,8 +11,9 @@ namespace WpfAppUI.Services
     /// <summary>
     /// 试验停止即自动导出，不再需要人点按钮：
     ///   数据来源 = 界面每秒平均追加的那份行（vm.ActiveRows），不读 C++ 的任何 CSV。
-    ///   热电偶校准 / 热流校准 → 只出本页 Excel（时间 + 本页那几列）。
-    ///   样品测试 → 完整跑完（流程 Done）才出检测报告 + 数据 Excel；中途停止/关火/异常只出数据 Excel。
+    ///   热电偶校准 / 样品测试 → 只要有数据就同时出数据 Excel + 检测报告（同一模板）；
+    ///   中途停止 / 关火 / 异常照样出，不再要求流程跑完 Done；一行数据都没有才两个都不出。
+    ///   报告里的平均值用界面冻结的 T1..T7 + AVG，不另算。
     /// 触发点有三个：流程结束、回原点、手动关火（都由 CoreBridge / TestFlowEngine 送进来）。
     /// </summary>
     public static class ReportAutoSaver
@@ -71,33 +72,26 @@ namespace WpfAppUI.Services
                 var rows = vm.ActiveRows.ToList();
                 if (rows.Count == 0)
                 {
-                    vm.AppendLog("试验结束（" + why + "）：本段没有采到数据行，不出文件。");
+                    vm.AppendLog("试验结束（" + why + "）：本段没有采到数据行，数据表和报告都不出。");
                     return;
                 }
 
-                var flowId = mode == "sample" ? "MAIN" : "CAL";
-                var fullSuccess = TestFlowEngine.Instance.GetState(flowId).Phase == TestFlowPhase.Done;
-
                 vm.AppendLog($"试验结束（{why}）：本段 {rows.Count} 行，开始导出…");
 
-                // 1) 数据 Excel：三个页面都出（样品页与合并校准页都用 17 列纯数据表）
+                // 1) 数据 Excel：两个页面都出（17 列纯数据，不含平均值列）
                 var table = await Task.Run(() => ReportService.ExportTable(rows, "data",
                     mode == "cal" ? "校准测试" : null));
                 vm.AppendLog(table.Ok ? "Excel 已导出：" + table.Path : "Excel 导出失败：" + table.Error);
 
-                // 2) 检测报告：只有样品测试、且流程完整跑完才出
-                if (mode == "sample")
-                {
-                    if (fullSuccess)
-                    {
-                        var report = await Task.Run(() => ReportService.GenerateReport(rows, vm.BasicInfo, BuildTestInfo(vm)));
-                        vm.AppendLog(report.Ok ? "检测报告已生成：" + report.Path : "检测报告生成失败：" + report.Error);
-                    }
-                    else
-                    {
-                        vm.AppendLog("本次没有完整跑完（停止 / 关火 / 异常），按口径只出 Excel 数据，不出检测报告。");
-                    }
-                }
+                // 2) 检测报告：只要有数据就出，两个页面用同一个模板；
+                //    跑完 / 中途停止 / 关火 / 异常都出，不再看流程是否 Done。
+                //    平均值直接传界面冻结的 T1..T7（没结算过就传 null，脚本按行数据自算兜底）。
+                var tcAvg = vm.AvgReady
+                    ? new[] { vm.AvgT1, vm.AvgT2, vm.AvgT3, vm.AvgT4, vm.AvgT5, vm.AvgT6, vm.AvgT7 }
+                    : null;
+                var report = await Task.Run(() => ReportService.GenerateReport(
+                    rows, vm.BasicInfo, BuildTestInfo(vm), mode, tcAvg));
+                vm.AppendLog(report.Ok ? "检测报告已生成：" + report.Path : "检测报告生成失败：" + report.Error);
             }
             catch (Exception ex)
             {

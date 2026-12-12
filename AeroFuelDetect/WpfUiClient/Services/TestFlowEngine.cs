@@ -232,12 +232,23 @@ namespace WpfAppUI.Services
             {
                 if (_phase == TestFlowPhase.Running || _phase == TestFlowPhase.Stopping)
                 {
-                    detail = "已有流程在运行：" + (_def?.Id ?? "");
+                    // 这句会直接弹到界面上，必须中英文都有；步骤名不翻译（只报序号），
+                    // 免得英文模式下冒出半句中文。
+                    var running = _def?.Title ?? _def?.Id ?? "另一条流程";
+                    var total = _def?.Steps.Count ?? 0;
+                    detail = Localization.Lang.Pick(
+                        $"「{Localization.Lang.Translate(running)}」还没跑完（第 {_step}/{total} 步），" +
+                        $"不能同时启动「{Localization.Lang.Translate(def.Title)}」。请等它跑完或先停止，再来启动这一条。",
+                        $"\"{Localization.Lang.Translate(running)}\" is still running (step {_step}/{total}); " +
+                        $"you cannot start \"{Localization.Lang.Translate(def.Title)}\" at the same time. " +
+                        "Wait for it to finish or stop it first.");
                     return false;
                 }
                 if (_task is { IsCompleted: false })
                 {
-                    detail = "上一条流程还没收尾";
+                    detail = Localization.Lang.Pick(
+                        "上一条流程还在收尾（导出 Excel / 报告），稍等几秒再启动。",
+                        "The previous flow is still wrapping up (exporting Excel / report). Wait a few seconds and try again.");
                     return false;
                 }
             }

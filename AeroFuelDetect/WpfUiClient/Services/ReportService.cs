@@ -40,16 +40,38 @@ namespace WpfAppUI.Services
             return Run(rows, outPath, mode, null);
         }
 
-        /// <summary>样品测试检测报告：按 bin\检测报告.xlsx 模板填充（基本出身信息 + 原始数据整块）。</summary>
+        /// <summary>
+        /// 检测报告：两个试验页共用 bin\检测报告.xlsx 模板（BasicInfo + 原始数据整块）。
+        /// mode=cal 时只填热电偶段平均值，模板里的“后段”一组留空。
+        /// tcAverages 传界面冻结的 T1..T7（7 个），脚本据此写 B14..I14 与 F15，
+        /// 不再从行数据重算，保证报告与界面同一组数；传 null 才回落脚本自算。
+        /// </summary>
         public static (bool Ok, string Path, string Error) GenerateReport(IReadOnlyList<SampleRow> rows, BasicInfo? basic,
-                                                                          IReadOnlyDictionary<string, string>? testInfo = null)
+                                                                          IReadOnlyDictionary<string, string>? testInfo = null,
+                                                                          string mode = "sample",
+                                                                          IReadOnlyList<double>? tcAverages = null)
         {
+            // 两个页面用同一模板、同一文件名（时间戳区分），报告上不做区分。
             var outPath = Path.Combine(ReportDir, DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_检测报告.xlsx");
-            return Run(rows, outPath, "sample", basic, testInfo);
+
+            string? avgJson = null;
+            if (tcAverages is { Count: 7 })
+            {
+                // AVG = T2~T6 平均（旧 Form1D.cs:2174 PJT8 的口径）
+                var avgFive = (tcAverages[1] + tcAverages[2] + tcAverages[3] + tcAverages[4] + tcAverages[5]) / 5.0;
+                avgJson = JsonSerializer.Serialize(new Dictionary<string, double>
+                {
+                    ["T1"] = tcAverages[0], ["T2"] = tcAverages[1], ["T3"] = tcAverages[2],
+                    ["T4"] = tcAverages[3], ["T5"] = tcAverages[4], ["T6"] = tcAverages[5],
+                    ["T7"] = tcAverages[6], ["AVG"] = avgFive
+                });
+            }
+            return Run(rows, outPath, mode, basic, testInfo, avgJson);
         }
 
         private static (bool Ok, string Path, string Error) Run(IReadOnlyList<SampleRow> rows, string outPath, string mode,
-                                                               BasicInfo? basic, IReadOnlyDictionary<string, string>? testInfo = null)
+                                                               BasicInfo? basic, IReadOnlyDictionary<string, string>? testInfo = null,
+                                                               string? avgJson = null)
         {
             try
             {
@@ -60,7 +82,7 @@ namespace WpfAppUI.Services
 
                 var template = Path.Combine(baseDir, "检测报告.xlsx");
                 if (!File.Exists(template)) template = Path.Combine(baseDir, "Ui", "config", "检测报告.xlsx");
-                if (mode == "sample" && !File.Exists(template))
+                if ((mode == "sample" || mode == "cal") && !File.Exists(template))
                     return (false, "", "报告模板不存在：" + template);
 
                 var dir = Path.GetDirectoryName(outPath);
@@ -104,6 +126,12 @@ namespace WpfAppUI.Services
                     // PLC 50 字块补；两者都没有就是空串，脚本会把单元格留空，不再回落 ini。
                     args.Add("-TestInfoJson");
                     args.Add(JsonSerializer.Serialize(testInfo));
+                }
+                if (avgJson is not null)
+                {
+                    // 界面冻结的 T1..T7 + AVG：脚本直接写 B14..I14 / F15，不再自己重算。
+                    args.Add("-AvgJson");
+                    args.Add(avgJson);
                 }
 
                 var run = RunProcess("pwsh.exe", args.ToArray());

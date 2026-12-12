@@ -87,6 +87,19 @@ namespace WpfAppUI.Views
             if (DataContext is not MainViewModel vm) return;
             await UiCommandRunner.RunAsync((Button)s, vm, async () =>
             {
+                // 先把关（WPF 这一层）：另一条流程（样品测试）还在跑时，连"清表 / 清平均值"
+                // 都不许做，否则会把那条流程正在用的表格和冻结平均值一起清掉。
+                if (TestFlowEngine.Instance.IsBusy)
+                {
+                    var busy = Localization.Lang.Pick(
+                        "启动被拒绝：另一条试验流程（样品测试）还没结束。请等它跑完或先停止，再来做热电偶校准。",
+                        "Start refused: the other test flow is still running. Wait for it to finish or stop it first.");
+                    vm.AppendLog(busy);
+                    MessageBox.Show(busy, Localization.Lang.Pick("试验流程", "Test flow"),
+                                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
                 vm.ResetAverages();          // 新一次试验：清掉上一轮冻结的 2 分钟平均值
                 vm.CalRows.Clear();
                 vm.SetActiveRows("cal");
@@ -99,7 +112,10 @@ namespace WpfAppUI.Views
                 vm.ReportArmed = false;
                 vm.AppendLog(result.testStarted ? $"开始试验：{result.testDetail}" : $"开始试验失败：{result.testDetail}");
                 if (result.testStarted)
-                    vm.AppendLog("定位到位后按秒记录整表数据（热电偶段 / 热流段同一张表，中间插分隔行）；回原点或关火后自动导出本页 Excel（不出检测报告）。");
+                    vm.AppendLog("定位到位后按秒记录整表数据（热电偶段 / 热流段同一张表，中间插分隔行）；回原点或关火后自动导出数据表 + 检测报告。");
+                else
+                    MessageBox.Show(result.testDetail, Localization.Lang.Pick("试验流程", "Test flow"),
+                                    MessageBoxButton.OK, MessageBoxImage.Warning);
             });
         }
 
