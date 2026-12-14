@@ -33,8 +33,8 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 </p>
 
 <p class="lead" style="border-left-color:#a8451b">
-<b>复核（2026-12-14，v3）</b>：结构解耦（AppHost + 八窄模型 + 页面自持 VM）、单实例互斥、#10 分段判据改造落地后，逐条回代码核对。31 条里 <b>16 条已解决</b>（新增 #6、#10、#11、#21、#25、#30，以及本轮拆分的 #17、#18、#20）、<b>1 条口径已定不改</b>（#14）、<b>3 条部分改善</b>、<b>11 条仍存在</b>；另有补录新问题 <b>15 条</b>（#32~#38 复核补录，#39~#46 为 2026-12-14 中英文切换核查补录，其中 #46 已解决、#39~#45 按“以后再说”登记）。<br>
-本次改动的验证：编译 Debug-x64 exit=0，<code>--smoke</code> 18 OK / 0 FAIL / 0 MISS，警告仅原有 3 条。<br>
+<b>复核（2026-12-14，v3）</b>：结构解耦（AppHost + 八窄模型 + 页面自持 VM）、单实例互斥、#10 分段判据改造落地后，逐条回代码核对。31 条里 <b>16 条已解决</b>（新增 #6、#10、#11、#21、#25、#30，以及本轮拆分的 #17、#18、#20）、<b>1 条口径已定不改</b>（#14）、<b>3 条部分改善</b>、<b>11 条仍存在</b>；另有补录新问题 <b>15 条</b>（#32~#38 复核补录，#39~#46 为 2026-12-14 中英文切换核查补录，其中 #46 已解决、#39~#45 按“以后再说”登记），以及<b>零·补三 死代码清理 4 处（#47~#50，已删除）</b>。<br>
+本次改动的验证：编译 Debug-x64 exit=0，<code>--smoke</code> 18 OK / 0 FAIL / 0 MISS，警告仅原有 1 条 <code>CS8603</code>。<br>
 状态以本节两张表为准；下面第一~四节保留原始记录，作历史细节用。
 </p>
 
@@ -98,7 +98,21 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td class="no">44</td><td><code>ReportService</code> / <code>Ui\config\*.xlsx</code></td><td>报告与 Excel 表头固定中文，与界面语言无关</td><td>英文界面产出的报告仍是中文表头；若客户要英文报告需另做模板</td><td><b>以后再说</b>：先确认是否真的需要英文报告，再决定加模板还是加列名映射</td></tr>
 <tr><td class="no">45</td><td>英文模式列宽</td><td><code>Hose inner dia</code> / <code>Vibration freq</code> 等长英文在既有列宽下被截断（历史截图 2026-12 已记录）</td><td>英文界面读不全字段名，只能猜</td><td><b>以后再说</b>：属布局项（列宽/字号/换行），不在语言表内</td></tr>
 <tr><td class="no">46</td><td><code>Lang.cs</code> <code>Zh2En</code> 词条</td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：全量核对 8 处 XAML 中文属性、5 处代码直接赋值文案——<code>" 压力/ 流量/ 温度"</code> 靠 <code>Lookup</code> 的 trim 兜底命中（<code>Lang.cs:418-420</code>），<code>MainWindow.xaml:51</code> 的"中文"为语言下拉项有意保留，代码 5 处全带 <code>IsEnglish</code> 三目（<code>FlowProgressView.xaml.cs:335/337/360/388</code>、<code>PageForm1A.xaml.cs:31</code>）；缺的 2 条是 <code>PageAcqParams</code> 改文案时漏收，已补进 <code>Zh2En</code></td><td>编译 exit=0、冒烟 18 OK / 0 FAIL / 0 MISS（<code>SmokeRunner.cs:102/107</code> 每轮切英文遍历再切回，英文模式页面加载已全覆盖）</td><td>已完成；剩余为 39~45</td></tr>
+<tr><td class="no">51</td><td><code>PageTrend.xaml.cs</code> 三格分图通道标签</td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：<code>"全部（三条分格）"</code> 模式下 <code>压力 (bar)</code> / <code>流量 (L/min)</code> / <code>温度 (℃)</code> 三块标签由 <code>DrawStacked</code>（原 <code>:846-848</code> 通道名常量、<code>:866</code> 拼串）在每次重画时新建，属 Canvas 子元素——<code>Lang.Apply</code> 只遍历一次逻辑树，碰不到后建的 TextBlock，所以切英文永远还是中文。改法：拼好的整串交给 <code>Localization.Lang.Translate</code>（<code>:866</code>），<code>Zh2En</code> 补 <code>["温度 (℃)"] = "Temp (C)"</code>（<code>Lang.cs:302</code>）；<code>压力 (bar)</code>/<code>流量 (L/min)</code> 两条键原本就有、只是没人调用，这轮接上</td><td>编译 exit=0、冒烟 18 OK / 0 FAIL / 0 MISS；英文/中文各截图一次核对：英文为 <code>Pressure (bar)</code> / <code>Flow (L/min)</code> / <code>Temp (C)</code>，中文为 <code>压力 (bar)</code> / <code>流量 (L/min)</code> / <code>温度 (℃)</code>，同页切语言即时重画（<code>RefreshLang</code> → <code>Redraw</code>），不需要离开重进</td><td>已完成</td></tr>
+<tr><td class="no">52</td><td><code>PageTrend.xaml.cs::DrawStacked</code> 带间距</td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：三格分图 <code>gap = 8</code> 容不下「上一条带底部 X 轴时刻文字（带底下 4~19 px，<code>TrendPainter.cs:101</code>）」与「下一条带顶部第一个 Y 刻度（带顶上方 8 px，<code>TrendPainter.cs:80</code>）」，两块正好叠在同一 0~19 px 条里，截图表现为 <code>85.8</code> / <code>流量 (L/min)</code> / <code>13:29:20</code> 互相压住。改法：<code>gap = 30</code>（需 &gt; 19+8，留 3 px 余量），三条带高度按 <code>(plotH - 2*gap)/3</code> 少约 15 px，1600×900 以上窗口带高仍在 150 px 以上</td><td>编译 exit=0、冒烟 18 OK / 0 FAIL / 0 MISS；实测三格不再压字（时刻文字与下方首个刻度、通道标签各自分开）</td><td>已完成</td></tr>
 </table>
+
+<h2>零·补三 死代码清理 4 处（2026-12-14，已删除）</h2>
+<p class="lead" style="border-left-color:#1a7a3a;font-size:13px"><b>扫描口径</b>：全工程 <code>.cs</code> / <code>.xaml</code> / <code>.ps1</code>（排除 <code>bin</code>、<code>obj</code>）按"<b>名字 + 参数个数</b>"统计引用，XAML 里的 <code>Click=</code>/事件绑定与方法组裸名引用一并计入；另查 <code>#if 0</code>、<code>if(false)</code>、连续 5 行以上注释代码块。<b>结论</b>：496 个方法声明里真正零引用 <b>4 处</b>，已全部删除；无 <code>#if 0</code>、无注释死块、无 <code>CS0169/CS0414</code>（私有字段无一闲置，编译警告只剩原有 <code>CS8603</code>）。</p>
+<table>
+<tr><th>#</th><th>位置</th><th>成员</th><th>判死依据</th><th>状态</th></tr>
+<tr><td class="no">47</td><td><code>WpfUiClient\Interop\CoreApi.cs</code>（原 :296）</td><td><code>private static bool Call(Func&lt;StringBuilder,int&gt;, out string)</code></td><td>全工程无调用点；真正在用的是同文件 <code>CallWithAct</code>（:305）</td><td style="color:#1a7a3a;font-weight:600">已删除（2026-12-14，8 行）</td></tr>
+<tr><td class="no">48</td><td><code>WpfUiClient\Interop\SampleAggregator.cs</code>（原 :33）</td><td><code>internal bool HasAverage =&gt; _avgN &gt; 0;</code></td><td>唯一出现即声明本身；<code>_avgN</code> 仍由 <code>AddFrame</code>/<code>ResolveAvg</code> 内部使用，外部判据只用 <code>HasSecond</code>（<code>CoreBridge.cs:438</code>）</td><td style="color:#1a7a3a;font-weight:600">已删除（2026-12-14）</td></tr>
+<tr><td class="no">49</td><td><code>CppService\src\device\modbus\modbus_hub.cpp</code>（原 :25）</td><td><code>std::string Fmt(double v, int decimals)</code></td><td>匿名 namespace 内唯一函数，全仓无调用者（工程值直接由 <code>jsonx::Value</code> 序列化）</td><td style="color:#1a7a3a;font-weight:600">已删除（2026-12-14，含空 namespace 块共 11 行）</td></tr>
+<tr><td class="no">50</td><td><code>CppService\src\tools\tool_probe.cpp</code>（原 :10）</td><td><code>int RunRtuSweep(const std::string&amp;)</code></td><td>探针表 <code>kProbes</code> 的 <code>rtu_modbus</code> 项挂的是 <code>RunRtuSweepFast</code>，非 Fast 版无任何引用（且未在 <code>tools.h</code> 声明）</td><td style="color:#1a7a3a;font-weight:600">已删除（2026-12-14）</td></tr>
+</table>
+<p class="lead" style="border-left-color:#8a6a12;font-size:13px"><b>不属于死代码、但属冗余转发（保留，未删）</b>：<code>PageTrend.xaml.cs</code> 里 <code>SeriesWindow</code> / <code>DrawFrame</code> / <code>PlotLine</code> / <code>DataRange</code> / <code>DefaultSpanMs</code> / <code>ClampView</code> 六个一对一转发壳（各自转给 <code>TrendPainter</code> 或 <code>TrendViewport</code>），每个都至少有一个调用点，是拆分 #20 时为“调用点一字不动”留的；消掉它们只会让行数少约 25 行、却要同步改所有调用点名，收益低于风险，故保持。<code>PageTrend</code> 的 <code>internal</code> 成员（<code>SelectHistoryFileAsync</code>、<code>TimeTickLabel</code> 两参/三参、<code>AxisSync</code>）全部有引用，其中三参 <code>TimeTickLabel</code> 由 <code>SmokeRunner.cs:133-169</code> 直调，必须保留。<br>
+<b>验证</b>：删除后 WPF <code>dotnet build</code> exit=0（仅原有 1 条 <code>CS8603</code>）、C++ <code>build.ps1</code> exit=0、<code>--smoke</code> <b>18 OK / 0 FAIL / 0 MISS + SMOKE DONE</b>（与基线一致）。</p>
 
 <div class="note">
 <b>下一步建议顺序</b>（按"现场真会咬人"排）：<br>

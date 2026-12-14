@@ -833,7 +833,10 @@ namespace WpfAppUI.Views
         /// </summary>
         private void DrawStacked(List<TrendPoint> series, double w, double h)
         {
-            const double left = 64, right = 14, top = 8, bottom = 26, gap = 8;
+            // gap 必须容下「上一条带底部的 X 轴时刻文字（带底下 4~19 px）」与
+            // 「下一条带顶端的第一个 Y 刻度（带顶上方 8 px）」两段，否则三格会互相压字：
+            // 需要 gap > 19 + 8，取 30 留余量。
+            const double left = 64, right = 14, top = 8, bottom = 26, gap = 30;
             double plotW = w - left - right;
             double plotH = h - top - bottom;
             double bandH = (plotH - gap * 2) / 3.0;
@@ -863,7 +866,9 @@ namespace WpfAppUI.Views
 
                 var tag = new TextBlock
                 {
-                    Text = bands[i].name + " (" + bands[i].unit + ")",
+                    // 通道名是代码拼的（压力 / 流量 / 温度 + 单位），必须过词条表；
+                    // 词条键就是拼好的整串（Lang.cs 里 "压力 (bar)" / "流量 (L/min)" / "温度 (℃)"）。
+                    Text = Localization.Lang.Translate(bands[i].name + " (" + bands[i].unit + ")"),
                     FontSize = 11,
                     Foreground = bands[i].brush,
                     FontWeight = FontWeights.SemiBold

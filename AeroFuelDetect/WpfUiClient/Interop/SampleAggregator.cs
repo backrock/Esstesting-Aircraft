@@ -30,7 +30,6 @@ namespace WpfAppUI.Interop
         internal double LastWaterOut { get; private set; }
 
         internal bool HasSecond => _sumN > 0;
-        internal bool HasAverage => _avgN > 0;
 
         /// <summary>一帧进累加器：同时进秒累加器与 2 分钟累加器（一帧算一次，绝不做跨通道相加）。</summary>
         internal void AddFrame(double[] t7, long ts)

@@ -17,11 +17,11 @@
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Column="0" Text="温度T1：" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Live.T1,StringFormat={}{0:F2} ℃}" FontSize="16"
+                    <TextBlock Grid.Column="1" Text="{Binding Live.T1,StringFormat={}{0:F2} ℃}" FontSize="{DynamicResource Font.Subtitle.Size}"
                                Foreground="{DynamicResource Primary.Accent.Brush}" VerticalAlignment="Center"/>
 
                     <TextBlock Grid.Column="2" Text="温度T2：" VerticalAlignment="Center" Margin="20,0,0,0"/>
-                    <TextBlock Grid.Column="3" Text="{Binding Live.T2,StringFormat={}{0:F2} ℃}" FontSize="16"
+                    <TextBlock Grid.Column="3" Text="{Binding Live.T2,StringFormat={}{0:F2} ℃}" FontSize="{DynamicResource Font.Subtitle.Size}"
                                Foreground="{DynamicResource Primary.Accent.Brush}" VerticalAlignment="Center"/>
                 </Grid>
             </GroupBox>
@@ -37,11 +37,11 @@
                     </Grid.ColumnDefinitions>
 
                     <TextBlock Grid.Column="0" Text="压力：" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Live.Pressure,StringFormat={}{0:F3}}" FontSize="16"
+                    <TextBlock Grid.Column="1" Text="{Binding Live.Pressure,StringFormat={}{0:F3}}" FontSize="{DynamicResource Font.Subtitle.Size}"
                                Foreground="{DynamicResource Primary.Accent.Brush}" VerticalAlignment="Center"/>
 
                     <TextBlock Grid.Column="2" Text="流量：" VerticalAlignment="Center" Margin="20,0,0,0"/>
-                    <TextBlock Grid.Column="3" Text="{Binding Live.Flow,StringFormat={}{0:F2}}" FontSize="16"
+                    <TextBlock Grid.Column="3" Text="{Binding Live.Flow,StringFormat={}{0:F2}}" FontSize="{DynamicResource Font.Subtitle.Size}"
                                Foreground="{DynamicResource Primary.Accent.Brush}" VerticalAlignment="Center"/>
                 </Grid>
             </GroupBox>

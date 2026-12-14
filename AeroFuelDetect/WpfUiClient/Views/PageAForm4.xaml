@@ -2,24 +2,24 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Title="Aircraft Materials Fire Test">
-    <Grid Margin="24">
+    <Grid Margin="{DynamicResource Space.Section.Thickness}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Text="Aircraft Materials Fire Test" FontSize="26" FontWeight="SemiBold"
+        <TextBlock Text="Aircraft Materials Fire Test" FontSize="{DynamicResource Font.Display.Size}" FontWeight="SemiBold"
                    HorizontalAlignment="Center" Margin="0,0,0,18"/>
 
         <UniformGrid Grid.Row="1" Columns="2" Rows="2" VerticalAlignment="Top">
-            <Button Content="燃油火焰冲击" FontSize="18" Margin="8" MinHeight="64"
+            <Button Content="燃油火焰冲击" FontSize="{DynamicResource Font.Title.Size}" Margin="8" MinHeight="64"
                     Click="GoFuelImpact"/>
-            <Button Content="基本信息" FontSize="18" Margin="8" MinHeight="64"
+            <Button Content="基本信息" FontSize="{DynamicResource Font.Title.Size}" Margin="8" MinHeight="64"
                     Click="GoForm8A"/>
-            <Button Content="样品测试" FontSize="18" Margin="8" MinHeight="64"
+            <Button Content="样品测试" FontSize="{DynamicResource Font.Title.Size}" Margin="8" MinHeight="64"
                     Click="GoForm8E"/>
-            <Button Content="报告查询" FontSize="18" Margin="8" MinHeight="64"
+            <Button Content="报告查询" FontSize="{DynamicResource Font.Title.Size}" Margin="8" MinHeight="64"
                     Click="GoForm8F"/>
         </UniformGrid>
 

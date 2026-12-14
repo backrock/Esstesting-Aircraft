@@ -8,13 +8,17 @@
 //   1. --smoke 是无人值守跑批，不能弹对话框；
 //   2. 收尾可能在对话框显示之前就结束 —— 那时先挂 Loaded 再 Close，别 Close 没显示过的窗；
 //      关窗动作也不能在当前 OnClosing 调用栈里直接 Close()，要 BeginInvoke 排到消息之后再收一次。
+//
+// 外观：主题库 Hmi.Themes.DialogFrame（标题行 + 正文 + 底部按钮），无系统边框、无关闭按钮，
+//   与 MessageDialog / CalChoiceDialog 同一套骨架，深浅主题自动跟随。
 // =============================================================================
 using System;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Threading.Tasks;
+using Hmi.Themes;
 using WpfAppUI.Localization;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Interop;
 
 namespace WpfAppUI.Shell
 {
@@ -24,51 +28,34 @@ namespace WpfAppUI.Shell
         public bool Confirmed { get; set; }
 
         /// <summary>展示“正在关闭”模态窗并把收尾结果回给窗口。</summary>
-        public void ShowWaitingWindow(Window owner, WpfAppUI.Interop.CoreBridge bridge, Action onFinished)
+        public void ShowWaitingWindow(Window owner, CoreBridge bridge, Action onFinished)
         {
-            var dlg = new Window
+            // 这个窗只等收尾，不给关闭按钮：关不关只由收尾结果决定。
+            var dlg = new DialogFrame(Lang.IsEnglish ? "Closing" : "正在关闭", showCloseButton: false)
             {
-                Title = Lang.IsEnglish ? "Closing" : "正在关闭",
                 Owner = owner,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                ResizeMode = ResizeMode.NoResize,
-                WindowStyle = WindowStyle.SingleBorderWindow,
-                ShowInTaskbar = false,
-                // 固定尺寸：SizeToContent 在非 100% 系统缩放下会把外框算得远大于内容，
-                // 弹出时横着拉出屏幕。这里直接给宽高，字号/换行都在 420×176 内放得下。
-                Width = 420,
-                Height = 176,
             };
-            // 背景跟着主题令牌走（不能用 SystemColors.WindowBrush：深色主题下会闪一块白）。
-            dlg.SetResourceReference(Window.BackgroundProperty, "Window.Background.Brush");
 
-            var panel = new StackPanel { Margin = new Thickness(24, 20, 24, 16) };
-            var msg = new TextBlock
-            {
-                Text = Lang.IsEnglish
-                    ? "Closing: waiting for the device thread, acquisition thread and report finalization…"
-                    : "正在关闭：等待设备线程、采集线程与报告收尾…",
-                TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 340,
-            };
-            // 文字色也走令牌，深色主题下不会出现黑字压深底。
-            msg.SetResourceReference(TextBlock.ForegroundProperty, "Primary.Text.Brush");
-            panel.Children.Add(msg);
-            panel.Children.Add(new ProgressBar
+            dlg.Body.Children.Add(dlg.CreateBodyText(Lang.IsEnglish
+                ? "Closing: waiting for the device thread, acquisition thread and report finalization…"
+                : "正在关闭：等待设备线程、采集线程与报告收尾…"));
+
+            dlg.Body.Children.Add(new ProgressBar
             {
                 IsIndeterminate = true,
                 Height = 6,
-                Margin = new Thickness(0, 16, 0, 16),
+                Margin = new Thickness(0, 6, 0, 2),
             });
+
             var force = new Button
             {
                 Content = Lang.IsEnglish ? "Force exit (the report may be incomplete)" : "强制退出（报告可能不完整）",
+                Style = DialogFrame.StyleOf("Button.Default"),
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Padding = new Thickness(10, 4, 10, 4),
             };
-            force.Click += (_, __) => Environment.Exit(0);
-            panel.Children.Add(force);
-            dlg.Content = panel;
+            force.Click += (_, _) => Environment.Exit(0);
+            dlg.Footer.Child = force;
 
             // 模态窗不给点 X：关不关只由收尾结果决定。
             bool allowClose = false;

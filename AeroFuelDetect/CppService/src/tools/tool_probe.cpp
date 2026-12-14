@@ -7,7 +7,6 @@ int RunPlcScan(const std::string& cfg) { return ProbePlcScan(cfg, 0, 2048, 600);
 int RunPlcIo(const std::string& cfg) { return ProbePlcIo(cfg, 0, 256, 600); }
 int RunPlcAi(const std::string& cfg) { return ProbePlcAi(cfg, 600); }
 int RunTcp(const std::string& cfg) { return ProbeModbus(cfg); }
-int RunRtuSweep(const std::string& cfg) { return ProbeRtuSweep(cfg, "", 1, 20, 150, false); }
 int RunRtuSweepFast(const std::string& cfg) { return ProbeRtuSweep(cfg, "", 1, 20, 150, true); }
 int RunAscii(const std::string& cfg) { return ProbeAdamAscii(cfg, "", 0, 1, 15, 250); }
 int RunInterlock(const std::string& cfg) { return ProbeInterlock(cfg, 600); }

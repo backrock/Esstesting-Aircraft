@@ -293,15 +293,6 @@ namespace WpfAppUI.Interop
             }
         }
 
-        private static bool Call(Func<StringBuilder, int> call, out string detail)
-        {
-            var sb = new StringBuilder(BufSize);
-            var rc = call(sb);
-            var data = rc == 0 ? UnwrapData(sb.ToString()) : null;
-            detail = rc != 0 ? FailureText(sb.ToString(), rc, "调用失败") : ExtractDetail(data);
-            return rc == 0 && data is not null;
-        }
-
         private static bool CallWithAct(string act, string? argsJson,
                                         Func<StringBuilder, int, string?, int> call, out string detail)
         {

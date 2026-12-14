@@ -19,16 +19,6 @@
 #include "util/time.h"
 
 namespace modbus {
-namespace {
-
-// 按小数位格式化工程值，用于 JSON 输出（避免 0.30000000000004 这种浮点尾巴）。
-std::string Fmt(double v, int decimals) {
-    char buf[64];
-    std::snprintf(buf, sizeof(buf), "%.*f", decimals, v);
-    return std::string(buf);
-}
-
-} // namespace
 
 ModbusHub::~ModbusHub() { Stop(); }
 

@@ -33,7 +33,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="✈" FontSize="18" Foreground="{DynamicResource Primary.Accent.Brush}" Margin="0,0,8,0"/>
+                    <TextBlock Text="✈" FontSize="{DynamicResource Font.Title.Size}" Foreground="{DynamicResource Primary.Accent.Brush}" Margin="0,0,8,0"/>
                     <TextBlock Text="Aircraft Materials Fire Test" FontSize="15" FontWeight="Bold"/>
                     <TextBlock x:Name="BrandSub" Margin="10,0,0,0" VerticalAlignment="Center"
                                Foreground="{DynamicResource Gray.Text.Brush}"/>
@@ -107,29 +107,29 @@
                      全部只读显示；程序不会因为它未到位而补发任何帧。 -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"
                             ToolTip="回读状态字（只读）：DM0018 是位置加权字，十位==1 温度到位、百位==1 热流计到位、千位==1 样品到位；DM001A 是输出侧加权字，个位==1 风机（供气）通、十位==1 点火通、百位==1 循环油门（喷油）通，其余数值（含 2）都算断。每秒刷新一次。">
-                    <TextBlock Text="{Binding Status.StatusLimitText}" FontSize="11"
+                    <TextBlock Text="{Binding Status.StatusLimitText}" FontSize="{DynamicResource Font.Caption.Size}"
                                Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
 
-                    <TextBlock Text="温" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
+                    <TextBlock Text="温" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
                     <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding Status.AckTemp}"/>
 
-                    <TextBlock Text="热" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
+                    <TextBlock Text="热" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
                     <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding Status.AckHeat}"/>
 
-                    <TextBlock Text="样" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
+                    <TextBlock Text="样" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
                     <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,10,0" th:Annunciator.IsOn="{Binding Status.AckSample}"/>
 
-                    <TextBlock Text="{Binding Status.StatusOutText}" FontSize="11"
+                    <TextBlock Text="{Binding Status.StatusOutText}" FontSize="{DynamicResource Font.Caption.Size}"
                                Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
 
                     <!-- DM0026 三个输出回读灯，与旧工程“供气/点火/喷油”三个按钮同判据 -->
-                    <TextBlock Text="气" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="供气输出回读"/>
+                    <TextBlock Text="气" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="供气输出回读"/>
                     <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding Status.Out1}"/>
 
-                    <TextBlock Text="点" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="点火输出回读"/>
+                    <TextBlock Text="点" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="点火输出回读"/>
                     <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding Status.Out2}"/>
 
-                    <TextBlock Text="油" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="喷油输出回读"/>
+                    <TextBlock Text="油" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="喷油输出回读"/>
                     <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,10,0" th:Annunciator.IsOn="{Binding Status.Out3}"/>
 
                     <Border Style="{DynamicResource Status.Pill}"

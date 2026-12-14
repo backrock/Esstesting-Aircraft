@@ -9,18 +9,18 @@
                        Text="对应旧 LabVIEW「参数」页（旧 .NET 上位机没有这一页，压力/流量是 LabVIEW 单独采集的）。本页直接改引擎的 config\modbus.json（唯一采集配置），地址与标定改完重启程序生效。"/>
 
             <GroupBox Header="数据源（曲线取哪一路）" Margin="0,0,0,12">
-                <StackPanel Margin="8">
+                <StackPanel Margin="{DynamicResource Space.Normal.Thickness}">
                     <RadioButton x:Name="RbSrcAgg" GroupName="SrcMode" Content="从站汇总口 127.0.0.1:502（APP 已算好的 24 个工程量）"
                                  IsChecked="True" Margin="0,2,0,4"/>
                     <RadioButton x:Name="RbSrcDirect" GroupName="SrcMode" Content="直连 .11 / .12 两张模块（自己按 4~20 mA 标定）"
                                  Margin="0,0,0,4"/>
-                    <TextBlock Foreground="{DynamicResource Gray.Text.Brush}" TextWrapping="Wrap" FontSize="11"
+                    <TextBlock Foreground="{DynamicResource Gray.Text.Brush}" TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}"
                                Text="直连模式会停掉汇总口，压力/流量改读 .11、温度改读 .12；标定就是下面那两组原值。改完重启程序生效。"/>
                 </StackPanel>
             </GroupBox>
 
             <GroupBox Header="模拟量模块（压力 / 流量）">
-                <Grid Margin="8">
+                <Grid Margin="{DynamicResource Space.Normal.Thickness}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="150"/><ColumnDefinition Width="150"/>
                         <ColumnDefinition Width="170"/><ColumnDefinition Width="130"/>
@@ -44,7 +44,7 @@
             </GroupBox>
 
             <GroupBox Header="PT100 温度模块" Margin="0,10,0,0">
-                <Grid Margin="8">
+                <Grid Margin="{DynamicResource Space.Normal.Thickness}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="150"/><ColumnDefinition Width="150"/>
                         <ColumnDefinition Width="170"/><ColumnDefinition Width="130"/>
@@ -70,7 +70,7 @@
             </GroupBox>
 
             <GroupBox Header="标定（两点：原值1 → min，原值2 → max）" Margin="0,10,0,0">
-                <Grid Margin="8">
+                <Grid Margin="{DynamicResource Space.Normal.Thickness}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="90"/><ColumnDefinition Width="110"/>
                         <ColumnDefinition Width="110"/><ColumnDefinition Width="130"/>
@@ -109,7 +109,7 @@
                        Text="尚未刷新。"/>
 
             <GroupBox Header="模块状态（来自引擎实时快照）" Margin="0,12,0,0">
-                <TextBlock x:Name="StatusText" Margin="8" TextWrapping="Wrap" FontFamily="Consolas"
+                <TextBlock x:Name="StatusText" Margin="8" TextWrapping="Wrap" FontFamily="{DynamicResource Font.Mono.Family}"
                            Foreground="{DynamicResource Gray.Text.Brush}" Text="—"/>
             </GroupBox>
 

@@ -10,7 +10,7 @@
             </StackPanel>
 
             <GroupBox Header="定位坐标｜高度 / 距离（单位：50 = 1 毫米，十进制填写）">
-                <Grid Margin="8">
+                <Grid Margin="{DynamicResource Space.Normal.Thickness}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="140"/>
                         <ColumnDefinition Width="120"/>
@@ -73,17 +73,17 @@
                             <TextBlock Text="当前位置（实时）" FontWeight="SemiBold" Margin="0,0,0,8"/>
                             <StackPanel Orientation="Horizontal" Margin="0,3">
                                 <TextBlock Text="高度" Width="52" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding ArHeightDisplay}" FontSize="18" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding ArHeightDisplay}" FontSize="{DynamicResource Font.Title.Size}" FontWeight="SemiBold"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,3">
                                 <TextBlock Text="距离" Width="52" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding ArDistDisplay}" FontSize="18" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding ArDistDisplay}" FontSize="{DynamicResource Font.Title.Size}" FontWeight="SemiBold"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,3">
                                 <TextBlock Text="旋转" Width="52" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding ArRotDisplay}" FontSize="18" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding ArRotDisplay}" FontSize="{DynamicResource Font.Title.Size}" FontWeight="SemiBold"/>
                             </StackPanel>
-                            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}"
+                            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}"
                                        Text="读 A0275~A0278、A0322~A0323，每秒刷新；PLC 无应答时显示 --。"/>
                         </StackPanel>
                     </Border>

@@ -299,6 +299,7 @@ namespace WpfAppUI.Localization
             ["原值 2"] = "Raw 2",
             ["压力 (bar)"] = "Pressure (bar)",
             ["流量 (L/min)"] = "Flow (L/min)",
+            ["温度 (℃)"] = "Temp (C)",
             ["刷新状态"] = "Refresh status",
             ["尚未刷新。"] = "Not refreshed yet.",
             ["模块状态（来自引擎实时快照）"] = "Module status (live snapshot from the engine)",
