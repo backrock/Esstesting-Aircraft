@@ -10,8 +10,10 @@
 //   - 设备线程（DevBus）：串口句柄的唯一所有者，见 device/plc/device_bus.h
 //
 // 线程模型：
-//   UI 线程 -> Core_* -> CoreEngine::Call（apiMu_ 串行化，保证同一时刻只有一次
-//   业务调用）-> CommandRouter -> DevBus -> 设备线程 -> FuelDevice -> 串口。
+//   UI 线程 -> Core_Submit -> CommandRouter::Submit（分槽 + 入队，立刻返回 token）
+//   -> 一条分发线程 DispatchLoop -> DevBus 队列 -> 设备线程 -> FuelDevice -> 串口。
+//   调用方自己按 token 轮询 Core_TakeResult；读接口（snapshot/state/logs）直读内存。
+//   CoreEngine::Call 只剩同步诊断路径，apiMu_ 只护 Start/Stop/诊断，不是业务串行闸。
 //   采集线程（DetectFlow）独立跑，只读设备，不占 apiMu_。
 //
 // 成员顺序有讲究：bus_ 必须晚于 dev_ 构造、早于 dev_ 析构（见文件末尾注释）。
@@ -51,9 +53,14 @@ public:
     // --allow-raw-write 时才打开；正常 UI 调用永远走白名单。
     void SetAllowRawWrite(bool v) { router_.SetAllowRawWrite(v); }
 
-    // 所有界面调用都走这里：传一个请求 JSON，回一个应答 JSON。
-    // apiMu_ 保证串行，不允许多个 UI 调用同时进（PLC 只有一条串口）。
+    // 同步诊断入口：请求在调用线程上当场执行完才返回。
+    // 只留给 START_TEST / RESET 这类纯内存动作与命令行诊断；界面动作走 Submit。
+    // apiMu_ 在这里只防"启动/停机/诊断"三者互撞，已经不是业务串行闸。
     std::string Call(const std::string& requestJson);
+
+    // 提交路径：分配结果槽 + 入 Router 队列，立刻返回 token（0 = 被拒）。
+    // 不持 apiMu_、不等设备；结果由 Core_TakeResult 按 token 取。
+    unsigned int Submit(const std::string& requestJson);
 
     // Convenience wrappers used by the C exports.
     std::string SnapshotJson();
@@ -76,7 +83,7 @@ private:
     // 以后加 COM1/COM3/COM4 就是这里多注册一个模块，engine/router 一行不改。
     std::vector<module::DeviceModule*> modules_;
 
-    mutable std::mutex apiMu_;      // 串行化 UI 调用（同一时刻只允许一个业务请求在处理）
+    mutable std::mutex apiMu_;      // 只护 Start/Stop 与 Call 诊断路径；界面请求走 Submit，不受它约束
     std::atomic<bool> running_{false};
 
     plc::FuelDevice dev_;

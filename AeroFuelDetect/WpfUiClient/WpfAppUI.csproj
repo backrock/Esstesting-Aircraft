@@ -8,8 +8,9 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- 模块名（命名空间）保持 WpfAppUI，输出 exe 名按现场叫法：燃烧器检测上位机.exe -->
     <RootNamespace>WpfAppUI</RootNamespace>
-    <AssemblyName>WpfAppUI</AssemblyName>
+    <AssemblyName>燃烧器检测上位机</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>

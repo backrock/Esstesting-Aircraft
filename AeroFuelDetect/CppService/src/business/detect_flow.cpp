@@ -137,6 +137,9 @@ bool DetectFlow::SampleOnce(DetectData& out) {
             if(log.empty())log="acq t1="+FormatDouble(data.t1,2)+" t2="+FormatDouble(data.t2,2)+" p="+FormatDouble(data.pressure,4)+" f="+FormatDouble(data.flow,3)+" ok="+(data.plcOk?"1":"0")+" reg="+data.regText;
         }
         last_=data;
+        // 进"待取"内存块：满了整段作废（说明 UI 停了 19 秒以上），从这一拍重新开始。
+        if(pending_.size()>=kPendingCap){dropped_+=static_cast<unsigned>(pending_.size());pending_.clear();}
+        pending_.push_back(data);
     }
     if(!log.empty())EmitLog(log);out=data;return true;
 }
@@ -168,9 +171,21 @@ void DetectFlow::Reset(){
     {
         std::lock_guard<std::mutex> lk(mu_);
         idx_=0;testStartMs_=0;
+        // 新一轮：待取样本与丢帧计数一起归零，界面不会把上一轮残留当新数据。
+        pending_.clear();dropped_=0;
     }
     EmitLog("reset: counters cleared (no PLC command issued)");
 }
 DetectData DetectFlow::LastData()const{std::lock_guard<std::mutex> lk(mu_);return last_;}
+
+// 一次取走全部待取样本并清空队列（swap 换出，锁内只做指针交换，不做序列化）。
+bool DetectFlow::TakePending(std::vector<DetectData>& out, unsigned& dropped) {
+    std::lock_guard<std::mutex> lk(mu_);
+    out.clear();
+    out.swap(pending_);
+    dropped = dropped_;
+    dropped_ = 0;
+    return !out.empty();
+}
 
 

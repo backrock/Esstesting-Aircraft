@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>线程模型：现状问题与改造方案（v2.2）</title>
+<style>
+:root{
+  --ink:#1b2026; --ink2:#4b5563; --ink3:#7c8592;
+  --bg:#f6f7f9; --card:#ffffff; --line:#dfe3e8; --line2:#eceff3;
+  --wpf:#2b6cb0; --wpf-bg:#e8f1fb;
+  --cpp:#b7791f; --cpp-bg:#fdf3e2;
+  --dev:#2f855a; --dev-bg:#e6f4ec;
+  --bad:#c53030; --bad-bg:#fdecec;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:36px 20px 64px;background:var(--bg);color:var(--ink);
+  font-family:"Segoe UI","Microsoft YaHei",-apple-system,"PingFang SC",sans-serif;
+  font-size:15px;line-height:1.75}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:26px;line-height:1.35;margin:0 0 10px;letter-spacing:-.2px}
+.meta{color:var(--ink3);font-size:13px;margin-bottom:26px}
+h2{font-size:19px;margin:44px 0 14px;padding-left:12px;border-left:4px solid var(--wpf)}
+h3{font-size:16px;margin:28px 0 10px;color:var(--ink)}
+p{margin:10px 0}
+.lead{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 8px}
+.note{color:var(--ink2);font-size:14px}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:13px;background:#f0f2f5;
+  border:1px solid var(--line2);border-radius:4px;padding:1px 5px;color:#243044}
+table{width:100%;border-collapse:collapse;background:var(--card);font-size:14px}
+table.grid{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+table.grid th,table.grid td{border-bottom:1px solid var(--line2);padding:9px 12px;text-align:left;vertical-align:top}
+table.grid th{background:#f2f4f7;font-weight:600;color:var(--ink2);font-size:13px;white-space:nowrap}
+table.grid tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:4px;white-space:nowrap}
+.tag.w{background:var(--wpf-bg);color:var(--wpf)}
+.tag.c{background:var(--cpp-bg);color:var(--cpp)}
+.tag.d{background:var(--dev-bg);color:var(--dev)}
+.tag.b{background:var(--bad-bg);color:var(--bad)}
+
+.flow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px 10px;margin:14px 0}
+.flow .cap{font-size:13px;color:var(--ink3);margin-bottom:12px}
+.step{display:grid;grid-template-columns:26px 112px 1fr;gap:10px;align-items:stretch}
+.step .arrow{color:#b6bec9;font-size:15px;text-align:center;line-height:1.2;padding-top:6px}
+.step .chip{font-size:12px;font-weight:600;border-radius:6px;text-align:center;
+  padding:5px 4px;align-self:start;margin-top:2px;line-height:1.35}
+.chip.w{background:var(--wpf-bg);color:var(--wpf);border:1px solid #c9ddf3}
+.chip.c{background:var(--cpp-bg);color:var(--cpp);border:1px solid #f0dcb6}
+.chip.d{background:var(--dev-bg);color:var(--dev);border:1px solid #c6e6d4}
+.chip.r{background:var(--bad-bg);color:var(--bad);border:1px solid #f3cccc}
+.step .body{border:1px solid var(--line);border-left-width:4px;border-radius:8px;
+  padding:8px 12px;background:#fdfefe;font-size:14px}
+.body.w{border-left-color:var(--wpf)}
+.body.c{border-left-color:var(--cpp)}
+.body.d{border-left-color:var(--dev)}
+.body.r{border-left-color:var(--bad);background:#fffafa}
+.body .sub{display:block;color:var(--ink3);font-size:12.5px;margin-top:3px}
+.body .block{display:block;color:var(--bad);font-size:12.5px;margin-top:4px}
+.legend{font-size:12.5px;color:var(--ink3);margin-top:6px}
+.legend span{display:inline-block;margin-right:14px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.dot.w{background:var(--wpf)} .dot.c{background:var(--cpp)}
+.dot.d{background:var(--dev)} .dot.r{background:var(--bad)}
+.bad{color:var(--bad);font-weight:600}
+ul,ol{margin:8px 0;padding-left:22px}
+li{margin:6px 0}
+.chg{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--bad);
+  border-radius:10px;padding:14px 18px;margin:14px 0}
+.chg h4{margin:0 0 6px;font-size:14px;color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>线程模型：现状问题与改造方案</h1>
+<div class="meta">
+AeroFuelDetect · 动力软管组件 2　　分支 <code>fix/auto-flow-review</code>　　Git 根 <code>D:\esstesting\燃油检测\Esstesting-Aircraft</code>　　2026-12-13　v2.2（§2.8 已落地；§7 并发基础；§8 动作表开发指南）
+</div>
+
+<div class="lead">
+<p><b>核心模型（已对齐）：</b>一个任务 = 一条后台线程。这条线程负责<strong>封装、投递、等结果、拿结果走下一步</strong>；投递完它就原地等，别的线程一概不受影响。</p>
+<p><b>关键结构缺口：</b>C++ 侧只有"设备队列"，<strong>没有 Router 的任务队列和工作线程</strong>；而 <code>Core_Api → CoreEngine → CommandRouter</code> 全在调用线程上就地执行，还持一把全局锁。</p>
+<p><b>落地状态：</b>§2.8 这套槽已写进代码（<code>result_table.h/.cpp</code>、<code>device_bus.*</code> 写槽、<code>command_router.*</code> 队列与分发线程、<code>core_api.*</code> 三个导出、WPF <code>SubmitActionAsync</code>），编译与自检通过、真机未验。</p>
+</div>
+
+<div class="chg">
+<h4>本版相对 v1 修正的三处</h4>
+<ol>
+<li><b>删掉"WPF 投递线程 + 流程等待线程"两条线程。</b>投递和等待是<strong>同一条后台线程</strong>：它入队完之后就原地等，不是两个人干一件事。</li>
+<li><b>删掉"WPF 结果线程"。</b>结果由 Router 直接回给发起这条任务的那条线程（写结果槽 + 通知），不需要再开一条专门的转发线程。</li>
+<li><b>加上 Router 的任务队列与工作线程。</b>v1 写成"直接入设备队列"，跳过了你说的总线路由这一层，现在补上。</li>
+</ol>
+</div>
+
+<!-- ============================== §1 现状 ============================== -->
+<h2>一、现状是什么样（含代码位置）</h2>
+
+<table class="grid">
+<thead><tr><th style="width:150px">结构</th><th>代码位置</th><th>它实际做了什么</th></tr></thead>
+<tbody>
+<tr>
+<td>调用线程就地执行</td>
+<td><code>core_api.cpp:113-115</code><br><code>core_engine.cpp:224-230</code><br><code>command_router.cpp:144</code></td>
+<td><code>Core_Action</code> → <code>CoreEngine::Call</code>（<code>lock apiMu_</code>）→ <code>CommandRouter::HandleRequest</code> <strong>在调用者线程上当场解析、当场分发</strong>。<br><span class="mini">中间没有队列、没有线程。所谓"发请求"，其实是"自己把活干完了再返回"。</span></td>
+</tr>
+<tr>
+<td>C# 全局单链</td>
+<td><code>CoreApi.cs:19-79</code></td>
+<td><code>_lastQueuedCall.ContinueWith</code> 把每次原生调用接到上一次尾部。<code>Snapshot / State / Logs / Action / StartTest / SendPosition</code> 共用一个执行位，严格串行。</td>
+</tr>
+<tr>
+<td>读也走同一把锁</td>
+<td><code>core_engine.cpp:232-236</code></td>
+<td><code>SnapshotJson / StateJson / LogsJson</code> 都调 <code>Call()</code> → 也要抢 <code>apiMu_</code>。而它们其实是纯内存（<code>flow_-&gt;LastData()</code>、<code>logRing_</code>、<code>ButtonState()</code>），根本不等设备。</td>
+</tr>
+<tr>
+<td>动作同步等</td>
+<td><code>device_bus.cpp:193-197</code><br><code>device_bus.h:51</code></td>
+<td><code>Submit = Post + Wait(waitMs)</code>，默认 <strong>2500 ms</strong>。串口单帧应答超时按 <code>serial.json</code> 的 <code>timeout_ms</code>=<strong>1200 ms</strong>（库内默认 600），同一帧最多重发 <code>retries</code>=1 次，即最坏 <strong>2400 ms</strong> 才能判失败；正常一帧几十毫秒。</td>
+</tr>
+<tr>
+<td>C# 命令槽</td>
+<td><code>UiCommandRunner.cs:24</code></td>
+<td>只限制 UI 按钮之间"同时一个普通命令 + 一个安全命令"，<strong>管不住读请求排队</strong>。</td>
+</tr>
+</tbody>
+</table>
+
+<h3>1.1 图 1：现在点一次"温度定位"，同时定时器要取快照</h3>
+
+<div class="flow">
+<div class="cap">红色的两段就是问题所在：读要等写；等待发生在公共通道上。</div>
+
+<div class="step"><div class="arrow"></div><div class="chip w">WPF UI</div>
+  <div class="body w">点"温度校准定位" → 抢命令槽 → <code>CoreApi.RunAsync(Action)</code>
+  <span class="sub">UI 线程没被冻结（await 是异步的），但请求被挂到全局链上。</span></div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip c">全局链</div>
+  <div class="body c">排在上一次调用之后（可能是 300 ms 前的快照，也可能是流程上一步动作）
+  <span class="block">链上只要有一条动作在等设备，这次定位就整段排队。</span></div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip c">调用线程</div>
+  <div class="body c"><code>Core_Action</code> → <code>CoreEngine::Call</code>（持 <code>apiMu_</code>）→ <code>CommandRouter::HandleRequest</code> 当场执行</div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip c">调用线程</div>
+  <div class="body c"><code>ExecuteOnDevice</code> → <code>bus_-&gt;Execute</code> → <code>Submit</code> → 入 <code>ops_</code> → <code>Wait(2500)</code>
+  <span class="block">这一步把"调用线程"和"设备线程"绑在一起了：调用线程要到设备回帧才能继续。</span></div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip d">设备线程</div>
+  <div class="body d">Pop → <code>FuelDevice::Execute</code> → 组帧 → 写串口 → 等应答（正常几十 ms；超时 1200 ms ×1 次重发）</div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip d">设备线程</div>
+  <div class="body d"><code>call-&gt;Complete()</code> → 唤醒 <code>Wait</code></div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip w">WPF UI</div>
+  <div class="body w">拿到 <code>ok/detail</code> → 日志写"已下发"
+  <span class="sub">这个 <code>ok</code> 是"帧写成功"，不是"到位"；到位另靠 DM0024 回读。</span></div></div>
+
+<div class="step" style="margin-top:14px"><div class="arrow"></div><div class="chip r">300 ms 采样</div>
+  <div class="body r">同一时刻 <code>PullAsync</code> 提交的 <code>Snapshot+State+Logs</code> 排在上面动作之后
+  <span class="sub"><code>_pulling</code> 一直为 true → 后续 tick 直接 return，不补拍。</span>
+  <span class="block">结果：动作期间没有新快照；跨整秒那一行缺失；热电偶累加少帧（真机已发生）。</span></div></div>
+</div>
+
+<h3>1.2 图 2：现在自动化流程跑一步</h3>
+
+<div class="flow">
+<div class="step"><div class="arrow"></div><div class="chip w">流程线程</div>
+  <div class="body w">第 N 步 → <code>await CoreApi.RunAsync(() =&gt; CoreApi.Action(...))</code>（<code>TestFlowEngine.cs:473-480</code>）</div></div>
+<div class="step"><div class="arrow">↓</div><div class="chip c">全局链</div>
+  <div class="body c">入链尾，等前面所有调用跑完</div></div>
+<div class="step"><div class="arrow">↓</div><div class="chip c">调用线程</div>
+  <div class="body c">持 <code>apiMu_</code> → <code>Submit</code> → <code>Wait(2500)</code></div></div>
+<div class="step"><div class="arrow">↓</div><div class="chip d">设备线程</div>
+  <div class="body d">执行、应答、<code>Complete</code></div></div>
+<div class="step"><div class="arrow">↓</div><div class="chip w">流程线程</div>
+  <div class="body w">读到结果 → 下一步
+  <span class="sub">这一等在业务上是对的，错的是它同时占住了整条公共通道。</span></div></div>
+</div>
+
+<h3>1.3 现状问题清单（P1–P9）</h3>
+
+<table class="grid">
+<thead><tr><th style="width:44px">编号</th><th style="width:250px">问题</th><th>位置</th><th style="width:230px">现场表现</th></tr></thead>
+<tbody>
+<tr><td>P1</td><td class="bad">没有 Router 任务队列与工作线程</td><td><code>command_router.cpp:144</code> 就地执行</td><td>一个请求占住调用线程直到设备回帧；"路由"名不副实</td></tr>
+<tr><td>P2</td><td>读与写共用 C# 全局链</td><td><code>CoreApi.cs:67-79</code></td><td>动作期间快照/日志/状态变旧</td></tr>
+<tr><td>P3</td><td>读与写共用 C++ 全局锁</td><td><code>core_engine.cpp:225</code>，读也走 <code>Call</code></td><td>即使 C# 改并发，读仍在 <code>apiMu_</code> 上等</td></tr>
+<tr><td>P4</td><td>动作同步等，上限 2500 ms</td><td><code>device_bus.cpp:193-197</code>、<code>device_bus.h:51</code></td><td>调用线程被设备绑住；一帧卡住整段停</td></tr>
+<tr><td>P5</td><td>采样被饿死且不补</td><td><code>CoreBridge.cs:160-206</code></td><td>表格缺整秒行、平均值帧数不足</td></tr>
+<tr><td>P6</td><td class="bad">停止被 <code>apiMu_</code> 挡住</td><td><code>CoreApi.cs:130</code> → <code>core_engine.cpp:203</code> 同样持锁</td><td>动作执行中点停止，最坏等一帧（≤2500 ms）</td></tr>
+<tr><td>P7</td><td>返回值语义混成一句</td><td><code>CoreApi.cs:155-164</code></td><td>"已下发"= 帧写成功，分不清"没发出"与"发了没到位"</td></tr>
+<tr><td>P8</td><td>注释与实现相反</td><td><code>device_bus.h:12-15</code> vs <code>device_bus.cpp:94-116</code></td><td>（2026-12-13 已对齐）注释改为"忙即入队、满才拒收"，<code>Busy()</code> 只作显示</td></tr>
+<tr><td>P9</td><td>命令槽挡不住读</td><td><code>UiCommandRunner.cs:24</code></td><td>提示"操作忙"只对按钮生效，数据仍在变旧</td></tr>
+</tbody>
+</table>
+
+<!-- ============================== §2 目标 ============================== -->
+<h2>二、改成什么样</h2>
+
+<h3>2.1 规则</h3>
+
+<table class="grid">
+<thead><tr><th style="width:44px">规则</th><th style="width:320px">内容</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td>R1</td><td>一个任务 = 一条后台线程</td><td>单次动作、整条自动化流程都是这个形状；流程拆成小步，仍用同一条线程，一步一投一等。</td></tr>
+<tr><td>R2</td><td>投递与等待是同一条线程</td><td>它把请求塞进 Router 队列，然后<strong>原地等</strong>自己那条结果；不额外开"转发线程"或"结果线程"。</td></tr>
+<tr><td>R3</td><td>投递全程在调用线程上完成，中间无线程</td><td><code>Core_Api → CoreEngine → Router 队列</code> 是同一个调用线程里的几个函数调用，微秒级；不在这里开线程。</td></tr>
+<tr><td>R4</td><td>Router 有共享队列 + 工作线程池</td><td>工作线程从队列取任务，一个任务占一个线程；任务内部可再派生临时线程并行、汇总后返回。</td></tr>
+<tr><td>R5</td><td>设备队列是第二级，串口独占</td><td>Router 任务需要动设备时，投给设备线程并等它，排队发生在设备线程，不在调用线程。</td></tr>
+<tr><td>R6</td><td>读路径直读，不进队列</td><td>快照/状态/日志是内存数据，动作在跑也照读，最多读到上一帧。</td></tr>
+<tr><td>R7</td><td>结果回写 + 唤醒，不做别的</td><td>Router 把结果写到该任务的结果槽、唤醒等待线程，然后 return；等待线程被唤醒后自己走下一步。</td></tr>
+<tr><td>R8</td><td>停止 / 回原点保留短同步</td><td>唯一要当场确认"帧确实发出"的动作，300 ms 量级，不再是 2500。</td></tr>
+</tbody>
+</table>
+
+<h3>2.2 图 3：目标——最小任务（单次动作）</h3>
+
+<div class="flow">
+<div class="cap">注意：①到④由同一条后台线程完成，中间没有第二条线程。</div>
+
+<div class="step"><div class="arrow"></div><div class="chip w">WPF UI</div>
+  <div class="body w">点按钮 → 交给一条后台任务线程（<code>Task.Run</code> 即可），UI 线程立即返回</div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip w">WPF 任务线程</div>
+  <div class="body w">封装请求：动作名 + 参数 + 目标（要结果 / 不要结果）</div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip w">WPF 任务线程</div>
+  <div class="body w"><code>Core_Submit</code>：<code>Core_Api → CoreEngine（仅门面）→ 入 Router 队列</code>，返回 <code>seq</code>
+  <span class="sub">整段微秒级；<code>seq&gt;0</code>=已入队，<code>0</code>=被拒（队列满/未启动/动作名不存在）。</span></div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip w">WPF 任务线程</div>
+  <div class="body w"><code>await WaitResult(seq)</code>：原地等自己那条结果
+  <span class="sub">等的是自己的线程，不占 UI、不占读、不占别人。</span></div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip c">Router 工作线程</div>
+  <div class="body c">从队列取任务 → 解析 / 查动作表 / 校验参数（快处理，不占时间）
+  <span class="sub">需要设备 → 投给设备线程并等它；需要多路数据 → 派生临时线程并行，汇总后返回。</span></div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip d">设备线程</div>
+  <div class="body d">串口独占，按 Safety → Ops → Poll 取队列执行 → 回结果</div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip c">Router 工作线程</div>
+  <div class="body c">把结果写到该 <code>seq</code> 的结果槽 → 唤醒等待线程 → return
+  <span class="sub">写结果槽、通知，就这两件事，不做耗时动作。</span></div></div>
+
+<div class="step"><div class="arrow">↓</div><div class="chip w">WPF 任务线程</div>
+  <div class="body w">被唤醒 → 拿到 <code>ok/why/frame/end_code</code> → 写日志 / 更新界面 → 线程结束</div></div>
+</div>
+
+<h3>2.3 图 4：目标——自动化流程（同一条线程走多步）</h3>
+
+<div class="flow">
+<div class="cap">整条流程只有一条线程：它既是投递者，也是等待者。每一步"投—等—走下一步"，线程不变。</div>
+
+<div class="step"><div class="arrow"></div><div class="chip w">流程线程</div>
+  <div class="body w">第 1 步 → <code>seq = Core_Submit(START_TEST)</code> → <code>await WaitResult(seq)</code> → 通过</div></div>
+<div class="step"><div class="arrow">↓</div><div class="chip w">流程线程</div>
+  <div class="body w">第 2 步（预燃等待）：<code>Task.Delay</code>，它自己睡，不占任何通道</div></div>
+<div class="step"><div class="arrow">↓</div><div class="chip w">流程线程</div>
+  <div class="body w">第 3 步 → <code>Core_Submit(MODE_TEMP_CAL)</code> → <code>await WaitResult</code> → 下一步</div></div>
+<div class="step"><div class="arrow">↓</div><div class="chip w">流程线程</div>
+  <div class="body w">Gate 判位：直接读快照（R6），不进队列、不等设备</div></div>
+<div class="step"><div class="arrow">↓</div><div class="chip w">流程线程</div>
+  <div class="body w">…… 直到第 10 步 <code>STOP_TEST</code>（R8，短同步确认帧已发）</div></div>
+<div class="step" style="margin-top:14px"><div class="arrow"></div><div class="chip r">同期</div>
+  <div class="body r" style="border-left-color:var(--dev);background:#f7fbf8">UI 点击、300 ms 采样、日志，全都照常
+  <span class="sub">这才是和现状的区别：流程的等待不再占公共通道。多步、多条流程，也就是多一条这样的线程。</span></div></div>
+</div>
+
+<h3>2.4 图 5：目标——读路径</h3>
+
+<div class="flow">
+<div class="step"><div class="arrow"></div><div class="chip w">WPF 定时器</div>
+  <div class="body w"><code>Core_GetSnapshot</code> / <code>Core_GetState</code> / <code>Core_GetLogs(since)</code> 直接调</div></div>
+<div class="step"><div class="arrow">↓</div><div class="chip c">C++ 引擎</div>
+  <div class="body c">取 <code>flow_-&gt;LastData()</code> 拷贝（<code>mu_</code> 短锁）、读 <code>logRing_</code>（<code>logMu_</code>）、读 <code>ButtonState()</code>
+  <span class="sub">纯内存、微秒级；不持 <code>apiMu_</code>、不进 Router 队列、不碰设备线程。</span></div></div>
+<div class="step"><div class="arrow">↓</div><div class="chip w">WPF 定时器</div>
+  <div class="body w">立即返回；动作执行中读到的是上一轮数据——允许稍旧，不允许等待</div></div>
+</div>
+
+<h3>2.5 线程总账（改完之后）</h3>
+
+<table class="grid">
+<thead><tr><th style="width:230px">线程</th><th style="width:90px">数量</th><th>职责</th><th style="width:130px">会不会等</th></tr></thead>
+<tbody>
+<tr><td>WPF UI 线程</td><td>1</td><td>交互、重绘、把任务交给后台线程</td><td>从不</td></tr>
+<tr><td>WPF 任务线程</td><td>每条流程 / 每个要结果的任务 1 条</td><td>封装 → 投递 → 等结果 → 下一步</td><td>只等自己那条</td></tr>
+<tr><td>Router 工作线程池</td><td>2–4</td><td>取任务、解析校验、派生子线程并汇总</td><td>任务内可等设备</td></tr>
+<tr><td>设备线程</td><td>1</td><td>串口独占，真正排队的地方</td><td>必须等串口</td></tr>
+<tr><td>采集线程</td><td>1</td><td>300 ms 一轮读 PLC/Modbus 写 <code>LastData()</code></td><td>不等</td></tr>
+<tr><td>日志线程</td><td>1</td><td>后台刷盘</td><td>不等</td></tr>
+</tbody>
+</table>
+
+<p class="note">固定线程 6 条，再加"每条流程一条"。这比现在的模型反而更少——现在 C# 那条全局链在动作期间会把一个线程池线程空占 2.5 秒。</p>
+
+<!-- ============================== §3 改动清单 ============================== -->
+<!-- ============================== §2.7 ============================== -->
+<h2>二·补一、设备与动作语义（记录，本轮不实现）</h2>
+
+<p>这一节只做记录：设备写完之后到底算不算"成功"、重复下发会怎样。现在 UI 已经能实时拿到设备状态（快照 300 ms、状态字 <code>DM0018/DM001A</code>），所以<strong>本轮不改设备层</strong>；安全保护机制（互锁、急停链路）以后单独再议。</p>
+
+<h3>1. 把"等"拆成三层</h3>
+
+<table class="grid">
+<thead><tr><th style="width:150px">层级</th><th style="width:180px">时间尺度</th><th>谁在等 / 能不能省</th></tr></thead>
+<tbody>
+<tr><td>L1 帧级</td><td>几十 ms</td><td>设备线程写帧 + 读应答 + 校验 FCS/结束码。<strong>不能省</strong>：串口单工，不读完应答，下一帧会被上一帧的尾巴污染。</td></tr>
+<tr><td>L2 写入生效</td><td>PLC 扫描周期，几 ms</td><td>没人等。HostLink 写应答只说明"已写进寄存器"，不等于已生效。</td></tr>
+<tr><td>L3 机械动作完成</td><td>秒级～分钟级</td><td>业务层等，只能靠回读状态位（<code>DM0024</code> / <code>DM0018</code> / <code>DM001A</code>）或定时。<strong>绝不能靠写动作的返回值</strong></td></tr>
+</tbody>
+</table>
+
+<p>现在代码的错误就是把 L3 伪装成 L1：<code>Submit</code> 返回 <code>ok</code>，界面写"已下发"，实际只代表"帧发出去了、结束码 <code>00</code>"。是否点着、是否到位，那是 L3。</p>
+
+<h3>2. 设备层职责边界</h3>
+
+<div class="card">
+<p><strong>设备线程只认"一帧"</strong>：组帧、写串口、读应答、校验。它不知道什么叫点火、什么叫停止。</p>
+<p>所以<strong>停止不归设备层管</strong>：在设备层它就是"D001F 写 0001"，与 <code>OUT2_ON</code> 同构。所谓"安全"是<strong>调度策略</strong>（插队、不因忙被拒），不是设备的语义判断。</p>
+<p>设备层也不做"PLC 忙就拒绝"：它只保证帧完整、串行、有超时。真正的"PLC 忙"要看状态位，那是业务层的事。</p>
+</div>
+
+<h3>3. 按现有动作表分类</h3>
+
+<table class="grid">
+<thead><tr><th style="width:210px">动作</th><th style="width:120px">类型</th><th>完成怎么判</th><th style="width:230px">重复下发</th></tr></thead>
+<tbody>
+<tr><td><code>OUT1/2/3_ON/OFF</code>（含点火）</td><td>置位</td><td>回读 <code>DM001A</code> 对应位 / 目视</td><td>幂等：同值再写寄存器不变，PLC 无新动作；要点第二次必须先写 0 再写 1</td></tr>
+<tr><td><code>MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST</code>（D0096~0098=1）</td><td>触发</td><td>看 <code>DM0024</code> 十/百/个位</td><td>取决于 PLC 是边沿还是电平：不清零的电平触发，第二次写 1 无效——<strong>需去 PLC 侧确认，不猜</strong></td></tr>
+<tr><td><code>STOP_TEST</code>（D001F=1 回原点）</td><td>触发 + 安全</td><td>回原点完成位</td><td>永远接受，插安全队列；同时清掉排队的普通动作（<code>CancelPending</code>）</td></tr>
+<tr><td><code>TEST_END</code>（D001E=1）</td><td>触发</td><td>同停止</td><td>幂等</td></tr>
+<tr><td><code>SEND_POSITION</code>（D006E 起 8 字）</td><td>参数</td><td>无需完成判断（写进去即写完）</td><td>覆盖语义；<strong>运动中途改坐标应拒绝</strong>，不排队</td></tr>
+<tr><td><code>START_TEST</code> / <code>RESET</code></td><td>本地</td><td>返回值即结果</td><td>幂等，不经设备线程</td></tr>
+</tbody>
+</table>
+
+<p class="note">动作表目前只有 <code>kind = local/word/batch</code>，<strong>没有"重复策略"字段</strong>，所以各页面只能各自记状态，必然不一致。以后补一个 <code>policy</code>：<code>idempotent</code> / <code>reject-if-busy</code> / <code>queued</code> / <code>preempt</code>，由调度层读它决定。</p>
+
+<h3>4. 两种"忙"必须分开</h3>
+
+<table class="grid">
+<thead><tr><th style="width:260px">忙</th><th>谁感知</th><th>处理</th></tr></thead>
+<tbody>
+<tr><td>串口忙（设备线程正在发帧）</td><td>设备队列天然串行</td><td>不需要拒绝，排队即可</td></tr>
+<tr><td>PLC 忙（机械在运动、未到位）</td><td>只有状态位知道</td><td>业务层判"忙则拒绝"，不傻等</td></tr>
+</tbody>
+</table>
+
+<p class="note">现状 <code>DevBus::Busy()</code> 只表示前者，头注释却写成"设备忙就拒绝"——这就是 P8 的根。</p>
+
+<h3>5. 结论（本轮）</h3>
+<p>设备层一行不改。上面这些记在这里，等以后要做"动作表加 policy / 运动中拒绝改坐标"时按它来。安全保护（急停互锁、越位保护）后续单独讨论。</p>
+
+<!-- ============================== §2.8 ============================== -->
+<h2>二·补二、结果槽定稿（方案 2：固定表 + 代数）</h2>
+
+<p>采用方案 2：<strong>固定表 + 每槽一把锁 + 代数校验 + 只在取走时清空</strong>。理由：动作很快，按需分配会频繁 new/delete；固定表零分配、行为可预测。</p>
+
+<h3>1. 槽结构与句柄</h3>
+
+<div class="card">
+<p><code>Slot { mutex mu; atomic&lt;unsigned&gt; ver; bool ok; int code; string why, tx, rx, endCode; }</code>，表 64 个，进程启动即存在。状态只有三个：<code>Idle</code> / <code>Reserved</code> / <code>Filled</code>，都编码在 <code>ver = (gen &lt;&lt; 8) | state</code> 里。</p>
+<p>句柄 <code>token = (gen &lt;&lt; 8) | index</code>，32 位整数。<strong>C# 只拿这个整数</strong>，不接触指针；C++ 用 index 找槽、用 gen 判断"这条结果是不是我这次要的"。</p>
+</div>
+
+<h3>2. 状态与读写</h3>
+
+<table class="grid">
+<thead><tr><th style="width:150px">动作</th><th>谁做</th><th>锁</th></tr></thead>
+<tbody>
+<tr><td>分配槽</td><td>提交路径（调用线程）</td><td>表锁 <code>allocMu_</code>，微秒</td></tr>
+<tr><td>写结果</td><td>设备线程（唯一写者）</td><td>该槽 <code>mu</code>，写入后 <code>ver.store(gen|Filled, release)</code></td></tr>
+<tr><td>轮询</td><td>等待线程</td><td><strong>不加锁</strong>，只 `ver.load(acquire)`</td></tr>
+<tr><td>取走 + 清空</td><td>等待线程</td><td>该槽 <code>mu</code>：拷出 → 清字段 → <code>ver.store(Idle, gen+1)</code></td></tr>
+<tr><td>放弃 / 回收</td><td>等待方超时、停机、入队被拒</td><td>该槽 <code>mu</code> → <code>ver.store(Idle, gen+1)</code>，迟到写入按 gen 丢弃</td></tr>
+</tbody>
+</table>
+
+<p><strong>没有条件变量、没有通知、没有回调</strong>：写者只发布完成标志，等待方 20 ms 轮一次。槽与槽之间无共享结构，互不干扰；表锁只在分配/回收瞬间持有。</p>
+
+<h3>3. 异常与防护</h3>
+
+<table class="grid">
+<thead><tr><th style="width:220px">情形</th><th>动作</th></tr></thead>
+<tbody>
+<tr><td>没有空槽 / 入队被拒</td><td><code>Core_Submit</code> 返回 0，界面提示"槽满/已拒绝"，不重试</td></tr>
+<tr><td>等待超时</td><td>槽置 <code>Abandoned</code>、<code>gen+1</code>；迟到结果 gen 不符直接丢弃并记日志</td></tr>
+<tr><td>重复取同一 token</td><td>第二次返回"已失效"，不会读到别人的结果</td></tr>
+<tr><td>槽被复用后迟到写</td><td>写前校验 gen，不符丢弃 + 日志"结果无人接收"</td></tr>
+<tr><td>进程退出</td><td><code>Stop()</code> 把所有 Reserved 槽置 Abandoned，等待方立即醒</td></tr>
+</tbody>
+</table>
+
+<p class="note">纯内存动作（<code>START_TEST</code> / <code>RESET</code>）不分配槽、不进队列，直接在调用线程上执行（只拿 <code>flow_ mu_</code>）；只有"可能碰设备"的动作才走"提交 + 槽"。</p>
+
+<!-- ============================== §3 ============================== -->
+<h2>三、要改哪些地方（逐条）</h2>
+
+<h3>3.1 WPF 侧（6 条）</h3>
+
+<table class="grid">
+<thead><tr><th style="width:40px">编号</th><th style="width:230px">文件 / 位置</th><th>现在</th><th>改成</th></tr></thead>
+<tbody>
+<tr><td>W1</td><td><code>CoreApi.cs:19-79</code></td><td><code>CallQueueLock</code> + <code>_lastQueuedCall</code> + <code>RunAsync</code> 全局单链</td><td>整套删掉。新增 <code>Submit(act, args, out seq)</code>（P/Invoke <code>Core_Submit</code>）与 <code>WaitResultAsync(seq, timeoutMs)</code>（结果槽 + 通知，超时兜底）。</td></tr>
+<tr><td>W2</td><td><code>CoreApi.cs:155-173</code></td><td><code>Action / StartTest / SendPosition</code> 同步等，返回 <code>bool</code></td><td>改为提交语义，返回 <code>long seq</code>（0 = 被拒）。执行成败由 <code>WaitResult(seq)</code> 给。</td></tr>
+<tr><td>W3</td><td><code>CoreApi.cs:132-152</code></td><td>三个读本身直调，但被上层包进 <code>RunAsync</code></td><td>保持直调；由 W4 去掉外层链。</td></tr>
+<tr><td>W4</td><td><code>CoreBridge.cs:160-206</code><br><code>PullAsync</code></td><td>整拍包在 <code>CoreApi.RunAsync</code> 里</td><td>去掉包裹，直接调三个读。<code>_pulling</code> 只作"上一拍未返回"的防重入。<code>ApplySnapshot / FlushSecondRow</code> 一行不动。</td></tr>
+<tr><td>W5</td><td><code>TestFlowEngine.cs:258 / :473-480 / :607</code></td><td>三处 <code>await CoreApi.RunAsync(...)</code> 同步拿结果</td><td>改 <code>seq = Submit(...)</code> + <code>await WaitResult(seq, ...)</code>；同一条流程线程不变，<code>STOP_TEST</code> 走 R8 短同步。</td></tr>
+<tr><td>W6</td><td><code>PageThermoCal.xaml.cs:58/106/152</code><br><code>PageForm1D.xaml.cs:76/124/168</code><br><code>PageLocation.xaml.cs:148/174/222/243</code></td><td>按钮 <code>await</code> 到"帧写成功"才恢复</td><td>按钮把请求交给任务线程即返回；文案"已下发"→"已提交 #seq"。失败原因由结果槽回写日志与状态栏。</td></tr>
+</tbody>
+</table>
+
+<p class="note">另外两件收尾的小事：<code>UiCommandRunner</code> 的槽语义改成"按动作防连点"，不再当全局限流（P9）；失败原因（设备忙 / 超时 / 结束码≠<code>00</code>）统一进 <code>ui_*.log</code>。</p>
+
+<h3>3.2 C++ 侧（7 条）</h3>
+
+<table class="grid">
+<thead><tr><th style="width:40px">编号</th><th style="width:230px">文件 / 位置</th><th>现在</th><th>改成</th></tr></thead>
+<tbody>
+<tr><td>C1</td><td><code>command_router.h/.cpp</code></td><td><code>HandleRequest</code> 在调用线程上就地执行，没有队列、没有线程</td><td>新增<strong>任务队列 + 一条分发线程</strong>：<code>Submit(request) -&gt; token</code> 只入队；分发线程取任务、按类型路由（PLC→设备队列，本地→自己执行，停止→安全队列），<strong>从不等结果</strong>。</td></tr>
+<tr><td>C2</td><td><code>core_engine.h/.cpp</code></td><td><code>Call()</code> 一把锁包住读和写，在调用线程上执行</td><td><b>已落地</b>：<code>Submit</code> 转给 C1 的队列并立刻返回；<code>SnapshotJson/StateJson/LogsJson</code> 直连 Router，不持 <code>apiMu_</code>。<code>apiMu_</code> 保留但降级为"只护 Start/Stop 与同步诊断"，不再是业务串行闸；<code>Core_StartTest / Core_StopTest / Core_SendPosition</code> 三个零调用的死导出已删。</td></tr>
+<tr><td>C3</td><td><code>core_api.cpp:101-115</code></td><td><code>Core_Action</code> 返回完整结果；无提交接口</td><td><code>Core_Action</code> → <code>Core_Submit</code>（返回 <code>seq</code>，0=拒绝）；新增 <code>Core_GetResult(seq,...)</code> 取单条结果、<code>Core_GetResults(since,...)</code> 取增量给日志/状态栏；三个读改直读。</td></tr>
+<tr><td>C4</td><td><code>command_router.cpp:277-320</code></td><td><code>ExecuteOnDevice / WriteWord / WriteWords</code> 走 <code>bus_-&gt;Execute/Write</code> → <code>Submit</code>（等）</td><td>由分发线程投 <code>bus_-&gt;Post</code>（<strong>不等</strong>），把 token 挂在 <code>DevRequest</code> 上；设备线程执行完直接写槽。停止类仍走 safety 队列 + 300 ms 短确认。</td></tr>
+<tr><td>C5</td><td><code>device_bus.h/.cpp</code></td><td>结果只回 <code>DevCall</code>；入队被拒只写本地 <code>DevResult</code></td><td>保持设备线程串行不变；增加"被拒也回填结果槽"，保证"提交了必有回音"。</td></tr>
+<tr><td>C6</td><td><code>device_bus.h:5-20</code></td><td>头注释"设备忙不排队直接拒绝"，实现一律入队</td><td><b>已改（2026-12-13）</b>：注释与实现一致——排队发生在设备线程队列（每条 256，满了才拒），调用方按 <code>waitMs</code> 等；<code>Busy()</code> 只作显示，防连点交给 <code>UiCommandRunner</code>。</td></tr>
+<tr><td>C7</td><td><code>command_router.cpp:358</code>（<code>STOP_TEST</code>）</td><td>安全动作只改优先级，仍 <code>Wait(2500)</code></td><td>保留同步确认，<code>waitMs</code> 收到 300 ms 量级。</td></tr>
+</tbody>
+</table>
+
+<p class="note">不改的部分：<code>DevBus</code> 三条优先级队列、设备线程、串口独占、<code>CancelPending</code>、C++ 日志文件与镜像缓冲、报告导出（WPF 侧）。</p>
+
+<!-- ============================== §4 顺序 ============================== -->
+<h2>四、实施顺序（每步都能单独编译、单独验证）</h2>
+
+<ol>
+<li><strong>读路径直读</strong>（W3、W4、C2 的读半边、C3 的三个读导出）。风险最低，动作仍同步；做完即可验证"动作期间表格不再缺秒"。</li>
+<li><strong>Router 队列与工作线程</strong>（C1、C2 的提交半边、C3 的 <code>Core_Submit</code>、C5 拒绝回填）。此时 <code>Core_Action</code> 已经"入队即返回"，但 C# 还没改，需要一层过渡适配。</li>
+<li><strong>WPF 任务线程 + 提交语义</strong>（W1、W2、W5、W6）。流程与按钮改成"投—等—下一步"，<code>STOP_TEST</code> 短同步。</li>
+<li><strong>收尾</strong>（W7 槽语义、C6 注释、C7 超时 300 ms、结果失败入日志），然后冒烟 + 真机。</li>
+</ol>
+
+<!-- ============================== §5 验收 ============================== -->
+<h2>五、改完怎么判定</h2>
+
+<table class="grid">
+<thead><tr><th style="width:210px">判据</th><th>怎么观察</th></tr></thead>
+<tbody>
+<tr><td>动作期间采样不断</td><td>执行定位/点火的同时看 <code>ui_*.log</code>：快照时间戳连续，无整秒空白</td></tr>
+<tr><td>按钮即时返回</td><td>点击到日志"已提交 #seq" ≤20 ms；按钮立刻恢复可点</td></tr>
+<tr><td>表格整秒行不缺</td><td>校准跑完，<code>*_校准测试.xlsx</code> 热电偶段 120 行，平均值不再是 <code>--</code></td></tr>
+<tr><td>流程等待不占公共通道</td><td>流程在"燃烧计时"时，界面仍能切页、点定位、状态栏刷新</td></tr>
+<tr><td>拒绝必须可见</td><td>拔串口/总线下线后点按钮：日志出现"已拒绝（xx）"，不是静默无反应</td></tr>
+<tr><td>停止是短的</td><td>动作执行中按停止，≤300 ms 看到 <code>001F</code> 已发</td></tr>
+<tr><td>冒烟</td><td><code>bin\smoke.txt</code> 仍 18 OK / 0 FAIL；编译 0 错误、6 个原有可空性警告</td></tr>
+</tbody>
+</table>
+
+<!-- ============================== §6 风险 ============================== -->
+<h2>六、风险与边界</h2>
+
+<ul>
+<li><strong>结果槽的寿命</strong>：任务线程等到的结果由 <code>seq</code> 定位，任务结束后即回收；全局结果环（1024 条、64 位 seq）只留给日志/状态栏看，两者不要混用。</li>
+<li><strong>Router 工作线程数量</strong>：2–4 足够。任务内部"派生临时线程并行 + 汇总"是允许的，但别再无限开线程。</li>
+<li><strong>"提交了但没执行"</strong>：只可能发生在"入队被拒"或"总线下线"，两者都必须回填结果槽并写日志。</li>
+<li><strong>读到的数据会略旧</strong>：动作执行中读到上一轮采集值，这是允许的；不允许的是"读等写"。</li>
+<li><strong>停止语义不能退化</strong>：<code>STOP_TEST</code> 是唯一保留同步确认的动作，改的时候不要顺手也改成异步。</li>
+<li><strong>不做的事</strong>：不在 <code>Core_Api→CoreEngine→Router</code> 之间再加线程；本期不引入跨语言回调；不动流程判据与报告口径。</li>
+</ul>
+
+<!-- ============================== §7 并发基础 ============================== -->
+<h2>七、附：并发的底子——锁、原子、CAS（通俗版）</h2>
+
+<p>这一节不是体系结构课，而是这套槽表的<strong>设计依据</strong>：它回答"这里为什么加锁、那里为什么不能加、什么时候可以完全不要锁"。设计文档少了这一层，后面维护的人只能照抄，抄错一次就是串数据或死等。</p>
+
+<h3>7.1 业务代码什么时候才需要想这些</h3>
+
+<p>只有一种情形：<strong>多条线程共享同一块"会被改"的数据</strong>。单线程用的对象、UI 控件、Excel、流程状态，一律不需要。本项目里真正的共享点只有一个——结果槽表，所以只需要在这一处把规则定死，别的地方照常写业务。</p>
+
+<h3>7.2 锁锁的到底是什么</h3>
+
+<div class="lead">
+<p><b>锁的是"进入某段代码的资格"，不是某块内存。</b><code>mutex</code> 是一个独立对象，跟它旁边那些数组、结构体没有任何绑定关系。它唯一的作用：同一时刻只允许一条线程待在"从加锁到解锁"之间的那段代码里，其他线程卡在同一个加锁点上睡。</p>
+<p>所以 <code>allocMu_</code> 与 <code>slots_</code> 数组之间没有"保护关系"。它保证的是：<strong>不可能有两条线程同时处在 <code>Alloc</code> 的"扫表 + 认领"之间</strong>。数据之所以安全，是因为所有访问者都遵守同一条通道约定，而不是锁把内存焊死了。</p>
+<p>反过来说，<b>锁挡不住不守规矩的代码</b>：轮询读 <code>ver</code> 根本不拿锁；设备线程写字段拿的是那一格自己的 <code>mu</code>，也不经过 <code>allocMu_</code>。谁绕开约定直接改字段，锁一点都拦不住——所以设计上只留两个入口：<code>ver</code> 只走原子，字段只走槽锁。</p>
+</div>
+
+<h3>7.3 一格里的两半数据，两套保护</h3>
+
+<table class="grid">
+<thead><tr><th style="width:190px">数据</th><th style="width:210px">谁保护</th><th>谁在动它</th></tr></thead>
+<tbody>
+<tr><td><code>ver</code>（代数 + 状态）</td><td>原子性本身（<code>atomic&lt;unsigned&gt;</code>）</td><td>所有线程：<code>Alloc</code> 标记、<code>Complete</code> 置 <code>Filled</code>、<code>Take</code>/<code>Abandon</code> 换代；轮询只读，不加锁</td></tr>
+<tr><td>6 个结果字段<br><code>ok / code / why / tx / rx / endCode</code></td><td>该槽的 <code>mu</code></td><td>设备线程写；等待方读完清空；<code>Abandon</code> 清空。<code>string</code> 赋值不是原子操作，必须互斥</td></tr>
+<tr><td>"哪一格归哪条任务"这个决定</td><td>表锁 <code>allocMu_</code>（当前做法）</td><td><code>Alloc</code>、<code>Reset</code>。它不碰字段，只排"发号"</td></tr>
+</tbody>
+</table>
+
+<p class="note">换个说法：<code>ver</code> 是"状态牌"，谁都能换，但只能换自己有权换的那一步（靠 gen 校验）；字段是"内容"，换内容必须一次进一个人。</p>
+
+<h3>7.4 为什么"发一个槽"必须有一把表锁</h3>
+
+<p>没有 <code>allocMu_</code> 时，两条线程可能同时认领同一格（double claim），四步就能撞上：</p>
+
+<div class="lead">
+<ol>
+<li>甲 <code>Alloc</code>：扫到槽 5 是 <code>Idle</code>，gen=3，记在心里。</li>
+<li>乙 <code>Alloc</code>：同一瞬间也扫到槽 5 是 <code>Idle</code>，gen=3。</li>
+<li>甲写 <code>(3&lt;&lt;8)|Reserved</code>，返回 token <code>(3&lt;&lt;8)|5</code>。</li>
+<li>乙也写 <code>(3&lt;&lt;8)|Reserved</code>，也返回 <code>(3&lt;&lt;8)|5</code>——<b>两个 token 一模一样</b>。设备线程先后写两次，gen 校验都通过（确实是同一代），后一次覆盖前一次；先等的那条任务永远等不到自己的结果。</li>
+</ol>
+<p>表锁就是把"扫空 + 标记"缝成一步，乙进不来，等甲标记完再扫，自然跳过。它只与"另一个提交"竞争，一次动作最多一次分配、扫 64 个原子读，亚微秒；设备线程写结果、等待方取值<strong>都不经过它</strong>。</p>
+</div>
+
+<h3>7.5 无锁版：CAS 替代这把表锁</h3>
+
+<p>CAS 的白话：<b>"你说的还是那个吗？是就换成我的，不是就拉倒"</b>，而且"核对 + 替换"在硬件层面是一瞬间完成的。</p>
+
+<div class="lead">
+<p><b>贴标签类比</b>：格子上贴一张标签 <code>空闲·第3代</code>。你要占它，不是"看一眼就贴"，而是把标签摘下来核对："现在这张还是 <code>空闲·第3代</code> 吗？"——是，才贴 <code>占用·第3代</code>；不是（别人先占了，或管理员换了代），原样贴回去、报失败。核对的正是你刚才读到的那个值。</p>
+<p>硬件上是一条指令（x86 的 <code>CMPXCHG</code>，ARM 的 LL/SC），同一缓存行同一时刻只允许一个核成功写入；失败的核的"期望值"会被更新成最新值，等于把最新标签拍给它看。</p>
+</div>
+
+<p><b>实现步骤（<code>Alloc</code> 去掉表锁后）：</b></p>
+<ol>
+<li>逐格 <code>ver.load(acquire)</code>；状态不是 <code>Idle</code> 就跳过。</li>
+<li>记住整值（含 gen），做 <code>compare_exchange_weak(expected, (gen&lt;&lt;8)|Reserved)</code>。</li>
+<li>成功：用记住的 gen 组 token 返回。失败：重读这一格——已被占就换下一格，仍空闲就再试。</li>
+<li>64 格都不是 <code>Idle</code>：返回 0（槽满），与现在语义一致。</li>
+</ol>
+
+<p><b>为什么这招在我们的表上安全：</b>标签上带着 gen，而 gen 只增不减，"值相等"就等于"同一格同一代同一状态"，不会出现"改走又改回来"（ABA）那种认错情况。真担心 gen 溢出（每格 1600 万次才轮到），在 <code>Alloc</code> 里检测 <code>gen == 0</code> 时跳过并告警即可。</p>
+
+<p><b><code>Reset</code> 的两种处理：</b>①只在引擎 <code>Start</code> 调（现实做法）——此时没有任何 token、没有并发者，逐格 <code>store</code> 换代即可，连 CAS 都不需要；②真要在运行中复位——逐格 CAS 无条件换代（<code>desired = (gen+1)&lt;&lt;8 | Idle</code>），等待方下次取会拿到"已失效"，但它是全局动作，不该出现在任务路径上。</p>
+
+<p><b>为什么 <code>Complete</code> / <code>Take</code> 不建议一起无锁：</b>它们搬的是 6 个多字节字段，其中 4 个是 <code>string</code>。要无锁只有三条路——seqlock（必须换成定长缓冲）、不可变快照 + 原子指针（要额外分配、引用计数）、把结果压成单个整数（<code>tx/rx</code> 帧文本放不进去）。所以结论是：<b>"发号"可以 CAS 无锁，"交结果"用一把每槽锁最划算</b>，两者互不阻塞。</p>
+
+<h3>7.6 单核、多核，以及"看见了"不等于"看全了"</h3>
+
+<div class="lead">
+<p><b>单核：没有真并行，但有插队。</b>时间片轮转 10 ms 一换，同一时刻只有一条指令在执行——可危险不在"同时"，而在"一条语句是好几条指令"。<code>s.why = why</code> 是"释放旧串、申请新串、改指针、改长度"一串动作，切换就发生在中间，别人进来读到半截。</p>
+<p><b>多核：真并行。</b>UI 每任务线程、分发线程、设备线程、采集线程跑在不同核上，同一纳秒两条流水线都在动。CPU 还会乱序执行、把写先塞进 store buffer——这正是"CPU 不会自动帮你分清楚先后"的原因。</p>
+<p><b>仲裁只有两种手段：</b>把多步包成一段别人进不来的代码（锁），或把"查 + 改"合成一条原子指令（CAS）。CPU 自己不会替你判断谁先谁后，它只负责执行你给的原子指令和栅栏。</p>
+<p><b>看见状态 ≠ 看见内容：</b>写者改完字段再发布 <code>ver = Filled</code>（release），读者看到 <code>Filled</code>（acquire）才读字段——硬件才保证"你看见状态，就一定看见状态之前的全部内容"。没有这道栅栏，可能先看见 <code>Filled</code>、后看见旧的 <code>tx</code>。</p>
+</div>
+
+<h3>7.7 落到本项目的四条规矩</h3>
+
+<ol>
+<li><b>一个数据只让一条线程写。</b>槽的内容只有设备线程写；等待方只读、取完即清；<code>ver</code> 只有"当代持有者"能改。</li>
+<li><b>能传副本就别共享。</b>读接口给 UI 的是一份 JSON 快照，UI 拿自己的副本慢慢用；共享可变对象是万恶之源。</li>
+<li><b>共享要改，就收成一个入口。</b>一条任务队列、一把锁、一个 <code>Channel</code>；不要让三个地方都能改同一个对象。</li>
+<li><b>用现成的。</b><code>async/await</code>、<code>Task</code>、<code>ConcurrentQueue</code> 已经处理了底层；自己手搓原子操作，八成是在挖坑。真要共享，就"查和改一口气完成"（锁或 CAS），别"先读一眼、过几行再写"。</li>
+</ol>
+
+<p>一句话概括：<b>锁锁的是代码，保的是数据的不变式；内存从来没有被锁住，它靠所有访问者守同一条规矩。</b>把这句话记住，这套槽表以后谁改都不会改坏。</p>
+
+<!-- ============================== §8 动作表开发指南 ============================== -->
+<h2>八、动作表：开发人员怎么加一个动作</h2>
+
+<p>动作表是 C++ 侧<strong>唯一真源</strong>：指令字、写值、帧格式都只在表里定义一次。WPF（C#）不读表、不碰地址，只负责把<strong>动作名（key）</strong>和参数发出去。开发人员加功能，必须两边同时动：表里加条目，C# 里叫同名。</p>
+
+<h3>8.1 两侧的分工（契约）</h3>
+
+<table class="grid">
+<thead><tr><th style="width:170px">层</th><th>负责什么</th><th>不许做什么</th></tr></thead>
+<tbody>
+<tr><td>C#（WPF）</td><td>把动作名 + 参数送到 DLL（<code>Core_Submit</code>）；等结果槽、按结果更新界面</td><td>不写寄存器地址、不拼帧、不读动作表</td></tr>
+<tr><td>C++（动作表）</td><td>名字 → 指令字/写值/字数；写白名单也从表里算；执行与应答</td><td>不解释业务语义（"点火之后该干嘛"归 WPF 流程）</td></tr>
+<tr><td>开发人员</td><td>加动作时<b>先查表、再改表、最后在 C# 里用同名调用</b></td><td>不许在 C# 里写地址，也不许绕开表直接写帧</td></tr>
+</tbody>
+</table>
+
+<p class="note">名字字符串是两边唯一的接口。表里没有这个名字，提交后槽里回 <code>E_ARG / unknown action name</code>——不会静默丢命令，但也不会自己长出功能。</p>
+
+<h3>8.2 加一个新动作：四步</h3>
+
+<ol>
+<li><b>先查表，确认没有重复。</b>打开 <code>CppService\src\device\plc\action_table.cpp</code> 的 <code>LoadDefaults()</code>（构造时一次性灌满，运行期只读）。同一个指令字只允许一个语义；要新增就跟旧的合并或替换，不许一条指令挂两个名字（历史教训：<code>BURNER_ON</code> 与 <code>OUT2_ON</code> 同址同值，已删）。</li>
+<li><b>在表里加一行。</b>三种写法：
+  <ul>
+  <li>单字写：<code>word("新名字", "00XX", 0x0001, "说明")</code>——指令字 4 位 16 进制，写值也按 16 进制。</li>
+  <li>多字写：照 <code>SEND_POSITION</code> 那段（起始指令字 + 字数，值由运行时传入）。</li>
+  <li>不碰 PLC 的本地动作：<code>local("新名字", "说明")</code>——只在服务端改状态，不发帧。</li>
+  </ul>
+</li>
+<li><b>C# 里用同名调用。</b>可能碰设备的按钮/流程步骤 → <code>await CoreApi.SubmitActionAsync("新名字", null, 15000)</code>；纯内存动作（<code>START_TEST</code> / <code>RESET</code>）→ <code>CoreApi.Action(...)</code>；批量动作参数是 <code>new { values }</code>。<b>名字必须与表里逐字一致</b>。</li>
+<li><b>编译 + 自检 + 冒烟。</b>C++ 重编后跑 <code>CppService.exe --selftest</code>（其中就有"每条动作都能解析到合法指令字/写值"的核对）；再编 WPF（Debug-x64），跑冒烟看 18 项是否仍全过。</li>
+</ol>
+
+<h3>8.3 请求里到底带什么</h3>
+
+<table class="grid">
+<thead><tr><th style="width:150px">动作类型</th><th>请求</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>Word（单字写）</td><td><code>SubmitActionAsync("OUT2_ON", null, …)</code></td><td>写值固定在表里，调用方不带参数</td></tr>
+<tr><td>Local（不碰 PLC）</td><td><code>CoreApi.Action("START_TEST", new { flow }, …)</code></td><td>纯内存，就地执行，不走队列</td></tr>
+<tr><td>Batch（多字写）</td><td><code>SubmitActionAsync("SEND_POSITION", new { values }, …)</code></td><td><code>values</code> 是十进制字符串数组（<code>0..65535</code>，50 = 1 毫米），C++ 收到再转 16 进制帧</td></tr>
+</tbody>
+</table>
+
+<p class="note">参数只在"值由操作员输入"的动作上出现（目前只有定位坐标）。其他动作的参数一律留在表里，避免同一个写值出现两个来源。<br>
+入口怎么选（<code>Core_Action</code> 还是 <code>Core_Submit</code>）见《工程与代码结构》5.1：不碰设备、当场给答案的用前者，要发报文等 PLC 的用后者。</p>
+
+<h3>8.4 出错时怎么认</h3>
+
+<ul>
+<li>名字不在表里 → 槽回 <code>E_ARG</code>，<code>detail</code> 写 <code>unknown action name: …</code>。</li>
+<li>地址/字数不在白名单 → 设备层拒绝写入，槽里是 <code>E_REJECTED</code>，日志记"写开关/白名单"。</li>
+<li>槽满或队列满 → <code>Core_Submit</code> 返回 0，<code>Core_LastError</code> 写 "submit rejected…"，界面必须提示，不许静默。</li>
+<li>超时 → 等待方 <code>Core_AbandonResult</code>，之后迟到的设备写入按 gen 丢弃，日志记"结果无人接收"。</li>
+</ul>
+
+<h3>8.5 别做的事</h3>
+
+<ul>
+<li>别往状态字上写 <code>1</code>：<code>0022</code> 是"执行位置序号"、<code>0024</code> 是限位状态字，写 <code>1</code> 会把"未到位"覆盖成"已到位"（表注释里已写明）。</li>
+<li>别在 C# 里直接写地址或拼帧——"一条指令一个功能"的约定会立刻失效。</li>
+<li>别用同一指令挂两个动作名（旧别名已按此原则删干净）。</li>
+<li>别指望热加载：表在构造时灌入，改表要重编译；没有 JSON，不读配置文件。</li>
+</ul>
+
+
+<p class="note" style="margin-top:26px">§2.8 已落到实处：<code>result_table.h/.cpp</code>（表与契约）、<code>device_bus.*</code>（设备线程写槽）、<code>command_router.*</code>（任务队列 + 一条分发线程）、<code>core_api.*</code>（<code>Core_Submit / Core_TakeResult / Core_AbandonResult</code>）、WPF <code>CoreApi.SubmitActionAsync</code>。编译、自检、冒烟均通过；真机串口未验证。</p>
+
+</div>
+</body>
+</html>

@@ -25,6 +25,7 @@
 #include <mutex>
 #include "hostlink.h"
 #include "action_table.h"
+#include "fuel_simulator.h"
 #include "../device_module.h"
 #include "util/json_min.h"
 
@@ -148,7 +149,6 @@ private:
     bool Validate(const ActionSpec& sp, unsigned int addr,
                   const std::vector<unsigned int>& words, std::string& why) const;
 
-    void SimulatePoll(DeviceSnapshot& out);
     // 主轮询之后的扩展读：G 块量程每 60 s、E/D/B 块每 2 s，供 dm_live csv 落盘用。
     void PollDmExtensions();
     // Reopens COM2 when it is not open (rate limited). Every write and every poll
@@ -173,14 +173,9 @@ private:
     long long lastOpenAttemptMs_ = 0;
     std::string lastOpenError_;
 
-    // ---- 仅仿真用：模拟 PLC 对定位/回原点的到位回执 ----
-    // 现场 PLC 收到 D0096/D0097/D0098 后自己会把 DM0024 的对应位写成 1。
-    // 仿真端没有 PLC，就在写指令后延迟 1.5 s 把状态字改成对应的 4 位十进制值，
-    // 让"等到位"这一步和到位按钮都能在模拟环境里跑通。
-    unsigned int simLimit_ = 7;            // 当前 DM0024 值（十进制，旧工程按 4 位串取位）
-    unsigned int simLimitTarget_ = 7;      // 目标值
-    long long simLimitChangeMs_ = 0;       // 目标值的生效时刻
-    void SimulateApplyLimitWrite(unsigned int addr);
+    // ---- 仅仿真用：无 PLC 时造一份同构快照 + 模拟定位/回原点的到位回执 ----
+    // 实现已拆到 fuel_simulator.h/.cpp（审计 #21）；本类只留一个调用点。
+    FuelSimulator sim_;
 
     std::mutex mu_;
 };

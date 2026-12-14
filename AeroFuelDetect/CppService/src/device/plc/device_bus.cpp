@@ -10,6 +10,7 @@
 //   由上层决定是否重发。这一点直接关系到"一条指令只写一次"，务必保持。
 // =============================================================================
 #include "device_bus.h"
+#include "business/result_table.h"
 #include <chrono>
 
 namespace plc {
@@ -80,9 +81,9 @@ void DevBus::Stop() {
     running_.store(false);
     {
         std::lock_guard<std::mutex> lk(mu_);
-        for (auto& c : safety_) c->Abandon("stopped before execution");
-        for (auto& c : ops_) c->Abandon("stopped before execution");
-        if (poll_) poll_->Abandon("stopped before execution");
+        for (auto& c : safety_) { c->Abandon("stopped before execution"); if (c->Request().token) ResultTable::Instance().Abandon(c->Request().token, "bus stopped"); }
+        for (auto& c : ops_) { c->Abandon("stopped before execution"); if (c->Request().token) ResultTable::Instance().Abandon(c->Request().token, "bus stopped"); }
+        if (poll_) { poll_->Abandon("stopped before execution"); if (poll_->Request().token) ResultTable::Instance().Abandon(poll_->Request().token, "bus stopped"); }
         safety_.clear(); ops_.clear(); poll_.reset();
     }
     cvReady_.notify_all();
@@ -111,8 +112,10 @@ void DevBus::Push(std::shared_ptr<DevCall> c) {
             }
         }
     }
-    if (rejected) c->Abandon("device request queue full or bus stopped");
-    else cvReady_.notify_one();
+    if (rejected) {
+        c->Abandon("device request queue full or bus stopped");
+        if (c->Request().token) ResultTable::Instance().Abandon(c->Request().token, "device request queue full or bus stopped");
+    } else cvReady_.notify_one();
 }
 
 std::shared_ptr<DevCall> DevBus::Pop() {
@@ -136,7 +139,12 @@ void DevBus::Loop() {
         const DevRequest& r = call->Request();
         auto res = std::make_shared<DevResult>();
         res->tag = r.tag;
-        if (!dev_) { res->why = "no device"; call->Complete(res); continue; }
+        if (!dev_) {
+            res->why = "no device";
+            if (r.token) ResultTable::Instance().Complete(r.token, false, 7, "no device", "", "", "");
+            call->Complete(res);
+            continue;
+        }
         if (r.kind != ReqKind::Poll) {
             std::lock_guard<std::mutex> lk(infoMu_);
             busyKind_ = r.kind == ReqKind::Read  ? "读寄存器"
@@ -172,6 +180,11 @@ void DevBus::Loop() {
             busy_ = false;
             busyKind_.clear();
             busyTag_.clear();
+        }
+        // 提交路径（token != 0）：结果写进槽，调用方自己轮询取；这里只写一次。
+        if (r.token) {
+            ResultTable::Instance().Complete(r.token, res->ok, res->ok ? 0 : 4,
+                                             res->why, res->plc.tx, res->plc.rx, res->plc.endCode);
         }
         call->Complete(res);
     }
@@ -228,7 +241,10 @@ int DevBus::CancelPending() {
         if (poll_) { dropped.push_back(poll_); poll_.reset(); }
     }
     int n = 0;
-    for (auto& c : dropped) if (c->Abandon("aborted before execution")) ++n;
+    for (auto& c : dropped) {
+        if (c->Abandon("aborted before execution")) ++n;
+        if (c->Request().token) ResultTable::Instance().Abandon(c->Request().token, "aborted before execution");
+    }
     return n;
 }
 

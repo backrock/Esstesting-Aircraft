@@ -10,21 +10,22 @@ namespace WpfAppUI.Services
     ///   yyyy-MM-dd HH:mm:ss.fff [UI] 文本
     /// UTF-8 无 BOM，与 C++ 侧 util::FopenUtf8 写出的文件同一编码。
     /// 写失败一律吞掉：日志不能反过来影响界面。
+    /// 句柄、锁、当前日期都是这一份实例的状态（AppHost.Log），不是进程级静态。
     /// </summary>
-    internal static class UiLogFile
+    public sealed class UiLogFile
     {
-        private static readonly object Gate = new();
-        private static StreamWriter? _writer;
-        private static string _day = "";
+        private readonly object _gate = new();
+        private StreamWriter? _writer;
+        private string _day = "";
 
-        public static string Dir => Path.Combine(AppContext.BaseDirectory, "Ui", "logs");
+        public string Dir => Path.Combine(AppContext.BaseDirectory, "Ui", "logs");
 
-        public static void Append(string text)
+        public void Append(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return;
             try
             {
-                lock (Gate)
+                lock (_gate)
                 {
                     var now = DateTime.Now;
                     var day = now.ToString("yyyyMMdd");
@@ -45,7 +46,7 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>持锁调用：换天就关旧开新。</summary>
-        private static void Roll(string day)
+        private void Roll(string day)
         {
             try
             {

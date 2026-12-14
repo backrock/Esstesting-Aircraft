@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
@@ -8,6 +9,9 @@ namespace WpfAppUI
 {
     public partial class App : Application
     {
+        /// <summary>进程内唯一的服务容器（日志/曲线/报告/主题/引擎/导航/命令槽都在里面）。</summary>
+        public AppHost Host { get; } = new();
+
         /// <summary>
         /// Last-resort net: a faulty handler must never take the whole bench down.
         /// Any escaped exception is written to crash.log next to the exe and shown in
@@ -25,13 +29,19 @@ namespace WpfAppUI
             };
         }
 
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Ansi)]
+        private static extern IntPtr CreateMutexA(IntPtr lpMutexAttributes, bool bInitialOwner, string lpName);
+
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            // 单实例：已有实例就直接退出（句柄不释放，进程结束系统自动关）
+            CreateMutexA(IntPtr.Zero, true, @"Global\MyAppSingleton");
+            if (Marshal.GetLastWin32Error() == 183 /* ERROR_ALREADY_EXISTS */) { Shutdown(0); return; }
             // 开发/测试版：菜单全量展开，不再用 --debug / --lab 屏蔽任何分组。
             // 现场就是真机测试，功能分开只是为了好找，不是为了藏起来。
             //默认加载浅色主题
-            ThemeHelper.ApplyTheme("Light");
+            Host.Theme.ApplyTheme("Light");
         }
 
         private void OnDispatcherException(object sender, DispatcherUnhandledExceptionEventArgs e)

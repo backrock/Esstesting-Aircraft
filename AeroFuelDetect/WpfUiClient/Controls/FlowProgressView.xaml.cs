@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -139,11 +139,11 @@ namespace WpfAppUI.Controls
         {
             var en = Localization.Lang.IsEnglish;
             int pre = 0, burnThermo = 0, burnHeat = 0;
-            if (DataContext is ViewModels.MainViewModel vm)
+            if (DataContext is ViewModels.Pages.FlowPageVm page)
             {
-                pre = Math.Max(0, vm.CalPreBurnSeconds);
-                burnThermo = Math.Max(0, vm.CalBurnSeconds);
-                burnHeat = Math.Max(0, vm.HeatBurnSeconds);
+                pre = Math.Max(0, page.Cond.CalPreBurnSeconds);
+                burnThermo = Math.Max(0, page.Cond.CalBurnSeconds);
+                burnHeat = Math.Max(0, page.Cond.HeatBurnSeconds);
             }
 
             // 未开始时引擎拿不到页面秒数，这里按当前页面配置补成真实数字。
@@ -210,7 +210,7 @@ namespace WpfAppUI.Controls
             _refreshing = true;
             try
             {
-                var state = TestFlowEngine.Instance.GetState(FlowId, DataContext as ViewModels.MainViewModel);
+                var state = AppHost.Current.Engine.GetState(FlowId);
                 if (!IsLoaded) return Task.CompletedTask;
                 if (state.StepCount == 0)
                 {
@@ -373,7 +373,7 @@ namespace WpfAppUI.Controls
 
         private async void BtnArrived_Click(object sender, RoutedEventArgs e)
         {
-            if (!TestFlowEngine.Instance.ConfirmArrival()) return;
+            if (!AppHost.Current.Engine.ConfirmArrival()) return;
             BtnArrived.Visibility = Visibility.Collapsed;
             await RefreshAsync();
         }
@@ -393,4 +393,5 @@ namespace WpfAppUI.Controls
         }
     }
 }
+
 

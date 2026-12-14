@@ -1,0 +1,47 @@
+using System.Collections.ObjectModel;
+using WpfAppUI.ViewModels;
+
+namespace WpfAppUI.Services
+{
+    /// <summary>
+    /// 一条试验流程的输出目标：数据行进哪张表、导出数据表时用什么标题、停止时选哪个报告模板。
+    /// 一个流程一个实例（MAIN → 样品表，CAL → 校准表），两个页面各绑各的表；
+    /// 运行期不再用“模式变量”在两种行为之间切换：谁在跑，就往谁的实例里写。
+    /// </summary>
+    public sealed class FlowTable
+    {
+        private readonly ObservableCollection<SampleRow> _rows;
+        private readonly int _capacity;
+
+        public FlowTable(string flowId, string reportMode, string? exportTitle,
+                         ObservableCollection<SampleRow> rows, int capacity)
+        {
+            FlowId = flowId;
+            ReportMode = reportMode;
+            ExportTitle = exportTitle;
+            _rows = rows;
+            _capacity = capacity;
+        }
+
+        /// 流程标识：MAIN / CAL。
+        public string FlowId { get; }
+
+        /// 报告模板口径：sample / cal（只给 ReportService 选模板用）。
+        public string ReportMode { get; }
+
+        /// 数据表文件名前缀；null 表示用默认（样品测试不加前缀）。
+        public string? ExportTitle { get; }
+
+        public ObservableCollection<SampleRow> Rows => _rows;
+
+        /// 下一行的序号（表里已有多少行 + 1）。
+        public int NextNo => _rows.Count + 1;
+
+        /// <summary>追加一行，只保留最新 capacity 行。</summary>
+        public void Append(SampleRow row)
+        {
+            _rows.Add(row);
+            while (_rows.Count > _capacity) _rows.RemoveAt(0);
+        }
+    }
+}

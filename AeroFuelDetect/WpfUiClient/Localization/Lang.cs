@@ -274,6 +274,9 @@ namespace WpfAppUI.Localization
             // ---------- 采集参数 ----------
             ["采集参数（模块与标定）"] = "Acquisition parameters (modules & calibration)",
             ["采集参数（Ethernet I/O 模块 + 标定）"] = "Acquisition parameters (Ethernet I/O modules + calibration)",
+            ["对应旧 LabVIEW「参数」页（旧 .NET 上位机没有这一页，压力/流量是 LabVIEW 单独采集的）。本页直接改引擎的 config\\modbus.json（唯一采集配置），地址与标定改完重启程序生效。"] =
+                "Maps to the old LabVIEW Parameters page (the legacy .NET app had none; pressure/flow came from LabVIEW). This page edits the engine's config\\modbus.json directly (the only acquisition config); restart after changing addresses or calibration.",
+            ["保存（写 config\\modbus.json）"] = "Save (writes config\\modbus.json)",
             ["数据源（曲线取哪一路）"] = "Data source (which path the trend uses)",
             ["从站汇总口 127.0.0.1:502（APP 已算好的 24 个工程量）"] =
                 "Slave aggregator 127.0.0.1:502 (24 engineering values computed by the APP)",

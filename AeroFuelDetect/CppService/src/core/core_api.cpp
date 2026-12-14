@@ -3,6 +3,7 @@
 #define COMMONLIB_EXPORTS 1
 #include "core_api.h"
 #include "core_engine.h"
+#include "business/result_table.h"
 #include "../util/json_min.h"
 #include <cstring>
 #include <string>
@@ -115,19 +116,31 @@ int Core_Action(const char* act, const char* argsJson, char* outJson, int outCap
     return WriteOut(CoreEngine::Instance().Call(BuildActRequest(act, argsJson, nullptr)), outJson, outCap);
 }
 
-int Core_StartTest(char* outJson, int outCap) {
-    return WriteOut(CoreEngine::Instance().Call("{\"cmd\":\"act\",\"act\":\"START_TEST\"}"), outJson, outCap);
+// ----------------------------------------------------------------------------
+// 提交路径：投递即返回；结果按 token 从槽里取。
+// ----------------------------------------------------------------------------
+long long Core_Submit(const char* act, const char* argsJson) {
+    if (!act || !*act) { g_lastError = "action name is empty"; return 0; }
+    const std::string req = BuildActRequest(act, argsJson, nullptr);
+    const unsigned int token = CoreEngine::Instance().Submit(req);
+    if (token == 0) {
+        g_lastError = "submit rejected (engine stopped, slot table full or queue full)";
+        return 0;
+    }
+    g_lastError.clear();
+    return static_cast<long long>(token);
 }
 
-int Core_StopTest(char* outJson, int outCap) {
-    return WriteOut(CoreEngine::Instance().Call("{\"cmd\":\"act\",\"act\":\"STOP_TEST\"}"), outJson, outCap);
+int Core_TakeResult(unsigned int token, char* outJson, int outCap) {
+    std::string json;
+    const int rc = ResultTable::Instance().Take(token, json);
+    if (rc != 0) return rc;              // 1 = 还没好；2 = 失效
+    return WriteOut(json, outJson, outCap);
 }
 
-int Core_SendPosition(const char* valuesJson, char* outJson, int outCap) {
-    if (!valuesJson || !*valuesJson) return Fail(3, "values JSON is empty", outJson, outCap);
-    const std::string extra = "\"values\":" + std::string(valuesJson);
-    const std::string req = BuildActRequest("SEND_POSITION", nullptr, extra.c_str());
-    return WriteOut(CoreEngine::Instance().Call(req), outJson, outCap);
+int Core_AbandonResult(unsigned int token) {
+    ResultTable::Instance().Abandon(token, "abandoned by waiter");
+    return 0;
 }
 
 } // extern "C"

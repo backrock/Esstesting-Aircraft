@@ -43,17 +43,17 @@
             <WrapPanel VerticalAlignment="Center">
                 <Ellipse Width="9" Height="9" Fill="{DynamicResource Blue.Series.Brush}" VerticalAlignment="Center"/>
                 <TextBlock Text="压力 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
-                <TextBlock Text="{Binding TrendPText}" Foreground="{DynamicResource Blue.Series.Brush}" FontFamily="Consolas"
+                <TextBlock Text="{Binding Live.TrendPText}" Foreground="{DynamicResource Blue.Series.Brush}" FontFamily="Consolas"
                            FontSize="22" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
 
                 <Ellipse Width="9" Height="9" Fill="{DynamicResource Green.Series.Brush}" VerticalAlignment="Center"/>
                 <TextBlock Text="流量 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
-                <TextBlock Text="{Binding TrendFText}" Foreground="{DynamicResource Green.Series.Brush}" FontFamily="Consolas"
+                <TextBlock Text="{Binding Live.TrendFText}" Foreground="{DynamicResource Green.Series.Brush}" FontFamily="Consolas"
                            FontSize="22" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
 
                 <Ellipse Width="9" Height="9" Fill="{DynamicResource Red.Series.Brush}" VerticalAlignment="Center"/>
                 <TextBlock Text="温度 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
-                <TextBlock Text="{Binding TrendTText}" Foreground="{DynamicResource Red.Series.Brush}" FontFamily="Consolas"
+                <TextBlock Text="{Binding Live.TrendTText}" Foreground="{DynamicResource Red.Series.Brush}" FontFamily="Consolas"
                            FontSize="22" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
 
                 <TextBlock x:Name="SrcInfo" Foreground="{DynamicResource Gray.Text.Brush}"
@@ -86,7 +86,7 @@
                         <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
                             <Ellipse Width="8" Height="8" Fill="{DynamicResource Blue.Series.Brush}" VerticalAlignment="Center"/>
                             <TextBlock Text=" 压力" Style="{DynamicResource Card.Caption}"/>
-                            <TextBlock Text="{Binding TrendPText}" FontSize="11" Foreground="{DynamicResource Blue.Series.Brush}"
+                            <TextBlock Text="{Binding Live.TrendPText}" FontSize="11" Foreground="{DynamicResource Blue.Series.Brush}"
                                        FontFamily="Consolas" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Canvas x:Name="MiniP" Height="130" ClipToBounds="True" Background="{DynamicResource Panel.Background.Brush}"/>
@@ -94,7 +94,7 @@
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,2">
                             <Ellipse Width="8" Height="8" Fill="{DynamicResource Green.Series.Brush}" VerticalAlignment="Center"/>
                             <TextBlock Text=" 流量" Style="{DynamicResource Card.Caption}"/>
-                            <TextBlock Text="{Binding TrendFText}" FontSize="11" Foreground="{DynamicResource Green.Series.Brush}"
+                            <TextBlock Text="{Binding Live.TrendFText}" FontSize="11" Foreground="{DynamicResource Green.Series.Brush}"
                                        FontFamily="Consolas" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Canvas x:Name="MiniF" Height="130" ClipToBounds="True" Background="{DynamicResource Panel.Background.Brush}"/>
@@ -102,7 +102,7 @@
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,2">
                             <Ellipse Width="8" Height="8" Fill="{DynamicResource Red.Series.Brush}" VerticalAlignment="Center"/>
                             <TextBlock Text=" 温度" Style="{DynamicResource Card.Caption}"/>
-                            <TextBlock Text="{Binding TrendTText}" FontSize="11" Foreground="{DynamicResource Red.Series.Brush}"
+                            <TextBlock Text="{Binding Live.TrendTText}" FontSize="11" Foreground="{DynamicResource Red.Series.Brush}"
                                        FontFamily="Consolas" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Canvas x:Name="MiniT" Height="130" ClipToBounds="True" Background="{DynamicResource Panel.Background.Brush}"/>
@@ -129,4 +129,5 @@
                    TextWrapping="Wrap"/>
     </Grid>
 </Page>
+
 

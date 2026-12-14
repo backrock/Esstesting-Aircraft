@@ -5,9 +5,13 @@
 // the UI sends {"cmd":"act","act":"OUT1_ON"} and this class decides which register,
 // value and frame that means. Replies are single-line JSON: {"ok":true,"data":{...}}.
 #include <map>
+#include <atomic>
+#include <condition_variable>
 #include <deque>
 #include <mutex>
 #include <string>
+#include <thread>
+#include <utility>
 #include "device/plc/action_table.h"
 #include "business/detect_flow.h"
 #include "device/device_module.h"
@@ -19,8 +23,8 @@ class CommandRouter {
 public:
     void Init(plc::FuelDevice* dev, DetectFlow* flow);
 
-    // 设备线程（DevBus）。设置后所有写动作都投队列，由它独占串口执行；
-    // 不设置时退回 dev_ 直写（只有单元测试/无引擎场景会这样）。
+    // 设备线程（DevBus）。所有读写都必须投队列，由它独占串口执行；
+    // 总线没在跑就直接拒绝，绝不退回 dev_ 直调（那条备用写路径已删除）。
     void SetBus(plc::DevBus* bus) { bus_ = bus; }
 
     // 各设备模块的一行状态：快照里附加 "modules" 段（只做展示，扁平字段不变）。
@@ -31,7 +35,17 @@ public:
     void SetAllowRawWrite(bool v) { allowRawWrite_ = v; }
 
     // Called from the IPC reader thread: request line in, reply line out.
+    // 仅保留给同步调用方（Core_Action / 命令行诊断）；界面新路径走 Submit。
     std::string HandleRequest(const std::string& requestLine);
+
+    // ------------------------------------------------------------------
+    // 提交路径：分配结果槽、入任务队列、立刻返回 token（0 = 被拒）。
+    // 分配槽在调用线程上完成（微秒级）；真正的处理在分发线程。
+    unsigned int Submit(const std::string& requestLine);
+
+    // 分发线程生命周期，由 CoreEngine::Start/Stop 调用。
+    bool StartDispatch();
+    void StopDispatch();
 
     // Appends a line to the log ring the UI polls with {"cmd":"logs"}.
     void Log(const std::string& text);
@@ -48,6 +62,12 @@ private:
     bool HandleLegacyAction(const jsonx::Value& content);
     void HandleStartTest(const std::string& tag);
     void HandleStopTest();
+
+    // ---- 提交路径的私有实现 ----
+    void DispatchLoop();
+    void ProcessSubmittedTask(unsigned int token, const std::string& requestLine);
+    void HandleSubmittedAct(const std::string& name, const jsonx::Value* content, unsigned int token);
+    void NoteSubmitted(const std::string& text);
 
     // 写动作的唯一出口。两条：有 DevBus 就投队列、由设备线程执行；没有才直连。
     // 传的是"动作名 + 参数"，地址/值/帧由 plc 模块查表决定（Router 不再解析地址）。
@@ -77,5 +97,13 @@ private:
     mutable std::mutex mu_;
     std::string lastAction_;
     int lastActionCode_ = 0;
+
+    // ---- 提交路径：一条任务队列 + 一条分发线程（不等结果）----
+    std::thread dispatch_;
+    std::mutex taskMu_;
+    std::condition_variable taskCv_;
+    std::deque<std::pair<unsigned int, std::string>> tasks_;   // token + 原始请求行
+    bool dispatchRunning_ = false;
+    static constexpr size_t kMaxTasks = 256;
 };
 

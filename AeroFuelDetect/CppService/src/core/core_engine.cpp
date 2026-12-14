@@ -1,5 +1,6 @@
 #include "config/config_bundle.h"
 #include "core_engine.h"
+#include "business/result_table.h"
 #include <windows.h>
 #include <vector>
 #include "serial/serial_port.h"
@@ -159,21 +160,10 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
     router_.SetBus(&bus_);
     flow_.SetBus(&bus_);
 
-    // Ethernet I/O modules (Modbus TCP): 配置已在注册表 LoadConfig 里读过（只读 modbus_tcp 段），
-    // 这里只做 WPF 采集参数覆盖 + 接线 + 启动。
+    // Ethernet I/O modules (Modbus TCP): 配置已由 ModbusHub::Init 读自己的 Modbus\config\modbus.json，
+    // 这里只做接线 + 启动。引擎不再读界面写的任何文件（唯一来源就是 modbus.json，
+    // 界面要改就改这一份，改完重启生效）。
     if (cfg.get("modbus_tcp").isObject()) {
-        // config\acq_params.json is written by the WPF 采集参数 page; it overrides
-        // the module addresses and the pressure / flow / PT100 calibration.
-        {
-            bool okOv = false;
-            const std::string ovText = util::ReadTextUtf8(util::JoinPath(util::ModuleDir(), "Modbus\\config\\acq_params.json"), okOv);
-            jsonx::Value ov;
-            std::string perr;
-            if (okOv && !ovText.empty() && jsonx::parse(ovText, ov, &perr) && ov.isObject()) {
-                modbus_.ApplyOverrides(ov);
-                Logger::Instance().Info("acq_params.json applied on top of modbus.json");
-            }
-        }
         flow_.SetModbus(&modbus_);
     }
 
@@ -188,6 +178,11 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
 
     // 快照附带各模块的一行状态（UI 只做展示，协议字段保持扁平结构不变）。
     router_.SetModules(&modules_);
+
+    // 提交路径上线：一条分发线程 + 结果槽表复位。此后界面动作走 Core_Submit，
+    // 入队即返回；读接口不经过这里，也不经过 apiMu_。
+    ResultTable::Instance().Reset();
+    router_.StartDispatch();
 
     // 2026-12-01: 自动时序（及其实时步骤回填）已删；这里只留日志回调。
     flow_.SetLogCallback([this](const std::string& t) { router_.Log(t); });
@@ -204,7 +199,9 @@ void CoreEngine::Stop() {
     if (!running_.load()) return;
     running_ = false;
     util::Logger::Instance().Info("core stop requested");
-    // 停机顺序不能换：清空设备请求 → 停各模块线程 → 停采集 → 关串口（plc 模块最后）。
+    // 停机顺序不能换：先停分发线程（把未处理的任务判失效）→ 清空设备请求 →
+    // 停各模块线程 → 停采集 → 关串口（plc 模块最后）。
+    router_.StopDispatch();
     bus_.Stop();
     for (auto* m : modules_) {
         if (std::string(m->Name()) != "plc") m->Stop();
@@ -229,8 +226,25 @@ std::string CoreEngine::Call(const std::string& requestJson) {
     return router_.HandleRequest(requestJson);
 }
 
-std::string CoreEngine::SnapshotJson() { return Call("{\"cmd\":\"snapshot\"}"); }
-std::string CoreEngine::StateJson() { return Call("{\"cmd\":\"state\"}"); }
+// 提交路径：只分配槽 + 入队，立刻返回 token（0 = 被拒）。不持 apiMu_，
+// 也不等设备——等待由调用方自己的线程按 token 轮询结果。
+unsigned int CoreEngine::Submit(const std::string& requestJson) {
+    if (!running_.load()) return 0;
+    return router_.Submit(requestJson);
+}
+
+// 读接口：纯内存，直读，不与写调用争 apiMu_。动作执行期间读到的只是"上一帧"。
+std::string CoreEngine::SnapshotJson() {
+    if (!running_.load()) return "{\"ok\":false,\"error\":\"core not started\"}";
+    return router_.HandleRequest("{\"cmd\":\"snapshot\"}");
+}
+
+std::string CoreEngine::StateJson() {
+    if (!running_.load()) return "{\"ok\":false,\"error\":\"core not started\"}";
+    return router_.HandleRequest("{\"cmd\":\"state\"}");
+}
+
 std::string CoreEngine::LogsJson(long long since) {
-    return Call("{\"cmd\":\"logs\",\"since\":" + std::to_string(since) + "}");
+    if (!running_.load()) return "{\"ok\":false,\"error\":\"core not started\"}";
+    return router_.HandleRequest("{\"cmd\":\"logs\",\"since\":" + std::to_string(since) + "}");
 }

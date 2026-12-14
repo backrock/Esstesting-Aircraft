@@ -13,23 +13,23 @@ namespace WpfAppUI.Interop
     /// process loads the DLL and calls these functions, which own the serial ports,
     /// the PLC protocol, the test state machine and logging.
     /// </summary>
-    public static class CoreApi
+    public sealed class CoreApi
     {
         private const int BufSize = 1024 * 1024;   // snapshot + log ring fit easily
-        private static readonly object CallQueueLock = new();
-        private static Task _lastQueuedCall = Task.CompletedTask;
-        private static readonly object CommandLock = new();
-        private static bool _commandActive;
-        private static bool _safetyCommandActive;
+        private readonly object _callQueueLock = new();
+        private Task _lastQueuedCall = Task.CompletedTask;
+        private readonly object _commandLock = new();
+        private bool _commandActive;
+        private bool _safetyCommandActive;
 
         /// <summary>
         /// Admits at most one ordinary UI command and one safety command. Rejected
         /// commands never enter the native-call queue; one safety command may be
         /// admitted while an ordinary command is active.
         /// </summary>
-        public static IDisposable? TryAcquireCommandSlot(bool safetyCommand = false)
+        public IDisposable? TryAcquireCommandSlot(bool safetyCommand = false)
         {
-            lock (CommandLock)
+            lock (_commandLock)
             {
                 if (safetyCommand)
                 {
@@ -41,32 +41,37 @@ namespace WpfAppUI.Interop
                     if (_commandActive || _safetyCommandActive) return null;
                     _commandActive = true;
                 }
-                return new CommandSlot(safetyCommand);
+                return new CommandSlot(this, safetyCommand);
             }
         }
 
         private sealed class CommandSlot : IDisposable
         {
+            private readonly CoreApi _owner;
             private readonly bool _safetyCommand;
             private int _disposed;
 
-            public CommandSlot(bool safetyCommand) => _safetyCommand = safetyCommand;
+            public CommandSlot(CoreApi owner, bool safetyCommand)
+            {
+                _owner = owner;
+                _safetyCommand = safetyCommand;
+            }
 
             public void Dispose()
             {
                 if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-                lock (CommandLock)
+                lock (_owner._commandLock)
                 {
-                    if (_safetyCommand) _safetyCommandActive = false;
-                    else _commandActive = false;
+                    if (_safetyCommand) _owner._safetyCommandActive = false;
+                    else _owner._commandActive = false;
                 }
             }
         }
 
         /// <summary>Runs native API calls in request order, away from the WPF dispatcher.</summary>
-        public static Task<T> RunAsync<T>(Func<T> call)
+        public Task<T> RunAsync<T>(Func<T> call)
         {
-            lock (CallQueueLock)
+            lock (_callQueueLock)
             {
                 var next = _lastQueuedCall.ContinueWith(
                     _ => call(),
@@ -102,37 +107,98 @@ namespace WpfAppUI.Interop
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int Core_Action(string act, string? argsJson, StringBuilder outJson, int outCap);
 
+        // 提交路径：Core_Submit 只分配槽 + 入队，立刻返回 token（0 = 被拒）；
+        // Core_TakeResult 0 = 取到 / 1 = 还没好 / 2 = 失效；Core_AbandonResult 放弃。
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int Core_StartTest(StringBuilder outJson, int outCap);
+        private static extern long Core_Submit(string act, string? argsJson);
 
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int Core_StopTest(StringBuilder outJson, int outCap);
+        private static extern int Core_TakeResult(uint token, StringBuilder outJson, int outCap);
 
-        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        private static extern int Core_SendPosition(string valuesJson, StringBuilder outJson, int outCap);
+        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int Core_AbandonResult(uint token);
+
+        /// <summary>提交动作的默认等待上限（L1 帧级最长 2.5 s + 前面最多两三条排队）。</summary>
+        public const int DefaultSubmitTimeoutMs = 30000;
+
+        /// <summary>
+        /// 提交语义：分配槽、入队、立刻返回；本方法只在自己的调用线程上按 token 轮询结果槽，
+        /// 不阻塞 UI（轮询间隔 20 ms，靠 await Task.Delay）。
+        /// 超时后 Core_AbandonResult，之后迟到的设备写入会被代数校验丢掉，不会串到别人。
+        /// </summary>
+        public async Task<(bool Ok, string Detail)> SubmitActionAsync(
+            string act, object? args, int timeoutMs = DefaultSubmitTimeoutMs)
+        {
+            var argsJson = args is null ? null : JsonSerializer.Serialize(args);
+            var token = Core_Submit(act, argsJson);
+            if (token == 0)
+            {
+                var why = LastError();
+                return (false, string.IsNullOrEmpty(why) ? "提交被拒（队列满或引擎未启动）" : why);
+            }
+
+            var started = Environment.TickCount64;
+            var sb = new StringBuilder(BufSize);
+            while (Environment.TickCount64 - started < timeoutMs)
+            {
+                var rc = Core_TakeResult((uint)token, sb, BufSize);
+                if (rc == 0) return ParseSubmittedResult(sb.ToString());
+                if (rc == 2) return (false, "结果已失效（任务被取消或引擎已停止）");
+                await Task.Delay(20).ConfigureAwait(false);
+            }
+            Core_AbandonResult((uint)token);
+            return (false, $"等待设备结果超时（{timeoutMs} ms）");
+        }
+
+        private static (bool Ok, string Detail) ParseSubmittedResult(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return (false, "结果为空");
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                var ok = root.TryGetProperty("ok", out var o) && o.ValueKind == JsonValueKind.True;
+                var detail = ExtractString(json, "detail");
+                var tx = ExtractString(json, "tx").Trim();
+                var end = ExtractString(json, "end").Trim();
+                if (ok && tx.Length > 0) detail = $"{detail} tx={tx} end={end}".Trim();
+                else if (!ok && end.Length > 0) detail = $"{detail} end={end}".Trim();
+                if (string.IsNullOrEmpty(detail)) detail = ok ? "已下发" : "下发失败（设备未应答）";
+                return (ok, detail);
+            }
+            catch (JsonException)
+            {
+                return (false, "结果解析失败：" + json);
+            }
+        }
 
         // 报告 / Excel 全归 WPF：C++ 不再有报告 CSV 接口。
-        public static bool IsRunning => Core_IsRunning() != 0;
+        public bool IsRunning => Core_IsRunning() != 0;
 
-        public static string LastError()
+        public string LastError()
         {
             var p = Core_LastError();
             return p == IntPtr.Zero ? "" : Marshal.PtrToStringAnsi(p) ?? "";
         }
 
-        public static bool Start(string cfgPath, out string error)
+        public bool Start(string cfgPath, out string error)
         {
             var rc = Core_Start(cfgPath ?? "");
             error = rc == 0 ? "" : LastError();
             return rc == 0;
         }
 
-        public static void Stop() => Core_Stop();
+        public void Stop() => Core_Stop();
 
-        public static JsonElement? Snapshot() => Parse(Core_GetSnapshot);
-        public static JsonElement? State() => Parse(Core_GetState);
+        /// <summary>
+        /// 取采集样本：返回的是<b>数组</b>——一次把 DLL 里"待取"的帧全部取走并清空，
+        /// 一帧时长度 1，没新帧时长度 0（绝对不在调用线程上等设备）。
+        /// 只允许多一个消费者（UI 的 PullAsync）；诊断工具走的是同一个接口，不要同时跑。
+        /// </summary>
+        public JsonElement? Samples() => Parse(Core_GetSnapshot);
+        public JsonElement? State() => Parse(Core_GetState);
 
-        public static (string[] Lines, long Cursor) Logs(long since)
+        public (string[] Lines, long Cursor) Logs(long since)
         {
             var data = Parse((sb, cap) => Core_GetLogs(since, sb, cap));
             if (data is null) return (Array.Empty<string>(), since);
@@ -152,24 +218,14 @@ namespace WpfAppUI.Interop
         }
 
         /// <summary>Sends one named action; returns whether the DLL accepted it.</summary>
-        public static bool Action(string act, object? args, out string detail)
+        public bool Action(string act, object? args, out string detail)
         {
-            var ok = CallWithAct(act,
+            // “该等哪个回读灯”属界面状态，由调用方（持有 StatusBarViewModel 的一层）自己登记，
+            // 这层只管把动作发出去，不再反向依赖 UI。
+            return CallWithAct(act,
                 args is null ? null : JsonSerializer.Serialize(args),
                 (sb, cap, a) => Core_Action(act, a, sb, cap),
                 out detail);
-            // 下发成功后只登记"该等哪个回读灯"，界面据此显示提示；不重发、不补发。
-            CoreBridge.NoteAction(act, ok);
-            return ok;
-        }
-
-        public static bool StartTest(out string detail)
-            => Call(sb => Core_StartTest(sb, BufSize), out detail);
-
-        public static bool SendPosition(string[] values, out string detail)
-        {
-            var json = JsonSerializer.Serialize(values);
-            return Call(sb => Core_SendPosition(json, sb, BufSize), out detail);
         }
 
         // ---- 自动化流程已从 C++ 侧移除：流程由 WPF/单片机维护，不再有 Core_Auto* 导出 ----

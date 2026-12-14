@@ -11,7 +11,11 @@ namespace WpfAppUI.Views
     /// 选中的类别通过 item 查询参数带进 Form1A 子菜单，并同步到页头、面包屑和导航树。</summary>
     public partial class PageForm6 : Page
     {
-        public PageForm6() => InitializeComponent();
+        // 页面只持自己的 VM，运行时数据从 AppHost 的窄模型取，不再直接读窗口数据。
+        public PageForm6()
+        {
+            InitializeComponent();
+        }
 
         // Each list item opens the same 1A sub menu; the chosen category is carried
         // in the query and shown in the header, on the breadcrumb and in the tree.
@@ -19,9 +23,14 @@ namespace WpfAppUI.Views
         {
             var key = (s as FrameworkElement)?.Tag as string ?? "hose";
             HeadText.Text = Lang.Key("nav." + key);
-            Nav.Go(this, "PageForm1A", "item=" + key);
+            AppHost.Current.Nav.Go(this, "PageForm1A", "item=" + key);
         }
 
-        private void GoBack(object s, RoutedEventArgs e) => Nav.Go(this, "PageAForm4");
+        private void GoBack(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageAForm4");
     }
 }
+
+
+
+
+

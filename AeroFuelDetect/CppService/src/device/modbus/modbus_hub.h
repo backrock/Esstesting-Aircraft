@@ -18,8 +18,8 @@
 //   - 只有带真实量程（两点标定或配置了 raw_low/raw_high）的通道才算已标定，
 //     仅做除法换算的通道标记为未标定。
 //
-// 寄存器地址与量程全部来自 service.json 的 modbus 段，
-// 现场标定结果从 config\acq_params.json 覆盖（ApplyOverrides），不需要重新编译。
+// 寄存器地址、量程、数据源开关全部来自 Modbus\config\modbus.json（唯一来源）。
+// 界面「采集参数」页写的就是这份文件，改完重启程序生效，不需要重新编译。
 // ============================================================================
 // Ethernet I/O modules on Modbus TCP (the part the original .NET software never
 // had, because the LabVIEW block did it separately).
@@ -109,12 +109,10 @@ public:
     std::string Info() const override;
 
     bool Init(const jsonx::Value& cfg, std::string& err);
-    // Applied after Init: what the WPF 采集参数 page saved in config\acq_params.json
-    // overrides the module address block and the pressure / flow / PT100 calibration,
-    // so on-site calibration never needs a rebuild or a hand-edited service.json.
-    void ApplyOverrides(const jsonx::Value& ov);
+    // 配置唯一来源：Modbus\config\modbus.json（Init 一次读完）。引擎不再接受界面侧的
+    // 覆盖文件——界面要改地址/标定就直接改这份 json，改完重启程序生效。
     // "aggregator" = 用从站 APP 汇总口（默认）；"direct" = 绕过 APP 直连 .11/.12。
-    // 采集参数页的开关落到这个函数，改完重启程序生效。
+    // 数据源开关就在 modbus_tcp.source_mode 里，Init 读它。
     void SetSourceMode(const std::string& mode);
     void Start();                       // background thread every poll_ms
     void Stop();

@@ -6,7 +6,7 @@
 
 - `CppService/`（编译产物 `CommonLib.dll`）：全部业务与协议在 C++ 里
   - `src/core/core_engine.*`：引擎本体（设备、采集线程、状态机、时序、报警、CSV、日志）
-  - `src/core/core_api.*`：给 WPF 的 C 导出（`Core_Start` / `Core_GetSnapshot` / `Core_Action` / `Core_SendPosition` / `Core_GetLogs` …）
+  - `src/core/core_api.*`：给 WPF 的 C 导出（`Core_Start` / `Core_GetSnapshot` / `Core_Action` / `Core_Submit` / `Core_TakeResult` / `Core_GetLogs` …）
   - `src/protocol/*`：Host Link FINS(FA) 帧、Modbus RTU
   - `src/business/*`：命名动作表、时序执行器、指令路由、采集流程
 - `CppService.exe`：同一引擎的无界面外壳，用于 `--selftest` / `--frames` / `--ports` / 现场调试。

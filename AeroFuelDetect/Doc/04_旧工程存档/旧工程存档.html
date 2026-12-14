@@ -98,7 +98,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <table>
 <tr><th>旧行为</th><th>风险</th><th>新工程处置</th></tr>
 <tr><td>到点自动点火 / 开阀 / 切模式</td><td>程序替人做危险动作，门控失效时无人察觉</td><td>整体删除自动时序，只人工逐条下发</td></tr>
-<tr><td>应答超时后补发</td><td>可能重复点火、重复定位</td><td>写超时即“结果未知”，不重发</td></tr>
+<tr><td>应答超时后补发</td><td>可能重复点火、重复定位</td><td>写超时即“结果未知”；只允许同一帧按 <code>retries</code> 重发（同值幂等），不换帧补发</td></tr>
 <tr><td>“停止”阶段会开燃烧器</td><td>停下反而点火</td><td>停止只写 <code>001F</code></td></tr>
 <tr><td>门控用字符位但无超时</td><td>永远等下去，界面无提示</td><td>Gate 有自动/人工两种放行，超时可人工标记到位</td></tr>
 <tr><td>运行状态与记录不绑定</td><td>未运行也写数据行</td><td>只在三个试验段内记录，段间插分隔行</td></tr>

@@ -17,19 +17,19 @@ namespace WpfAppUI.Services
     ///   3) 旧工程 RYdata 台架文件：TDATE,Time,T1..T7,Tin,Tout,WaterL,W,KW/M2,KPA,TLiq,LiqFlow（17 列）
     ///   4) 采集会话文件：idx,timestamp_ms,...,run,t1_c,...,pressure,flow,plc_ok,...
     /// </summary>
-    public static class TrendCsvStore
+    public sealed class TrendCsvStore
     {
         private const string Header = "ts,pressure,temperature,flow";
-        private static string _day = "";
-        private static long _lastWriteMs = long.MinValue;
+        private string _day = "";
+        private long _lastWriteMs = long.MinValue;
 
-        public static string Dir => Path.Combine(AppContext.BaseDirectory, "Ui", "data", "RYCURVE");
+        public string Dir => Path.Combine(AppContext.BaseDirectory, "Ui", "data", "RYCURVE");
 
-        public static string PathForDay(DateTime day) =>
+        public string PathForDay(DateTime day) =>
             Path.Combine(Dir, "curve_" + day.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + ".csv");
 
         /// <summary>按 1 秒节流追加一行；非有限值（模块掉线/通道无效）留空，读回时是 NaN → 曲线断开。</summary>
-        public static void Append(long ts, double pressure, double temperature, double flow)
+        public void Append(long ts, double pressure, double temperature, double flow)
         {
             try
             {
@@ -64,7 +64,7 @@ namespace WpfAppUI.Services
             double.IsFinite(v) ? v.ToString("F4", CultureInfo.InvariantCulture) : "";
 
         /// <summary>最新一份曲线 CSV；没有就返回空串。</summary>
-        public static string Newest()
+        public string Newest()
         {
             try
             {
@@ -81,7 +81,7 @@ namespace WpfAppUI.Services
         /// 按内容识别格式并读出曲线点。source 供界面显示来源（curve / session / legacy / report）。
         /// 没有这一路通道的行（例如旧工程只有热电偶的文件）对应通道是 NaN，曲线断开，不画 0 线。
         /// </summary>
-        public static bool TryLoadAny(string path, out List<TrendPoint> points, out string source, out string error)
+        public bool TryLoadAny(string path, out List<TrendPoint> points, out string source, out string error)
         {
             points = new List<TrendPoint>();
             source = "curve";

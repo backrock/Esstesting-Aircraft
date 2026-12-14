@@ -59,13 +59,21 @@ CORE_API int Core_GetLogs(long long sinceId, char* outJson, int outCap);
 
 // One named action ("OUT1_ON", "STOP_TEST", "MODE_TEMP_CAL", ...).
 // argsJson may be NULL or an object, e.g. {"value":"0001"}.
+// 同步兼容路径：调用线程上执行完才返回（START_TEST 与命令行诊断在用）。界面新路径改用 Core_Submit。
 CORE_API int Core_Action(const char* act, const char* argsJson, char* outJson, int outCap);
-CORE_API int Core_StartTest(char* outJson, int outCap);
-CORE_API int Core_StopTest(char* outJson, int outCap);
 
-// Positioning: valuesJson is an array of 8 words, DECIMAL strings (the old Form1C
-// textboxes were decimal; HEX4W2 turned them into hex only for the frame).
-CORE_API int Core_SendPosition(const char* valuesJson, char* outJson, int outCap);
+// ----------------------------------------------------------------------------
+// 提交路径（界面主用）：投递即返回，没有应答报文。
+//   token = Core_Submit(act, argsJson)   分配结果槽 + 入分发队列，立刻返回；
+//                                        token == 0 表示被拒（槽满/未启动/参数非法）。
+//   Core_TakeResult(token, ...)          0 = 取到（JSON: ok/code/detail/tx/rx/end）
+//                                        1 = 还没好（继续轮询）
+//                                        2 = 失效（已取消/超时/槽被回收）
+//   Core_AbandonResult(token)            等待方放弃（超时/取消），此后迟到写入一律丢弃。
+// ----------------------------------------------------------------------------
+CORE_API long long Core_Submit(const char* act, const char* argsJson);
+CORE_API int Core_TakeResult(unsigned int token, char* outJson, int outCap);
+CORE_API int Core_AbandonResult(unsigned int token);
 
 // 报告与 Excel 导出全部归 WPF：C++ 不再产出任何 CSV，也不再提供报告接口。
 

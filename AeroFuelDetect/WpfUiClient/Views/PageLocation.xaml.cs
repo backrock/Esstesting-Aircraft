@@ -27,6 +27,9 @@ namespace WpfAppUI.Views
     /// </summary>
     public partial class PageLocation : Page
     {
+        // 本页自己的 VM 实例：运行时数据走 Shell，页面不再直接读窗口 VM。
+        
+        private WpfAppUI.ViewModels.EnvironmentViewModel Env => AppHost.Current.Env;
         private string _item = "hose";
         private bool? _lastDmOk;
         private int _lastDmRaw;
@@ -35,23 +38,24 @@ namespace WpfAppUI.Views
         public PageLocation()
         {
             InitializeComponent();
+            // 本页自己的 VM：运行时数据经 Shell 取；页面由 Nav 缓存，状态不跨页污染。
+
+            DataContext = AppHost.Current.Env;         // 本页只编辑 Env（定位坐标 / 热容）
             Loaded += (_, _) =>
             {
-                var it = Nav.Get("item");
+                var it = AppHost.Current.Nav.Get("item");
                 _item = string.IsNullOrEmpty(it) ? "hose" : it;
-                CoreBridge.SnapshotUpdated += OnSnapshotUpdated;
+                AppHost.Current.Bridge.SnapshotUpdated += OnSnapshotUpdated;
                 ProbeDm0024("进入页面", force: true);
             };
             Unloaded += (_, _) =>
             {
-                CoreBridge.SnapshotUpdated -= OnSnapshotUpdated;
+                AppHost.Current.Bridge.SnapshotUpdated -= OnSnapshotUpdated;
             };
         }
 
         private void OnSnapshotUpdated(JsonElement snapshot)
             => ProbeDm0024("持续读取", force: false, snapshot);
-
-        private MainViewModel? Vm => DataContext as MainViewModel;
 
         // ---- DM0024 探针：只读全局快照，不发任何写帧 ----
         // 取位照旧工程 Form1D.Timer1_Tick：4 位十进制串，Mid(str,N,1) 从左取。
@@ -64,14 +68,13 @@ namespace WpfAppUI.Views
         // 值不变不重复打日志；每次人工操作（保存 / 定位 / 回原点）后强制打一条。
         private void ProbeDm0024(string moment, bool force, JsonElement? snapshot = null)
         {
-            var vm = Vm;
-            if (vm is null || !IsLoaded) return;
-            var (ok, raw, text) = DescribeDm0024(moment, snapshot ?? CoreBridge.LatestSnapshot);
+            if (!IsLoaded) return;
+            var (ok, raw, text) = DescribeDm0024(moment, snapshot ?? AppHost.Current.Bridge.LatestSnapshot);
             if (ok)
             {
                 if (force || _lastDmOk != true || _lastDmRaw != raw)
                 {
-                    vm.AppendLog(text);
+                    AppHost.Current.Status.AppendLog(text);
                     _lastDmOk = true;
                     _lastDmRaw = raw;
                     _lastDmError = "";
@@ -81,7 +84,7 @@ namespace WpfAppUI.Views
             {
                 if (force || _lastDmOk != false || _lastDmError != text)
                 {
-                    vm.AppendLog(text);
+                    AppHost.Current.Status.AppendLog(text);
                     _lastDmOk = false;
                     _lastDmError = text;
                 }
@@ -141,24 +144,23 @@ namespace WpfAppUI.Views
 
         private Task LocateAsync(Button button, string action, string name, string register)
         {
-            var vm = Vm;
-            if (vm is null) return Task.CompletedTask;
-            return UiCommandRunner.RunAsync(button, vm, async () =>
+            return AppHost.Current.Ui.RunAsync(button, AppHost.Current.Status, async () =>
             {
-                var result = await CoreApi.RunAsync(() =>
-                {
-                    var ok = CoreApi.Action(action, null, out var detail);
-                    return (ok, detail);
-                });
+                var result = await AppHost.Current.Core.SubmitActionAsync(action, null, 15000);
                 if (!IsLoaded) return;
                 var (ok, detail) = result;
                 var text = ok
                     ? $"{name}：{register}=0001 已下发。{detail}"
                     : $"{name}失败（{register}=0001 未发出）：{detail}";
-                vm.AppendLog(text);
+                AppHost.Current.Status.AppendLog(text);
                 Show(text, ok);
+                // 下发失败：页面红字之外，状态栏再亮 5 秒（本页可能被切走/被日志盖住）。
+                if (!ok) AppHost.Current.Nav.Host?.ShowMessage(text);
 
                 if (!ok) return;
+
+                // 定位动作成功了：登记“该等哪个回读灯”（DM0024 的十/百/千位）。
+                AppHost.Current.Watch.ArmModeWatch(action);
 
                 // 下发后强制打一条；持续读取循环不重启，后面只打变化值。
                 ProbeDm0024($"{name} 下发后 0s", force: true);
@@ -167,22 +169,19 @@ namespace WpfAppUI.Views
 
         private async void BtnOrigin_Click(object sender, RoutedEventArgs e)
         {
-            var vm = Vm;
-            if (vm is null) return;
-            await UiCommandRunner.RunAsync((Button)sender, vm, async () =>
+            await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, async () =>
             {
-                var result = await CoreApi.RunAsync(() =>
-                {
-                    var ok = CoreApi.Action("STOP_TEST", null, out var detail);
-                    return (ok, detail);
-                });
+                // 停止是安全命令：走 DevBus 安全队列，排在所有普通写之前；
+                // 这一帧正常几十毫秒就回，超时只给 300 ms，失败当场提示而不是让人干等。
+                var result = await AppHost.Current.Core.SubmitActionAsync("STOP_TEST", null, 300);
                 if (!IsLoaded) return;
                 var (ok, detail) = result;
                 var text = ok
                     ? Localization.Lang.Pick($"回原点 / 停止：D001F=0001 已下发。{detail}", $"Origin / stop: D001F=0001 sent. {detail}")
                     : Localization.Lang.Pick($"回原点失败：{detail}", $"Origin failed: {detail}");
-                vm.AppendLog(text);
+                AppHost.Current.Status.AppendLog(text);
                 Show(text, ok);
+                if (!ok) AppHost.Current.Nav.Host?.ShowMessage(text);
                 ProbeDm0024("回原点后", force: true);
             }, safetyCommand: true);
         }
@@ -191,20 +190,18 @@ namespace WpfAppUI.Views
 
         private async void BtnSave_Click(object sender, RoutedEventArgs e)
         {
-            var vm = Vm;
-            if (vm is null) return;
-            await UiCommandRunner.RunAsync((Button)sender, vm, () => SaveAsync(vm));
+            await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, () => SaveAsync(AppHost.Current.Env));
         }
 
-        private async Task SaveAsync(MainViewModel vm)
+        private async Task SaveAsync(EnvironmentViewModel env)
         {
-            if (!TryWord(vm.D_Data1, out var w1, out var bad) || !TryWord(vm.D_Data2, out var w2, out bad) ||
-                !TryWord(vm.D_Data3, out var w3, out bad) || !TryWord(vm.D_Data4, out var w4, out bad) ||
-                !TryWord(vm.D_Data5, out var w5, out bad) || !TryWord(vm.D_Data6, out var w6, out bad) ||
-                !TryWord(vm.D_Data7, out var w7, out bad))
+            if (!TryWord(env.D_Data1, out var w1, out var bad) || !TryWord(env.D_Data2, out var w2, out bad) ||
+                !TryWord(env.D_Data3, out var w3, out bad) || !TryWord(env.D_Data4, out var w4, out bad) ||
+                !TryWord(env.D_Data5, out var w5, out bad) || !TryWord(env.D_Data6, out var w6, out bad) ||
+                !TryWord(env.D_Data7, out var w7, out bad))
             {
                 var t = $"保存失败：{bad} 不是有效的十进制整数（坐标请填 0..65535，50 = 1 毫米）。";
-                vm.AppendLog(t);
+                AppHost.Current.Status.AppendLog(t);
                 Show(t, false);
                 return;
             }
@@ -212,20 +209,17 @@ namespace WpfAppUI.Views
             // Old Form1C computed D_Data4 from the raw box first and sent it. The
             // 12000 clamp only refilled the box on the next launch; it is not used
             // by any control logic, so the ini now stores exactly what was sent.
-            var heat = (int)Math.Round(vm.HeatCapacity);
+            var heat = (int)Math.Round(env.HeatCapacity);
             var values = new[]
             {
                 w1.ToString(), w2.ToString(), w3.ToString(), w4.ToString(),
                 w5.ToString(), w6.ToString(), w7.ToString(), "0"
             };
 
-            var sendResult = await CoreApi.RunAsync(() =>
-            {
-                var sent = CoreApi.SendPosition(values, out var detail);
-                return (sent, detail);
-            });
+            var sendResult = await AppHost.Current.Core.SubmitActionAsync("SEND_POSITION", new { values }, 15000);
             if (!IsLoaded) return;
-            var (sent, detail) = sendResult;
+            var sent = sendResult.Ok;
+            var detail = sendResult.Detail;
 
             // 坐标是操作员本地维护的工艺参数：PLC 是否在线，都不能把新坐标丢掉。
             // 先写 Ui\config\IniSetting.ini，再推送引擎内存；下发成功与否只影响后面的探针和提示。
@@ -240,7 +234,7 @@ namespace WpfAppUI.Views
                 ["SCANSHUC17"] = w7.ToString(),
                 ["SCANSHUC18"] = heat.ToString()
             };
-            var saveResult = await CoreApi.RunAsync(() =>
+            var saveResult = await AppHost.Current.Core.RunAsync(() =>
             {
                 try
                 {
@@ -255,12 +249,8 @@ namespace WpfAppUI.Views
             if (!IsLoaded) return;
 
             string text;
-            // C++ 的 Core_SendPosition 在“动作已受理”时就返回 true，串口没开时 detail 里才带失败原因。
-            // 这里必须以 detail 为准，否则会出现“已下发”和“指令未下发”同时出现的矛盾提示。
-            var sendFailed = sent && (detail.Contains("失败") ||
-                                      detail.Contains("未打开") ||
-                                      detail.Contains("未下发") ||
-                                      detail.Contains("err="));
+            // 提交路径：结果槽里的 ok 就是设备的真实结论，不再靠 detail 里猜"失败"字样。
+            var sendFailed = !sent;
             if (sent && !sendFailed && saveResult.FileSaved)
                 text = Localization.Lang.Pick(
                     $"保存：D006E..D0075 已下发 [{string.Join(",", values)}]；IniSetting.ini 已保存。{detail}",
@@ -282,10 +272,12 @@ namespace WpfAppUI.Views
                     $"保存失败：坐标未下发（{detail}），IniSetting.ini 也未写入（{saveResult.Detail}）。",
                     $"Save failed: coordinates not sent ({detail}) and IniSetting.ini not written ({saveResult.Detail}).");
 
-            vm.AppendLog(text);
+            AppHost.Current.Status.AppendLog(text);
             if (!saveResult.FileSaved)
-                vm.AppendLog("IniSetting.ini 写入失败：" + saveResult.Detail);
+                AppHost.Current.Status.AppendLog("IniSetting.ini 写入失败：" + saveResult.Detail);
             Show(text, saveResult.FileSaved);
+            // 下发失败的结论同时上状态栏；只是 ini 写失败时页面红字已足够，不占状态栏。
+            if (!sent) AppHost.Current.Nav.Host?.ShowMessage(text);
 
             if (sent && !sendFailed)
             {
@@ -315,6 +307,11 @@ namespace WpfAppUI.Views
                 : Hmi.Themes.ThemeBrushes.Get("Error.State.Brush");
         }
 
-        private void GoBack(object sender, RoutedEventArgs e) => Nav.Go(this, "PageForm1A", "item=" + _item);
+        private void GoBack(object sender, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm1A", "item=" + _item);
     }
 }
+
+
+
+
+

@@ -9,10 +9,10 @@
 //        Safety（最高）：急停、停止、回原点等安全动作，写完才算完；
 //        Ops（普通）  ：界面点按钮、流程步骤下发的读写；
 //        Poll（最低） ：后台周期轮询（读快照），队列空闲时才执行。
-//   3) 设备忙不排队等待：写操作进来时若设备正在执行别的动作，
-//      直接判"设备忙"返回失败（界面提示"设备忙，稍后再试"），
-//      绝不允许在心里默默排长队，否则界面点两下就会把动作做两次。
-//      Busy() 是唯一权威，浮现在状态栏"设备忙：xxx"。
+//   3) 设备忙就排队，不拒绝：请求压进对应优先级队列（每条约 256 格），
+//      设备线程按优先级串行执行；只有队列满或 Stop 之后才拒收并 Warn。
+//      界面的防连点靠 UiCommandRunner 的命令槽，不靠设备层拒收。
+//      Busy() 只用来说明"现在在做什么"，不参与拒收判定。
 //   4) 每个请求带 waitMs 超时（默认 2500ms），超时释放调用方，
 //      但不打断已经在设备上执行的帧（执行中途打断会写出半帧）。
 //
@@ -50,6 +50,8 @@ struct DevRequest {
     std::string action;      // Kind=Action 时的动作名（OUT1_ON / SEND_POSITION ...）
     int waitMs = 2500;
     std::string tag;
+    // 0 = 同步路径（有人 Wait）；非 0 = 结果写回 ResultTable 的这个槽，调用方不等。
+    unsigned int token = 0;
 };
 
 // 一条请求的最终结果：
@@ -126,6 +128,7 @@ public:
     std::string BusyInfo() const;       // "读寄存器 压力采集" 之类的可读描述
 
 private:
+    // 每条优先级队列的上限（格）；满了就拒收，请求方 Wait 收到 rejected，结果槽被 Abandon。
     static constexpr size_t kMaxQueuedRequests = 256;
     void Loop();
     std::shared_ptr<DevCall> Pop();

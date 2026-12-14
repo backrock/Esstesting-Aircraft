@@ -11,11 +11,11 @@ namespace WpfAppUI
     /// 固定替换 MergedDictionaries[0]：页面里所有画笔都走 DynamicResource，
     /// 换掉第 0 项后整棵可视化树会重新解析，不会残留上一套颜色。
     /// </summary>
-    public static class ThemeHelper
+    public sealed class ThemeHelper
     {
-        public static string Current { get; private set; } = "Light";
+        public string Current { get; private set; } = "Light";
 
-        public static void ApplyTheme(string themeName)
+        public void ApplyTheme(string themeName)
         {
             var app = Application.Current;
             if (app == null) return;

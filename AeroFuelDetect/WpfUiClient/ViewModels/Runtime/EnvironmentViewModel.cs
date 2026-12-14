@@ -1,0 +1,67 @@
+// =============================================================================
+// EnvironmentViewModel：环境与整定值（不是采集值，来自 IniSetting.ini 或操作员手填）
+//   SampleId / HoseModel / EnvTemp / EnvHumidity / TestDate —— 旧 Form1B 基本信息，报告直读
+//   HeatCapacity —— 热容（计算热流速率用）
+//   SafeMove —— 回原点的安全移动量
+//   D_Data1..8 —— 旧 Form1C 定位坐标（十进制原值，50 单位 = 1 mm；
+//                十六进制帧由 C++ 的 HEX4W2 口径生成，界面不再换算）
+//   ArRot / ArHeight / ArDist —— 定位页 A 区只读实时位置（旋转 ±4348↔±90°，高度/距离 1 坐标 = 10 脉冲）
+// 这些值的写入方是 CoreBridge.ApplyIni（读 ini 后灌进来），页面只读。
+// =============================================================================
+using System.Globalization;
+
+namespace WpfAppUI.ViewModels
+{
+    public sealed class EnvironmentViewModel : NotifyVm
+    {
+        // ---------------- IniSetting.ini, loaded once from the DLL ----------------
+        public string SampleId { get; set; } = "";
+        public string HoseModel { get; set; } = "";
+        public double EnvTemp { get; set; }
+        public double EnvHumidity { get; set; }
+        public string TestDate { get; set; } = "";
+        public double HeatCapacity { get; set; } = 227;
+        public double SafeMove { get; set; } = 1800;
+
+        // 旧 Form1B 十项基本信息：手填，只存内存，报告生成时直接读取。
+        public BasicInfo BasicInfo { get; } = new()
+        {
+            TestDate = System.DateTime.Now.ToString("yyyy-MM-dd"),
+            FireMinutes = "5"
+        };
+
+        // Form1C positioning coordinates. DECIMAL, exactly what the operator typed in
+        // the old textboxes (50 units = 1 mm). The C++ engine turns them into 4 hex
+        // digits for the FINS frame, the same way the old HEX4W2() did.
+        private string _d1 = "";
+        public string D_Data1 { get => _d1; set => Set(ref _d1, value); }
+        private string _d2 = "";
+        public string D_Data2 { get => _d2; set => Set(ref _d2, value); }
+        private string _d3 = "";
+        public string D_Data3 { get => _d3; set => Set(ref _d3, value); }
+        private string _d4 = "";
+        public string D_Data4 { get => _d4; set => Set(ref _d4, value); }
+        private string _d5 = "";
+        public string D_Data5 { get => _d5; set => Set(ref _d5, value); }
+        private string _d6 = "";
+        public string D_Data6 { get => _d6; set => Set(ref _d6, value); }
+        private string _d7 = "";
+        public string D_Data7 { get => _d7; set => Set(ref _d7, value); }
+        private string _d8 = "";
+        public string D_Data8 { get => _d8; set => Set(ref _d8, value); }
+
+        // ---- 定位页实时位置（AR 区只读，A0275~A0278 / A0322~A0323）----
+        // 旋转：±4348 ↔ ±90°，显示成角度；高度/距离：1 坐标 = 10 脉冲，÷10 显示。
+        private int _arRot; public int ArRot { get => _arRot; set { if (Set(ref _arRot, value)) OnPropertyChanged(nameof(ArRotDisplay)); } }
+        private int _arHeight; public int ArHeight { get => _arHeight; set { if (Set(ref _arHeight, value)) OnPropertyChanged(nameof(ArHeightDisplay)); } }
+        private int _arDist; public int ArDist { get => _arDist; set { if (Set(ref _arDist, value)) OnPropertyChanged(nameof(ArDistDisplay)); } }
+        private bool _arOk; public bool ArOk { get => _arOk; set { if (Set(ref _arOk, value)) { OnPropertyChanged(nameof(ArRotDisplay)); OnPropertyChanged(nameof(ArHeightDisplay)); OnPropertyChanged(nameof(ArDistDisplay)); } } }
+        public string ArRotDisplay => ArOk
+            ? (ArRot / 4348.0 * 90.0).ToString("F1", CultureInfo.InvariantCulture) + "°"
+            : "--";
+        public string ArHeightDisplay => ArOk
+            ? (ArHeight / 10.0).ToString("F1", CultureInfo.InvariantCulture) : "--";
+        public string ArDistDisplay => ArOk
+            ? (ArDist / 10.0).ToString("F1", CultureInfo.InvariantCulture) : "--";
+    }
+}

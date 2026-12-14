@@ -75,10 +75,14 @@ int TestMainEngine(const ToolCtx& c) {
             if (Core_GetSnapshot(buf, static_cast<int>(sizeof(buf))) != 0) continue;
             jsonx::Value snap;
             if (!jsonx::parse(buf, snap)) continue;
+            // 快照 data 是数组（一次取走全部待取帧），诊断只关心最新那一帧。
+            const jsonx::Value& data = snap.get("data");
+            if (!data.isArray() || data.size() == 0) continue;
+            const jsonx::Value& one = data.at(data.size() - 1);
             std::printf("[%2d/%2d min] t1=%7.2f t2=%7.2f p=%7.2f f=%8.2f\n",
                         m + 1, minutes,
-                        snap.get("t1").asDouble(), snap.get("t2").asDouble(),
-                        snap.get("pressure").asDouble(), snap.get("flow").asDouble());
+                        one.get("t1").asDouble(), one.get("t2").asDouble(),
+                        one.get("pressure").asDouble(), one.get("flow").asDouble());
             std::fflush(stdout);
         }
         CoreEngine::Instance().Stop();

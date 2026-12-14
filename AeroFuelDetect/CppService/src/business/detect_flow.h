@@ -68,6 +68,9 @@ public:
     void SetModbus(modbus::ModbusHub* hub) { modbus_ = hub; }
     void SetBus(plc::DevBus* bus) { bus_ = bus; }
     bool SampleOnce(DetectData& out);
+    // 读接口：把"待取"的样本全部取走并清空（不保留历史，也没有读取位置）。
+    // 一帧就是长度 1 的数组，没新帧就是空数组；返回值 false 表示这次没取到。
+    bool TakePending(std::vector<DetectData>& out, unsigned& dropped);
 
 private:
     void Loop();
@@ -82,6 +85,11 @@ private:
     std::atomic<bool> acquire_{false}, testActive_{false};
     mutable std::mutex mu_;
     DetectData last_;
+    // 待取样本：只是一块内存，最多 kPendingCap 条。UI 停了太久就整段作废重来，
+    // dropped_ 记录作废条数，下一次取数时随最后一帧一起报出去。
+    static constexpr size_t kPendingCap = 64;
+    std::vector<DetectData> pending_;
+    unsigned dropped_ = 0;
     std::atomic<long long> testStartMs_{0};
     long long idx_ = 0;
     DataCb dataCb_;

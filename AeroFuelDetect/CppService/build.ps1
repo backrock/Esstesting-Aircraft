@@ -103,7 +103,7 @@ if ($exeRc -eq 0) {
     $required = @(
         'Engine\config\core.json',
         'Serial\config\serial.json',
-        'Modbus\config\modbus.json', 'Modbus\config\acq_params.json',
+        'Modbus\config\modbus.json',
         'Ui\config\IniSetting.ini',
         'Ui\config\make_report.ps1', 'Ui\config\make_report_sub.ps1'
     )

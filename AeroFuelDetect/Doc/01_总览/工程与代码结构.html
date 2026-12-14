@@ -37,11 +37,11 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <h2 id="s1">1 运行时构成</h2>
 <table>
 <tr><th>产物</th><th>类型</th><th>职责</th><th>进程内关系</th></tr>
-<tr><td class="mono">WpfAppUI.exe</td><td>WPF / .NET</td><td>界面、导航、中英切换、试验流程引擎、Excel 报告、曲线 CSV</td><td>P/Invoke 直接加载 CommonLib.dll</td></tr>
+<tr><td class="mono">燃烧器检测上位机.exe</td><td>WPF / .NET</td><td>界面、导航、中英切换、试验流程引擎、Excel 报告、曲线 CSV</td><td>P/Invoke 直接加载 CommonLib.dll</td></tr>
 <tr><td class="mono">CommonLib.dll</td><td>C++17</td><td>设备编解码、采集线程、动作路由、写保护、快照/状态/日志</td><td>同进程，无服务、无 IPC、无管道</td></tr>
 <tr><td class="mono">CppService.exe</td><td>C++ 控制台</td><td>同一套源码的命令行入口：自检、探针、--frames、--snapshot</td><td>独立进程，现场排障用</td></tr>
 </table>
-<div class="note">界面与引擎<b>同进程</b>。DLL 内线程只做采集与设备 I/O；跨线程访问一律持 <code>CoreEngine::apiMu_</code>。</div>
+<div class="note">界面与引擎<b>同进程</b>。DLL 内线程只做采集与设备 I/O；界面动作走 <code>Core_Submit</code>（投递即返回，按 token 取结果），读接口直读内存，<code>CoreEngine::apiMu_</code> 只护启动/停机与同步诊断。</div>
 
 <h2 id="s2">2 目录布局</h2>
 <p>运行根是 <code>bin\</code>，配置按“谁用谁配”拆成四块。</p>
@@ -50,7 +50,7 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td class="mono">Engine\config\core.json</td><td>采集节拍、报告通道名、日志切分</td><td>C++ CoreEngine</td></tr>
 <tr><td class="mono">Serial\config\serial.json</td><td>只放 COM2（PLC Host Link）的物理层与超时；<code>simulate</code> / <code>write_enabled</code> 只在这里。<code>unit</code>/<code>proto</code>/<code>address_encoding</code> 已写死在 <code>device\plc\hostlink.h</code>（kPlcUnit/kPlcMode/kPlcEncoding），本文件不再配置</td><td>C++ FuelDevice（device\plc）</td></tr>
 <tr><td class="mono">Serial\config\analog.json</td><td>只放 COM1（RS485 模拟量仪表）：<code>analog.modules</code> 五模块 + <code>channels</code> 六通道。可选文件，缺了不影响启动；正式引擎不读，只有 <code>tools\tool_serial.cpp</code> 探针读</td><td>C++ <code>analog::AnalogBus</code>（tools 探针）/ 当前无人调用</td></tr>
-<tr><td class="mono">Modbus\config\modbus.json、acq_params.json</td><td>以太网两台模块地址与通道；界面可覆盖</td><td>C++ ModbusHub</td></tr>
+<tr><td class="mono">Modbus\config\modbus.json</td><td>以太网三台模块地址、通道标定、数据源开关——<b>唯一采集配置</b>（界面「采集参数」页改的就是这份，引擎不再接受第二份覆盖文件）</td><td>C++ ModbusHub / WPF PageAcqParams、PageTrend</td></tr>
 <tr><td class="mono">Ui\config\IniSetting.ini</td><td>基本信息 10 键、定位 8 项、试验 9 项（GBK）</td><td>WPF IniSettingStore（引擎不读盘）</td></tr>
 <tr><td class="mono">Ui\config\*.xlsx</td><td>检测报告模板</td><td>WPF ReportService</td></tr>
 <tr><td class="mono">Engine\logs\core_yyyyMMdd.log</td><td>引擎日志，含收发帧原文（地址一律 16 进制）</td><td>C++ Logger</td></tr>
@@ -80,7 +80,7 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td class="mono">device\device_module.h</td><td class="mono">37</td><td>设备模块统一接口：Name / LoadConfig / Open / Start / Stop / Info / ActionNames</td><td>module::DeviceModule</td></tr>
 <tr><td class="mono">business\detect_flow.h/.cpp</td><td class="mono">90/164</td><td>采集线程：一拍取 PLC + Modbus，拉平成 DetectData</td><td>DetectFlow / DetectData</td></tr>
 <tr><td class="mono">device\plc\fuel_device.h/.cpp</td><td class="mono">180/746</td><td>PLC 门面：开 COM2、读 50 字、DM 解码、<code>Execute(动作名)</code> 查表→校验→组帧→写、仿真、快照组装</td><td>FuelDevice / DeviceSnapshot</td></tr>
-<tr><td class="mono">device\plc\device_bus.h/.cpp</td><td class="mono">148/240</td><td>单线程独占 I/O，三优先级队列，忙不排队；Action 请求按动作名执行</td><td>DevBus / DevRequest / DevResult</td></tr>
+<tr><td class="mono">device\plc\device_bus.h/.cpp</td><td class="mono">148/240</td><td>单线程独占 I/O，三优先级队列，<b>设备忙即入队</b>（每条 256 格，满才拒收）；Action 请求按动作名执行</td><td>DevBus / DevRequest / DevResult</td></tr>
 <tr><td class="mono">device\plc\hostlink.h/.cpp</td><td class="mono">177/541</td><td>FINS/FA：组帧、FCS、解析、结束码（协议知识只在这一个 .cpp 里）</td><td>omron::HostLink / BuildFinsReadFrame</td></tr>
 <tr><td class="mono">device\analog\analog_service.h/.cpp</td><td class="mono">—</td><td>COM1 会话类：独占 AnalogBus 的开关/轮询节奏。<b>当前无任何引用</b>——正式引擎（core / business）已把 COM1 全部摘除，COM1 只在 <code>tools\tool_serial.cpp</code> 探针里用（探针直接用 <code>analog::RtuMaster</code>）</td><td>AnalogService</td></tr>
 <tr><td class="mono">device\analog\analog_bus.h/.cpp</td><td class="mono">98/183</td><td><b>COM1 专用</b>：RS485 仪表模块表、轮询、通道两点标定。只读不写，与 PLC/以太网互不所属</td><td>AnalogBus</td></tr>
@@ -103,10 +103,28 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <h2 id="s4">4 WPF 文件索引</h2>
 <table>
 <tr><th>文件</th><th class="mono">行</th><th>职责</th></tr>
-<tr><td class="mono">Interop\CoreApi.cs</td><td class="mono">255</td><td>11 个 DllImport、JSON 解析辅助、命令槽 <code>TryAcquireCommandSlot</code></td></tr>
-<tr><td class="mono">Interop\CoreBridge.cs</td><td class="mono">557</td><td>启动引擎、每拍拉快照/状态/日志、灌 ini、生成表格行、试验数据判定</td></tr>
+<tr><td class="mono">AppHost.cs</td><td class="mono">60</td><td><b>进程内唯一服务容器</b>（实例）：<code>Core</code>（调用队列+命令槽）、<code>Ui</code>、<code>Log</code>、<code>Curves</code>、<code>Saver</code>、<code>Theme</code>、<code>Engine</code>、<code>Nav</code>、<code>Live/Avg/Env/Cond/Flows/Status/Watch/Trend</code> 八个窄模型与 <code>Bridge</code>；<code>AppHost.Current</code> 只是无状态访问器</td></tr>
+<tr><td class="mono">Interop\CoreApi.cs</td><td class="mono">330</td><td><b>实例类</b>：11 个 DllImport、JSON 解析辅助、命令槽 <code>TryAcquireCommandSlot</code>、调用串行队列 <code>RunAsync</code>（锁与标志都是实例字段）</td></tr>
+<tr><td class="mono">Interop\CoreBridge.cs</td><td class="mono">746</td><td><b>实例类</b>（<code>AppHost.Bridge</code> 单实例，构造时注入八个窄模型）：启动引擎、每拍拉快照/状态/日志、灌 ini、<code>CurrentTable</code> 生成表格行、试验数据判定</td></tr>
+<tr><td class="mono">ViewModels\NotifyVm.cs</td><td class="mono">29</td><td>所有 VM 的公共基类：<code>Set</code>（值真变才通知）+ <code>OnPropertyChanged</code>；子 VM 各存各的状态</td></tr>
+<tr><td class="mono">ViewModels\Pages\*.cs</td><td class="mono">67</td><td><b>页面自己的 VM</b>：<code>StatusPageVm</code>（Live+Status）、<code>FlowPageVm</code>（Live/Avg/Cond/Flows/Status，两条流程页共用）、<code>MainWindowVm</code>（Status+Watch，只给窗口状态栏）。各页只引用自己用到的窄模型，互不转发、互不引用</td></tr>
+<tr><td class="mono">ViewModels\Runtime\LiveValuesViewModel.cs</td><td class="mono">173</td><td>实时值：T1..T9、进/出水、液温、水流速率、热流速率/热通量、压力/流体温度/流量、<code>PlcOk</code>、<code>CaptureActive</code>、三条曲线顶部读数与全部 <code>*Display</code> 占位口径</td></tr>
+<tr><td class="mono">ViewModels\Runtime\AverageViewModel.cs</td><td class="mono">152</td><td>120 s 平均值与秒平均：只显示，累加在 <code>CoreBridge</code>；含“定版/复位”口径与 <code>*Display</code></td></tr>
+<tr><td class="mono">ViewModels\Runtime\EnvironmentViewModel.cs</td><td class="mono">67</td><td>ini 环境值、<code>HeatCapacity</code>/<code>SafeMove</code>、定位坐标 <code>D_Data1..8</code>、A 区 <code>Ar*</code>、<code>BasicInfo</code></td></tr>
+<tr><td class="mono">ViewModels\Flow\SampleRow.cs</td><td class="mono">52</td><td>表格行模型（旧 Form1D 17 列；行内算术 <code>AvgT2T6</code>/kPa/-- 占位都在这里）</td></tr>
+<tr><td class="mono">ViewModels\Flow\TrendPoint.cs</td><td class="mono">28</td><td>曲线采样点（单值 + 网口模块多通道 <code>Modules</code>）</td></tr>
+<tr><td class="mono">ViewModels\Flow\FlowRowsViewModel.cs</td><td class="mono">56</td><td>两条流程的表与输出目标：<code>SampleRows/CalRows/ActiveRows</code>、<code>SampleFlow/CalFlow</code>、<code>TableFor</code>、<code>ReportArmed</code></td></tr>
+<tr><td class="mono">ViewModels\Flow\ConditionsViewModel.cs</td><td class="mono">129</td><td>试验条件与时长：<code>TestMinutes/SampleSeconds</code>、三段保温、校准三段、<code>BC1..9</code>、曲线轴范围、<code>Simulate</code></td></tr>
+<tr><td class="mono">ViewModels\Flow\TrendFeedViewModel.cs</td><td class="mono">63</td><td>曲线数据源文字、三条曲线勾选、内存缓冲（<code>TrendCapacity</code>、<code>AddTrendPoint</code>/<code>GetTrendSnapshot</code>）</td></tr>
+<tr><td class="mono">ViewModels\Shell\StatusBarViewModel.cs</td><td class="mono">126</td><td>状态栏：设备/流程状态、回读灯 <code>Ack*/Out*</code>、DM 原始串、<code>Modbus</code> 提示、用时/倒计时、界面日志与落盘</td></tr>
+<tr><td class="mono">ViewModels\Shell\ModeWatchViewModel.cs</td><td class="mono">140</td><td>模式字下发后的回读跟踪（wait/ok/late/manual），超时只提示不补发</td></tr>
+<tr><td class="mono">ViewModels\TrendPageViewModel.cs</td><td class="mono">23</td><td>曲线页自己的 VM：只持 <code>Live</code>/<code>Trend</code> 两个窄模型引用，页面私有状态（数据源单选、缩放、小看板）都在这里；<b>外壳 VM（MainViewModel/ShellPageViewModel）已删除</b></td></tr>
+<tr><td class="mono">App.xaml.cs</td><td class="mono">79</td><td>全局异常兜底 + <b>单实例</b>：<code>OnStartup</code> 里 <code>CreateMutexA(0, TRUE, &quot;Global\\MyAppSingleton&quot;)</code>，<code>GetLastError()==ERROR_ALREADY_EXISTS</code> 就 <code>Shutdown(0)</code>，不再建窗口、不碰串口</td></tr>
+<tr><td class="mono">Services\FlowTable.cs</td><td class="mono">47</td><td>每流程一个输出目标：<code>Rows</code>/<code>NextNo</code>/<code>Append</code>/<code>ReportMode</code>/<code>ExportTitle</code>（MAIN、CAL 各一份）</td></tr>
+<tr><td class="mono">Views\FlowTestPageBase.cs</td><td class="mono">210</td><td>两个流程页的公共壳子：按钮动作、回原点、开始试验、边界条件保存、打开目录、返回、表格贴底；子类只声明 <code>FlowId</code>/<code>ViewMode</code>/<code>RowsOf</code> 等身份</td></tr>
+<tr><td class="mono">Views\PageForm1D.xaml.cs</td><td class="mono">60</td><td>样品测试页薄子类（MAIN / sample），只做 ini 读取与保存后同步</td></tr>
+<tr><td class="mono">Views\PageThermoCal.xaml.cs</td><td class="mono">41</td><td>热电偶校准页薄子类（CAL / cal），只声明身份与打开数据目录</td></tr>
 <tr><td class="mono">Interop\UiCommandRunner.cs</td><td class="mono">44</td><td>按钮命令准入，置灰防连点，安全命令可插队</td></tr>
-<tr><td class="mono">ViewModels\MainViewModel.cs</td><td class="mono">695</td><td>绑定属性、SampleRows、TrendPoints、模式回读状态</td></tr>
 <tr><td class="mono">Services\TestFlowEngine.cs</td><td class="mono">499</td><td>MAIN 18 步与两条校准流程、Gate 自动/人工放行</td></tr>
 <tr><td class="mono">Services\TestConditions.cs</td><td class="mono">100</td><td>边界条件计时与参数换算</td></tr>
 <tr><td class="mono">Services\TrendCsvStore.cs</td><td class="mono">274</td><td>曲线 CSV 追加、最新读取、按日归档</td></tr>
@@ -115,9 +133,14 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td class="mono">Services\IniSettingStore.cs</td><td class="mono">164</td><td>IniSetting.ini 读写（GBK，三段）</td></tr>
 <tr><td class="mono">Services\BasicInfoStore.cs</td><td class="mono">53</td><td>基本信息 10 键视图</td></tr>
 <tr><td class="mono">Services\UiLogFile.cs</td><td class="mono">70</td><td>界面侧操作日志</td></tr>
-<tr><td class="mono">Navigation\Nav.cs</td><td class="mono">258</td><td>页面注册表、树、面包屑、前后退</td></tr>
+<tr><td class="mono">Navigation\Nav.cs</td><td class="mono">292</td><td>页面注册表、树、面包屑、前后退；<b>页面实例缓存</b>（同一页只建一次，状态留在页面自己的 VM）</td></tr>
 <tr><td class="mono">Localization\Lang.cs</td><td class="mono">575</td><td>中英词条与运行时替换（ILangRefresh）</td></tr>
-<tr><td class="mono">MainWindow.xaml.cs</td><td class="mono">585</td><td>壳、树、状态栏回读条、语言/主题、--smoke</td></tr>
+<tr><td class="mono">MainWindow.xaml.cs</td><td class="mono">193</td><td>窗口骨架：装配服务与各控制器、300 ms 采样泵、XAML 事件转发、生命周期（关窗收尾）</td></tr>
+<tr><td class="mono">Shell\NavTreeController.cs</td><td class="mono">100</td><td>左侧导航树：建树/高亮/展开/选中回调</td></tr>
+<tr><td class="mono">Shell\ChromeController.cs</td><td class="mono">115</td><td>顶栏文字、面包屑、状态栏提示（5 秒自动恢复）、语言框、主题按钮、返回、标题栏染色</td></tr>
+<tr><td class="mono">Shell\ShutdownCoordinator.cs</td><td class="mono">90</td><td>关窗时的“正在关闭”模态窗与收尾（--smoke 不弹窗）</td></tr>
+<tr><td class="mono">Views\Dialogs\CalChoiceDialog.cs</td><td class="mono">61</td><td>热电偶段烧完的“继续热流校准 / 回原点”二选一</td></tr>
+<tr><td class="mono">Diagnostics\SmokeRunner.cs</td><td class="mono">323</td><td>--smoke 无人值守自检：页面清单、双语切换、曲线两次采样、写 <code>bin\smoke.txt</code></td></tr>
 <tr><td class="mono">Controls\FlowProgressView</td><td class="mono">324</td><td>18 步进度条与阶段分隔显示</td></tr>
 </table>
 
@@ -129,14 +152,31 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td class="mono">Core_Stop()</td><td>生命周期</td><td>停线程、关串口、排空日志后关闭</td></tr>
 <tr><td class="mono">Core_IsRunning()</td><td>状态</td><td>1 运行 / 0 未运行</td></tr>
 <tr><td class="mono">Core_LastError()</td><td>状态</td><td>最近一次启动失败原因</td></tr>
-<tr><td class="mono">Core_GetSnapshot(buf,cap)</td><td>查询</td><td>实时快照：温度、压力、流量、曲线段、PLC 状态、模式回读</td></tr>
+<tr><td class="mono">Core_GetSnapshot(buf,cap)</td><td>查询</td><td><b>返回数组</b>：一次把"待取"的采集帧全部取走并清空（一帧=长度 1，没新帧=空数组）。内部是 <code>{ok,data:[...]}</code>，只允许一个消费者，调用方绝不在串口上等</td></tr>
 <tr><td class="mono">Core_GetState(buf,cap)</td><td>查询</td><td>run / simulate</td></tr>
 <tr><td class="mono">Core_GetLogs(since, …)</td><td>查询</td><td>自 sinceId 起的日志行 + 新 cursor（<b>仍在用</b>）</td></tr>
-<tr><td class="mono">Core_Action(act,args)</td><td>命令</td><td>按动作名执行，寄存器映射只在 DLL 里</td></tr>
-<tr><td class="mono">Core_StartTest</td><td>命令</td><td>置 RUN 标志，不写 PLC</td></tr>
-<tr><td class="mono">Core_StopTest</td><td>命令</td><td>清 RUN，可选发 STOP_TEST</td></tr>
-<tr><td class="mono">Core_SendPosition(vals)</td><td>命令</td><td>十进制 8 值 → 钳位 → 8 字批写</td></tr>
+<tr><td class="mono">Core_Action(act,args)</td><td>命令（就地/立即返回）</td><td>当场执行、当场返回；只允许不碰设备的动作（<code>START_TEST</code> / <code>RESET</code>）与命令行诊断，见 5.1</td></tr>
+<tr><td class="mono">Core_Submit(act,args)</td><td>命令（投递）</td><td>分配结果槽 + 入队，立刻返回 token（0 = 被拒），不等设备，见 5.1</td></tr>
+<tr><td class="mono">Core_TakeResult(token, …)</td><td>查询</td><td>0 取到 / 1 还没好 / 2 已失效；配合 <code>Core_Submit</code> 用 20 ms 轮询</td></tr>
+<tr><td class="mono">Core_AbandonResult(token)</td><td>放弃</td><td>等待方超时/取消时调用，迟到结果按代次丢弃</td></tr>
 </table>
+
+<h3>5.1 Core_Action 与 Core_Submit：两个命令入口怎么选</h3>
+<p>两个入口都能"按动作名下发"，区别只有一条：<b>要不要等设备</b>。<code>Core_Action</code> 是调用线程上当场做完才返回；<code>Core_Submit</code> 是投进队列就返回，结果自己另取。</p>
+<table>
+<tr><th>比什么</th><th class="mono">Core_Action(act, args, out, cap)</th><th class="mono">Core_Submit(act, args) → token</th></tr>
+<tr><td>返回时机</td><td>动作执行完、结果拿到之后才返回（就地同步）</td><td>分槽 + 入队成功就返回 token，<b>不等设备</b></td></tr>
+<tr><td>耗时</td><td>纯内存动作：微秒级；碰设备：要等串口一帧（最长 2500 ms）</td><td>微秒级（实测 0–1 ms），与设备快慢无关</td></tr>
+<tr><td>调用线程会不会被占住</td><td><b>会</b>（等设备期间调用线程哪也去不了）</td><td><b>不会</b>（等待由调用方自己按 token 轮询）</td></tr>
+<tr><td>结果怎么拿</td><td>直接写在 <code>outJson</code>（ok / code / detail / tx / rx / end）</td><td>另调 <code>Core_TakeResult(token,…)</code>：0 取到 / 1 还没好 / 2 失效</td></tr>
+<tr><td>超时归谁管</td><td>DLL 内部（设备请求自带 waitMs）</td><td>调用方自己计时，超时调 <code>Core_AbandonResult(token)</code></td></tr>
+<tr><td>允许发什么</td><td>只发<b>不碰设备</b>的动作：<code>START_TEST</code>、<code>RESET</code>；命令行诊断工具也走这里</td><td>任何动作，尤其是<b>要发报文</b>的：点火 <code>OUT1/2/3_ON</code>、停止 <code>STOP_TEST</code>、模式 <code>MODE_*</code>、定位 <code>SEND_POSITION</code></td></tr>
+<tr><td>被拒/失败的表现</td><td>rc≠0 或 <code>ok:false</code>，<code>detail</code> 给原因</td><td>token=0 = 被拒（引擎未启动 / 槽满 / 队列满）；token≠0 后仍可能取到 <code>ok:false</code></td></tr>
+<tr><td>WPF 里对应的封装</td><td><code>CoreApi.Action(act, args, out detail)</code></td><td><code>await CoreApi.SubmitActionAsync(act, args, timeoutMs)</code>（内部就是 Submit + 20 ms 轮询 + 超时 Abandon）</td></tr>
+</table>
+<p class="note"><b>一句话选法</b>：不碰设备、当场就能给出答案 → 用 <code>Core_Action</code>；要发报文、要等 PLC 回帧 → 用 <code>Core_Submit</code> + <code>Core_TakeResult</code>。<br>
+<b>四条规矩</b>：① 界面线程永远不要用 <code>Core_Action</code> 发点火/停止/模式/定位——那等于让界面等串口；② <code>Core_Submit</code> 返回 0 必须当场提示，不许当成功继续往下走；③ 同一个动作只走一个入口，不要既调 <code>Action</code> 又调 <code>SubmitActionAsync</code>（会下发两次）；④ 界面按钮统一走 <code>UiCommandRunner</code>，抢不到命令槽就提示"操作忙、未排队"——这是现场口径（设备忙不排队），不是缺陷。</p>
+<p>动作名从哪来、表里没有怎么办：见《线程模型_现状与改造方案》§8「动作表：开发人员怎么加一个动作」。</p>
 <div class="note"><b>已删除且全工程零引用</b>：<code>Core_GetIni</code>（ini 改由 WPF IniSettingStore 直接读写）、<code>Core_GetTrend</code>（曲线不再由引擎出，WPF 直读 CSV）、<code>Core_SetParams</code>（参数并入 ini 保存）。凡文档里还写 15 个导出的，一律按此表修正。</div>
 <h2 id="s6">6 全链路调用路径</h2>
 <p>按“一条数据/一条命令从哪进、经谁、到哪出”排列，只给函数级路径，不展开实现。读代码时照这个顺序找即可。</p>
@@ -171,7 +211,7 @@ MainWindow._pollTimer（300 ms）→ CoreBridge.PullAsync → CoreApi.Snapshot �
 → CoreBridge::ApplySnapshot → vm.T1…/AckTemp…/StatusLimitText/DeviceState
 → vm.TickModeWatch() → 绑定刷新（PageStatus / PageForm1D / FlowProgressView）
 等待到位：TestFlowEngine::WaitGateAsync 读 vm.Ack*
-人工放行：TestFlowEngine::ConfirmArrival → MainViewModel::MarkModeAckManual</pre>
+人工放行：TestFlowEngine::ConfirmArrival → ModeWatchViewModel::MarkModeAckManual</pre>
 
 <h3>6.2 状态与动作目录</h3>
 <pre>启动灌一次
@@ -197,7 +237,7 @@ CoreBridge.PullAsync → CoreApi.State → … → ButtonState
 → DetectData → 快照 modbus 段
 → Core_GetSnapshot → …（同 6.1 上报段）
 → CoreBridge::ApplySnapshot → vm.AddTrendPoint（同时 TrendCsvStore.Append）
-→ PageTrend::Redraw → MainViewModel::GetTrendSnapshot
+→ PageTrend::Redraw → TrendFeedViewModel::GetTrendSnapshot
 说明：曲线只认这条以太网通道，不混串口值；某模块离线时该通道置 NaN，页上显示“-- 无数据”。</pre>
 
 <h3>6.4 曲线：历史（旁路，不经 DLL）</h3>
@@ -242,11 +282,11 @@ SimulatePoll 生成：
 <table>
 <tr><th>数据</th><th>路径</th></tr>
 <tr><td>参数（基本信息/定位/试验）</td><td class="mono">页面输入 → IniSettingStore.Save → IniSetting.ini；重启后 IniSettingStore.Load → vm</td></tr>
-<tr><td>试验数据表（每秒一行）</td><td class="mono">CoreBridge 判 inTestSegment → SampleRow → MainViewModel.SampleRows → PageForm1D 表格 + ReportAutoSaver 落 RYDATA</td></tr>
+<tr><td>试验数据表（每秒一行）</td><td class="mono">CoreBridge 判 inTestSegment → SampleRow → FlowRowsViewModel.SampleRows → PageForm1D 表格 + ReportAutoSaver 落 RYDATA</td></tr>
 <tr><td>检测报告</td><td class="mono">ReportService.Create → 模板 xlsx + 采样行 → RYREPT2\yyyyMMdd_HHmmss_检测报告.xlsx</td></tr>
 <tr><td>日志（界面查看）</td><td class="mono">CoreBridge.PullAsync → CoreApi.Logs(since) → Core_GetLogs → Logger 环形缓冲</td></tr>
 <tr><td>日志（文件）</td><td class="mono">Logger::Write → 队列 → worker 线程攒批 → Engine\logs\core_yyyyMMdd.log</td></tr>
-<tr><td>采集参数（模块地址/量程）</td><td class="mono">PageAcqParams → acq_params.json → ModbusHub::ApplyOverrides（重启生效）</td></tr>
+<tr><td>采集参数（模块地址/量程）</td><td class="mono">PageAcqParams → 就地改 Modbus\config\modbus.json（先备份 .bak）→ 引擎 ModbusHub::Init 读同一份（重启生效）；量程 eng_low/eng_high 被 PageTrend 直接读取，切页即生效</td></tr>
 <tr><td>串口设备状态</td><td class="mono">PageStatus → snapshot.plc_ok / 结束码 / 通道值（无独立接口）</td></tr>
 </table>
 <h3>6.8 三类返回体的字段</h3>
@@ -269,7 +309,7 @@ SimulatePoll 生成：
 <h2 id="s7">7 配置与落盘节奏</h2>
 <table>
 <tr><th>项</th><th>值</th><th>在哪改</th></tr>
-<tr><td>界面轮询</td><td><code>MainWindow._pollTimer</code> 300 ms；对外发布快照有 1 s 节流</td><td>MainWindow.xaml.cs</td></tr>
+<tr><td>界面轮询</td><td><code>MainWindow._pollTimer</code> 300 ms；对外发布快照有 1 s 节流</td><td>MainWindow.xaml.cs（窗口只保留采样泵）</td></tr>
 <tr><td>数据表行</td><td>1 s 一行；5 s 日志抽样</td><td>MainWindow / C++</td></tr>
 <tr><td>PLC 采集</td><td><code>DetectFlow::intervalMs_</code> 300 ms（最小值 50）</td><td>core.json <code>sample_interval_ms</code></td></tr>
 <tr><td>以太网轮询</td><td><code>ModbusHub::pollMs_</code> 400 ms</td><td>modbus.json</td></tr>
@@ -285,16 +325,16 @@ SimulatePoll 生成：
 <tr><td class="mono">PageForm6</td><td>燃油火焰冲击二级菜单（仅 hose2 可达）</td><td>—</td></tr>
 <tr><td class="mono">PageForm1A</td><td>动力软管组件 2 子菜单</td><td>—</td></tr>
 <tr><td class="mono">PageForm1B</td><td>基本信息（SCANSHUC1..10）</td><td>IniSetting.ini</td></tr>
-<tr><td class="mono">PageLocation</td><td>8 个坐标框、三种定位、原点、保存</td><td>Core_SendPosition / snapshot</td></tr>
+<tr><td class="mono">PageLocation</td><td>8 个坐标框、三种定位、原点、保存</td><td><code>SubmitActionAsync("SEND_POSITION")</code> / snapshot</td></tr>
 <tr><td class="mono">PageForm1D</td><td>样品测试：边界条件、实时值、16 列数据表、供气/点火/喷油</td><td>snapshot + SampleRows</td></tr>
 <tr><td class="mono">PageThermoCal</td><td>温度校准流程</td><td>TestFlowEngine + snapshot</td></tr>
 <tr><td class="mono">PageHeatCal</td><td>热流校准流程</td><td>同上</td></tr>
-<tr><td class="mono">PageAcqParams</td><td>模块地址、量程、标定、在线状态</td><td>acq_params.json / config</td></tr>
+<tr><td class="mono">PageAcqParams</td><td>模块地址、量程、标定、在线状态</td><td>Modbus\config\modbus.json / snapshot</td></tr>
 <tr><td class="mono">PageStatus</td><td>设备状态总览（COM1 模拟量 + COM2 PLC）</td><td>snapshot</td></tr>
 <tr><td class="mono">PageTrend</td><td>三通道曲线（Canvas 自绘，滚轮缩放/拖动平移自算）、实时/历史切换</td><td>TrendPoints / TrendCsvStore</td></tr>
 <tr><td class="mono">PageProbeConsole</td><td>探针台：串口/PLC/RTU 只读诊断</td><td>tools 命令行能力</td></tr>
 </table>
-<div class="note">已删除页面：<code>PageForm8</code>（旧 8A~8E 宿主，入口按钮已 Collapsed）、<code>PagePlaceholder</code>（材料燃烧试验 / AI-SQL-ERP 占位）、<code>PageOperation</code>、<code>PageGasAnalysis</code>。删页要同步四处：Nav.Create、Nav.Tree、Nav.Crumb、MainWindow.BeginSmoke。</div>
+<div class="note">已删除页面：<code>PageForm8</code>（旧 8A~8E 宿主，入口按钮已 Collapsed）、<code>PagePlaceholder</code>（材料燃烧试验 / AI-SQL-ERP 占位）、<code>PageOperation</code>、<code>PageGasAnalysis</code>。删页要同步四处：Nav.Create、Nav.Tree、Nav.Crumb、SmokeRunner.Steps。</div>
 
 <h2 id="s9">9 依赖与改点</h2>
 <table>
@@ -303,17 +343,17 @@ SimulatePoll 生成：
 <tr><td class="mono">device\plc\hostlink.*</td><td>device\plc\fuel_device、selftest、tools</td><td>跑 --selftest（109 条）</td></tr>
 <tr><td class="mono">DetectFlow::BuildData 字段</td><td>快照、数据表、报告、曲线</td><td>四处一起改，否则静默丢字段</td></tr>
 <tr><td class="mono">core_api.h 签名</td><td>CoreApi.cs 的 DllImport</td><td>两侧同版本发布，缓冲长度对齐</td></tr>
-<tr><td class="mono">MainViewModel 属性名</td><td>所有 XAML 绑定</td><td>改名不报错但绑定静默失效，必须开界面点一遍</td></tr>
+<tr><td class="mono">窄模型属性名（Live/Status/Cond/Avg/Flows）</td><td>所有 XAML 绑定</td><td>改模型名或属性名不报错但绑定静默失效（行内列绑定绑的是 SampleRow，别加页面前缀），必须开界面点一遍</td></tr>
 <tr><td class="mono">Lang 词条</td><td>中英切换、页面标题</td><td>重复键会编译报错；代码拼的文字要挂 ILangRefresh</td></tr>
 </table>
 <h2 id="s10">10 构建与验收</h2>
 <table>
 <tr><th>动作</th><th>命令</th><th>期望</th></tr>
 <tr><td>C++</td><td class="mono">& "CppService\build.ps1" -Configuration Debug</td><td>Build OK，产出 bin\CommonLib.dll、CppService.exe</td></tr>
-<tr><td>WPF</td><td class="mono">dotnet build WpfUiClient\WpfAppUI.csproj -c Debug -p:Platform=x64</td><td>0 错误（6 条既有警告）</td></tr>
+<tr><td>WPF</td><td class="mono">dotnet build WpfUiClient\WpfAppUI.csproj -c Debug -p:Platform=x64</td><td>0 错误（仅既有可空提示警告）</td></tr>
 <tr><td>一键</td><td class="mono">.\build_all.ps1</td><td>只出 Debug-x64</td></tr>
 <tr><td>自检</td><td class="mono">CppService.exe --selftest</td><td>109/109</td></tr>
-<tr><td>冒烟</td><td class="mono">WpfAppUI.exe --smoke</td><td>约 40 s 后 bin\smoke.txt：MISS=0、FAIL=0、末行 SMOKE DONE</td></tr>
+<tr><td>冒烟</td><td class="mono">燃烧器检测上位机.exe --smoke</td><td>约 40 s 后 bin\smoke.txt：MISS=0、FAIL=0、末行 SMOKE DONE</td></tr>
 </table>
 
 <h2 id="s11">11 未闭合项</h2>

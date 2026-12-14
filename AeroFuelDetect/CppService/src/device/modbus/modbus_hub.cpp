@@ -1,7 +1,6 @@
-﻿// =============================================================================
+// =============================================================================
 // 以太网 I/O 采集实现。整体流程：
-//   Init（解析 service.json 的 modbus 段）
-//   -> ApplyOverrides（用采集参数页 acq_params.json 覆盖地址/标定）
+//   Init（解析 Modbus\config\modbus.json）
 //   -> Start（起后台线程）
 //   -> Loop 每 poll_ms 调一次 PollOnce（逐模块连接/读取/换算/发布）
 //   -> JsonValue 打包进 snapshot 给 WPF
@@ -105,7 +104,7 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
         }
         devices_.push_back(std::move(st));
     }
-    // service.json 也可以直接指定数据源（acq_params.json 里的同名字段优先级更高）。
+    // 数据源开关只认 modbus.json 的 source_mode（aggregator / direct），没有第二份覆盖。
     if (!devices_.empty()) SetSourceMode(cfg.get("source_mode").asString("aggregator"));
 
     if (enabled_ && devices_.empty()) {
@@ -144,8 +143,7 @@ void ModbusHub::Stop() {
 }
 
 void ModbusHub::SetSourceMode(const std::string& mode) {
-    // 注意：不加锁——调用它的两个地方（Init / ApplyOverrides）都在启动阶段，
-    // 且 ApplyOverrides 自己已经持锁，这里再加一次会死锁。
+    // 注意：不加锁——只由 Init 在启动阶段单线程调用一次。
     for (auto& d : devices_) {
         if (mode == "direct") {
             // 直连模式：汇总口停掉，两张模块从"备用"升成主用，自己算标定。
@@ -158,69 +156,6 @@ void ModbusHub::SetSourceMode(const std::string& mode) {
     }
     util::Logger::ModbusLog().Info(std::string("modbus source mode = ") +
                                   (mode == "direct" ? "direct (.11/.12)" : "aggregator (slave20)"));
-}
-
-void ModbusHub::ApplyOverrides(const jsonx::Value& ov) {
-    std::lock_guard<std::mutex> lk(mu_);
-    const jsonx::Value& odevs = ov.get("devices");
-    for (size_t i = 0; i < odevs.size(); ++i) {
-        const jsonx::Value& o = odevs.at(i);
-        const std::string key = o.get("key").asString("");
-        for (auto& d : devices_) {
-            if (d.cfg.key != key) continue;
-            if (o.has("ip")) d.cfg.ip = o.get("ip").asString(d.cfg.ip);
-            if (o.has("port")) d.cfg.port = static_cast<int>(o.get("port").asInt(d.cfg.port));
-            if (o.has("unit")) d.cfg.unit = static_cast<int>(o.get("unit").asInt(d.cfg.unit));
-            if (o.has("function")) d.cfg.function = static_cast<int>(o.get("function").asInt(d.cfg.function));
-            if (o.has("start")) d.cfg.start = static_cast<int>(o.get("start").asInt(d.cfg.start));
-            if (o.has("count")) d.cfg.count = static_cast<int>(o.get("count").asInt(d.cfg.count));
-            if (o.has("enabled")) d.cfg.enabled = o.get("enabled").asBool(d.cfg.enabled);
-            util::Logger::ModbusLog().Info("acq override " + key + ": " + d.cfg.ip + ":" + std::to_string(d.cfg.port) +
-                                          " unit=" + std::to_string(d.cfg.unit) +
-                                          " fc=" + std::to_string(d.cfg.function) +
-                                          " start=" + std::to_string(d.cfg.start) +
-                                          " count=" + std::to_string(d.cfg.count));
-        }
-    }
-
-    const jsonx::Value& chs = ov.get("channels");
-    for (const auto& kv : chs.members()) {
-        const jsonx::Value& c = kv.second;
-        for (auto& d : devices_) {
-            // 采集参数页只管两张直连模块（.11 模拟量 / .12 热电阻）的两点标定。
-            // 从站 APP 汇总口（role=aggregator）的 24 个字是 APP 已经算好的工程量，
-            // 换算方式只由 service.json 的 divide 决定——这里绝不能拿 4000/20000 的
-            // 4~20 mA 标定去覆盖它，否则 APP 的 -99 会被换算成 -9.95 这种假数。
-            if (d.cfg.role != "analog" && d.cfg.role != "pt100") continue;
-            for (auto& ch : d.cfg.channels) {
-                if (ch.name != kv.first) continue;
-                if (c.has("min")) ch.engLow = c.get("min").asDouble(ch.engLow);
-                if (c.has("max")) ch.engHigh = c.get("max").asDouble(ch.engHigh);
-                // 采集参数页存的 raw1/raw2 是现场实测的两个原值点；两者相等（含都是 0）
-                // 说明这一项没填过，不能拿它覆盖 service.json 的标定——否则每次采样都退回
-                // /100，4 mA 零点 4016 被算成 40.16 bar，正好撞上 pressure_max=40 报假警。
-                const double o1 = c.has("raw1") ? c.get("raw1").asDouble(0.0) : 0.0;
-                const double o2 = c.has("raw2") ? c.get("raw2").asDouble(0.0) : 0.0;
-                const bool hasSpan = c.has("raw1") && c.has("raw2") && o1 != o2;
-                if (hasSpan) {
-                    ch.rawLow = o1;
-                    ch.rawHigh = o2;
-                }
-                ch.divideMode = (ch.rawHigh == ch.rawLow);
-                ch.calibrated = !ch.divideMode;
-                util::Logger::ModbusLog().Info("acq calib " + kv.first +
-                                              ": raw " + std::to_string(ch.rawLow) + ".." + std::to_string(ch.rawHigh) +
-                                              " -> " + std::to_string(ch.engLow) + ".." + std::to_string(ch.engHigh) +
-                                              (ch.divideMode ? " (未标定: fallback /100)"
-                                                             : (hasSpan ? " (两点标定, acq_params)" : " (两点标定, modbus.json)")));
-            }
-        }
-    }
-
-    // 数据源开关（采集参数页）：改的是"用 APP 汇总口还是直连两张模块"，
-    // 属于链路选择，和标定一样在启动时应用，改完重启程序生效。
-    const std::string mode = ov.get("source_mode").asString("");
-    if (mode == "aggregator" || mode == "direct") SetSourceMode(mode);
 }
 
 unsigned int ModbusHub::RawFromEng(const MbChannelConfig& ch, double eng) {    double raw = 0.0;

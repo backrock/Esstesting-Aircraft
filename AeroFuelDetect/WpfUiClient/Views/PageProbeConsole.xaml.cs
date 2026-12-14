@@ -20,11 +20,13 @@ namespace WpfAppUI.Views
     /// </summary>
     public partial class PageProbeConsole : Page
     {
+        // 页面只持自己的 VM，运行时数据从 AppHost 的窄模型取，不再直接读窗口数据。
         private bool _running;
 
         public PageProbeConsole()
         {
             InitializeComponent();
+            // 页面由 Nav 缓存，状态在本页自己的 VM 里，不跨页污染。
         }
 
         private void OnClear(object sender, RoutedEventArgs e) => Output.Clear();
@@ -140,3 +142,7 @@ namespace WpfAppUI.Views
         }
     }
 }
+
+
+
+

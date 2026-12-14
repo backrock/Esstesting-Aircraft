@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>代码审计：线程、逻辑与结构问题清单（v3 复核）</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9;--warn:#a8451b;--mid:#8a6a12}
+body{margin:0;padding:32px 40px 80px;max-width:1180px;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:20px;margin:36px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:16px;margin:22px 0 6px;color:var(--sub)}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 20px}
+table{border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--bg);white-space:nowrap}
+td.no{white-space:nowrap;font-weight:600;color:var(--acc)}
+.p1{color:#a8451b;font-weight:600}
+.p2{color:var(--mid);font-weight:600}
+.p3{color:var(--sub);font-weight:600}
+code{font-family:Consolas,monospace;font-size:12.5px;background:#eef1f4;padding:1px 4px;border-radius:3px}
+.note{border-left:3px solid var(--warn);background:#fdf6f2;padding:8px 14px;margin:12px 0;font-size:13.5px}
+footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>代码审计：线程、逻辑与结构问题清单 <span style="font-size:14px;color:#5c6672;font-weight:400">v3（2026-12-14 复核）</span></h1>
+<p class="lead">
+审计范围：<code>AeroFuelDetect</code> 全量源码（WPF 客户端 + CppService DLL），Git 分支 <code>fix/auto-flow-review</code>，2026-12-13 首轮、2026-12-14 复核。<br>
+方法：逐文件走读线程边界、状态所有权、跨页面耦合、错误处理与分层；行号会随改动位移，定位以方法名为准。<br>
+分级：<span class="p1">P1 会真出错</span>（交叉影响或功能错）、<span class="p2">P2 结构隐患</span>（现在能跑，改动易碰坏）、<span class="p3">P3 口径与卫生</span>。<br>
+本清单只记录，不含任何代码改动。
+</p>
+
+<p class="lead" style="border-left-color:#a8451b">
+<b>复核（2026-12-14，v3）</b>：结构解耦（AppHost + 八窄模型 + 页面自持 VM）、单实例互斥、#10 分段判据改造落地后，逐条回代码核对。31 条里 <b>16 条已解决</b>（新增 #6、#10、#11、#21、#25、#30，以及本轮拆分的 #17、#18、#20）、<b>1 条口径已定不改</b>（#14）、<b>3 条部分改善</b>、<b>11 条仍存在</b>；另有补录新问题 <b>15 条</b>（#32~#38 复核补录，#39~#46 为 2026-12-14 中英文切换核查补录，其中 #46 已解决、#39~#45 按“以后再说”登记）。<br>
+本次改动的验证：编译 Debug-x64 exit=0，<code>--smoke</code> 18 OK / 0 FAIL / 0 MISS，警告仅原有 3 条。<br>
+状态以本节两张表为准；下面第一~四节保留原始记录，作历史细节用。
+</p>
+
+<h2>零、复核结果：原 31 条现状</h2>
+<table>
+<tr><th>#</th><th>主题</th><th>现状</th><th>一句话</th></tr>
+<tr><td class="no">1</td><td>读写共用 <code>apiMu_</code></td><td style="color:#1a7a3a;font-weight:600">已解决</td><td>读接口直连 Router；界面动作走 Submit；<code>apiMu_</code> 只剩 Start/Stop/命令行诊断</td></tr>
+<tr><td class="no">2</td><td>Safety 命令排在普通命令之后</td><td style="color:#1a7a3a;font-weight:600">已解决</td><td>命令不再经 <code>RunAsync</code>；<code>STOP_TEST</code> 进 DevBus 安全队列，<code>Pop</code> 先取 safety。仅读取仍在一条链上排队</td></tr>
+<tr><td class="no">3</td><td>采集线程同步 <code>Submit(Poll)</code>，超时 2500 ms</td><td class="p2">部分改善（2026-12-13）</td><td>读接口已改<b>批量取走</b>（<code>data</code> 是数组、空数组＝无新帧），<code>CoreBridge</code> 逐帧喂并只记一条停更日志；但 <code>SampleOnce</code> 仍是同步 <code>Submit</code>、<code>waitMs</code> 仍默认 2500，写队列长时这一拍照样丢</td></tr>
+<tr><td class="no">4</td><td>头注释"忙即拒绝" vs 实现排队</td><td class="p3">注释已对齐（2026-12-13）</td><td>属<b>注释过期</b>，不是缺陷。<code>device_bus.h</code> 头部已改写为"忙就排队、队列满或 Stop 才拒收；防连点靠 <code>UiCommandRunner</code> 命令槽，<code>Busy()</code> 不参与拒收"；行为未动</td></tr>
+<tr><td class="no">5</td><td>总线未运行时直调 <code>dev_</code></td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-13）</td><td>四处兜底全部改成"拒绝/跳过"：三处返回 <code>device bus not running</code> 并 <code>Warn</code>，批量写后的回读改为跳过并记日志；备用写路径已删除，注释同步</td></tr>
+<tr><td class="no">6</td><td>300 ms 单飞丢拍</td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-14）</td><td>改成“取完再定时”：Tick 里先 <code>Stop()</code>、拉取耗时从下一周期扣掉（<code>rest = 300 - elapsed</code>，下限 30 ms）再 <code>Start()</code>，await 期间定时器不可能重入，那一拍不会再被 <code>_pulling</code> 整拍吞掉；关窗时 <code>_closing</code> 置位，收尾的 Tick 不再重启</td></tr>
+<tr><td class="no">7</td><td><code>SetActiveRows</code> 改写运行上下文</td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-13）</td><td>改为“每条流程一个输出目标”<code>FlowTable</code>（表 + 报告模板 + 导出标题），由 <code>TestFlowEngine.Start</code> 按被启动的流程登记，<code>CoreBridge</code>/<code>ReportAutoSaver</code> 只读 <code>CurrentTable</code>；<b>判段依据 2026-12-14 起改为步骤自带的 <code>Segment</code> 字段</b>（不再用 <code>RecordSteps</code> 步号数组）。切页只切显示，<code>ActiveReportMode</code> 已删</td></tr>
+<tr><td class="no">8</td><td>静态累加器与单一 VM</td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-14）</td><td>可变 <code>static</code> 全清：采集累加器/快照进 <code>CoreBridge</code> 实例，调用队列/命令槽/日志句柄/CSV 游标/报告防重入/主题/导航/引擎全部收进 <code>AppHost</code> 实例。<b><code>MainViewModel</code> 与 <code>ShellPageViewModel</code> 已整体删除</b>：运行时数据是八个窄模型（<code>Live/Avg/Env/Cond/Flows/Status/Watch/Trend</code>），服务层构造时注入；每个页面自持自己的页面 VM（<code>StatusPageVm</code>/<code>FlowPageVm</code>/<code>TrendPageViewModel</code>，窗口只持 <code>MainWindowVm</code>），页面之间不再互相引用任何“状态根”。<b>没有 static 变量，也没有 IShellPage 接口</b>；<code>MainWindow</code> 从 702 行收到 193 行，导航树/外壳外观/关窗收尾/校准选择框/--smoke 各自成类</td></tr>
+<tr><td class="no">9</td><td>导出时读 <code>vm.ActiveReportMode / ActiveRows</code></td><td class="p2">部分改善</td><td>行已先 <code>ToList()</code> 拷贝；但 mode 与平均值仍是导出那一刻读取</td></tr>
+<tr><td class="no">10</td><td>分段判据靠步号 + 中文名</td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-14）</td><td>步骤自带两个字段：<code>Segment</code>（段名，非空＝这一步记数据行）与 <code>AvgGate</code>（这一步倒计时归零＝平均值定版）。<code>CoreBridge</code> 改成 <code>flow.Segment is not null</code> 与 <code>flow.AvgGate</code>；<code>RecordSteps</code> / <code>IsRecordStep</code> / <code>SegmentLabel</code> 全部删除。段名只用已有翻译键 <code>温度段</code> / <code>热流段</code> / <code>样品段</code>（CAL 热电偶段＝温度段、热流段＝热流段）。判定仍在原 300 ms 拍，时序未动</td></tr>
+<tr><td class="no">11</td><td>停止结果被丢</td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-13，随 #32）</td><td>现为 <code>SubmitActionAsync("STOP_TEST", null, 300)</code> + <code>result.Ok</code> 判断；失败/异常都写 <code>UiLog</code>（同落 <code>ui_*.log</code>）并提示"设备可能仍在运行，请现场确认"</td></tr>
+<tr><td class="no">12</td><td>进/出水三种口径</td><td class="p2">仍存在</td><td>顶部是段内均值，表格列写 <code>vm.T8/T9</code> 瞬时值，代码注释自己也认了</td></tr>
+<tr><td class="no">13</td><td>bar 与 kPa 硬换算</td><td class="p2">仍存在</td><td><code>TrendP * 100.0</code> 仍在 <code>BuildTestInfo</code></td></tr>
+<tr><td class="no">14</td><td>选择框不跟随流程状态</td><td style="color:#8a6a12;font-weight:600">已定口径（2026-12-14，不改）</td><td>本来<b>就是独占模态框</b>：弹出期间主界面不可操作，流程也停在“等待选择”；关框＝回原点，符合操作员预期，不算问题。日志仍记一条“选择失败：流程已不在等待选择状态”作留痕</td></tr>
+<tr><td class="no">15</td><td>报告同秒重名覆盖</td><td class="p2">仍存在</td><td>仍是 <code>yyyyMMdd_HHmmss</code>，无毫秒、无重名检测</td></tr>
+<tr><td class="no">16</td><td>液温/状态字来源未标注</td><td class="p3">仍存在</td><td>界面与文档仍未标 DM 字出处</td></tr>
+<tr><td class="no">17</td><td><code>TestFlowEngine.cs</code> 六职合一</td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-14）</td><td>拆成 <code>FlowDefinitions.cs</code>（200 行，步骤表+构造+占位替换）、<code>FlowState.cs</code>（157 行，相位/步号/计时/Gate/选择握手，一把锁）、<code>FlowRunner.cs</code>（310 行，等待/下发/到位/停止/收口）；<code>TestFlowEngine.cs</code> 732 → 165 行，只做对外门面，API 一字未改</td></tr>
+<tr><td class="no">18</td><td><code>CoreBridge.cs</code> 职责过载</td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-14）</td><td>拆成 <code>SnapshotMapper.cs</code>（175 行，字段解析/曲线源摘要/状态字）、<code>SampleAggregator.cs</code>（134 行，帧累加+满 1 秒结算+2 分钟均值+段内热流）、<code>SegmentTracker.cs</code>（30 行，记录范围判据+关火锁）；<code>CoreBridge.cs</code> 756 → 549 行，只剩 DLL 生命周期、轮询、快照分发、界面文案</td></tr>
+<tr><td class="no">19</td><td><code>MainViewModel.cs</code> 上帝对象</td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-14）</td><td>文件已删除：拆成 8 个窄模型 + 3 个页面 VM，每页只碰自己用到的模型，不再有“一处放全部、到处引用”的状态根</td></tr>
+<tr><td class="no">20</td><td><code>PageTrend.xaml.cs</code> 绘制全在一处</td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-14）</td><td>拆成 <code>Trend\TrendPainter.cs</code>（201 行，网格/刻度/折线/小看板纯绘制，静态可单测）、<code>Trend\TrendViewport.cs</code>（113 行，默认窗口/缩放/拖动/夹取算术）；<code>PageTrend.xaml.cs</code> 1097 → 885 行，只剩手势、数据源切换、页面状态与布局</td></tr>
+<tr><td class="no">21</td><td><code>fuel_device.cpp</code> 真机/仿真混编</td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-14）</td><td>仿真端整体拆到 <code>fuel_simulator.h/.cpp</code>（102 行）：无 PLC 时造同构快照 <code>Build()</code>、定位写后的到位回执 <code>OnLimitWrite()</code>。<code>fuel_device.cpp</code> 787 → 708 行，只剩真机 IO、动作表、校验；<code>Poll</code> 与 <code>WriteRegisters</code> 各一处 <code>sim_.Build / sim_.OnLimitWrite</code>，逻辑数值一字未改</td></tr>
+<tr><td class="no">22</td><td>一条指令语义拆三处</td><td class="p2">仍存在</td><td>动作表、<code>Validate</code>、Router 的 <code>upper == "STOP_TEST"</code> 两处硬判都还在</td></tr>
+<tr><td class="no">23</td><td>中文原文当翻译 key</td><td class="p2">仍存在</td><td><code>Lang.Translate("……")</code> 用法未改</td></tr>
+<tr><td class="no">24</td><td>四处各自读改写 ini</td><td class="p2">部分改善</td><td>写入口都收口到 <code>IniSettingStore.Save</code>；但它仍是整文件读-改-写、且只更新 <code>[Parameter]</code> 段，非该段的键等于写不进去</td></tr>
+<tr><td class="no">25</td><td><code>modbus.json</code> 与 <code>acq_params.json</code> 重叠</td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-14）</td><td>合并为一份：<code>acq_params.json</code> 已删（<code>bin\Modbus\config\</code> 下已不存在），采集参数页改为就地改 <code>modbus.json</code> 的 <code>modbus_tcp</code> 段（写前落 <code>.bak</code>），C++ 侧 <code>ApplyOverrides</code> 及 <code>core_engine.cpp</code> 启动期读该文件的代码全删——引擎只读自己三份配置，界面要改就改同一份</td></tr>
+<tr><td class="no">26</td><td>状态字括号补十进制</td><td class="p3">仍存在</td><td><code>0x0007（0007）</code> 仍在 <code>StatusWordText</code>，与"数字一律 16 进制"冲突</td></tr>
+<tr><td class="no">27</td><td>注释"每 3 秒拉一次"</td><td class="p3">仍存在</td><td><code>CoreBridge.cs</code> 第 6 行仍是 3 秒，实际 300 ms</td></tr>
+<tr><td class="no">28</td><td><code>PullAsync</code> 三合一</td><td class="p3">仍存在</td><td>一个委托里连做 Snapshot + State + Logs</td></tr>
+<tr><td class="no">29</td><td><code>AppendLog</code> 每条重排字串</td><td class="p3">仍存在</td><td>仍是 <code>Split('\n')</code> + 循环 <code>AppendLine</code>，每条都重排 400 行</td></tr>
+<tr><td class="no">30</td><td><code>_segSec</code> 与 <code>_segAvgN</code> 冗余</td><td style="color:#1a7a3a;font-weight:600">已解决（2026-12-14）</td><td><code>_segSec</code> 字段整体删除：段内秒数分母只用 <code>_segAvgN</code>（帧数），<code>SampleAggregator</code> 里只剩一套计数，登录在<code>Interop\SampleAggregator.cs</code></td></tr>
+<tr><td class="no">31</td><td>XAML 多空格 / 文档对不上</td><td class="p3">仍存在</td><td><code>PageProbeConsole.xaml:12</code> 仍是 <code>&lt;StackPanel &gt;</code></td></tr>
+</table>
+
+<h2>零·补 复核新增 7 条（#32~#38；中英文切换核查另见下方“零·补二”）</h2>
+<table>
+<tr><th>#</th><th>位置</th><th>问题</th><th>为什么这轮才露出来 / 现场会怎么错</th><th>建议</th></tr>
+<tr><td class="no">32</td><td><code>TestFlowEngine.cs::StopDeviceAsync</code></td><td><b style="color:#1a7a3a">已处理（2026-12-13）</b>：超时 10 000 ms → <b>300 ms</b>；结果不再丢，失败/异常都写 <code>UiLog</code>（同落 <code>ui_*.log</code>）并提示"设备可能仍在运行，请现场确认"；定位页"回原点"同步改 300 ms</td><td>点了停止最坏等 10 秒才判失败，且失败不落日志、界面照样显示已停止</td><td>已完成；真机上若 300 ms 偏紧（PLC 扫描慢），再按实测调到 500 ms</td></tr>
+<tr><td class="no">33</td><td><code>core_engine.cpp::Call</code> / <code>Core_Action</code></td><td>同步入口没有"只许 Local 动作"的硬约束</td><td>今天只剩 <code>START_TEST</code> 与命令行在用，属运气；谁将来用 <code>CoreApi.Action("OUT2_ON")</code>，就重新回到"UI 线程持 <code>apiMu_</code> 等串口"</td><td><b>已定（2026-12-13 用户拍板）</b>：<b>不加代码拦截</b>，改为写进《工程与代码结构》5.1 的 API 表——<code>Core_Action</code> = 就地立即返回、只发不碰设备的动作；<code>Core_Submit</code> = 投递即返回、碰设备的动作专用。开发人员照表选入口</td></tr>
+<tr><td class="no">34</td><td><code>action_table.h</code> <code>ActionSpec</code></td><td>没有 <code>policy</code> 字段（置位 / 触发 / 运动中拒绝）</td><td>同一张表里 <code>OUT1_ON</code> 是置位、<code>STOP_TEST</code> 是触发、<code>SEND_POSITION</code> 运动中应拒绝——现在只能靠名字硬判</td><td><b>暂不处理（2026-12-13 用户定调）</b>：设备是否在运动已经回读并显示在 WPF 界面上，操作员看到运动中还要定位，那是操作责任，程序照做即可。<br>若以后真要拦：表里加 <code>policy</code> 枚举（Set / Trigger / RejectWhileMoving），Router 校验前从表读，运动中判据取 <code>DM0018</code> / <code>DM001A</code> 的对应位——只需改表 + 一处校验，不动调用方</td></tr>
+<tr><td class="no">35</td><td><code>CoreApi.cs::TryAcquireCommandSlot</code> / <code>UiCommandRunner</code></td><td>命令槽仍是"抢不到就提示操作忙"，不排队、不带 token</td><td>底层已经是"投递即返回 + 结果槽"，界面这层还按老的互斥闸逻辑；快速连点仍是被挡，而不是按槽顺序做</td><td><b>不改代码（2026-12-13 定）</b>：这正是现场"设备忙不排队"口径，已写进《工程与代码结构》5.1 第④条规矩；提示文案已是"操作忙：已有后台命令执行，本次请求未排队"</td></tr>
+<tr><td class="no">36</td><td><code>Doc\03_线程\线程与流程图.html</code></td><td><b style="color:#1a7a3a">已重写（2026-12-13，v3）</b>：按提交语义重画——一条任务一条线程、<code>Core_Submit</code> 投递即返回、结果按 token 取、读路径直读、<code>apiMu_</code> 只留启动/停机/诊断</td><td>旧版整篇按 <code>apiMu_</code> 串行、无 Submit 写，新来的人照它理解会得出与代码相反的结论</td><td>已完成：图 1/3/4 重画，线程清单、规则、现象对照同步更新</td></tr>
+<tr><td class="no">37</td><td>真机路径</td><td>提交链路只过了仿真、selftest、冒烟</td><td>未验证：<code>STOP_TEST</code> 是否真落到第 10 步、<code>OUT2_ON</code> 重复点火时 PLC 的边沿/电平行为、<code>B3</code> 区码是否被接受、<code>SEND_POSITION</code> 运动中行为</td><td>上台架逐条打，日志按 16 进制留痕</td></tr>
+<tr><td class="no">38</td><td><code>result_table.cpp::Alloc</code></td><td>仍持 <code>allocMu_</code> 扫 64 格</td><td>不是缺陷：分配只在提交瞬间发生（微秒级）；但它是"唯一还剩的表锁"，扩展成多进程/多实例时要先改这里</td><td>保持现状，或按已给方案改 CAS + gen</td></tr>
+</table>
+
+<h2>零·补二 中英文切换核查新增 8 条（2026-12-14）</h2>
+<p class="lead" style="border-left-color:#8a6a12;font-size:13px"><b>核查口径</b>：XAML 字面量走 <code>Lang.Zh2En</code>（240 条，<code>Apply</code> 遍历控件树替换，绑定控件跳过）；代码文字走 <code>Lang.Pick/Translate/Key</code>；切换链 <code>Lang.Set</code> → <code>MainWindow.xaml.cs:90-94</code> → <code>ChromeController.RefreshLangTexts</code>。逐条扫描结果见各行的"已核对"。</p>
+<table>
+<tr><th>#</th><th>位置</th><th>问题</th><th>英文模式会怎么错</th><th>建议 / 状态</th></tr>
+<tr><td class="no">39</td><td><code>StatusBarViewModel.cs:40</code></td><td>默认 <code>_deviceState = "未连接"</code> 是绑定属性，<code>Lang.Apply</code> 按 <code>IsBound</code> 跳过，不进 <code>Zh2En</code></td><td>英文界面在首帧快照到达前显示中文"未连接"（之后由 <code>CoreBridge.cs:279-281</code> 的 <code>Lang.Translate</code> 覆盖成 "PLC 无应答 / 在线 / PLC 通讯正常"，才正确）</td><td><b>以后再说（2026-12-14 定）</b>：先记录、不改。真要改只需把默认值改成 <code>Lang.Translate("未连接")</code> 或补词条</td></tr>
+<tr><td class="no">40</td><td><code>FlowRowsViewModel.cs:34</code></td><td><code>FlowTable("CAL","cal","校准测试",…)</code> 的流程表名固定中文，既不做 <code>Pick</code> 也不在 <code>Zh2En</code></td><td>若该名出现在页面标题或报告文件/表头，英文模式仍是"校准测试"</td><td><b>以后再说</b>：先记录；改法与 39 同（表名做成 <code>Pick</code> 或保存 key 在显示时翻译）</td></tr>
+<tr><td class="no">41</td><td><code>AverageViewModel.cs:100</code>、<code>ModeWatchViewModel.cs</code> 日志/提示</td><td>"热电偶 2 分钟平均值已定版：累加 N 次。"等日志与部分提示写死中文（<code>ModeWatch</code> 主分支有 <code>en ?</code> 三目，<code>WatchLabel</code> 每次现算）</td><td>界面日志区英文模式下仍中文；属于"日志留痕"取舍</td><td><b>以后再说</b>：日志文案不翻（与 C++ 侧日志同为中文留痕），只保证界面标签翻</td></tr>
+<tr><td class="no">42</td><td><code>ILangRefresh</code> 接口</td><td>只有 <code>PageTrend.xaml.cs:36</code> 实现 <code>RefreshLang</code>；其余页靠 <code>Apply</code> + <code>Live/Status.RaiseAll</code> + <code>Watch.TickModeWatch</code></td><td>停在某页切语言时，来自 VM 绑定属性、又不属于上述三条的文字不会即时变，要离开重进</td><td><b>以后再说</b>：先记录；范围需真机逐页点一次确认（冒烟只保证加载不报错）</td></tr>
+<tr><td class="no">43</td><td><code>MainWindow.xaml.cs:89</code></td><td>启动固定 <code>LangBox.SelectedIndex = 0</code>，语言不持久化</td><td>英文界面关掉重开回中文，现场每班都要再切一次</td><td><b>以后再说</b>：若要持久化，落 <code>Ui\config\IniSetting.ini</code> 或独立 ui.json，启动时读回并 <code>Lang.Set</code></td></tr>
+<tr><td class="no">44</td><td><code>ReportService</code> / <code>Ui\config\*.xlsx</code></td><td>报告与 Excel 表头固定中文，与界面语言无关</td><td>英文界面产出的报告仍是中文表头；若客户要英文报告需另做模板</td><td><b>以后再说</b>：先确认是否真的需要英文报告，再决定加模板还是加列名映射</td></tr>
+<tr><td class="no">45</td><td>英文模式列宽</td><td><code>Hose inner dia</code> / <code>Vibration freq</code> 等长英文在既有列宽下被截断（历史截图 2026-12 已记录）</td><td>英文界面读不全字段名，只能猜</td><td><b>以后再说</b>：属布局项（列宽/字号/换行），不在语言表内</td></tr>
+<tr><td class="no">46</td><td><code>Lang.cs</code> <code>Zh2En</code> 词条</td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：全量核对 8 处 XAML 中文属性、5 处代码直接赋值文案——<code>" 压力/ 流量/ 温度"</code> 靠 <code>Lookup</code> 的 trim 兜底命中（<code>Lang.cs:418-420</code>），<code>MainWindow.xaml:51</code> 的"中文"为语言下拉项有意保留，代码 5 处全带 <code>IsEnglish</code> 三目（<code>FlowProgressView.xaml.cs:335/337/360/388</code>、<code>PageForm1A.xaml.cs:31</code>）；缺的 2 条是 <code>PageAcqParams</code> 改文案时漏收，已补进 <code>Zh2En</code></td><td>编译 exit=0、冒烟 18 OK / 0 FAIL / 0 MISS（<code>SmokeRunner.cs:102/107</code> 每轮切英文遍历再切回，英文模式页面加载已全覆盖）</td><td>已完成；剩余为 39~45</td></tr>
+</table>
+
+<div class="note">
+<b>下一步建议顺序</b>（按"现场真会咬人"排）：<br>
+① 32 + 11（停止失败被吞、10 秒超时）<b>已完成</b> → ② 3（采集被写阻塞）→ ③ 9（导出取当下）→ ④ 34（运动中是否拒绝：已定"不拦，操作责任"）→ ⑤ 33（同步入口口径，已写进 API 表）→ ⑥ 36（线程文档，已重写）。<br>
+已完成部分：1、2、5（直调兜底已删）、6（取完再定时）、7（运行上下文）、8/19（结构解耦）、10（分段判据改字段）、11（随 32）、21（仿真拆出 fuel_simulator）、32、33、34、35、36，另含注释/口径项（#4 头注释、#27 口径待改）；剩余按上面的 ②③ 顺序推进，真机部分（37）另行安排。
+</div>
+
+<h2>一、线程与交叉影响（P1）</h2>
+<p class="lead" style="border-left-color:#1a7a3a;font-size:13px"><b>本节现状（2026-12-14）</b>：#1、#2、#5、#6、#7、#8 已解决；#3 部分改善（<code>SampleOnce</code> 仍 waitMs 2500）；#4 注释已对齐；#9 部分改善。下表为 2026-12-13 原始记录，已解决项加删除线并补结论。</p>
+<table>
+<tr><th>#</th><th>位置</th><th>问题</th><th>现场会怎么错</th><th>建议方向</th></tr>
+<tr><td class="no">1</td><td><code>core_engine.cpp::Call</code></td><td><s>整个请求期间持有 <code>apiMu_</code>；动作内部 <code>DevBus::Submit</code> 要等串口最长 2.5 s</s></td><td><b style="color:#1a7a3a">已解决</b>：<code>apiMu_</code> 现在只护 Start/Stop 与 <code>Call</code> 诊断路径（<code>core_engine.cpp:62/209/233</code>）；<b>读接口不取任何锁</b>：<code>Core_GetSnapshot/GetState/GetLogs</code> 直读 <code>DetectFlow::LastData()</code>（<code>core_engine.cpp:247</code> 注释与实际一致），动作走提交路径不持锁（<code>:240</code>）</td><td>已完成。顺带口径：不需要锁的读一律不加锁，锁只护“启动/停机/诊断”三者互撞</td></tr>
+<tr><td class="no">2</td><td><code>CoreApi.cs::RunAsync</code></td><td><s>所有原生调用串成一条 <code>ContinueWith</code> 链，Safety 命令同样排普通命令之后</s></td><td><b style="color:#1a7a3a">已解决（2026-12-13）</b>：动作不再经 <code>RunAsync</code> 串行链——按钮/流程走 <code>SubmitActionAsync</code>（<code>Core_Submit</code> 只入队、立刻返回 token），<code>STOP_TEST</code> 在 <code>command_router.cpp:721</code> 按动作名取 <code>ReqPrio::Safety</code>，<code>device_bus.cpp:121-126</code> 的 <code>Pop</code> 先取 <code>safety_</code> 队列再取 <code>ops_</code>，与普通命令不共用队首；界面三处停止（流程 <code>StopDeviceAsync</code>、流程页按钮、定位页回原点）都是 300 ms 等结果。<br>残留：<b>已经上了串口的那一帧不能抢占</b>，最坏等这一帧剩余时间（<code>timeout_ms</code>=1200、<code>retries</code>=1）</td><td>已完成，不必再拆通道</td></tr>
+<tr><td class="no">3</td><td><code>detect_flow.cpp::SampleOnce</code></td><td>采集线程同步 <code>bus_-&gt;Submit(Poll)</code>，超时 2500 ms</td><td>设备线程正在执行普通写（界面按钮 / 流程步骤）时，采集这一拍等待甚至超时，表格缺行、顶部进/出水判 0</td><td>已做（2026-12-13）：读接口批量取走（<code>data</code> 数组 / 空数组）、WPF 逐帧喂、停更日志只记一条。未做：<code>SampleOnce</code> 的 <code>waitMs</code> 仍 2500，撞长写或同一帧重发（<code>timeout_ms</code>=1200、<code>retries</code>=1，最坏 2400 ms）时仍会丢拍</td></tr>
+<tr><td class="no">4</td><td><code>device_bus.cpp::Push</code></td><td>头注释写“设备忙就拒绝、绝不排队”（<code>device_bus.h</code> 第 12–15 行），实现是一律入队（ops 上限 256）；<code>Busy()</code> 全工程只被 <code>BusyInfo()</code> 读，从未用于拒绝</td><td>（注释过期，非缺陷）</td><td><b>已改注释（2026-12-13）</b>：按实现写“排队语义 + 队列满才拒 + <code>Busy()</code> 只作显示”，行为保持排队；防连点由 <code>UiCommandRunner</code> 命令槽负责</td></tr>
+<tr><td class="no">5</td><td><code>command_router.cpp</code> <code>ExecuteOnDevice</code> / <code>WriteWord</code> / <code>WriteWords</code></td><td><s>设备总线未运行时直接调 <code>dev_-&gt;Execute / WriteRegister</code>，调用线程可能是 UI 线程</s></td><td><b style="color:#1a7a3a">已解决（2026-12-13）</b>：三处入口全部改成“总线没跑就拒绝”——返回 <code>device bus not running：串口只归设备线程，请求未下发</code> 并 <code>Warn</code>；批量写后的回读改为跳过并记日志，<code>dev_</code> 直调兜底已删</td><td>已完成，无需再改</td></tr>
+<tr><td class="no">6</td><td><code>MainWindow</code> 300 ms 定时器 + <code>CoreBridge::PullAsync</code></td><td><s><code>_pulling</code> 单飞：某拍拉取超过 300 ms 就整拍丢弃，不补</s></td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：Tick 先 <code>Stop()</code> 再 <code>await PullAsync()</code>，拉完按 <code>300 - elapsed</code> 补足（下限 30 ms）后 <code>Start()</code>；正常时仍约 300 ms 一次，拉取变慢时立刻再拉，不再整拍丢</td><td>已完成</td></tr>
+<tr><td class="no">7</td><td><code>FlowRowsViewModel::SetActiveRows</code>（页面 <code>Loaded</code> 调用）</td><td><s>切页会改写 <code>ActiveReportMode</code> 与 <code>ActiveRows</code>；<code>CoreBridge</code> 每帧用它决定取 <code>MAIN</code> 还是 <code>CAL</code> 的流程状态</s></td><td><b style="color:#1a7a3a">已解决（2026-12-13）</b>：改为每条流程一个 <code>FlowTable</code>（表 + 报告模板 + 导出标题），<code>Start</code> 时登记，<code>CoreBridge</code>/<code>ReportAutoSaver</code> 只读 <code>CurrentTable</code>；<code>ActiveReportMode</code> 已删；判段 2026-12-14 起改认步骤自带 <code>Segment</code></td><td>已完成</td></tr>
+<tr><td class="no">8</td><td><code>CoreBridge</code> 单实例累加器（全窗口一份）</td><td><s><code>_sumT / _avgSumT / _captureClosed / _lastWaterIn</code> 全窗口一份；<code>_avgFrozen</code>、<code>ReportArmed</code>、<code>AvgT1..7</code> 也只有一份</s></td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：可变 <code>static</code> 全部清零，累加器/冻结状态都进 <code>AppHost</code> 下的 <code>CoreBridge</code> 实例；外壳 <code>MainViewModel</code>/<code>ShellPageViewModel</code> 已删除，页面各自持 VM</td><td>剩余风险只剩“两条流程互斥”这条业务约束（同时只允许跑一条），已在引擎 <code>Start</code> 里拦</td></tr>
+<tr><td class="no">9</td><td><code>ReportAutoSaver::ExportAsync</code></td><td>导出那一刻才读 <code>Flows.ActiveReportMode</code> 与 <code>Flows.ActiveRows</code></td><td>配合第 7 条：流程结束前切换过页面，就会导出空表或用错模板；<code>ReportArmed</code> 是全局布尔，不区分流程/分段</td><td>导出用“运行时锁定的快照”（mode、rows 副本、冻结平均值）</td></tr>
+</table>
+
+<h2>二、逻辑与功能（P1–P2）</h2>
+<p class="lead" style="border-left-color:#1a7a3a;font-size:13px"><b>本节现状（2026-12-14）</b>：#10、#11 已解决；#14 定为“独占模态框、关框＝回原点，不改”；#12、#13、#15、#16 仍存在。</p>
+<table>
+<tr><th>#</th><th>位置</th><th>问题</th><th>现场会怎么错</th><th>建议方向</th></tr>
+<tr><td class="no">10</td><td><code>CoreBridge::ApplySnapshot</code> / <code>SegmentLabel</code></td><td><s>分段判据写成“步骤号 + 中文名包含”：<code>flow.Step == 5 || 9</code>、<code>StepName.Contains("热电偶")</code></s></td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：步骤自带 <code>Segment</code>（非空＝记数据行）与 <code>AvgGate</code>（倒计时归零＝平均值定版），<code>CoreBridge</code> 只认这两个字段；<code>RecordSteps</code> / <code>IsRecordStep</code> / <code>SegmentLabel</code> 已删。段名用已有翻译键 <code>温度段</code> / <code>热流段</code> / <code>样品段</code></td><td>已完成。验证：编译 exit=0、<code>--smoke</code> 18/0/0；仿真跑段（分隔行/行数/平均值定版）待真机与整体流程实测</td></tr>
+<tr><td class="no">11</td><td><code>TestFlowEngine::StopDeviceAsync</code></td><td><s>捕获所有异常，<code>STOP_TEST</code> 返回值直接丢，流程照样标 <code>Stopped</code></s></td><td><b style="color:#1a7a3a">已解决（2026-12-13，随 #32）</b>：300 ms 超时、<code>result.Ok</code> 判断、失败/异常写 <code>UiLog</code> 并提示人工确认</td><td>已完成。真机上若 300 ms 偏紧再调到 500 ms</td></tr>
+<tr><td class="no">12</td><td><code>CoreBridge::FlushSecondRow</code></td><td>顶部进水/出水是“段内均值”，表格列写的是瞬时 <code>vm.T8/T9</code>，报告又用热容公式另算</td><td>同一个名字三个数，现场对照必然认为有一处是错的</td><td>明确列名与口径（瞬时/均值），或表格也写均值并标注</td></tr>
+<tr><td class="no">13</td><td><code>ReportAutoSaver::BuildTestInfo</code></td><td>实时与曲线是 bar，表格与报告是 kPa，代码里 <code>TrendP * 100</code> 硬换算</td><td>顶部压力与表格列数字差 100 倍，操作员当故障处理</td><td>界面统一一套单位（建议统一 kPa 或 bar，全链路一致）</td></tr>
+<tr><td class="no">14</td><td><code>MainWindow::ShowCalChoiceDialog</code></td><td>弹窗是模态的，不跟随流程状态；关闭前流程已被“停止”取消</td><td><b style="color:#8a6a12">已定口径（2026-12-14 用户拍板，不改）</b>：独占模态框，弹出期间主界面无法操作，流程停在等待选择，X 关闭＝回原点属于预期行为，不视为缺陷。跨线程/流程已被停掉的分支仍由 <code>Engine.ChooseContinueHeat/ChooseOrigin</code> 返回 false、写一条日志收口</td><td>不改代码</td></tr>
+<tr><td class="no">15</td><td><code>ReportService</code> 文件命名</td><td>按分钟级时间戳命名（<code>yyyyMMdd_HHmmss</code>），同一秒内两次收尾会重名</td><td>后一份覆盖前一份，数据丢一份且无提示</td><td>重名时加序号，或命名带毫秒</td></tr>
+<tr><td class="no">16</td><td><code>Live.Liquid</code> 与状态字来源</td><td>液温取 <code>t_liquid</code>（DM0010 ×0.01），状态字取 DM0018 / DM001A，界面上同一排数字来自不同字</td><td>文档没有一处写清哪个格子对应哪个字，排障时容易张冠李戴</td><td>状态栏与文档统一标注寄存器来源</td></tr>
+</table>
+
+<h2>三、代码分类与结构（P2）</h2>
+<p class="lead" style="border-left-color:#1a7a3a;font-size:13px"><b>本节现状（2026-12-14）</b>：#19 已随结构解耦解决（文件已删，不再单列）；#21 已解决（仿真拆到 <code>fuel_simulator</code>）；#17、#18、#20 本轮已拆（门面 + 各自职责文件，行数 732→165 / 756→549 / 1097→885）；#25 已解决（两份配置合并为 <code>modbus.json</code>，C++ 不再读界面文件）；#22~#24 仍存在。</p>
+<table>
+<tr><th>#</th><th>位置（行数）</th><th>问题</th><th>为什么算问题</th><th>建议方向</th></tr>
+<tr><td class="no">17</td><td><code>TestFlowEngine.cs</code>（617 → 732 → <b>165</b>）</td><td><s>一个类干六件事：流程定义表、执行器、状态快照、选择交互、报告触发、日志</s></td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：按建议拆成 <code>FlowDefinitions</code>（步骤表/构造/占位替换）、<code>FlowRunner</code>（等待与下发）、<code>FlowState</code>（相位与计时），门面只保留 Start/Stop/选择/Gate 四类入口</td><td>已完成；步骤表已可脱离设备单测</td></tr>
+<tr><td class="no">18</td><td><code>CoreBridge.cs</code>（674 → 756 → <b>549</b>）</td><td><s>DLL 生命周期、300 ms 轮询、字段解析、分段判据、秒级聚合、2 分钟均值、热流累计、报告触发、界面文案全在一处</s></td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：字段解析与摘要进 <code>SnapshotMapper</code>、全部累加器进 <code>SampleAggregator</code>、记录范围与关火锁进 <code>SegmentTracker</code>；<code>DllSession</code> 未单拆（就三处 <code>_core</code> 调用，拆了只是多一层转发）</td><td>已完成；聚合规则已可脱界面单测</td></tr>
+<tr><td class="no">20</td><td><code>PageTrend.xaml.cs</code>（1003 → 1097 → <b>885</b>）</td><td><s>数据源切换、历史 CSV 加载、缩放平移、鼠标探针、单图 / 堆叠 / 迷你三种绘制、主题色、布局保存全在一个文件</s></td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：纯绘制抽成 <code>TrendPainter</code>（网格/刻度/折线/小看板），缩放与窗口算术抽成 <code>TrendViewport</code>；页面只剩手势、数据源切换、探针、布局保存。历史加载沿用已有 <code>TrendCsvStore</code>，未再拆 <code>TrendSource</code></td><td>已完成</td></tr>
+<tr><td class="no">21</td><td><code>fuel_device.cpp</code>（787 → 708，<code>fuel_simulator.cpp</code> 102）</td><td><s>真机帧收发、地址语义表、仿真器（<code>SimulatePoll</code> / <code>SimulateApplyLimitWrite</code>）、CR 状态解析混在一起</s></td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：仿真器整体搬到 <code>fuel_simulator.h/.cpp</code>（<code>FuelSimulator::Build</code> / <code>::OnLimitWrite</code>，数值与日志一字未改）；<code>FuelDevice</code> 只剩真机 IO、动作表、校验，<code>Poll</code> 与写路径各一处调用。<br>注意：<code>simulate</code> 在 <code>core.json</code> 里仍缺省 true——交付包要显式写 false，否则界面拿的是假数据</td><td>已完成拆分；交付配置口径待现场确认（建议交付 <code>core.json</code> 写 <code>simulate=false</code>，本机开发用单独 dev 配置）</td></tr>
+<tr><td class="no">22</td><td><code>action_table.cpp</code> / <code>fuel_device.cpp::Validate</code> / <code>command_router.cpp</code></td><td>一条指令的语义拆在三处：动作名与地址值、地址范围与字数校验、<code>STOP_TEST</code> 特判与 <code>addr == 0x001F</code> 判断</td><td>加一条指令要改三个文件，漏一处就出现“界面有按钮、底层不认”或“值对、地址越界”</td><td>指令表做唯一来源，校验与特判都从表里读属性</td></tr>
+<tr><td class="no">23</td><td><code>Localization/Lang.cs</code></td><td>用中文原文当翻译 key（<code>Lang.Translate("热电偶段已烧完。…")</code>），代码里到处拼字符串查表</td><td>改一个标点或空格就丢翻译，英文界面回退成中文；键无法复用</td><td>改成语义 key（如 <code>cal.choice.prompt</code>）</td></tr>
+<tr><td class="no">24</td><td><code>IniSettingStore</code> / <code>TestConditions</code> / <code>BasicInfoStore</code> / <code>PageLocation</code></td><td>四个地方各自读-改-写同一份 <code>IniSetting.ini</code>，各持一份内存模型</td><td>同时保存时后写覆盖前写；键写在不同段时只有 <code>[Parameter]</code> 被更新，另一份成了孤儿</td><td>单一 <code>IniDocument</code> 持有全文，页面只提交自己的键</td></tr>
+<tr><td class="no">25</td><td><code>modbus.json</code> 与 <code>acq_params.json</code></td><td><s>两份配置重叠：<code>ApplyOverrides</code> 用采集参数页覆盖模块地址与标定，没有单一来源</s></td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：<code>acq_params.json</code> 删除，<code>ModbusHub::ApplyOverrides</code> 及声明一并删除，<code>core_engine.cpp</code> 启动期读该文件的 11 行删除——引擎只读 <code>core.json</code> / <code>serial.json</code> / <code>modbus.json</code>，不再依赖界面落盘的文件（日志已无 “acq override / acq_params applied”）。采集参数页 <code>PageAcqParams</code> 改用 <code>JsonNode</code> 就地改 <code>modbus.json</code>：<code>source_mode</code>、<code>devices[analog|pt100]</code> 的地址块、<code>analog.channels[pressure|flow]</code> 的 <code>eng_low/eng_high/raw_low/raw_high</code>，<code>_comment*</code> 与 slave20 24 通道原样保留，写前落 <code>modbus.json.bak</code>；曲线页 <code>LoadAxisRange</code> 同步改读 <code>modbus.json</code> 的 <code>eng_low/eng_high</code>。副作用（正向）：被删的旧文件里压力 0..40 bar、流量 0..2 L/min 是过期值，删掉后引擎按 <code>modbus.json</code> 的 0..400 bar / 0..20 L/min 生效，与现场变送器铭牌 0~40 MPa 一致</td><td>已完成</td></tr>
+</table>
+
+<h2>四、口径与卫生（P3）</h2>
+<p class="lead" style="border-left-color:#8a6a12;font-size:13px"><b>本节现状（2026-12-14）</b>：#30 已解决（冗余计数删除）；#26~#29、#31 仍存在，均为口径/卫生项，不影响功能。</p>
+<table>
+<tr><th>#</th><th>位置</th><th>问题</th><th>说明</th></tr>
+<tr><td class="no">26</td><td><code>CoreBridge::StatusWordText</code></td><td>状态字输出 <code>0x0007 (0007)</code>，括号里是十进制四位</td><td>与“数字一律 16 进制显示”的口径冲突</td></tr>
+<tr><td class="no">27</td><td><code>CoreBridge.cs</code> 头注释 / <code>MainWindow.xaml.cs</code> 头注释</td><td>一处写“每 3 秒拉一次快照”，另一处与实际都是 300 ms</td><td>同一件事两套说法，后人按注释改会改错节拍</td></tr>
+<tr><td class="no">28</td><td><code>CoreBridge::PullAsync</code></td><td>一个委托里连做 Snapshot + State + Logs</td><td>任何一项慢都拖三样；日志游标本可独立通道</td></tr>
+<tr><td class="no">29</td><td><code>StatusBarViewModel::AppendLog</code></td><td>每条日志都把 400 行字符串重新 Split + Join</td><td>300 ms 一次持续分配，长跑后 GC 压力明显</td></tr>
+<tr><td class="no">30</td><td><code>CoreBridge::FlushSecondRow</code></td><td><s><code>_segSec</code> 与 <code>_segAvgN</code> 始终同值（两处都 ++）</s></td><td><b style="color:#1a7a3a">已解决（2026-12-14）</b>：冗余计数已删，热流累计只留 <code>_segAvgN</code> 一个分母；#18 拆分后这段在 <code>SampleAggregator::AccumulateHeat</code></td></tr>
+<tr><td class="no">31</td><td><code>PageProbeConsole.xaml</code> / <code>Doc</code> 两份 HTML</td><td>XAML 里 <code>&lt;StackPanel &gt;</code> 多一个空格；文档与现状不完全对得上</td><td>纯卫生问题，不影响运行</td></tr>
+</table>
+
+<div class="note">
+<b>结论</b>：真正会让现场出错的是第 1–9 条，全部集中在“线程边界 + 运行上下文归属”。其中第 7 与第 9 是同一处根因（运行上下文被页面切换改写、又在导出时才读取），改动范围最小、收益最大，建议先做这一处；第 1–3 条属于采集与界面取数的节拍问题，一起排查更省事；第 17–22 条是分层问题，适合分批搬、只搬不改。
+</div>
+
+<footer>
+审计对象：AeroFuelDetect（WPF + CommonLib）。v1 = 2026-12-13 初次全量走读；v2 = Submit/结果槽改造落地后的逐条复核（零节）。行号随改动位移，位置以方法名为准。
+</footer>
+
+</body>
+</html>

@@ -11,12 +11,14 @@ namespace WpfAppUI.Views
     /// 「报告查询」只打开报告目录（ReportService.ReportDir），不扫描、不判断有无报告。</summary>
     public partial class PageForm1A : Page
     {
+        // 页面只持自己的 VM，运行时数据从 AppHost 的窄模型取，不再直接读窗口数据。
         private readonly string _item;
 
         public PageForm1A()
         {
             InitializeComponent();
-            _item = string.IsNullOrEmpty(Nav.Get("item")) ? "hose" : Nav.Get("item");
+            // 页面由 Nav 缓存，状态在本页自己的 VM 里，不跨页污染。
+            _item = string.IsNullOrEmpty(AppHost.Current.Nav.Get("item")) ? "hose" : AppHost.Current.Nav.Get("item");
             Loaded += (_, _) => { ApplyHead(); Lang.Changed += OnLangChanged; };
             Unloaded += (_, _) => Lang.Changed -= OnLangChanged;
         }
@@ -29,10 +31,10 @@ namespace WpfAppUI.Views
             SubText.Text = Lang.IsEnglish ? "Form 1A - sub menu" : "Form1A - 子菜单";
         }
 
-        private void Go1B(object s, RoutedEventArgs e) => Nav.Go(this, "PageForm1B", "item=" + _item);
-        private void Go1C(object s, RoutedEventArgs e) => Nav.Go(this, "PageLocation", "item=" + _item);
-        private void Go1D(object s, RoutedEventArgs e) => Nav.Go(this, "PageForm1D", "item=" + _item);
-        private void GoThermo(object s, RoutedEventArgs e) => Nav.Go(this, "PageThermoCal", "item=" + _item);
+        private void Go1B(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm1B", "item=" + _item);
+        private void Go1C(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageLocation", "item=" + _item);
+        private void Go1D(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm1D", "item=" + _item);
+        private void GoThermo(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageThermoCal", "item=" + _item);
         private void Go8F(object s, RoutedEventArgs e)
         {
             // 报告查询：检测报告固定写在 ReportDir（Ui\data\RYREPT2），直接开这个目录，不判断内容。
@@ -41,18 +43,22 @@ namespace WpfAppUI.Views
                 var ok = Services.ReportService.OpenFolder(Services.ReportService.ReportDir, out var detail);
                 if (!ok)
                 {
-                    Nav.Host?.ShowMessage((Lang.IsEnglish ? "Failed to open the report folder: " : "打开检测报告目录失败：") + detail);
+                    AppHost.Current.Nav.Host?.ShowMessage((Lang.IsEnglish ? "Failed to open the report folder: " : "打开检测报告目录失败：") + detail);
                     return;
                 }
-                if (DataContext is ViewModels.MainViewModel vm)
-                    vm.AppendLog(Lang.IsEnglish ? "Opened the report folder: " + detail : "已打开检测报告目录：" + detail);
+                AppHost.Current.Status.AppendLog(Lang.IsEnglish ? "Opened the report folder: " + detail : "已打开检测报告目录：" + detail);
             }
             catch (Exception ex)
             {
-                Nav.Host?.ShowMessage((Lang.IsEnglish ? "Failed to open the report folder: " : "打开检测报告目录失败：") + ex.Message);
+                AppHost.Current.Nav.Host?.ShowMessage((Lang.IsEnglish ? "Failed to open the report folder: " : "打开检测报告目录失败：") + ex.Message);
             }
         }
-        private void GoBack(object s, RoutedEventArgs e) => Nav.Go(this, "PageForm6");
+        private void GoBack(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm6");
         private void GoExit(object s, RoutedEventArgs e) => Application.Current.Shutdown();
     }
 }
+
+
+
+
+

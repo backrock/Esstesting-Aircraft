@@ -40,21 +40,31 @@ namespace WpfAppUI.Navigation
     ///      语言切换后由 MainWindow.RefreshLangTexts 重算；
     ///   4) Tree() 每次语言切换都会重建，节点里存的是 Lang 键，不是中文字面量。
     /// </summary>
-    public static class Nav
+    public sealed class Nav
     {
-        public static MainWindow? Host;
-        public static string CurrentView = "";
-        public static string CurrentQuery = "";
+        private MainWindow? _host;
+        private string _view = "";
+        private string _query = "";
         // 开发/测试版：四个分组全部常驻可见。分组只是为了让入口好找，
         // 不做任何启动参数屏蔽；动作测试页能写 PLC，靠页面内的二次确认护栏。
         // 曲线图 / 实时状态放在①试验业务里，试验时就有观测窗口。
 
-        public static void Attach(MainWindow host) => Host = host;
+        public string CurrentView => _view;
+        public string CurrentQuery => _query;
 
-        public static string Get(string key)
-        {
-            if (string.IsNullOrEmpty(CurrentQuery)) return "";
-            foreach (var part in CurrentQuery.TrimStart('?').Split('&'))
+        /// <summary>宿主窗口（只读，给页面弹提示用）。</summary>
+        public MainWindow? Host => _host;
+
+        // 页面实例缓存：同一页面再次打开沿用同一个实例。
+        // 页面里的选择（曲线通道、小看板高度、采集参数草稿等）就存在页面自己的字段里，
+        // 切页不会丢，也不再需要 static 变量来"跨页面存活"。
+        private readonly Dictionary<string, Page> _pages = new(StringComparer.Ordinal);
+
+        public void Attach(MainWindow host) => _host = host;
+
+        public string Get(string key)        {
+            if (string.IsNullOrEmpty(_query)) return "";
+            foreach (var part in _query.TrimStart('?').Split('&'))
             {
                 var kv = part.Split('=');
                 if (kv.Length == 2 && string.Equals(kv[0], key, StringComparison.OrdinalIgnoreCase))
@@ -63,9 +73,9 @@ namespace WpfAppUI.Navigation
             return "";
         }
 
-        public static void Go(Page? source, string view, string query = "")
+        public void Go(Page? source, string view, string query = "")
         {
-            Frame? frame = FindFrame(source) ?? Host?.ContentFrame;
+            Frame? frame = FindFrame(source) ?? _host?.ContentFrame;
             if (frame == null)
             {
                 Toast(Lang.Key("app.noFrame"));
@@ -75,7 +85,17 @@ namespace WpfAppUI.Navigation
             Page? page;
             try
             {
-                page = Create(view);
+                if (!_pages.TryGetValue(view, out page))
+                {
+                    page = Create(view);
+                    if (page != null)
+                    {
+                        // 语言刷新只挂一次（页面实例复用，重复挂会叠 handler）。
+                        var created = page;
+                        created.Loaded += (_, _) => Lang.Apply(created);
+                        _pages[view] = created;
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -89,20 +109,18 @@ namespace WpfAppUI.Navigation
                 return;
             }
 
-            page.Loaded += (_, _) => Lang.Apply(page);
+            // 页面各自在构造函数里设好 DataContext（自己的页面 VM 或直接绑某个窄模型）；
+            // 没有绑定的页面就是纯控件驱动，不再从窗口往下兜底。
 
-            // Pages are created in code and hosted by a Frame, which does not hand
-            // them the window's view model. Bind it explicitly so every page reads
-            // the same live snapshot instead of a null DataContext.
-            if (page.DataContext is null && Host?.DataContext is MainViewModel windowVm)
-                page.DataContext = windowVm;
-
-            CurrentView = view;
-            CurrentQuery = query ?? "";
-            Host?.ReflectNavigation();
+            _view = view;
+            _query = query ?? "";
+            _host?.ReflectNavigation();
             try
             {
-                frame.Navigate(page);
+                // 缓存复用后，重复点当前这一页时 Frame 里已经是同一个实例，
+                // 再 Navigate 一次不会触发 Navigated（重复导航会把页面事件断掉）。
+                if (!ReferenceEquals(frame.Content, page))
+                    frame.Navigate(page);
             }
             catch (Exception ex)
             {
@@ -110,7 +128,7 @@ namespace WpfAppUI.Navigation
             }
         }
 
-        public static Page? Create(string view) => view switch
+        public Page? Create(string view) => view switch
         {
             "PageAForm4" => new PageAForm4(),
             "PageForm6" => new PageForm6(),
@@ -126,7 +144,7 @@ namespace WpfAppUI.Navigation
         };
 
         /// <summary>Walk up from the page to the Frame that hosts it.</summary>
-        private static Frame? FindFrame(DependencyObject? node)
+        private Frame? FindFrame(DependencyObject? node)
         {
             while (node != null)
             {
@@ -142,10 +160,10 @@ namespace WpfAppUI.Navigation
             return null;
         }
 
-        public static void Toast(string message) => Host?.ShowMessage(message);
+        public void Toast(string message) => _host?.ShowMessage(message);
 
         /// <summary>Breadcrumb for the current view, e.g. 主菜单 › 燃油火焰冲击 › 动力软管组件 › 样品测试.</summary>
-        public static string Crumb()
+        public string Crumb()
         {
             var parts = new List<string>();
             var item = Get("item");
@@ -161,7 +179,7 @@ namespace WpfAppUI.Navigation
                 _ => Lang.Key("nav.hose")
             };
 
-            switch (CurrentView)
+            switch (_view)
             {
                 case "PageStatus": parts.Add(Lang.Key("nav.status")); break;
                 case "PageTrend":
@@ -218,7 +236,7 @@ namespace WpfAppUI.Navigation
         }
 
         /// <summary>The full left hand menu, rebuilt whenever the language changes.</summary>
-        public static List<NavNode> Tree()
+        public List<NavNode> Tree()
         {
             // ① 试验业务：旧工程原样，命名与旧窗体一致。报告查询只保留这一份，
             // hose2 下原来那份 tab=5 是重复入口，已删。
@@ -268,4 +286,5 @@ namespace WpfAppUI.Navigation
         }
     }
 }
+
 

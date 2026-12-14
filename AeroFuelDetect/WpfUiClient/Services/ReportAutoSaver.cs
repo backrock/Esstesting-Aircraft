@@ -10,22 +10,42 @@ namespace WpfAppUI.Services
 {
     /// <summary>
     /// 试验停止即自动导出，不再需要人点按钮：
-    ///   数据来源 = 界面每秒平均追加的那份行（vm.ActiveRows），不读 C++ 的任何 CSV。
+    ///   数据来源 = 刚跑完的那条流程的 FlowTable（每秒平均追加的行），不读 C++ 的任何 CSV；
     ///   热电偶校准 / 样品测试 → 只要有数据就同时出数据 Excel + 检测报告（同一模板）；
     ///   中途停止 / 关火 / 异常照样出，不再要求流程跑完 Done；一行数据都没有才两个都不出。
     ///   报告里的平均值用界面冻结的 T1..T7 + AVG，不另算。
     /// 触发点有三个：流程结束、回原点、手动关火（都由 CoreBridge / TestFlowEngine 送进来）。
     /// </summary>
-    public static class ReportAutoSaver
+    public sealed class ReportAutoSaver
     {
-        private static int _busy;
+        private int _busy;
+        private readonly LiveValuesViewModel _live;
+        private readonly AverageViewModel _avg;
+        private readonly EnvironmentViewModel _env;
+        private readonly ConditionsViewModel _cond;
+        private readonly FlowRowsViewModel _flows;
+        private readonly StatusBarViewModel _status;
+        private readonly TrendFeedViewModel _trend;
 
-        public static void OnRunStopped(MainViewModel vm, string why = "")
+        public ReportAutoSaver(LiveValuesViewModel live, AverageViewModel avg, EnvironmentViewModel env,
+                               ConditionsViewModel cond, FlowRowsViewModel flows,
+                               StatusBarViewModel status, TrendFeedViewModel trend)
         {
-            if (vm is null || !vm.ReportArmed) return;
-            vm.ReportArmed = false;
+            _live = live;
+            _avg = avg;
+            _env = env;
+            _cond = cond;
+            _flows = flows;
+            _status = status;
+            _trend = trend;
+        }
+
+        public void OnRunStopped(string why = "")
+        {
+            if (!_flows.ReportArmed) return;
+            _flows.ReportArmed = false;
             if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0) return;
-            _ = ExportAsync(vm, why);
+            _ = ExportAsync(why);
         }
 
         /// <summary>
@@ -34,68 +54,71 @@ namespace WpfAppUI.Services
         /// 曲线没值（断线、通道无效）回落到界面手填，再没值就留空。
         /// 不从 PLC 50 字块取（那三个字旧工程就没当温度/流量用）。ini 里的手填值照旧保留不删。
         /// </summary>
-        private static Dictionary<string, string> BuildTestInfo(MainViewModel vm)
+        private Dictionary<string, string> BuildTestInfo()
         {
             static string T(string? s) => string.IsNullOrWhiteSpace(s) ? "" : s!.Trim();
             static string Curve(double v, string fmt) =>
                 double.IsFinite(v) && Math.Abs(v) > 1e-9 ? v.ToString(fmt, CultureInfo.InvariantCulture) : "";
 
             // 26 流体压力：曲线是 bar，报告字段写 kPa（与表格列一致）。
-            var press = Curve(vm.TrendP * 100.0, "F0");
-            if (press.Length == 0) press = T(vm.BC6);
+            var press = Curve(_live.TrendP * 100.0, "F0");
+            if (press.Length == 0) press = T(_cond.BC6);
             // 28 流体温度：曲线 ℃。
-            var temp = Curve(vm.TrendT, "F1");
-            if (temp.Length == 0) temp = T(vm.BC8);
+            var temp = Curve(_live.TrendT, "F1");
+            if (temp.Length == 0) temp = T(_cond.BC8);
             // 27 流体流量：曲线 L/min。
-            var flow = Curve(vm.TrendF, "F2");
-            if (flow.Length == 0) flow = T(vm.BC7);
+            var flow = Curve(_live.TrendF, "F2");
+            if (flow.Length == 0) flow = T(_cond.BC7);
 
             return new Dictionary<string, string>
             {
-                ["SCANSHUC21"] = T(vm.BC1),        // 气流速度 m/s
-                ["SCANSHUC22"] = T(vm.BC2),        // 管道内径 mm
-                ["SCANSHUC23"] = T(vm.BC3),        // 振动频率 Hz
-                ["SCANSHUC24"] = T(vm.BC4),        // 振幅 mm
-                ["SCANSHUC25"] = T(vm.BC5),        // 加速度 g
+                ["SCANSHUC21"] = T(_cond.BC1),        // 气流速度 m/s
+                ["SCANSHUC22"] = T(_cond.BC2),        // 管道内径 mm
+                ["SCANSHUC23"] = T(_cond.BC3),        // 振动频率 Hz
+                ["SCANSHUC24"] = T(_cond.BC4),        // 振幅 mm
+                ["SCANSHUC25"] = T(_cond.BC5),        // 加速度 g
                 ["SCANSHUC26"] = press,            // 流体压力 kPa（曲线实测）
                 ["SCANSHUC27"] = flow,             // 流体流量 L/min（曲线实测）
                 ["SCANSHUC28"] = temp,             // 流体温度 ℃（曲线实测）
-                ["SCANSHUC29"] = T(vm.BC9)         // 水流速率 L/min（设定值，PLC 无对应字）
+                ["SCANSHUC29"] = T(_cond.BC9)         // 水流速率 L/min（设定值，PLC 无对应字）
             };
         }
 
-        private static async Task ExportAsync(MainViewModel vm, string why)
+        private async Task ExportAsync(string why)
         {
             try
             {
-                var mode = vm.ActiveReportMode;
-                var rows = vm.ActiveRows.ToList();
+                // 出哪张表、用哪个模板，跟着“刚跑完的那条流程”的 FlowTable 走，
+                // 不看当前停在哪一页。
+                var flowTable = AppHost.Current.Engine.CurrentTable ?? _flows.SampleFlow;
+                var mode = flowTable.ReportMode;
+                var rows = flowTable.Rows.ToList();
                 if (rows.Count == 0)
                 {
-                    vm.AppendLog("试验结束（" + why + "）：本段没有采到数据行，数据表和报告都不出。");
+                    _status.AppendLog("试验结束（" + why + "）：本段没有采到数据行，数据表和报告都不出。");
                     return;
                 }
 
-                vm.AppendLog($"试验结束（{why}）：本段 {rows.Count} 行，开始导出…");
+                _status.AppendLog($"试验结束（{why}）：本段 {rows.Count} 行，开始导出…");
 
                 // 1) 数据 Excel：两个页面都出（17 列纯数据，不含平均值列）
                 var table = await Task.Run(() => ReportService.ExportTable(rows, "data",
-                    mode == "cal" ? "校准测试" : null));
-                vm.AppendLog(table.Ok ? "Excel 已导出：" + table.Path : "Excel 导出失败：" + table.Error);
+                    flowTable.ExportTitle));
+                _status.AppendLog(table.Ok ? "Excel 已导出：" + table.Path : "Excel 导出失败：" + table.Error);
 
                 // 2) 检测报告：只要有数据就出，两个页面用同一个模板；
                 //    跑完 / 中途停止 / 关火 / 异常都出，不再看流程是否 Done。
                 //    平均值直接传界面冻结的 T1..T7（没结算过就传 null，脚本按行数据自算兜底）。
-                var tcAvg = vm.AvgReady
-                    ? new[] { vm.AvgT1, vm.AvgT2, vm.AvgT3, vm.AvgT4, vm.AvgT5, vm.AvgT6, vm.AvgT7 }
+                var tcAvg = _avg.AvgReady
+                    ? new[] { _avg.AvgT1, _avg.AvgT2, _avg.AvgT3, _avg.AvgT4, _avg.AvgT5, _avg.AvgT6, _avg.AvgT7 }
                     : null;
                 var report = await Task.Run(() => ReportService.GenerateReport(
-                    rows, vm.BasicInfo, BuildTestInfo(vm), mode, tcAvg));
-                vm.AppendLog(report.Ok ? "检测报告已生成：" + report.Path : "检测报告生成失败：" + report.Error);
+                    rows, _env.BasicInfo, BuildTestInfo(), mode, tcAvg));
+                _status.AppendLog(report.Ok ? "检测报告已生成：" + report.Path : "检测报告生成失败：" + report.Error);
             }
             catch (Exception ex)
             {
-                vm.AppendLog("自动导出失败：" + ex.Message);
+                _status.AppendLog("自动导出失败：" + ex.Message);
             }
             finally
             {
@@ -104,3 +127,4 @@ namespace WpfAppUI.Services
         }
     }
 }
+

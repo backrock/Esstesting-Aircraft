@@ -12,19 +12,24 @@ namespace WpfAppUI.Interop
     ///   2) 执行期间把按钮置灰，防止连点导致同一动作重复下发（一条指令只执行一次）；
     ///   3) finally 里恢复按钮状态并释放槽位，异常也不会把按钮永久卡死。
     /// safetyCommand=true 用于急停/停止这类必须插队的动作，可越过普通命令的互斥。
+    /// 命令槽属于这一份实例（AppHost.Ui），不是进程级静态。
     /// </summary>
-    public static class UiCommandRunner
+    public sealed class UiCommandRunner
     {
-        public static async Task<bool> RunAsync(
+        private readonly CoreApi _core;
+
+        public UiCommandRunner(CoreApi core) => _core = core;
+
+        public async Task<bool> RunAsync(
             Button button,
-            MainViewModel? vm,
+            StatusBarViewModel? status,
             Func<Task> action,
             bool safetyCommand = false)
         {
-            var slot = CoreApi.TryAcquireCommandSlot(safetyCommand);
+            var slot = _core.TryAcquireCommandSlot(safetyCommand);
             if (slot is null)
             {
-                vm?.AppendLog("操作忙：已有后台命令执行，本次请求未排队。");
+                status?.AppendLog("操作忙：已有后台命令执行，本次请求未排队。");
                 return false;
             }
 

@@ -17,6 +17,7 @@
 //     例：4220 = 84.4 mm（每毫米 50 脉冲）。这一条最容易弄错，改代码前先看 ParseWordDecimal。
 // =============================================================================
 #include "command_router.h"
+#include "business/result_table.h"
 #include <sstream>
 #include "../core/message_def.h"
 #include "device/plc/hostlink.h"
@@ -160,21 +161,35 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
     }
     if (cmd == rpc::kSnapshot) {
         if (!flow_) return ErrorReply("flow not initialised");
-        jsonx::Value d;
-        if (!jsonx::parse(flow_->LastData().ToJson(), d, nullptr)) return ErrorReply("snapshot serialisation failed");
-        // 各设备模块的一行状态（按注册表合并，新模块加进来就自动出现在这里）
-        if (modules_) {
-            jsonx::Value arr = jsonx::Value::MakeArray();
-            for (const module::DeviceModule* m : *modules_) {
-                jsonx::Value e = jsonx::Value::MakeObject();
-                e.set("name", std::string(m->Name()));
-                e.set("info", m->Info());
-                e.set("actions", static_cast<int>(m->ActionNames().size()));
-                arr.push(e);
+        // 读接口＝把"待取"全部取走：一帧就是长度 1 的数组，没新帧就是空数组。
+        // 没有读取游标、不保留历史，取走即清空，所以本接口天然只有一个消费者。
+        std::vector<DetectData> frames;
+        unsigned dropped = 0;
+        flow_->TakePending(frames, dropped);
+        jsonx::Value arr = jsonx::Value::MakeArray();
+        const size_t n = frames.size();
+        for (size_t i = 0; i < n; ++i) {
+            jsonx::Value d;
+            if (!jsonx::parse(frames[i].ToJson(), d, nullptr)) continue;
+            if (i + 1 == n) {
+                // 丢帧数只挂在最后一帧上：界面据此打一条"丢帧 N"日志。
+                d.set("pending_dropped", static_cast<int>(dropped));
+                // 各设备模块的一行状态（按注册表合并，新模块加进来就自动出现在这里）
+                if (modules_) {
+                    jsonx::Value list = jsonx::Value::MakeArray();
+                    for (const module::DeviceModule* m : *modules_) {
+                        jsonx::Value e = jsonx::Value::MakeObject();
+                        e.set("name", std::string(m->Name()));
+                        e.set("info", m->Info());
+                        e.set("actions", static_cast<int>(m->ActionNames().size()));
+                        list.push(e);
+                    }
+                    d.set("modules", list);
+                }
             }
-            d.set("modules", arr);
+            arr.push(d);
         }
-        return Reply(d);
+        return Reply(arr);
     }
     if (cmd == rpc::kState) return Reply(ButtonState());
     if (cmd == rpc::kLogs) {
@@ -284,12 +299,12 @@ plc::PlcOpResult CommandRouter::ExecuteOnDevice(const std::string& tag, const st
         if (!d.ok && r.message.empty()) r.message = d.why.empty() ? "device busy" : d.why;
         return r;
     }
-    if (!dev_) {
-        plc::PlcOpResult r;
-        r.message = "device not initialised";
-        return r;
-    }
-    return dev_->Execute(act, args);
+    // 总线不在跑就拒绝：串口只归设备线程，这里绝不再直调 dev_。
+    // 引擎启动时 bus 起不来会整体失败；停机时先放 running_=false，所以这条只是兜底。
+    plc::PlcOpResult r;
+    r.message = "device bus not running：串口只归设备线程，请求未下发";
+    Logger::Instance().Warn("ACTION " + act + " rejected: device bus not running");
+    return r;
 }
 
 plc::PlcOpResult CommandRouter::WriteWord(const std::string& tag, unsigned int addr, unsigned int value,
@@ -303,7 +318,11 @@ plc::PlcOpResult CommandRouter::WriteWord(const std::string& tag, unsigned int a
         if (!d.ok && r.message.empty()) r.message = d.why.empty() ? "device busy" : d.why;
         return r;
     }
-    return dev_->WriteRegister(addr, value);
+    // 总线不在跑就拒绝：诊断写也绝不直调 dev_（否则等于绕过设备线程写串口）。
+    plc::PlcOpResult r;
+    r.message = "device bus not running：串口只归设备线程，请求未下发";
+    Logger::Instance().Warn("WRITE " + tag + " rejected: device bus not running");
+    return r;
 }
 
 plc::PlcOpResult CommandRouter::WriteWords(const std::string& tag, unsigned int addr,
@@ -316,7 +335,11 @@ plc::PlcOpResult CommandRouter::WriteWords(const std::string& tag, unsigned int 
         if (!d.ok && r.message.empty()) r.message = d.why.empty() ? "device busy" : d.why;
         return r;
     }
-    return dev_->WriteRegisters(addr, words);
+    // 总线不在跑就拒绝：批量写同样只走设备线程。
+    plc::PlcOpResult r;
+    r.message = "device bus not running：串口只归设备线程，请求未下发";
+    Logger::Instance().Warn("WRITE " + tag + " rejected: device bus not running");
+    return r;
 }
 
 
@@ -412,15 +435,13 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
         if (r.ok && dev_ && haveAddr) {
             if (dev_->Simulate()) {
                 Log("回读跳过 " + sp->name + " D" + sp->reg + "：模拟模式");
+            } else if (!(bus_ && bus_->Running())) {
+                // 总线已停：回读跳过，绝不在本线程直调 dev_ 读串口。
+                Warn("回读跳过 " + sp->name + " D" + sp->reg + "：设备总线未运行");
             } else {
-                plc::PlcOpResult rb;
-                if (bus_ && bus_->Running()) {
-                    plc::DevResult d = bus_->Read("verify:" + sp->name, addr, sp->count);
-                    rb = d.plc;
-                    if (!d.ok && rb.message.empty()) rb.message = d.why.empty() ? "device busy" : d.why;
-                } else {
-                    rb = dev_->ReadRegisters(addr, sp->count);
-                }
+                plc::DevResult d = bus_->Read("verify:" + sp->name, addr, sp->count);
+                plc::PlcOpResult rb = d.plc;
+                if (!d.ok && rb.message.empty()) rb.message = d.why.empty() ? "device busy" : d.why;
                 if (!rb.ok) {
                     Warn("回读失败 " + sp->name + " D" + sp->reg + " x" +
                          std::to_string(sp->count) + "：" + rb.message);
@@ -570,5 +591,187 @@ jsonx::Value CommandRouter::ButtonState() const {
     v.set("run", flow_ ? flow_->TestRunning() : false);
     v.set("simulate", dev_ ? dev_->Simulate() : true);
     return v;
+}
+
+// =============================================================================
+// 提交路径：一条任务队列 + 一条分发线程
+// ----------------------------------------------------------------------------
+// 规则（与文档 §2.8 一致）：
+//   1) Submit 在调用线程上只做两件事：分配结果槽、入队，然后返回 token；不等结果。
+//   2) 分发线程按请求类型路由：本地动作当场做完；PLC 动作投设备队列（Post），
+//      把 token 挂在 DevRequest 上，由设备线程执行完写槽。
+//   3) 分发线程从不等结果——投完就取下一条。
+// =============================================================================
+
+bool CommandRouter::StartDispatch() {
+    std::lock_guard<std::mutex> lk(taskMu_);
+    if (dispatchRunning_) return true;
+    dispatchRunning_ = true;
+    dispatch_ = std::thread(&CommandRouter::DispatchLoop, this);
+    return true;
+}
+
+void CommandRouter::StopDispatch() {
+    {
+        std::lock_guard<std::mutex> lk(taskMu_);
+        if (!dispatchRunning_) return;
+        dispatchRunning_ = false;
+    }
+    taskCv_.notify_all();
+    if (dispatch_.joinable() && dispatch_.get_id() != std::this_thread::get_id()) dispatch_.join();
+
+    // 还没处理的任务：槽直接判失效，等待方立刻醒，不会挂死。
+    std::deque<std::pair<unsigned int, std::string>> dropped;
+    {
+        std::lock_guard<std::mutex> lk(taskMu_);
+        dropped.swap(tasks_);
+    }
+    for (const auto& t : dropped) ResultTable::Instance().Abandon(t.first, "router stopped");
+}
+
+unsigned int CommandRouter::Submit(const std::string& requestLine) {
+    const unsigned int token = ResultTable::Instance().Alloc();
+    if (!token) return 0;                       // 没有空槽：直接拒，不排队
+    {
+        std::lock_guard<std::mutex> lk(taskMu_);
+        if (!dispatchRunning_ || tasks_.size() >= kMaxTasks) {
+            ResultTable::Instance().Free(token);
+            return 0;
+        }
+        tasks_.emplace_back(token, requestLine);
+    }
+    taskCv_.notify_one();
+    return token;
+}
+
+void CommandRouter::DispatchLoop() {
+    for (;;) {
+        std::pair<unsigned int, std::string> item;
+        {
+            std::unique_lock<std::mutex> lk(taskMu_);
+            taskCv_.wait(lk, [this] { return !dispatchRunning_ || !tasks_.empty(); });
+            if (!dispatchRunning_) break;
+            item = tasks_.front();
+            tasks_.pop_front();
+        }
+        ProcessSubmittedTask(item.first, item.second);
+    }
+}
+
+void CommandRouter::ProcessSubmittedTask(unsigned int token, const std::string& requestLine) {
+    jsonx::Value req;
+    std::string err;
+    if (!jsonx::parse(requestLine, req, &err)) {
+        ResultTable::Instance().Complete(token, false, 3, "bad JSON: " + err, "", "", "");
+        return;
+    }
+    const std::string cmd = req.get("cmd").asString("");
+    if (cmd != rpc::kAct) {
+        ResultTable::Instance().Complete(token, false, 3,
+            "submit path only accepts {\"cmd\":\"act\"}", "", "", "");
+        return;
+    }
+    const std::string act = req.get("act").asString(req.get("name").asString(""));
+    if (act.empty()) {
+        ResultTable::Instance().Complete(token, false, 3, "missing \"act\"", "", "", "");
+        return;
+    }
+    HandleSubmittedAct(act, &req, token);
+}
+
+void CommandRouter::NoteSubmitted(const std::string& text) {
+    std::lock_guard<std::mutex> lk(mu_);
+    lastActionCode_ = 0;
+    lastAction_ = text;
+}
+
+void CommandRouter::HandleSubmittedAct(const std::string& name, const jsonx::Value* content,
+                                       unsigned int token) {
+    const plc::ActionSpec* sp = actions_.Find(name);
+    if (!sp) {
+        Logger::Instance().Warn("ACTION: unknown act \"" + name + "\"");
+        ResultTable::Instance().Complete(token, false, 3, "unknown action name: " + name, "", "", "");
+        return;
+    }
+    const std::string upper = Upper(sp->name);
+
+    // ---- 本地动作：不碰设备，在分发线程上当场做完 ----
+    if (sp->kind == plc::ActionKind::Local) {
+        if (upper == "START_TEST") {
+            HandleStartTest(content ? content->get("flow").asString("") : "");
+        } else if (upper == "RESET") {
+            if (flow_) flow_->Reset();
+        }
+        NoteSubmitted(sp->name + " (local) done");
+        ResultTable::Instance().Complete(token, true, 0, "local action done", "", "", "");
+        return;
+    }
+
+    if (!bus_ || !bus_->Running()) {
+        ResultTable::Instance().Complete(token, false, 7,
+            "device bus not running (engine stopped)", "", "", "");
+        return;
+    }
+
+    // ---- 需要动设备的动作：投设备队列，token 挂上去，分发线程不管结果 ----
+    plc::DevRequest r;
+    r.token = token;
+    r.tag = "act:" + sp->name;
+    r.waitMs = 0;                                   // 提交路径不 Wait
+    r.prio = (upper == "STOP_TEST") ? plc::ReqPrio::Safety : plc::ReqPrio::Ops;
+
+    if (sp->kind == plc::ActionKind::Word) {
+        r.kind = plc::ReqKind::Action;
+        r.action = sp->name;
+    } else if (sp->kind == plc::ActionKind::Batch) {
+        unsigned int addr = 0;
+        if (!plc::ParseRegOffset(sp->reg, addr)) {
+            ResultTable::Instance().Complete(token, false, 3,
+                "bad register literal in action table: " + sp->reg, "", "", "");
+            return;
+        }
+        r.kind = plc::ReqKind::Batch;
+        r.addr = addr;
+
+        std::vector<unsigned int> words;
+        if (content && content->get("values").isArray()) {
+            const jsonx::Value& vals = content->get("values");
+            for (size_t i = 0; i < vals.size(); ++i) {
+                unsigned int w = 0;
+                if (!WordFromDecimal(vals.at(i), w)) {
+                    ResultTable::Instance().Complete(token, false, 3,
+                        "第 " + std::to_string(i + 1) + " 个字不是 0..65535 的整数，指令未下发", "", "", "");
+                    return;
+                }
+                words.push_back(w);
+            }
+        } else if (content && !content->get("D_Data1").asString("").empty()) {
+            for (int i = 1; i <= static_cast<int>(sp->count); ++i) {
+                const std::string key = "D_Data" + std::to_string(i);
+                unsigned int w = 0;
+                if (!WordFromDecimal(content->get(key), w)) {
+                    ResultTable::Instance().Complete(token, false, 3,
+                        "invalid " + key + " literal, 只接受 0..65535", "", "", "");
+                    return;
+                }
+                words.push_back(w);
+            }
+        }
+        if (words.empty()) {
+            ResultTable::Instance().Complete(token, false, 3, "no positioning values supplied", "", "", "");
+            return;
+        }
+        r.words = words;
+    } else {
+        ResultTable::Instance().Complete(token, false, 3, "unsupported action kind", "", "", "");
+        return;
+    }
+
+    Logger::Instance().Info("ACTION " + sp->name + ": queued (token " + std::to_string(token) + ")");
+    NoteSubmitted(sp->name + " queued");
+    bus_->Post(r);
+
+    // 停止的业务副作用在这里做一次（设备层只管写 D001F=0001）。
+    if (upper == "STOP_TEST" && flow_) flow_->StopTest();
 }
 
