@@ -126,7 +126,9 @@ namespace WpfAppUI.Views
                     return;
                 }
 
+                // “开始试验”这一刻只清本流程自己的数据：热电偶均值、顶部五格、本流程的表格。
                 page.Avg.ResetAverages();
+                page.Top.Reset();
                 RowsOf(page).Clear();
                 page.Flows.SetActiveRows(ViewMode);
                 var result = await AppHost.Current.Core.RunAsync(() =>

@@ -1,0 +1,237 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>航空燃油检测上位机 · 数值计算与数据来源</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9;--warn:#a8451b}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 40px 80px;background:#fff;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif;max-width:1240px}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:20px;margin:36px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:16px;margin:22px 0 8px;color:#22303c}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 22px}
+table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:13px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--bg);font-weight:600}
+td.mono,th.mono{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12.5px;background:#eef1f4;padding:1px 4px;border-radius:3px}
+.toc{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 18px;margin:18px 0 8px;font-size:13.5px}
+.toc a{color:var(--acc);text-decoration:none;margin-right:14px;line-height:2}
+.note{border-left:3px solid var(--warn);background:#fdf6f2;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#4a2e20}
+.rule{border-left:3px solid var(--acc);background:#f2f7fc;padding:8px 14px;margin:12px 0;font-size:13.5px}
+footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>航空燃油检测上位机 · 数值计算与数据来源</h1>
+<p class="lead">本页只回答一件事：界面上、表格里、报告里的每一个数——它是怎么算出来的，参与计算的每个量是什么意思，值从哪里来（现场哪台表、哪根线、哪个寄存器、哪个 ini 键、谁手填），什么时候刷新、什么时候定版、无效时显示什么。口径以 2026-12-15 现行代码为准。</p>
+
+<div class="toc">
+<a href="#s1">1 五个来源</a><a href="#s2">2 两条数据通路</a><a href="#s3">3 顶部第一排 9 格</a><a href="#s31">3.1 汇总口 vs 直连</a><a href="#s32">3.2 曲线页四格</a><a href="#s321">3.2.1 四值计算过程</a>
+<a href="#s4">4 T1~T7 与热电偶平均值</a><a href="#s5">5 表格 17 列</a><a href="#s6">6 热流速率 / 热通量 / 热容</a>
+<a href="#s7">7 常量与参数总表</a><a href="#s8">8 三条结算口径</a><a href="#s9">9 显示与精度</a>
+<a href="#s10">10 潜在问题与待确认</a><a href="#s11">11 代码位置</a><a href="#s12">12 本轮改动（v8/v9）</a>
+</div>
+
+<h2 id="s1">1 值的五个来源</h2>
+<p>下文每个量都标一个来源代号，含义如下。同一个流程里，一个数只会有一个来源，不混用、不回退。</p>
+<table>
+<tr><th class="mono">代号</th><th>来源类型</th><th>具体指什么</th><th>谁负责换算</th></tr>
+<tr><td class="mono">A</td><td>PLC 模拟量（现场仪表）</td><td>热电偶/温度变送器接到欧姆龙 CP1H 的模拟量输入单元，PLC 内部把 AD 值换成工程值放进 DM 区；上位机走 COM2（Host Link，FA 帧）每秒读 <span class="mono">DM0000</span> 起 50 个字</td><td>C++ <code>FuelDevice</code>：按时标 ×0.1 / ×0.01 拆字</td></tr>
+<tr><td class="mono">B</td><td>网口 I/O 模块（现场仪表）</td><td>Modbus TCP：模拟量模块（压力、流量）与 PT100 模块（温度），每 400 ms 读一次；现场正常只连汇总口</td><td>C++ <code>ModbusHub</code>：原始字 ÷100（标定可改）</td></tr>
+<tr><td class="mono">C</td><td>界面手填 → ini</td><td>试验条件页输入框，保存进 <span class="mono">Ui\config\IniSetting.ini</span>（GBK），下次启动读回</td><td>WPF <code>ConditionsViewModel</code> / <code>IniSettingStore</code></td></tr>
+<tr><td class="mono">D</td><td>ini 常量 / 厂家标定</td><td>热容、段长秒数、水流速率设定值等参数，来自设备铭牌、厂家资料或历史标定</td><td>WPF 读 ini，C++ 不读盘</td></tr>
+<tr><td class="mono">E</td><td>占位 / 未定</td><td>公式已留位、参数未定，现行恒为 0</td><td>代码里显式占位，见第 10 节</td></tr>
+</table>
+
+<h2 id="s2">2 两条数据通路</h2>
+<table>
+<tr><th>链路</th><th>物理</th><th>节拍</th><th>读什么</th><th>给谁</th></tr>
+<tr><td>PLC（Host Link）</td><td>COM2，欧姆龙 CP1H</td><td>每秒一帧</td><td><span class="mono">DM0000</span>~<span class="mono">DM0031</span>：<span class="mono">DM0000</span>~<span class="mono">DM0009</span> 是 T1~T10，<span class="mono">DM000C</span>/<span class="mono">DM000E</span> 进/出水真值，<span class="mono">DM0010</span> 液温，<span class="mono">DM0018</span>/<span class="mono">DM001A</span> 状态字</td><td>界面 T1~T7、液温、表格行数据</td></tr>
+<tr><td>Modbus TCP · 汇总口（主源）</td><td>以太网，127.0.0.1:502（从站 APP，它自己再连 .11 / .12）</td><td>400 ms</td><td>24 个保持寄存器：ch0~7 压力1~8、ch8~15 流量1~8、ch16~23 温度1~8</td><td>曲线页、顶部流体三格、表格后三列</td></tr>
+<tr><td>Modbus TCP · 直连（汇总口掉线时接管）</td><td>以太网，<b>192.168.1.11</b> 模拟量模块 / <b>192.168.1.12</b> PT100 模块，fc04 unit 1</td><td>400 ms；主源恢复后按 5 s 退避再探</td><td>.11 起始 0 取 16 字（压力 ch0、流量 ch8）；.12 起始 0 取 8 字（温度 pt1~pt8）</td><td>同上，切过去后数值路径不变</td></tr>
+</table>
+<div class="note">两条链路互不接管：PLC 掉线不会去用 Modbus 的数，Modbus 掉线也不会回退到 PLC。掉线时该路给"无值"，界面显示 <code>--</code>。</div>
+
+<h2 id="s3">3 顶部第一排 9 格（两页同构）</h2>
+<p>从左到右：水流速率、进水口温度、出水口温度、液温、平均热流速率、平均热通量、流体压力、流体温度、流体流量。截图实拍值：3.6 / 24.04 / 24.01 / 22.2 / −6.95 / 0.00 / 0.57 / 25.3 / 79.561。</p>
+<table>
+<tr><th>显示项</th><th>单位</th><th>计算方式</th><th>来源</th><th>换算 / 参数</th><th>刷新与定版</th></tr>
+<tr><td>水流速率</td><td>L/min</td><td><b>不是测量值</b>，是试验条件页的手填设定值，直接显示、直接写进表格"水流量"列</td><td class="mono">C / D</td><td>界面第 9 项 BC9，落盘 <span class="mono">SCANSHUC29</span>；现场没有水流量计</td><td>改输入框即刷新</td></tr>
+<tr><td>进水口温度</td><td>℃</td><td>段内 <b>T8 逐帧累加的平均</b>：ΣT8 ÷ 累加帧数。段满 120 秒定版；不足 120 秒在段末定版</td><td class="mono">A</td><td>T8 = <span class="mono">DM0007</span> × 0.1（PLC 里是 0.1℃ 定点数）</td><td>每结算一行的秒更新；冻结后不再变</td></tr>
+<tr><td>出水口温度</td><td>℃</td><td>同上，用 T9：ΣT9 ÷ 累加帧数</td><td class="mono">A</td><td>T9 = <span class="mono">DM0008</span> × 0.1</td><td>同上</td></tr>
+<tr><td>液温</td><td>℃</td><td>瞬时值，不算平均</td><td class="mono">A</td><td><span class="mono">DM0010</span> × 0.01（旧工程 LabelDT16 口径）</td><td>每帧刷新</td></tr>
+<tr><td>平均热流速率</td><td>W</td><td><b>热容 ×（出水平均 − 进水平均）</b>，进出水就是上面两格的均值</td><td class="mono">A + D</td><td>热容取 <span class="mono">SCANSHUC18</span>（默认 227，单位 W/℃）</td><td>随进/出水均值；段满 120 秒或段末定版</td></tr>
+<tr><td>平均热通量</td><td>kW/m²</td><td>应为 热流速率 ÷ 受热面积 A ÷ 1000；<b>受热面积未定，现行恒 0</b></td><td class="mono">E</td><td>缺 A（ini 无此键、界面无此框）</td><td>固定 0.00</td></tr>
+<tr><td>流体压力</td><td>bar</td><td><b>两条路两种换算，见 3.1</b>：<br>汇总口 → 原始字 ÷100；<br>直连 .11 → 两点标定（4000→0 bar、20000→400 bar）</td><td class="mono">B</td><td>变送器 T-647-03：0~40 MPa 对应 4~20 mA，换成 bar 是 0~400；无符号原始字</td><td>400 ms</td></tr>
+<tr><td>流体温度</td><td>℃</td><td>原始字 ÷100（0.01℃），汇总口与直连 .12 同一算法</td><td class="mono">B</td><td>.12 PT100 第 1 路（pt1，偏移 0）；有符号；开路 0x8000 → 判无效</td><td>400 ms</td></tr>
+<tr><td>流体流量</td><td>L/min</td><td>汇总口 → ÷100；直连 .11 → 两点标定（4000→0、20000→20 L/min，量程占位）</td><td class="mono">B</td><td>.11 ch8（偏移 8 = 30009）；量程 20 L/min 是标牌占位，未按流量计铭牌确认</td><td>400 ms</td></tr>
+</table>
+<p>顶部进/出水只累加 <b>T8/T9 &gt; 0 的帧</b>：某一秒 PLC 还没刷上温度（值为 0）就跳过，显示沿用上一次有效值，不会把顶部打成 0；真值本来就是 0 时保持 0。</p>
+
+<h3 id="s31">3.1 汇总口与直连模块：两套换算，必须一致</h3>
+<table>
+<tr><th style="width:150px">路径</th><th>读什么</th><th>换算公式</th><th>典型算例</th></tr>
+<tr><td><b>汇总口</b>（127.0.0.1:502，从站 APP，主源）</td><td>APP 把 .11 的 16 路（压力1~8、流量1~8）与 .12 的 8 路温度拼成 24 个保持寄存器发布；本机配置里每个通道都是 <code>divide:100</code></td><td><b>值 = 原始字 ÷100</b>（按配置；有符号通道先按 int16 解释）</td><td>压力寄存器 57 → 0.57 bar；温度 2530 → 25.30 ℃；流量 7956 → 79.56 L/min</td></tr>
+<tr><td><b>直连 .11</b>（192.168.1.11，汇总口掉线时接管）</td><td>fc04 unit 1，起始 0 取 16 字：ch0 压力、ch8 流量；原始字无符号</td><td>无 <code>divide</code> 键 → <b>两点标定</b>：<br>值 = 下限 +（原始字 − 原值1）×（上限 − 下限）÷（原值2 − 原值1）<br>原值1/原值2 未填（跨度 0）时退回 <code>fallback_divide</code>（100）</td><td>压力：原值1 4000 → 0 bar，原值2 20000 → 400 bar；原始 4016 → 16 × 400 ÷ 16000 = <b>0.4 bar</b>；原始 12000 → 200 bar（0.025 bar/字）<br>流量：4000 → 0、20000 → 20 L/min；原始 5000 → 1000 × 20 ÷ 16000 = <b>1.25 L/min</b></td></tr>
+<tr><td><b>直连 .12</b>（192.168.1.12，PT100）</td><td>fc04 unit 1，起始 0 取 8 字（pt1~pt8）</td><td><b>值 = 原始字 ÷100</b>，有符号</td><td>2450 → 24.50 ℃；0x8000（−32768）→ −327.68，判无效显示 <code>--</code></td></tr>
+</table>
+<p>压力变送器口径：铭牌 T-647-03 是 0~40 MPa 对应 4~20 mA，换算成 bar 即 0~400，所以直连路按 4000/20000 两个端点做线性；流量量程 20 L/min 是按管路标牌（30 MPa / 20 L/min 那一路）的占位，等流量计铭牌确认后只改上限一个数。</p>
+<div class="note"><b>两套算法不一致的风险</b>：如果 APP 只是把模块的原始计数原样转发（压力发 4016），汇总口这一路 ÷100 就会得 40.16 bar，而直连路得 0.4 bar——同一台设备在“汇总口在线”与“切直连”两种状态下数字差 100 倍。这正是历史上“4 mA 零点 4016 被算成 40.16”的成因。二选一收口：<br>① APP 侧统一发工程值 ×100（0.4 bar 发 40、25.3℃ 发 2530、1.25 L/min 发 125）；<br>② 把汇总口通道配置改成与直连一致的两点标定（4000/20000 ↔ 对应上限）。<br>两种修法都只动配置或 APP，不动 WPF 与 C++ 换算代码。</div>
+<p>判定方法：关掉仿真，抓一帧看 <span class="mono">bin\Engine\logs\modbus_*.log</span> 里汇总口回的 24 个字与 .11 直读 <span class="mono">30001</span> 是否同一量级——同一量级说明 APP 是原样转发（选 ② 或改 APP），差 100 倍说明 APP 已换成工程值 ×100（现状 ÷100 正确）。</p>
+<h3 id="s32">3.2 曲线页数值条新增四格（进口/出口压力、进口/出口流量）</h3>
+<p>原来的 <b>压力 / 流量 / 温度</b> 三格照旧保留、位置不动、原来那条曲线不动。新加的四格放在温度之后、隔一条竖线，按“进口 + 出口”成对排列：<b>进口压力 / 出口压力</b> 一对，<b>进口流量 / 出口流量</b> 一对；这四格的字号比前三格小一号（<code>Font.Body.Size</code>），进口用实心圆点、出口用半透明圆点区分。数值条是 WrapPanel，窗口窄了会自动换行。</p>
+<table>
+<tr><th style="width:120px">显示位</th><th>取哪一路</th><th>换算</th><th>无效显示</th></tr>
+<tr><td>进口压力</td><td>.11 模拟量第 1 路压力（汇总口 ch0 / 直连 ch0，30001）</td><td>直连：两点标定（当前 4000→0、20000→400 bar，0.025 bar/字）；汇总口：APP 工程值 ÷100</td><td rowspan="4"><code>-- 无数据</code></td></tr>
+<tr><td>进口流量</td><td>.11 模拟量第 1 路流量（汇总口 ch8 / 直连 ch8，30009）</td><td>直连：4000→0、20000→20 L/min（占位）；汇总口：÷100</td></tr>
+<tr><td>出口压力</td><td>.11 模拟量第 2 路压力（<span class="mono">pressure2</span>，汇总口 ch1 / 直连 ch1，30002）</td><td>同上，按同一标定</td></tr>
+<tr><td>出口流量</td><td>.11 模拟量第 2 路流量（<span class="mono">flow2</span>，汇总口 ch9 / 直连 ch9，30010）</td><td>同上，按同一标定</td></tr>
+<tr><td>温度</td><td>.12 PT100 第 1 路（<span class="mono">pt1</span>，30017）</td><td>原始字 ÷100，有符号</td><td><code>-- 无数据</code></td></tr>
+</table>
+<p>取值顺序：先认 <b>192.168.1.11 自己算出来的工程量</b>（快照 <code>modbus.devices[]</code> 里 <code>role=analog</code> 那台的 <code>eng</code> 对象，本机按上面两点标定换完的值）；.11 处于待命（汇总口在线时不轮询）或该通道没值时，退回 <code>modbus.values</code> 里的同名字段（APP 转发）。两条路得的数正常情况下应当一致——不一致就是 §3.1 那个 ÷100 与两点标定的口径差，按那节的判定方法收口，<b>不要在这里再乘除一次</b>。</p>
+<h4 id="s321">3.2.1 四个值的计算过程（原始字怎么变成界面上的数）</h4>
+<p>每个值都走同一条链：<b>模块里的 16 位原始字 → 工程量 → 界面一格</b>。区别只在“哪一路通道”和“用哪套换算”。下表把四个值逐个拆开，算例用的是现行配置里的端点值。</p>
+<table>
+<tr><th style="width:90px">值</th><th class="mono" style="width:150px">通道 / 寄存器</th><th>换算公式（现行配置）</th><th>算例（原始字 → 界面值）</th></tr>
+<tr><td>进口压力</td><td>.11 ch0<br>直连 fc04 起始 0 第 1 字<br>汇总口 30001（ch0）</td><td>直连：无 <code>divide</code> 键 → 两点标定<br><b>值 = 下限 +（原始字 − 原值1）×（上限 − 下限）÷（原值2 − 原值1）</b><br>原值1 = 4000（4 mA 零点）、原值2 = 20000（20 mA 满点）、下限 0 bar、上限 400 bar<br>→ 每字 400 ÷ 16000 = <b>0.025 bar</b><br>汇总口：值 = 原始字 ÷ 100（配置里 <code>divide:100</code>）</td><td>直连：<b>4016 → 0.4 bar</b>；12000 → 200 bar<br>汇总口：<b>57 → 0.57 bar</b></td></tr>
+<tr><td>出口压力</td><td>.11 ch1<br>直连 fc04 起始 0 第 2 字<br>汇总口 30002（ch1）</td><td>与进口压力<b>同一套标定、同一组端点</b>（4000/20000 ↔ 0~400 bar，0.025 bar/字）；汇总口同样 ÷100</td><td>直连：4016 → 0.4 bar；<b>4104 → 2.6 bar</b><br>汇总口：<b>63.8 → 0.638 bar</b></td></tr>
+<tr><td>进口流量</td><td>.11 ch8<br>直连 fc04 起始 0 第 9 字（偏移 8 = 30009）<br>汇总口 30009</td><td>直连：两点标定，原值1 = 4000、原值2 = 20000、下限 0 L/min、上限 20 L/min（<b>量程是标牌占位，未按流量计铭牌确认</b>）<br>→ 每字 20 ÷ 16000 = <b>0.00125 L/min</b><br>汇总口：÷100</td><td>直连：<b>5000 → 1.25 L/min</b>；20000 → 20 L/min<br>汇总口：<b>7692 → 76.92 L/min</b></td></tr>
+<tr><td>出口流量</td><td>.11 ch9<br>直连 fc04 起始 0 第 10 字<br>汇总口 30010（ch9）</td><td>与进口流量同一套标定（4000/20000 ↔ 0~20 L/min）；汇总口 ÷100</td><td>直连：5000 → 1.25 L/min；<b>6000 → 2.5 L/min</b><br>汇总口：<b>8537 → 85.37 L/min</b></td></tr>
+</table>
+<p>读法细节：.11 走 fc04 一次读 16 个字，压力占第 1~8 字、流量占第 9~16 字，<b>无符号</b>（<code>signed:false</code>），所以原始字范围 0~65535，不做 int16 解释；通道没接线或模块报 0x8000 一类无效值时该通道不出数，界面那一格保持 <code>-- 无数据</code>。刷新周期 400 ms，与汇总口同频。</p>
+<p>两套换算为什么必须二选一：<b>直连是“原值1/原值2 两点标定”，汇总口是“÷100”</b>。同一个 4016，直连算 0.4 bar、汇总口 ÷100 算 40.16 bar，差 100 倍。现行代码里四格优先取 .11 自算的工程量（走两点标定那套）；只有 .11 待命（汇总口在线时不轮询）或该通道无值时才退回汇总口转发的字段（走 ÷100）。哪种算得对，取决于 APP 发的是原始字还是“工程值 ×100”——按 §3.1 的判定方法抓一帧定，定完只改配置或 APP，不在这里再乘除一次。</p>
+<p>量程与端点的来源：压力为变送器铭牌 T-647-03，0~40 MPa ↔ 4~20 mA，换成 bar 即 0~400；4 mA 对应原始字 4000、20 mA 对应 20000，是模块 16 位 AD 的满量程映射（这两点现场可用标准压力源打 0 与满量程核对一次，核对结果直接填回 <code>bin\Modbus\config\modbus.json</code> 的 <code>raw_low / raw_high / eng_low / eng_high</code>）。流量上限 20 L/min 按管路标牌暂填，等流量计铭牌到手只改上限一个数，其余不动。</p>
+<p>曲线本身仍只画第 1 路（进口压力 / 进口流量 / 温度三条），出口这两格只显示数值、不画线；要画出口线需在曲线视图里加通道，属于新增功能，另行确认。</p>
+<div class="draw"><b>潜在问题</b><br>① 现场若把这 16 路当作“支路 1~8”而不是“进口 1 路 + 出口 1 路”，进口=第 1 路、出口=第 2 路的映射就要按实际接线改键名（只改一处字典查找）；② .11 断线而汇总口在线时，四格取的是 APP 值，仍是同一根探头的数据，不代表模块活着；③ 出口与进口共用同一套标定，若进出口用的是不同量程变送器，需要拆成两套（现在没有拆）。</div>
+<h2 id="s4">4 T1~T7 与热电偶平均值</h2>
+<table>
+<tr><th>显示项</th><th>计算方式</th><th>来源</th><th>换算</th><th>刷新</th></tr>
+<tr><td>T1 ~ T7（瞬时）</td><td>直接取 PLC 字，每帧刷新</td><td class="mono">A</td><td>T1~T7 = <span class="mono">DM0000</span>~<span class="mono">DM0006</span> × 0.1 ℃；T1 默认取 PLC（不用 PT100，<code>t1_from_pt100=false</code>）</td><td>每帧</td></tr>
+<tr><td>热电偶平均值 1#~7#</td><td><b>温度段段内、每帧累加，Σ ÷ 累加帧数</b>；一个流程只算一次</td><td class="mono">A</td><td>同上 ×0.1 后的工程值；分母是帧数（约 3 帧/秒量级，按 PLC 应答节奏），不是秒数</td><td>进入温度段后开始累计；<b>满 120 秒才结算并冻结</b>；段不足 120 秒一律不出值，界面保持 <code>--</code>（不兜底）</td></tr>
+<tr><td>AVG</td><td><b>内部五个平均</b>：(2# + 3# + 4# + 5# + 6#) ÷ 5（T1、T7 是一进一出两只，不进这个平均）</td><td>由上面七个数算</td><td>—</td><td>随七个数同刻更新</td></tr>
+</table>
+<p>累加的帧只来自"试验段"本身：预热、温度校准、等位这些步骤不算试验段，不进任何累加器。温度段标了"算热电偶平均值"，其余段（热流段、样品段、回热流段、回温度段）只出表格行、不碰平均值。</p>
+<div class="rule">清零时机：<b>只在"开始试验"那一刻清</b>（执行入口复位）。换段、关火、停止、切到别的页面再切回来，都不清；数值由该流程自己的平均值对象持有，切页只是重新绑同一份数据。</div>
+<div class="note">样品测试流程与热电偶校准流程各有一套完全独立的累加器、表格和顶部五格：同样的公式，数据互不相干，一个流程跑的均值不会出现在另一页。</div>
+
+<h2 id="s5">5 表格 17 列（只在燃烧段，每秒一行）</h2>
+<p>表格只记录燃烧段（到位 → 点火燃烧 → 燃烧结束），燃烧时长由界面手填秒数决定；行数等于燃烧时长整数秒，段末不满 1 秒的残余帧丢弃，不补行。</p>
+<table>
+<tr><th>#</th><th>列名</th><th>单位</th><th>计算方式</th><th>来源</th><th>说明</th></tr>
+<tr><td>1</td><td>序号 / 日期</td><td>—</td><td>行号、导出日期</td><td>—</td><td>表内序号，导出时带日期</td></tr>
+<tr><td>2</td><td>测试时间</td><td class="mono">HH:mm:ss.fff</td><td>这一秒网格的起点＝上一行 + 1000 ms</td><td>推算</td><td>行与行严格差 1 秒，不再每行漂 0~300 ms</td></tr>
+<tr><td>3~9</td><td>1#~7# 热电偶</td><td>℃</td><td><b>该秒内所有帧的算术平均</b>（Σ ÷ 该秒帧数）</td><td class="mono">A</td><td>与顶部瞬时值不是一回事：行内是秒平均，顶部是实时</td></tr>
+<tr><td>10</td><td>进口水温</td><td>℃</td><td><b>该秒最后一帧的 T8 瞬时值</b></td><td class="mono">A</td><td>行内是瞬时，顶部是段内均值，两者不同口径，都保留</td></tr>
+<tr><td>11</td><td>出口水温</td><td>℃</td><td>该秒最后一帧的 T9 瞬时值</td><td class="mono">A</td><td>同上</td></tr>
+<tr><td>12</td><td>水流量</td><td>L/min</td><td>BC9 设定值</td><td class="mono">C</td><td>不是实测；与"流体流量"是两个不同的量</td></tr>
+<tr><td>13</td><td>热流速率</td><td>W</td><td><b>热容 ×（T9 − T8）</b>，用该行瞬时的进/出水</td><td class="mono">A + D</td><td>可为负：出水低于进水时是负值（传感器接线/未加热时会看到 −20 左右）</td></tr>
+<tr><td>14</td><td>热通量</td><td>kW/m²</td><td>占位，恒 0</td><td class="mono">E</td><td>等受热面积定下来再改公式</td></tr>
+<tr><td>15</td><td>流体压力</td><td>kPa</td><td>压力 bar × 100</td><td class="mono">B</td><td>界面按整数显示（F0），导出保留原始精度</td></tr>
+<tr><td>16</td><td>流体温度</td><td>℃</td><td>网口模块温度瞬时值</td><td class="mono">B</td><td>—</td></tr>
+<tr><td>17</td><td>流体流量</td><td>L/min</td><td>网口模块流量瞬时值</td><td class="mono">B</td><td>—</td></tr>
+<tr><td>附</td><td>测试秒数</td><td>s</td><td>段内已结算的整秒数</td><td>推算</td><td>与行号一致，用来对齐燃烧倒计时</td></tr>
+</table>
+
+<h2 id="s6">6 热流速率 / 热通量 / 热容</h2>
+<p><b>热流速率（W）</b>＝ 热容 ×（出水温度 − 进水温度）。物理含义：水从进水口到出水口被火焰加热后带走的热量，等于水的质量流量 × 比热 × 温升；这里把"质量流量 × 比热"合成一个常数——热容，单位 W/℃（每升 1℃ 对应多少瓦）。</p>
+<p><b>热容</b>＝ <span class="mono">SCANSHUC18</span>（ini 键 <code>heat_capacity</code>），界面试验条件页可改，默认 227。这个数来自厂家标定/水当量计算，不是现场测量：它由水的比热容和水路流量换算而来，等于"每秒钟流过多少水"与"水比热"的乘积。改它，全部热流速率按比例缩放。</p>
+<p><b>热通量（kW/m²）</b>＝ 热流速率 ÷ 受热面积 A ÷ 1000。A 是软管受火焰照射的有效面积（m²），应由软管规格型号 + 试验布置给出（厂家图纸/试验大纲），目前 ini 与界面都没有这一项，所以代码里显式写 0 占位，表格列和顶部格都显示 0.00。</p>
+<p>两个"热流速率"不要混：<b>表格行</b>用该秒瞬时的 T8/T9；<b>顶部平均</b>用段内进/出水帧均值的差，满 120 秒定版。</p>
+
+<h2 id="s7">7 常量与参数总表</h2>
+<table>
+<tr><th>量</th><th class="mono">值 / 键</th><th>意义</th><th>谁提供</th><th>改动影响</th></tr>
+<tr><td>热电偶与水温标度</td><td class="mono">×0.1</td><td>PLC DM 里 T1~T10 是 0.1℃ 定点数（如 08AD=2221 → 22.2℃）</td><td>PLC 程序（厂家组态）</td><td>改则全部温度翻 10 倍，禁止</td></tr>
+<tr><td>进/出水真值、液温标度</td><td class="mono">×0.01</td><td><span class="mono">DM000C</span>/<span class="mono">DM000E</span>/<span class="mono">DM0010</span> 是 0.01℃ 定点数（如 08AD=2221 → 22.21℃）</td><td>PLC 程序</td><td>顶部进/出水用的是 T8/T9（×0.1），不是这三个字</td></tr>
+<tr><td>Modbus 除法</td><td class="mono">÷100</td><td>网口模块原始字是 0.01 分辨率的定点数（压力 0.01 bar、温度 0.01℃、流量 0.01 L/min）</td><td>模块厂家量程 + 现场标定</td><td>标定页可改成两点量程（原值1/原值2 ↔ 下限/上限），填了就走量程公式</td></tr>
+<tr><td>无效哨兵</td><td class="mono">0x8000</td><td>模块通道开路/超量程时回 0x8000（按 int16 是 −32768 → −327.68）</td><td>模块厂家</td><td>界面判无效显示 <code>--</code>，不再显示 −327.7</td></tr>
+<tr><td>采集节拍</td><td class="mono">400 ms</td><td>Modbus 轮询周期（与旧 LabVIEW 一致）</td><td>配置 <code>modbus.json</code></td><td>影响曲线密度，不影响表格（表格按 1 秒结算）</td></tr>
+<tr><td>流程拍子</td><td class="mono">20 ms</td><td>后台流程 Tick；每拍从帧环取帧</td><td>代码常量</td><td>—</td></tr>
+<tr><td>统计窗口</td><td class="mono">120 s</td><td>热电偶平均值、进/出水均值的取数长度（段短按段长）</td><td>试验大纲（旧工程口径）</td><td>改则均值取数范围变</td></tr>
+<tr><td>热容</td><td class="mono">SCANSHUC18</td><td>W/℃，见第 6 节</td><td>厂家标定 / 试验条件页</td><td>直接缩放热流速率</td></tr>
+<tr><td>水流速率设定</td><td class="mono">SCANSHUC29</td><td>L/min，"水流量"列显示值</td><td>操作员手填</td><td>只影响显示与记录，不参与热流计算</td></tr>
+<tr><td>校准段长</td><td class="mono">SCANSHUC30/31/33</td><td>预燃 3 s、热电偶燃烧 140 s、热流燃烧 40 s</td><td>操作员手填（试验条件页）</td><td>决定表格行数与是否够 120 秒</td></tr>
+<tr><td>样品流程段长</td><td class="mono">SCANSHUC37~40、10</td><td>预热/温度/热流/样品各 300 s 量级，样品分钟数单列</td><td>操作员手填</td><td>同上</td></tr>
+<tr><td>受热面积 A</td><td class="mono">（缺）</td><td>m²，热通量分母</td><td>厂家图纸 / 试验大纲</td><td>暂无；定为 0 占位</td></tr>
+</table>
+
+<h2 id="s8">8 三条结算口径（定稿，不要再改）</h2>
+<div class="rule"><b>① 一个流程只算一次。</b>热电偶平均值只在该流程的温度段算，取段内前 120 秒的帧；样品段、热流段、回温度段只出表格行，不算均值、不覆盖已定版的均值。</div>
+<div class="rule"><b>② 120 秒出值；但两种量的规矩不同。</b>进出水均值、平均热流速率：段内前 120 秒结算，段不足 120 秒就按实际段长在收段时定版；<b>热电偶平均值：必须满 120 秒才出</b>，段不足 120 秒不出值、保持 <code>--</code>，收段也不兜底结算。</div>
+<div class="rule"><b>③ 只在"开始试验"清。</b>复位入口只有一个（试验执行入口），换段、关火、停止、切页都不清；两页各自持有自己的累加器，互不影响。</div>
+<p>表格只留整秒行：每秒结算一行，段末剩余不满 1 秒的帧直接丢弃，不凑最后一行；行数＝段长整数秒。</p>
+
+<h2 id="s9">9 显示与精度</h2>
+<table>
+<tr><th>位置</th><th>格式</th><th>说明</th></tr>
+<tr><td>顶部水流速率 / 进/出水</td><td>F1</td><td>1 位小数；无值 <code>--</code></td></tr>
+<tr><td>顶部平均热流速率</td><td>F2</td><td>2 位小数；定版时内部先按 0.1 四舍五入</td></tr>
+<tr><td>顶部平均热通量</td><td>F2</td><td>现行恒 0.00</td></tr>
+<tr><td>流体压力 / 流体流量</td><td>F2 / F2</td><td>bar、L/min</td></tr>
+<tr><td>流体温度、液温、T1~T7、平均值</td><td>F1 / F1</td><td>℃</td></tr>
+<tr><td>表格压力列</td><td>F0</td><td>kPa 取整显示；导出按原精度</td></tr>
+<tr><td>无值规则</td><td><code>--</code></td><td>PLC 掉线、模块掉线、通道 0x8000、尚未结算，都显示 <code>--</code>，绝不显示上一轮旧值或 0 冒充真值</td></tr>
+</table>
+
+<h2 id="s10">10 潜在问题与待确认</h2>
+<table>
+<tr><th>#</th><th>问题</th><th>现状 / 影响</th><th>建议</th></tr>
+<tr><td>1</td><td>进/出水累计跳过 ≤0 的帧</td><td>防止"换段瞬间 PLC 没刷上的 0"混入均值；代价是真正 0℃ 以下的读数不参与</td><td>现场水温不会低于 0℃，可接受；若要严格，改成"取不到值才跳过"</td></tr>
+<tr><td>2</td><td>段长不足 120 秒时平均值永远不出</td><td>口径定稿：热电偶平均值必须满 120 秒才结算，收段不兜底。温度段填 3 秒 → 七个格子与 AVG 全程 <code>--</code>、报告对应项为空（2026-12-15 09:24:06→09:24:09 实测，日志不再有"定版"行）</td><td>属预期；要出平均值就把热电偶燃烧段填到 ≥120 秒（现用 140 秒）</td></tr>
+<tr><td>3</td><td><b>汇总口 ÷100 与直连两点标定不一致（最高优先）</b></td><td>汇总口通道配置是 <code>divide:100</code>，直连 .11 是两点标定（4000→0、20000→400 bar / 20 L/min）。若 APP 原样转发原始计数，两条路结果差 100 倍（4016 → 40.16 vs 0.4 bar），切换数据源时数字会突变。现状 <code>source_mode=aggregator</code> + 仿真，界面值来自仿真，无法据此判断</td><td>关仿真抓一帧对比（见 3.1 判定方法），然后二选一：APP 发工程值 ×100，或把汇总口通道改成与直连相同的两点标定。只动配置/APP，不动换算代码</td></tr>
+<tr><td>4</td><td>流体温度标度注释与配置不一致</td><td>配置注释写"温度按 0.1℃（raw/10）"，实际通道是 <code>divide:100</code>（0.01℃）</td><td>以配置为准（÷100）；现场用冰水/室温两点核对一次</td></tr>
+<tr><td>5</td><td>流体流量量程占位 20 L/min</td><td>实测已到 79.5 L/min，占位量程失效；现按 ÷100 无上限，未做两点标定</td><td>按流量计铭牌改量程或做两点标定，否则绝对量不可信</td></tr>
+<tr><td>6</td><td>受热面积 A 缺失</td><td>热通量恒 0，报告"热通量"列为 0</td><td>由软管规格 + 试验大纲给出 A，再改公式</td></tr>
+<tr><td>7</td><td>均值分母是帧数不是秒数</td><td>PLC 应答快慢会让某些秒权重略高，与"按秒平均"有细微差别</td><td>现行按帧；若要按秒，需先按秒存样本再平均</td></tr>
+<tr><td>8</td><td>"水流量"与"流体流量"易混</td><td>前者是设定值（3.6），后者是实测（79.5），量级完全不同</td><td>表格表头可加"（设定）"标注，避免现场误读</td></tr>
+</table>
+
+<h2 id="s11">11 代码位置</h2>
+<table>
+<tr><th>文件</th><th>管什么</th></tr>
+<tr><td class="mono">Interop\SampleAggregator.cs</td><td>帧累加、满 1 秒结算、120 秒窗口、进/出水累计、Σ÷帧数；常量 <code>WindowSeconds=120</code></td></tr>
+<tr><td class="mono">Interop\SegmentSink.cs</td><td>每段开始/结束、秒行组装、热流速率＝热容×(T9−T8)、热通量占位、收段定版</td></tr>
+<tr><td class="mono">Interop\CoreBridge.cs</td><td>快照拆值（T1~T9、液温、压力/温度/流量）、按流程号路由到各页、复位请求</td></tr>
+<tr><td class="mono">ViewModels\Runtime\FlowTopViewModel.cs</td><td>顶部五格（水流速率/进/出水/平均热流速率/平均热通量），NaN 保留上次值</td></tr>
+<tr><td class="mono">ViewModels\Runtime\AverageViewModel.cs</td><td>七路平均值与 AVG（内部五个平均）显示</td></tr>
+<tr><td class="mono">ViewModels\Flow\SampleRow.cs</td><td>表格列定义、压力 kPa 换算、显示格式</td></tr>
+<tr><td class="mono">ViewModels\Flow\ConditionsViewModel.cs</td><td>BC9 手填 → 水流速率</td></tr>
+<tr><td class="mono">Services\ReportService.cs / ReportAutoSaver.cs</td><td>导出列与报告字段；按流程取各自的平均值</td></tr>
+<tr><td class="mono">CppService\src\device\plc\fuel_device.cpp</td><td>DM 拆字：T1~T10 ×0.1、进/出水/液温 ×0.01</td></tr>
+<tr><td class="mono">CppService\src\device\modbus\modbus_hub.cpp</td><td>原始字 → 工程值（÷100 或两点量程）、0x8000 无效、掉线删值</td></tr>
+</table>
+
+<h2 id="s12">12 本轮口径改动（v8 / v9）：改了什么、走哪条路、有什么坑</h2>
+<h3>v8（2026-12-15）：表格不再补不满 1 秒的残余行</h3>
+<table>
+<tr><th style="width:150px">项</th><th>内容</th></tr>
+<tr><td>改动逻辑</td><td>段结束时把“不满 1 秒的几帧凑成表格最后一行”的做法整段删除。表格只留满 1 秒的行，行数＝段长整数秒。原先那行会缺列（水流量 / 流体压力 / 流体温度 / 流体流量为空，热通量硬写 0），因为收段时手里没有帧。</td></tr>
+<tr><td>配套清理</td><td>出行的函数改成只接受真实帧，删掉“帧为空就取上一次值”的兜底分支；收段不再需要传毫秒数；聚合器里“还有未结算样本吗”的查询删除。</td></tr>
+<tr><td>调用路径</td><td><code>PageWorkBase.EndSegment</code>（进下一步 / 正常结束 / 取消 / 异常 / 检测到关火 五处）→ <code>SegmentSink.EndSegment(rows)</code> → 进/出水定值 <code>FreezeHeat()</code> → 覆写最后一条已出行的顶部三列 → <code>ResetSecond()</code> 丢弃残余帧 → <code>Publish()</code> 带流程号入队 → <code>DrainToUi</code> 落表。整条路径里已经没有“传空帧”的调用。</td></tr>
+<tr><td>潜在问题</td><td>① 每段末尾丢不到 1 秒的数据；② 极短段（&lt;1 秒）可能一行都没有，表里看不到这一段；③ 帧率骤降时行数变少、不会补；④ 覆写最后一行依赖“该段至少出过一行”，无行时跳过。</td></tr>
+</table>
+<h3>v9（2026-12-15）：热电偶平均值必须满 120 秒才出</h3>
+<table>
+<tr><th style="width:150px">项</th><th>内容</th></tr>
+<tr><td>改动逻辑</td><td>删除收段时“温度段短于 120 秒兜底结算一次”的路径。不足 120 秒就是没有值，七个格子与 AVG 保持 <code>--</code>，报告对应项为空。满 120 秒结算那一次不动。</td></tr>
+<tr><td>调用路径</td><td>满 120 秒：<code>PumpFrames</code> → <code>Feed</code> 满 1 秒 → <code>EmitSecond</code> → 段秒数≥120 且未冻结 → <code>TryAverage</code> → 均值包入队 → <code>DrainToUi</code>。<br>收段：<code>EndSegment(rows)</code> → 定进/出水 → 覆写末行 → 清秒累加器，<b>不再结算均值、也不再接收均值出口参数</b>。</td></tr>
+<tr><td>潜在问题</td><td>① 段长填不足 120 秒时平均值与报告项永远为空（预期）；② 温度段在 120 秒前被异常终止（关火/取消/回原点）同样不出值；③ 调试缩短段长会误以为“ 平均值坏了”，看日志有无“温度段满 120 秒…结算”行即可判定；④ 分母是帧数，帧率波动带来细微权重差异。</td></tr>
+<tr><td>注释约定</td><td><code>SegmentSink</code> 的每个字段、<code>CoreBridge</code> 的三个队列与复位标记、<code>EmitSecond</code> 的每个入参和局部变量都补了中文说明（写清“是什么、从哪来、用来干什么”），不再只有变量名；改动点的注释同时写明口径依据与作废的旧做法。</td></tr>
+</table>
+
+<h3>v10（2026-12-15）：曲线页数值条改四格 + 去掉重复状态文字</h3>
+<table>
+<tr><th style="width:150px">项</th><th>内容</th></tr>
+<tr><td>改动逻辑</td><td>原“压力 / 流量 / 温度”三格<b>保留不动</b>，在其后<b>追加</b>四格，按进口 + 出口成对排列（进口压力 / 出口压力 一对、进口流量 / 出口流量 一对），字号比前三格小一号：进口＝网口模块第 1 路、出口＝第 2 路。另一处：实时模式下数值条右侧那行设备状态文字清空——底部状态行（<code>live N pts window X s | 汇总口… · 直连模块…</code>）已有同样信息，不再显示两遍。</td></tr>
+<tr><td>调用路径</td><td><code>CoreBridge.ApplySnapshot</code> → 遍历 <code>modbus.devices[]</code> 取 <code>role=analog</code> 的 <code>eng</code>（.11 自算工程量，有则覆盖）→ 进口两格 <code>pressure</code>/<code>flow</code>、出口两格 <code>pressure2</code>/<code>flow2</code>（无 <code>eng</code> 时退回 <code>modbus.values</code>）→ <code>LiveValuesViewModel.TrendP/TrendF/TrendPOut/TrendFOut</code> → <code>PageTrend.xaml</code> 数值条绑定 <code>TrendPText / TrendFText / TrendPOutText / TrendFOutText / TrendTText</code>。状态文字：<code>PageTrend.xaml.cs</code> 的 <code>UpdateTexts</code> 实时分支把 <code>SrcInfo.Text</code> 置空（历史文件模式仍写字）。</td></tr>
+<tr><td>潜在问题</td><td>① 现在“压力”与“进口压力”是同一个数（都取第 1 路），只是因为要求原格保留才并排显示，需要的话可以只留后者；② 进出口语义按“第 1 / 第 2 路”假定，现场接线若不同需改键名；③ 曲线只画第 1 路，出口两格无数值线；④ .11 待命时四格退回 APP 值，与直连值可能有 §3.1 的 100 倍口径差；⑤ 顶部少一行状态字后，要单独看某台模块是否在线，只能看底部状态行或“通道 / 数据源”面板。</td></tr>
+<tr><td>计算口径</td><td>四个值的逐字换算、端点来源、算例见 <a href="#s321">3.2.1</a>：进口/出口压力走同一套两点标定（4000/20000 ↔ 0~400 bar，0.025 bar/字），进口/出口流量走同一套（4000/20000 ↔ 0~20 L/min，0.00125 L/min/字），汇总口一路是 ÷100；两条路差 100 倍，必须二选一收口。</td></tr>
+<tr><td>注释约定</td><td><code>LiveValuesViewModel</code> 的 <code>_trendPOut / _trendFOut</code>、<code>CoreBridge</code> 的 <code>analogEng</code> 与 <code>PreferAnalog</code> 均写明“哪一路、从哪来、拿不到怎么办、为什么优先 .11”。</td></tr>
+</table>
+
+<footer>版本 2026-12-15 · 与《流程与线程 · 代码级全景》v8、《工程与代码结构》配套；数值口径以当前源码为准，文档与代码不一致时先改文档不改代码。</footer>
+</body>
+</html>

@@ -13,8 +13,10 @@
 // 并在 invalid_ 里打标记，界面据此显示"无数据"。
 // =============================================================================
 #include "modbus_hub.h"
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <vector>
 #include "util/logger.h"
 #include "util/time.h"
 
@@ -308,11 +310,21 @@ void ModbusHub::PollOnce() {
         ++d.okCount;
 
         std::map<std::string, double> add;
+        std::vector<std::string> bad;   // 本拍无信号（开路/低于 4 mA）的通道：不发布，标 invalid
         for (const auto& ch : d.cfg.channels) {
             const unsigned int w = words[static_cast<size_t>(ch.index)];
-            // 2026-12-05：0x8000（开路哨兵）不再标记无效，按原值发布。
-            // 现场要求「设备读出来是什么就是什么，32768 ÷100 = 327.68 该显示就显示」，
-            // 由界面/报告自己判断，服务端不做有效性裁决。
+            // 2026-12-14：开路哨兵与量程外一律当"没有信号"，不再按原值发布。
+            // 以前 0x8000 按 int16 发布 → -327.68 ℃、raw 0000 被两点标定外推成 -100 bar，
+            // 界面上就是一片负值。现在这些通道既不进 values_ 也不进 invalid 的旧值，
+            // 界面/表格/Excel 统一显示 "--"（空），由现场先接线再看数。
+            const bool noSignal =
+                (w == 0x8000u || w == 0xFFFFu) ||
+                (!ch.divideMode && (static_cast<double>(w) < ch.rawLow || static_cast<double>(w) > ch.rawHigh));
+            if (noSignal) {
+                bad.push_back(ch.name);
+                if (!ch.alias.empty()) bad.push_back(ch.alias);
+                continue;
+            }
             const double v = Scale(ch, w);
             add[ch.name] = v;
             if (!ch.alias.empty()) add[ch.alias] = v;
@@ -325,11 +337,19 @@ void ModbusHub::PollOnce() {
                 values_[kv.first] = kv.second;
                 valueTs_[kv.first] = ts;
             }
+            // 无信号通道：删值 + 打无效标记（界面据此显示 "--"，不拿上一拍的数冒充在线）。
+            for (const auto& n : bad) {
+                values_.erase(n);
+                valueTs_.erase(n);
+                invalid_.insert(n);
+            }
             // 这一轮读成功：清掉本模块之前（掉线时由 DropDevice 打的）无效标记，
-            // 恢复后界面要能重新显示数值。0x8000 的哨兵值本身不再打标记。
+            // 恢复后界面要能重新显示数值；无信号通道上面刚重新打过标记，这里跳过。
             for (const auto& ch : d.cfg.channels) {
+                if (std::find(bad.begin(), bad.end(), ch.name) != bad.end()) continue;
                 invalid_.erase(ch.name);
-                if (!ch.alias.empty()) invalid_.erase(ch.alias);
+                if (!ch.alias.empty() && std::find(bad.begin(), bad.end(), ch.alias) == bad.end())
+                    invalid_.erase(ch.alias);
             }
         }
         if (!wasOnline) {

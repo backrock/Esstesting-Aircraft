@@ -64,7 +64,7 @@
                                Foreground="{DynamicResource Gray.Text.Brush}"
                                Text="「定位」只发一个模式字（0096/0097/0098=0001），机构按 PLC 里已存的这组坐标移动；「保存」先把上面 8 个数回写 IniSetting.ini，再写成 D006E..D0075 八连字（第 8 字恒 0000，热容系数只写 ini 不下发）。PLC 无应答时坐标仍保存在 ini，不会丢。"/>
 
-                    <!-- 实时位置：AR 区只读，A0275~A0278（旋转/高度）、A0322~A0323（距离）。
+                    <!-- 实时位置：AR 区只读，A275~A278（旋转/高度）、A322~A323（距离）。
                          1 坐标 = 10 脉冲，除以 10 显示；旋转 ±4348 对应 ±90°。 -->
                     <Border Grid.Row="0" Grid.RowSpan="7" Grid.Column="5" Margin="16,0,0,0" Padding="12,10"
                             VerticalAlignment="Top"
@@ -84,7 +84,7 @@
                                 <TextBlock Text="{Binding ArRotDisplay}" FontSize="{DynamicResource Font.Title.Size}" FontWeight="SemiBold"/>
                             </StackPanel>
                             <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}"
-                                       Text="读 A0275~A0278、A0322~A0323，每秒刷新；PLC 无应答时显示 --。"/>
+                                       Text="读 A275~A278、A322~A323，每秒刷新；PLC 无应答时显示 --。"/>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -99,6 +99,14 @@
 
             <TextBlock x:Name="ResultText" Margin="0,12,0,0" TextWrapping="Wrap"
                        Foreground="{DynamicResource Gray.Text.Brush}" Text="尚未下发。"/>
+
+            <!-- AR 原始报文：A275 起 4 字（旋转+高度）与 A322 起 2 字（距离），每轮刷新。
+                 直接显示 C++ 的 TX/RX/结束码，现场对 CX 监视或串口日志只认这一格。 -->
+            <TextBlock Margin="0,12,0,0" Text="AR 原始报文｜A275 起 4 字 + A322 起 2 字（实时只读）"
+                       Foreground="{DynamicResource Gray.Text.Brush}"/>
+            <TextBox Text="{Binding ArFrameText}" IsReadOnly="True" MinHeight="58" Margin="0,4,0,0"
+                     TextWrapping="Wrap" VerticalContentAlignment="Top"
+                     FontFamily="Consolas" FontSize="{DynamicResource Font.Caption.Size}"/>
 
             <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource Gray.Text.Brush}" TextWrapping="Wrap"
                        Text="功能：界面只发动作名（MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST / SEND_POSITION）与参数；寄存器、字数、FINS 报文均由 C++ 引擎决定。"/>

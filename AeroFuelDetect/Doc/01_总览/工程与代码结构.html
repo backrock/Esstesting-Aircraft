@@ -109,7 +109,8 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td class="mono">ViewModels\NotifyVm.cs</td><td class="mono">29</td><td>所有 VM 的公共基类：<code>Set</code>（值真变才通知）+ <code>OnPropertyChanged</code>；子 VM 各存各的状态</td></tr>
 <tr><td class="mono">ViewModels\Pages\*.cs</td><td class="mono">67</td><td><b>页面自己的 VM</b>：<code>StatusPageVm</code>（Live+Status）、<code>FlowPageVm</code>（Live/Avg/Cond/Flows/Status，两条流程页共用）、<code>MainWindowVm</code>（Status+Watch，只给窗口状态栏）。各页只引用自己用到的窄模型，互不转发、互不引用</td></tr>
 <tr><td class="mono">ViewModels\Runtime\LiveValuesViewModel.cs</td><td class="mono">173</td><td>实时值：T1..T9、进/出水、液温、水流速率、热流速率/热通量、压力/流体温度/流量、<code>PlcOk</code>、<code>CaptureActive</code>、三条曲线顶部读数与全部 <code>*Display</code> 占位口径</td></tr>
-<tr><td class="mono">ViewModels\Runtime\AverageViewModel.cs</td><td class="mono">152</td><td>120 s 平均值与秒平均：只显示，累加在 <code>CoreBridge</code>；含“定版/复位”口径与 <code>*Display</code></td></tr>
+<tr><td class="mono">ViewModels\Runtime\AverageViewModel.cs</td><td class="mono">152</td><td>热电偶平均值（每个流程各一份，只算一次、温度段前 120 s 取样）与秒平均：只显示，累加在后台事务的 <code>SegmentSink</code>；含“复位”口径与 <code>*Display</code>。两条流程分别装配成 <code>AvgMain</code> / <code>AvgCal</code></td></tr>
+<tr><td class="mono">ViewModels\Runtime\FlowTopViewModel.cs</td><td class="mono">56</td><td>一个流程自己的顶部五格：水流速率、进/出水（段内前 120 s 均值）、平均热流速率、平均热通量；两流程各一份（<code>TopMain</code> / <code>TopCal</code>），只在“开始试验”时归零，NaN 字段保留上次值</td></tr>
 <tr><td class="mono">ViewModels\Runtime\EnvironmentViewModel.cs</td><td class="mono">67</td><td>ini 环境值、<code>HeatCapacity</code>/<code>SafeMove</code>、定位坐标 <code>D_Data1..8</code>、A 区 <code>Ar*</code>、<code>BasicInfo</code></td></tr>
 <tr><td class="mono">ViewModels\Flow\SampleRow.cs</td><td class="mono">52</td><td>表格行模型（旧 Form1D 17 列；行内算术 <code>AvgT2T6</code>/kPa/-- 占位都在这里）</td></tr>
 <tr><td class="mono">ViewModels\Flow\TrendPoint.cs</td><td class="mono">28</td><td>曲线采样点（单值 + 网口模块多通道 <code>Modules</code>）</td></tr>

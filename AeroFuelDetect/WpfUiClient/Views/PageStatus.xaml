@@ -66,9 +66,11 @@
             </GroupBox>
 
             <GroupBox Header="系统运行日志">
-                <TextBox Text="{Binding Status.LogText}" IsReadOnly="True" MinHeight="300"
+                <!-- 日志只追加：每次文本刷新后把光标与滚动条钉在最后一行，翻看旧行时手动上滚即可。 -->
+                <TextBox x:Name="LogBox" Text="{Binding Status.LogText}" IsReadOnly="True" MinHeight="300"
                          VerticalContentAlignment="Top"
-                         VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
+                         VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"
+                         TextChanged="OnLogTextChanged" Loaded="OnLogLoaded"/>
             </GroupBox>
         </StackPanel>
     </ScrollViewer>

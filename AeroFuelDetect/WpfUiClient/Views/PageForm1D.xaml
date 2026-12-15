@@ -108,12 +108,12 @@
                 <StackPanel Margin="6">
                     <!-- 压成两行：水流/热流/流体参数一行；T1~T7 与热电偶平均值并排一行。 -->
                     <WrapPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="水流速率 L/min"/><TextBlock Text="{Binding Live.WaterRateDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="进水口温度 ℃"/><TextBlock Text="{Binding Live.WaterInDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="出水口温度 ℃"/><TextBlock Text="{Binding Live.WaterOutDisplay}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4,4,14,4"><TextBlock Text="水流速率 L/min"/><TextBlock Text="{Binding Top.WaterRateDisplay}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4,4,14,4"><TextBlock Text="进水口温度 ℃"/><TextBlock Text="{Binding Top.WaterInDisplay}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4,4,14,4"><TextBlock Text="出水口温度 ℃"/><TextBlock Text="{Binding Top.WaterOutDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4,4,14,4"><TextBlock Text="液温 ℃"/><TextBlock Text="{Binding Live.LiquidDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="平均热流速率 W"/><TextBlock Text="{Binding Live.HeatRateDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="平均热通量 kW/m2"/><TextBlock Text="{Binding Live.HeatFluxDisplay}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4,4,14,4"><TextBlock Text="平均热流速率 W"/><TextBlock Text="{Binding Top.HeatRateDisplay}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4,4,14,4"><TextBlock Text="平均热通量 kW/m2"/><TextBlock Text="{Binding Top.HeatFluxDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4,4,14,4"><TextBlock Text="流体压力 bar"/><TextBlock Text="{Binding Live.PressureDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4,4,14,4"><TextBlock Text="流体温度 ℃"/><TextBlock Text="{Binding Live.FluidTempDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4,4,14,4"><TextBlock Text="流体流量 L/min"/><TextBlock Text="{Binding Live.FlowDisplay}" FontWeight="SemiBold"/></StackPanel>
@@ -184,7 +184,7 @@
                         </Style>
                     </DataGrid.ColumnHeaderStyle>
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="测试时间 S" Binding="{Binding TimeCell}" Width="130"/>
+                        <DataGridTextColumn Header="时间" Binding="{Binding TimeCell}" Width="130"/>
                         <DataGridTextColumn Header="1#热电偶 ℃" Binding="{Binding T1, StringFormat=F1}" Width="*" MinWidth="46"/>
                         <DataGridTextColumn Header="2#热电偶 ℃" Binding="{Binding T2, StringFormat=F1}" Width="*" MinWidth="46"/>
                         <DataGridTextColumn Header="3#热电偶 ℃" Binding="{Binding T3, StringFormat=F1}" Width="*" MinWidth="46"/>
@@ -227,6 +227,7 @@
         </Border>
     </Grid>
 </views:FlowTestPageBase>
+
 
 
 

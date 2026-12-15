@@ -73,12 +73,6 @@ namespace WpfAppUI.Shell
 
         public void UpdateCrumb() => _crumb.Text = AppHost.Current.Nav.Crumb();
 
-        /// <summary>
-        /// 窗口句柄刚建好时把系统标题栏染成当前主题色（启动时 App 里那次 ApplyTheme 早于本窗口）。
-        /// </summary>
-        public void ApplyTitleBarTheme()
-            => Hmi.Themes.TitleBarTheme.Apply(_window, AppHost.Current.Theme.Current == "Dark");
-
         /// <summary>状态栏提示：显示 5 秒后自动回到默认文案。</summary>
         public void ShowMessage(string message)
         {

@@ -31,7 +31,7 @@ namespace WpfAppUI.Views
         {
             InitializeComponent();
             // 本页只持自己的页面 VM（引用五个窄模型），不再有外壳 VM。
-            DataContext = new FlowPageVm(AppHost.Current.Live, AppHost.Current.Avg, AppHost.Current.Cond,
+            DataContext = new FlowPageVm(AppHost.Current.Live, AppHost.Current.AvgCal, AppHost.Current.TopCal, AppHost.Current.Cond,
                                               AppHost.Current.Flows, AppHost.Current.Status);
             HookPageLifecycle();
         }

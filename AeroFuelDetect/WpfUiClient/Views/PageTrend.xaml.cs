@@ -499,11 +499,9 @@ namespace WpfAppUI.Views
             var en = Localization.Lang.IsEnglish;
             if (IsLive)
             {
-                string via = linked
-                    ? (en ? "Live" : "实时采集")
-                    : (en ? "Live (device offline - showing the last frame)" : "实时采集（下位机未在线，显示最后一帧）");
-                SrcInfo.Text = "　|　" + via + (string.IsNullOrEmpty(src) ? "" : "\n" + src)
-                    + (string.IsNullOrEmpty(AppHost.Current.Status.ModbusSimulateText) ? "" : "\n" + AppHost.Current.Status.ModbusSimulateText);
+                // 实时采集不在这里重复设备状态/仿真提示：底部那一行（Foot）已经写明点数、窗口
+                // 与数据源摘要，再放一份只会占地方。这一格只留空白，历史模式下才写字。
+                SrcInfo.Text = "";
 
                 int win = AppHost.Current.Cond.TimeWindowSec;
                 // 底部只留一行：点数 + 窗口 + 数据源摘要（设备明细/raw/逐通道工程量不再往这里堆）。

@@ -155,7 +155,11 @@ namespace WpfAppUI.Services
             foreach (var r in rows)
             {
                 sb.Append(Csv(r.Date)).Append(',')
-                  .Append(r.TestSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                  // 第一列“时间”：有 HH:mm:ss.fff 时刻就写时刻（用户要求跳秒修好后显示时间戳），
+                  // 时刻为空才回落秒数；末段 Sec 列仍保留秒，脚本算燃烧时长靠它。
+                  .Append(Csv(string.IsNullOrWhiteSpace(r.Time)
+                      ? r.TestSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                      : r.Time)).Append(',')
                   .Append(N(r.T1)).Append(',').Append(N(r.T2)).Append(',').Append(N(r.T3)).Append(',')
                   .Append(N(r.T4)).Append(',').Append(N(r.T5)).Append(',').Append(N(r.T6)).Append(',')
                   .Append(N(r.T7)).Append(',')

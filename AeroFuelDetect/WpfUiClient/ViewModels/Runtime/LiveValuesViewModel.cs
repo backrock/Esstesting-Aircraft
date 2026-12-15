@@ -92,6 +92,34 @@ namespace WpfAppUI.ViewModels
         public string TrendTText => double.IsFinite(_trendT) ? _trendT.ToString("F1") + " ℃" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
         public string TrendFText => double.IsFinite(_trendF) ? _trendF.ToString("F2") + " L/min" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
 
+        // 出口压力 / 出口流量：与上面两格同一条链路（网口模块第 2 路）。
+        // 曲线上画的是第 1 路（进口），这里只补出口两个数，NaN 一律显示 "-- 无数据"。
+        private double _trendPOut = double.NaN;
+        private double _trendFOut = double.NaN;
+
+        public double TrendPOut
+        {
+            get => _trendPOut;
+            set
+            {
+                if (!Set(ref _trendPOut, value)) return;
+                OnPropertyChanged(nameof(TrendPOutText));
+            }
+        }
+
+        public double TrendFOut
+        {
+            get => _trendFOut;
+            set
+            {
+                if (!Set(ref _trendFOut, value)) return;
+                OnPropertyChanged(nameof(TrendFOutText));
+            }
+        }
+
+        public string TrendPOutText => double.IsFinite(_trendPOut) ? _trendPOut.ToString("F3") + " bar" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
+        public string TrendFOutText => double.IsFinite(_trendFOut) ? _trendFOut.ToString("F2") + " L/min" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
+
         // Link state of the two acquisition paths. The trend page uses these to
         // decide whether a live curve is legitimate or must stay on history/sim.
         private bool _plcOk;
@@ -155,12 +183,12 @@ namespace WpfAppUI.ViewModels
         // 进/出水不再跟 PlcOk 联动：定位/换段时串口忙会导致 PlcOk 瞬时 false，
         // 一 false 就把已经出来的温度显示成 “--”，看上去就是“消失了”。
         // 有值就一直显示到下次试验开始清 0 为止。
-        public string WaterInDisplay => WaterIn != 0 ? WaterIn.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string WaterOutDisplay => WaterOut != 0 ? WaterOut.ToString("F1", CultureInfo.InvariantCulture) : "--";
+        public string WaterInDisplay => double.IsFinite(WaterIn) ? WaterIn.ToString("F1", CultureInfo.InvariantCulture) : "--";
+        public string WaterOutDisplay => double.IsFinite(WaterOut) ? WaterOut.ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string LiquidDisplay => PlcOk ? Liquid.ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string WaterRateDisplay => PlcOk ? WaterRate.ToString("F1", CultureInfo.InvariantCulture) : "--";
         // 旧 LabelHOT 用 Strings.Format(...,"0.00")，所以热流速率显示两位小数。
-        public string HeatRateDisplay => PlcOk ? HeatRate.ToString("F2", CultureInfo.InvariantCulture) : "--";
+        public string HeatRateDisplay => double.IsFinite(HeatRate) ? HeatRate.ToString("F2", CultureInfo.InvariantCulture) : "--";
         public string HeatFluxDisplay => PlcOk ? HeatFlux.ToString("F2", CultureInfo.InvariantCulture) : "--";
         public string PressureDisplay => double.IsFinite(_trendP) ? _trendP.ToString("F2", CultureInfo.InvariantCulture) : "--";
         // 三个试验页的流体温度/压力/流量只认曲线（网口 I/O 模块）那一份，曲线没值就显示 “--”，
@@ -168,6 +196,6 @@ namespace WpfAppUI.ViewModels
         public string FluidTempDisplay => double.IsFinite(_trendT)
             ? _trendT.ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string FlowDisplay => double.IsFinite(_trendF)
-            ? _trendF.ToString("F0", CultureInfo.InvariantCulture) : "--";
+            ? _trendF.ToString("F3", CultureInfo.InvariantCulture) : "--";
     }
 }

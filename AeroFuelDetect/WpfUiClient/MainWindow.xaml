@@ -8,7 +8,36 @@
         Background="{DynamicResource Window.Background.Brush}"
         Foreground="{DynamicResource Primary.Text.Brush}"
         FontFamily="{DynamicResource Font.Ui.Family}"
-        FontSize="{DynamicResource Font.Body.Size}">
+        FontSize="{DynamicResource Font.Body.Size}"
+        WindowStyle="None" ResizeMode="CanResize"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+
+    <!-- 自绘标题栏（去掉 Windows 默认非客户区）：
+         CaptionHeight 与顶栏的 44 高对齐，顶栏整条都能拖窗口、双击最大化；
+         顶栏里的按钮/下拉框各自标 IsHitTestVisibleInChrome 才能点到；
+         最大化尺寸由 WindowChromeFix 按显示器工作区修正（Win10 不会有 8px 溢出）。
+         窗口外框那 1px 用的是令牌 Divider.Line.Brush，最大化和全屏时收掉。 -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="44"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Border x:Name="RootBorder"
+            BorderBrush="{DynamicResource Divider.Line.Brush}"
+            BorderThickness="1">
+        <Border.Style>
+            <Style TargetType="{x:Type Border}">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                 Value="Maximized">
+                        <Setter Property="BorderThickness" Value="0" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -17,10 +46,11 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- top bar: brand | breadcrumb | back | language | theme | device state -->
-        <!-- 顶栏用 Header 层级底色，与表头/状态栏同一层，深色下和页面底形成一个条带。 -->
-        <Border Grid.Row="0" Background="{DynamicResource Header.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}"
-                BorderThickness="0,0,0,1" Padding="12,8">
+        <!-- 顶栏同时充当窗口标题栏：高 44 与 WindowChrome.CaptionHeight 对齐。
+             这一条底色走 Header 令牌，所以标题栏颜色完全由主题决定，不再吃 Windows 默认色。 -->
+        <Border Grid.Row="0" Height="44" Background="{DynamicResource Header.Background.Brush}"
+                BorderBrush="{DynamicResource Divider.Line.Brush}"
+                BorderThickness="0,0,0,1" Padding="12,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -32,7 +62,8 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
                     <TextBlock Text="✈" FontSize="{DynamicResource Font.Title.Size}" Foreground="{DynamicResource Primary.Accent.Brush}" Margin="0,0,8,0"/>
                     <TextBlock Text="Aircraft Materials Fire Test" FontSize="15" FontWeight="Bold"/>
                     <TextBlock x:Name="BrandSub" Margin="10,0,0,0" VerticalAlignment="Center"
@@ -40,12 +71,14 @@
                 </StackPanel>
 
                 <Button x:Name="BtnBack" Grid.Column="1" Margin="16,0,10,0" Padding="10,3"
+                        WindowChrome.IsHitTestVisibleInChrome="True"
                         Click="BtnBack_Click" Content="←"/>
                 <TextBlock x:Name="Crumb" Grid.Column="2" VerticalAlignment="Center"
                            Foreground="{DynamicResource Primary.Accent.Brush}" FontSize="13"
                            TextTrimming="CharacterEllipsis"/>
 
-                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0">
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
                     <TextBlock x:Name="LangLabel" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <ComboBox x:Name="LangBox" Width="112" SelectionChanged="LangChanged">
                         <ComboBoxItem Content="中文" Tag="Zh"/>
@@ -53,12 +86,14 @@
                     </ComboBox>
                 </StackPanel>
 
-                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button x:Name="BtnLight" Padding="10,3" Click="BtnLightTheme"/>
                     <Button x:Name="BtnDark" Padding="10,3" Click="BtnDarkTheme"/>
                 </StackPanel>
 
                 <Border Grid.Column="5" Margin="10,0,0,0" Padding="10,3" CornerRadius="10"
+                        WindowChrome.IsHitTestVisibleInChrome="True"
                         BorderBrush="{DynamicResource Primary.Accent.Brush}" BorderThickness="1" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{Binding Status.DeviceState}" Foreground="{DynamicResource Primary.Accent.Brush}"/>
@@ -67,6 +102,35 @@
                                    Foreground="{DynamicResource Warn.State.Brush}"/>
                     </StackPanel>
                 </Border>
+
+                <!-- 最小化 / 最大化（还原）/ 关闭：样式全部来自主题库，悬停与关闭红底也是令牌 -->
+                <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,0,0,0">
+                    <Button x:Name="BtnMin" Style="{DynamicResource WindowCaptionButton}" Height="44"
+                            Click="BtnMin_Click" ToolTip="最小化">
+                        <Path Width="10" Height="1" Data="M 0,0 L 10,0"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1" />
+                    </Button>
+                    <Button x:Name="BtnMax" Style="{DynamicResource WindowCaptionButton}" Height="44"
+                            Click="BtnMax_Click">
+                        <Grid>
+                            <Path x:Name="GlyphMax" Width="10" Height="10" Data="M 0,0 L 10,0 L 10,10 L 0,10 Z"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1" />
+                            <Path x:Name="GlyphRestore" Width="10" Height="10" Visibility="Collapsed"
+                                  Data="M 2,0 L 10,0 L 10,8 M 0,2 L 8,2 L 8,10 L 0,10 Z"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="BtnClose" Style="{DynamicResource WindowCloseButton}" Height="44"
+                            Click="BtnClose_Click" ToolTip="关闭">
+                        <Path Width="10" Height="10" Stretch="Uniform"
+                              Data="{DynamicResource Icon.Close.Geometry}"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.4" />
+                    </Button>
+                </StackPanel>
             </Grid>
         </Border>
 
@@ -149,6 +213,7 @@
             </Grid>
         </Border>
     </Grid>
+    </Border>
 </Window>
 
 

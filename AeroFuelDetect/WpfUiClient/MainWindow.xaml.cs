@@ -45,6 +45,11 @@ namespace WpfAppUI
         public MainWindow()
         {
             InitializeComponent();
+
+            // 自绘标题栏必备：最大化按显示器工作区修正（Win10 没有 8px 溢出）、右键标题栏弹系统菜单。
+            // 不调这一句，最大化在 Win10 上会顶出屏幕一圈、标题栏被裁掉一条。
+            Hmi.Themes.WindowChromeFix.Attach(this);
+
             _smokeMode = Environment.GetCommandLineArgs().Contains("--smoke");
             // 窗口自己的 VM 只装状态栏那两块；页面各自建自己的 DataContext，不再从这里取。
             DataContext = new ViewModels.Pages.MainWindowVm(AppHost.Current.Status, AppHost.Current.Watch);
@@ -60,7 +65,7 @@ namespace WpfAppUI
 
             // 采集快照“取完再定时”：不再按固定 300 ms 硬节拍，避免某一次拉取超过 300 ms
             // 时整拍被 _pulling 丢掉。Tick 里先停表、拉完再补足 300 ms 的差额重启。
-            // 表格行不靠定时器：CoreBridge 按帧时间戳攒满 1 秒就插一行（见 FlushSecondRow 说明）。
+            // 表格行不靠定时器：流程线程按帧时间戳攒满 1 秒结算一行放进队列，这里只取走。
             _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
             _pollTimer.Tick += async (_, _) =>
             {
@@ -69,6 +74,7 @@ namespace WpfAppUI
                 try
                 {
                     await AppHost.Current.Bridge.PullAsync();
+                    AppHost.Current.Bridge.DrainToUi();   // 流程线程结算好的行/均值/备注，只在这里插行赋值
                 }
                 finally
                 {
@@ -165,10 +171,28 @@ namespace WpfAppUI
 
         public void ShowMessage(string message) => _chrome.ShowMessage(message);
 
-        protected override void OnSourceInitialized(EventArgs e)
+        // ---------------- 自绘标题栏 ----------------
+        // 窗口 WindowStyle=None，非客户区不再存在，标题栏这条 44 高的顶栏就是命中区，
+        // 拖拽/双击最大化由 WindowChrome 提供，这里只接三个按钮。
+        private void BtnMin_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+        private void BtnMax_Click(object sender, RoutedEventArgs e)
+            => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+        private void BtnClose_Click(object sender, RoutedEventArgs e) => Close();
+
+        /// <summary>最大化时按钮图标换成“双框”，提示文字跟着变。</summary>
+        protected override void OnStateChanged(EventArgs e)
         {
-            base.OnSourceInitialized(e);
-            _chrome.ApplyTitleBarTheme();
+            base.OnStateChanged(e);
+
+            // 构造期 InitializeComponent 里就可能触发，字段可能还没赋值。
+            if (GlyphMax is null || GlyphRestore is null) return;
+
+            var maximized = WindowState == WindowState.Maximized;
+            GlyphMax.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
+            GlyphRestore.Visibility = maximized ? Visibility.Visible : Visibility.Collapsed;
+            BtnMax.ToolTip = maximized ? "还原" : "最大化";
         }
 
         /// <summary>

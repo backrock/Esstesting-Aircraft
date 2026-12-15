@@ -33,6 +33,14 @@ namespace WpfAppUI.Services
         internal bool ChoiceActive;       // 正处于“等待选择”步
         internal bool ChoiceOrigin;       // 该步选了“回原点”，跳过热流段、直接落到最后一步
         internal TaskCompletionSource<bool>? ChoiceTcs;
+        /// <summary>当前步的段名：由流程循环在启动保温/燃烧段时写、进下一步时清（试验段才非 null）。</summary>
+        internal string? ActiveSegment;
+
+        /// <summary>从开始试验到现在过了多少毫秒（流程线程按秒结算时用）。</summary>
+        internal long ElapsedMsNow
+        {
+            get { lock (Mu) return StartedTick > 0 ? Environment.TickCount64 - StartedTick : 0; }
+        }
 
         internal bool IsBusy
         {
@@ -69,6 +77,7 @@ namespace WpfAppUI.Services
                 ChoiceOrigin = false;
                 ChoiceActive = false;
                 ChoiceTcs = null;
+                ActiveSegment = null;
             }
         }
 
@@ -117,7 +126,7 @@ namespace WpfAppUI.Services
             }
         }
 
-        /// <summary>当前快照。段名与“平均值定版”只看当前步自己的标注，不看步号、不看步骤文字。</summary>
+        /// <summary>当前快照。段名由流程循环写在 ActiveSegment 上，不看步号、不看步骤文字。</summary>
         internal TestFlowSnapshot Snapshot(string flowId, ConditionsViewModel cond)
         {
             lock (Mu)
@@ -148,8 +157,7 @@ namespace WpfAppUI.Services
                     StepElapsedMs = active && StepStartTick > 0 ? Environment.TickCount64 - StepStartTick : 0,
                     StepNames = def?.Steps.Select(s => FlowDefinitions.HintedName(s.Name, cond)).ToArray()
                                 ?? Array.Empty<string>(),
-                    Segment = inRange ? def!.Steps[step - 1].Segment : null,
-                    AvgGate = inRange && def!.Steps[step - 1].AvgGate
+                    Segment = inRange ? ActiveSegment : null
                 };
             }
         }

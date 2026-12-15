@@ -27,8 +27,10 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><th>文档</th><th>管什么</th><th>什么时候看</th></tr>
 <tr><td><a href="01_总览/工程与代码结构.html">工程与代码结构</a></td><td>分块、目录、文件索引、12 个导出、快照/状态字段、6 条全链路调用路径、改点与构建</td><td>接手工程、改代码之前</td></tr>
 <tr><td><a href="02_协议与设备/协议与报文.html">协议与报文</a> <span class="tag">详细</span></td><td>Host Link 帧与 FCS、DM 50 字逐字表、20 条下发报文、白名单、Modbus RTU/TCP；旧工程协议对照在第二部分</td><td>核对帧、排查读不到数、加动作</td></tr>
+<tr><td><a href="02_协议与设备/数值计算口径.html">数值计算与数据来源</a> <span class="tag">逐值</span></td><td>界面/表格/报告里每个数怎么算、每个参与量什么意思、值从哪来（PLC 寄存器 / 网口模块 / ini / 手填 / 占位）、何时定版、无效显示</td><td>核对数字对不对、现场对表标定、解释 0 与负值</td></tr>
 <tr><td><a href="02_协议与设备/PLC总表.html">PLC 总表</a></td><td>现场核对用的大表（寄存器视图）</td><td>打印带到现场</td></tr>
 <tr><td><a href="03_线程/线程与流程图.html">线程与流程图</a> <span class="tag">6 图</span></td><td>进程/线程全景、一拍采集、DevBus 优先级、写命令时序、18 步状态机、模拟分支</td><td>理解并发、卡顿、到位判定</td></tr>
+<tr><td><a href="03_线程/流程与线程_代码级全景.html">流程与线程 · 代码级全景</a> <span class="tag">7 图 · 详细</span></td><td>8 条常驻线程全景、一拍 300 ms、三个累加器、进度条两套时钟、CAL 11 项 / MAIN 19 项、120 秒结算时间线、动作下发、代码索引</td><td>查线程归属、解释“120 秒到点就跳”与平均值定版</td></tr>
 <tr><td><a href="03_现场/现场操作.html">现场操作</a></td><td>出发清单、静态检查、只读验收、写动作逐条、异常处理、收尾记录</td><td>到现场照着做</td></tr>
 <tr><td><a href="04_旧工程存档/旧工程存档.html">旧工程存档</a></td><td>旧 12 状态时序、四台子过程、旧 ini 5 键、旧页面映射、旧坑清单</td><td>解释“为什么这样改”、核对旧行为</td></tr>
 <tr><td><a href="05_遗留问题/遗留问题.html">遗留问题</a></td><td>P1 阻塞 / P2 待确认 / P3 已知不足 / 已关闭</td><td>每次进现场前过一遍 P1</td></tr>

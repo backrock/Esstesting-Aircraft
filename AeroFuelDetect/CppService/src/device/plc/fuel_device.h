@@ -99,13 +99,17 @@ struct DeviceSnapshot {
     bool out1 = false, out2 = false, out3 = false;
 
     // AR 区实时位置（只读）：低字在前拼成 32 位有符号数。
-    //   旋转 A0275/A0276：±4348 ↔ ±90°
-    //   高度 A0277/A0278：÷10 = 界面坐标（3450 -> 345）
-    //   距离 A0322/A0323：÷10 = 界面坐标（7370 -> 737）
+    //   CX 编号是十进制，FINS 字地址按十六进制：A275→0x0113、A277→0x0115、A322→0x0142。
+    //   旋转 A275/A276：±4348 ↔ ±90°
+    //   高度 A277/A278：÷10 = 界面坐标（3450 -> 345）
+    //   距离 A322/A323：÷10 = 界面坐标（7370 -> 737）
     int arRot = 0;
     int arHeight = 0;
     int arDist = 0;
     bool arOk = false;
+    // 最近一轮 AR 读的原始报文（TX/RX/结束码/字值），定位页与状态监视页直接显示，
+    // 现场不用翻串口日志也能核对"到底读到什么"。仿真模式填"仿真模式：未发送 AR 帧"。
+    std::string arFrameText;
 };
 
 class FuelDevice : public module::DeviceModule {

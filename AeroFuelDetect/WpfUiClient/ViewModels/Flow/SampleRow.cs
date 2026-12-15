@@ -39,14 +39,18 @@ namespace WpfAppUI.ViewModels
         public string FluidTempDisplay => double.IsFinite(FluidTemp)
             ? FluidTemp.ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string FlowDisplay => double.IsFinite(Flow)
-            ? Flow.ToString("F0", CultureInfo.InvariantCulture) : "--";
+            ? Flow.ToString("F3", CultureInfo.InvariantCulture) : "--";
         public string State { get; set; } = "";
 
         // —— 段分隔行：温度段 / 热流段 / 样品段之间插一行文字，整行只有文字没有数据 ——
         public bool IsNote { get; set; }
         public string Note { get; set; } = "";
+        /// <summary>表格第一列：数据行显示这一行的采集时刻（hh:mm:ss.fff），
+        /// 秒数只留在导出表（测试秒列）。分隔行显示段名。</summary>
         public string TimeCell => IsNote
             ? Note
-            : TestSeconds.ToString(CultureInfo.InvariantCulture);
+            : (string.IsNullOrWhiteSpace(Time)
+                ? TestSeconds.ToString(CultureInfo.InvariantCulture)
+                : Time);
     }
 }

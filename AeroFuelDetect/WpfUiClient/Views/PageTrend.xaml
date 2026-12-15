@@ -41,6 +41,7 @@
         <!-- 三色数值条：常驻在页面上，不再是悬浮小窗口 -->
         <Border Grid.Row="1" Style="{DynamicResource Card}" Padding="10,6" Margin="6,6,6,2">
             <WrapPanel VerticalAlignment="Center">
+                <!-- 原来就有的三格：压力 / 流量 / 温度，一律照旧，位置不动 -->
                 <Ellipse Width="9" Height="9" Fill="{DynamicResource Blue.Series.Brush}" VerticalAlignment="Center"/>
                 <TextBlock Text="压力 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
                 <TextBlock Text="{Binding Live.TrendPText}" Foreground="{DynamicResource Blue.Series.Brush}" FontFamily="{DynamicResource Font.Mono.Family}"
@@ -55,6 +56,29 @@
                 <TextBlock Text="温度 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
                 <TextBlock Text="{Binding Live.TrendTText}" Foreground="{DynamicResource Red.Series.Brush}" FontFamily="{DynamicResource Font.Mono.Family}"
                            FontSize="{DynamicResource Font.Heading.Size}" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
+
+                <!-- 新增四格：按“进口+出口”成对排列——压力一对、流量一对；字号比上面三格小一号 -->
+                <Border Width="1" Background="{DynamicResource Gray.Text.Brush}" Margin="0,4,12,4" Opacity="0.5"/>
+
+                <Ellipse Width="8" Height="8" Fill="{DynamicResource Blue.Series.Brush}" VerticalAlignment="Center" Opacity="0.6"/>
+                <TextBlock Text="进口压力 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
+                <TextBlock Text="{Binding Live.TrendPText}" Foreground="{DynamicResource Blue.Series.Brush}" FontFamily="{DynamicResource Font.Mono.Family}"
+                           FontSize="{DynamicResource Font.Body.Size}" FontWeight="Bold" Margin="0,0,8,0" VerticalAlignment="Center"/>
+
+                <Ellipse Width="8" Height="8" Fill="{DynamicResource Blue.Series.Brush}" VerticalAlignment="Center" Opacity="0.35"/>
+                <TextBlock Text="出口压力 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
+                <TextBlock Text="{Binding Live.TrendPOutText}" Foreground="{DynamicResource Blue.Series.Brush}" FontFamily="{DynamicResource Font.Mono.Family}"
+                           FontSize="{DynamicResource Font.Body.Size}" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
+
+                <Ellipse Width="8" Height="8" Fill="{DynamicResource Green.Series.Brush}" VerticalAlignment="Center" Opacity="0.6"/>
+                <TextBlock Text="进口流量 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
+                <TextBlock Text="{Binding Live.TrendFText}" Foreground="{DynamicResource Green.Series.Brush}" FontFamily="{DynamicResource Font.Mono.Family}"
+                           FontSize="{DynamicResource Font.Body.Size}" FontWeight="Bold" Margin="0,0,8,0" VerticalAlignment="Center"/>
+
+                <Ellipse Width="8" Height="8" Fill="{DynamicResource Green.Series.Brush}" VerticalAlignment="Center" Opacity="0.35"/>
+                <TextBlock Text="出口流量 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
+                <TextBlock Text="{Binding Live.TrendFOutText}" Foreground="{DynamicResource Green.Series.Brush}" FontFamily="{DynamicResource Font.Mono.Family}"
+                           FontSize="{DynamicResource Font.Body.Size}" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
 
                 <TextBlock x:Name="SrcInfo" Foreground="{DynamicResource Gray.Text.Brush}"
                            VerticalAlignment="Center" TextWrapping="Wrap"/>

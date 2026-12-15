@@ -1,0 +1,564 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流程与线程 代码级全景（v9）</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 40px 90px;max-width:1200px;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:20px;margin:38px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:15.5px;margin:20px 0 6px;color:#22303c}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 20px}
+table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:13px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+td.mono{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px}
+svg{display:block;width:100%;height:auto;margin:12px 0 6px;border:1px solid var(--line);border-radius:6px;background:#fbfcfd}
+.cap{font-size:12.5px;color:var(--sub);margin:0 0 20px;text-align:center}
+code{font-family:Consolas,monospace;font-size:12.5px;background:#eef1f4;padding:1px 4px;border-radius:3px}
+.note{border-left:3px solid #a8451b;background:#fdf6f2;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#4a2e20}
+.ok{border-left:3px solid #1d6f42;background:#f3f9f4;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#1f3f2b}
+footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>流程与线程 · 代码级全景</h1>
+<p class="lead">这份图只回答三件事：<b>一共几条线程</b>、<b>它们各自在什么节拍上干什么</b>、<b>采集到界面这条数据是怎么流过去的</b>。<br>
+每条线都标了文件与方法，末尾有代码索引表；行号按 2026-12-14 当前工作区（分支 <code>fix/auto-flow-review</code>）核对，改动后要重查。</p>
+<h3>v9 变更记录（2026-12-15 定稿，替换 v8 的第②条）</h3>
+<table>
+<tr><th style="width:170px">项</th><th>内容</th></tr>
+<tr><td><b>改了什么（口径）</b></td><td>热电偶平均值<b>必须满 120 秒才出</b>；温度段不足 120 秒（例如把“热电偶燃烧”临时填成 3 秒）<b>一律不出值</b>，七个格子与 AVG 保持 <code>--</code>，报告对应项为空。收段时不再兜底结算——v8 里“短段兜底算一次”的做法作废</td></tr>
+<tr><td>哪些还保留</td><td>① 表格只留整秒行、段末残余帧丢弃（v8 口径不变）；② 段末仍做进/出水定版并覆写最后一条已出行的顶部三列；③ 热电偶均值仍只算在温度段、每流程一次，满 120 秒那一次照旧在出行的同一拍结算并冻结；④ “只在开始试验清”不变</td></tr>
+<tr><td><b>调用路径</b></td><td>满 120 秒：<code>PageWorkBase.PumpFrames</code> → <code>SegmentSink.Feed</code> 满 1 秒 → <code>EmitSecond</code> → <code>SegmentSeconds ≥ 120 &amp;&amp; !AverageClosed</code> → <code>TryAverage</code> → <code>FlowAvgPacket</code> → 带流程号入队 → <code>DrainToUi</code> 落该流程平均值。<br>收段：<code>PageWorkBase.EndSegment</code> → <code>SegmentSink.EndSegment(rows)</code> → <code>FreezeHeat()</code> → 覆写末行 → <code>ResetSecond()</code>；<b>这条路径里已经没有 <code>TryAverage</code>、也不再接收均值出口参数</b></td></tr>
+<tr><td><b>潜在问题</b></td><td>① 段长填不足 120 秒时，该流程热电偶平均值与报告对应字段永远为空（属预期，不是故障）；② 若温度段因异常提前结束（关火、取消、回原点）在 120 秒之前，同样不出值；③ 调试时缩短段长会以为“平均值坏了”，看日志有无“温度段满 120 秒…结算”行即可判定；④ 平均值分母仍是帧数，帧率波动会带来细微权重差异</td></tr>
+</table>
+<h3>v8 变更记录（2026-12-15 定稿）</h3>
+<table>
+<tr><th style="width:170px">项</th><th>内容</th></tr>
+<tr><td><b>改了什么（口径）</b></td><td>段结束时<b>不再把不满 1 秒的残余帧补成表格行</b>。表格只保留满 1 秒的行，行数 = 本段整数秒；多出来的残余帧直接丢弃（清秒累加器）。由此原先那条“缺列尾巴行”（水流量 / 流体压力 / 流体温度 / 流体流量为空）不再出现</td></tr>
+<tr><td>哪些还保留</td><td>段末仍做两件事：① 进/出水按段内窗口定值，并把最后一条<b>已经出过的</b>行的顶部三列改写成该定值；② 温度段不足 120 秒时兜底结算一次热电偶平均值（幂等，<b>v9 已删除</b>：短段不出值）。热电偶均值和进/出水窗口的“只在开始试验清”口径不变</td></tr>
+<tr><td><b>调用路径</b></td><td><code>PageWorkBase.EndSegment</code>（进下一步 / 正常结束 / 取消 / 异常 / 检测到关火 五处触发）→ <code>SegmentSink.EndSegment(rows, avgs, notes)</code> → ①<code>SampleAggregator.FreezeHeat()</code> 定进/出水 → ②<code>HeatWindow</code> 覆写 <code>rows</code> 最后一条的 TopMeanIn/Out/HeatRate → ③温度段短段时 <code>TryAverage</code> 出 <code>FlowAvgPacket</code> → ④<code>ResetSecond()</code> 丢弃残余帧 → <code>PageWorkBase.Publish()</code> 入三个带流程号的队列 → <code>CoreBridge.DrainToUi</code> 按流程号落表。整条路径里已经没有“传 null 帧”的调用</td></tr>
+<tr><td><b>潜在问题</b></td><td>① 每段末尾丢掉不足 1 秒的数据（最多约 0.9 秒），导出表的总行数比实际燃烧时长少不到 1 秒，这是口径本身的代价；② 短段（&lt;1 秒，例如异常情况下刚进段就被停）可能一行都不出，表里看不到这一段——只在日志里留“本段 0 帧”提示；③ 若某段内帧率骤降导致“满 1 秒”判定迟迟不触发，行数会更少而不会补；④ 覆写最后一行顶部三列依赖“该段至少出过一行”，无行时跳过，顶部五格由行包驱动，不受影响</td></tr>
+</table>
+<h3>v7 变更记录（2026-12-14 定稿）</h3>
+<table>
+<tr><th>项</th><th>改成</th></tr>
+<tr><td><b>两条流程的数据彻底分开</b></td><td>MAIN 与 CAL 各一份平均值视图模型（<code>AppHost.AvgMain / AvgCal</code>）、各一份顶部五格视图模型（<code>AppHost.TopMain / TopCal</code>，新文件 <code>ViewModels\Runtime\FlowTopViewModel.cs</code>）、各一张表。只有算法逻辑相同，数据互不影响、互不清除</td></tr>
+<tr><td>队列带流程号</td><td><code>_rowQ / _avgQ / _noteQ</code> 的元素改成 <code>(flow, packet)</code>；<code>PublishRows/Averages/Notes</code> 第一参数是流程号；<code>DrainToUi</code> 按流程号取该流程自己的 Avg / Top / FlowTable</td></tr>
+<tr><td>复位平均值按流程生效</td><td><code>ResetAvgAccumulators(flow)</code> 只立该流程的标记，只有那条流程的 <code>PumpFrames</code> 能取走（<code>TryConsumeResetRequest(flow)</code>），另一条流程碰不到</td></tr>
+<tr><td>清零点只在“开始试验”</td><td><code>FlowTestPageBase.StartTest</code> 清本流程的 <code>Avg.ResetAverages()</code> + <code>Top.Reset()</code> + 本流程表格；换段、关火、切页一概不清</td></tr>
+<tr><td>顶部五格数据来源</td><td>由本流程的行包驱动（<code>Top.Set</code>）：进/出水取段内前 120 秒均值，段不足按段长；NaN 字段保留上一次的数，段末补行不会把格子刷成 <code>--</code></td></tr>
+<tr><td>报告取哪份均值</td><td><code>ReportAutoSaver</code> 按“刚跑完那条流程”的 <code>FlowTable.FlowId</code> 取 <code>AvgCal</code> 或 <code>AvgMain</code></td></tr>
+</table>
+<h3>v6 变更记录（2026-12-14 定稿）</h3>
+<table>
+<tr><th>项</th><th>改成</th></tr>
+<tr><td>热电偶平均值的次数</td><td>每个流程<b>只算一次</b>，只算在<b>温度段（热电偶段）</b>；样品段、回热流段、回温度段一律不算（v5 写成“每段满 120 秒都定版”，是错的）</td></tr>
+<tr><td>平均热流速率</td><td>按该燃烧段<b>前 120 秒</b>的 T8/T9 均值差 × 热容；段不足 120 秒时按实际段长结算。顶部进/出水同一口径</td></tr>
+<tr><td>表格与 120 秒的关系</td><td>表格每秒一行、燃烧段内记录；120 秒只决定热电偶均值的取样窗，不影响行、不结束段。v8 起段末不再补不满 1 秒的残余行，行数为整数秒</td></tr>
+</table>
+<div class="ok">
+<b>四条硬口径（先看这个，其他图都按它解释）</b>
+<ul>
+<li>只有两个试验流程：<b>样品测试（MAIN 18 步）</b> 与 <b>热电偶校准（CAL 10 步）</b>。</li>
+<li>热电偶平均值 <b>每个流程只算一次</b>，算在该流程的温度段，取段内前 120 秒的帧；<b>必须满 120 秒才出值</b>，不足 120 秒不出、保持 <code>--</code>（v9）。</li>
+<li>表格只记<b>燃烧段</b>：到位后点火燃烧开始记、燃烧结束停记，每秒一行；燃烧时长由界面手填秒数决定。</li>
+<li>平均热流速率与进/出水按<b>前 120 秒</b>算，段不足 120 秒按实际段长结算。</li>
+</ul>
+</div><h3>v5 变更记录（2026-12-14 晚）</h3>
+<table>
+<tr><th style="width:190px">这一版改了什么</th><th>落到哪里</th></tr>
+<tr><td><b>工作搬回后台事务</b></td><td>取帧 / 累加 / 满 1 秒一行 / 温度段满 120 秒算一次均值 / 段末定版（v8 起不补残行）/ 关火判段，全部从 UI 线程搬进 <code>PageWorkBase.PumpFrames</code> + <code>SegmentSink</code>；<code>ApplySnapshot</code> 只剩“值更新 + 一帧进环 + 曲线 + 日志”</td></tr>
+<tr><td><b>一个页面两个文件</b></td><td><code>Views\PageForm1D.xaml.cs</code> + <code>Views\PageForm1DWork.cs</code>（MAIN）；<code>Views\PageThermoCal.xaml.cs</code> + <code>Views\PageThermoCalWork.cs</code>（CAL）。后台事务承载这一页除 UI 之外的全部工作，不再叫“循环”</td></tr>
+<tr><td>FlowRunner 并掉</td><td>只剩门面的 <code>FlowRunner.cs</code> 删除：<code>StartSession</code> / <code>PostRun</code> / 人工到位与选择留痕都并进 <code>TestFlowEngine</code></td></tr>
+<tr><td>跨线程只传结构体包</td><td><code>Interop\FlowPackets.cs</code>（FlowRowPacket 19 字段 / FlowAvgPacket / FlowNotePacket）+ 三个 <code>ConcurrentQueue</code> + <code>CoreBridge.DrainToUi</code>（300 ms 一拍，只插行与赋值）</td></tr>
+<tr><td>复位平均值改信号</td><td><code>Bridge.ResetAvgAccumulators(flow)</code> 只立该流程的标记，由那条流程的后台事务下一拍清自己那份累加器（<code>SegmentSink.ResetAverage</code>）</td></tr>
+</table>
+<h3>v4 变更记录（2026-12-14）</h3>
+<table>
+<tr><th style="width:190px">这一版改了什么</th><th>落到哪里</th></tr>
+<tr><td>流程改成一个 while</td><td>删掉 <code>for(i&lt;step)</code> + <code>Task.Delay</code> 链路；每 20 ms 一拍：查到点没有 / 走倒计时（截止时刻判定）/ 推进或收步 / 退出检查</td></tr>
+<tr><td><b>再拆一步：两条流程各写各的 while</b></td><td>新建 <code>FlowLoopBase.cs</code>（20 ms 一拍、下发、等到位、倒计时、选择握手、停止、收口）、<code>SampleTestLoop.cs</code>（MAIN 18 项）、<code>ThermoCalLoop.cs</code>（CAL 10 项）（v5 已把这两个循环文件并成各页面的后台事务，见上表）；<code>FlowRunner.RunAsync</code> 整段删除，只剩 <code>PostRun</code> 按流程号挑循环；<code>FlowDefinitions</code> 降级为“只管步名与总步数”的显示表，运行期字段（WaitMs / Gate / WaitChoice / Segment）全删，段名由循环写进 <code>FlowState.ActiveSegment</code></td></tr>
+<tr><td>取消“结算测温平均值”步骤</td><td>CAL 11 项 → 10 项、MAIN 19 项 → 18 项；<code>CommitAvg</code> 属性与 <code>CommitAveragesAsync</code> 一并删除；热电偶均值改由温度段（热电偶段）满 120 s 时结算一次，其他段不结算</td></tr>
+<tr><td>AR 位置地址修正</td><td><code>fuel_device.cpp</code> 读 <code>A275</code>(0x0113) 起 4 字 → <code>A276</code>(0x0114) 起 4 字：端口 0 旋转 A276/A277、端口 1 升降 A278/A279、端口 2 前后 A322/A323</td></tr>
+<tr><td>负值与哨兵</td><td><code>modbus_hub.cpp</code> 哨兵 / 量程外一律判无效，界面与表格出 <code>--</code></td></tr>
+</table>
+
+<h2>0 先说结论：几条线程</h2>
+<p>整个程序是<b>一个进程</b>（<code>燃烧器检测上位机.exe</code>，<code>CommonLib.dll</code> 由 DllImport 载入同一进程）。里面有<b>8 条常驻线程</b>，另有几类临时线程：</p>
+<table>
+<tr><th style="width:64px">归属</th><th style="width:230px">线程</th><th style="width:112px">节拍</th><th>职责（一句话）</th></tr>
+<tr><td>WPF</td><td>UI 线程（Dispatcher）</td><td>300 ms · 1 s</td><td>唯一能碰控件的线程：拉快照、刷所有 VM、画曲线、把后台事务结算好的包插成表格行</td></tr>
+<tr><td>WPF</td><td>流程任务线程（<code>Task.Run</code>）</td><td>20 ms 一拍</td><td><code>PageForm1DWork</code>（MAIN）/ <code>PageThermoCalWork</code>（CAL）：取帧、累加、满 1 秒一行、温度段满 120 秒算一次均值、推进步骤全在这一个 while 里</td></tr>
+<tr><td>WPF</td><td>线程池串行队列（不独占线程）</td><td>随调用</td><td>把 native 读/提交按序排队，保证不重入（<code>CoreApi.RunAsync</code>）</td></tr>
+<tr><td>DLL</td><td><code>DetectFlow::Loop</code></td><td>300 ms</td><td>采集：向设备总线要一次 Poll 快照，拼成帧压进帧队列</td></tr>
+<tr><td>DLL</td><td><code>DevBus::Loop</code></td><td>事件驱动</td><td>串口唯一所有者：按 安全&gt;业务&gt;轮询 取请求，发 FINS 帧、收应答</td></tr>
+<tr><td>DLL</td><td><code>CommandRouter::DispatchLoop</code></td><td>事件驱动</td><td>收动作、分路由（本地动作当场做，PLC 动作投设备队列）</td></tr>
+<tr><td>DLL</td><td><code>ModbusHub::Loop</code></td><td>按模块配置</td><td>网口模块轮询（压力/温度/流量 等通道），结果并进同一帧</td></tr>
+<tr><td>DLL</td><td><code>Logger::FlusherLoop</code></td><td>刷盘节拍</td><td>日志落盘（core_/serial_/ui_ 三个文件）</td></tr>
+<tr><td>DLL</td><td><code>LoopbackSlave::Loop</code></td><td>事件驱动</td><td>Modbus 从站模拟（现场无模块时给界面供数）；每条连接再 detach 一条 <code>Serve</code></td></tr>
+</table>
+<p>表中“线程池串行调用队列”不算一条线程：它只是线程池上的一条顺序链，谁空谁跑。<b>临时线程</b>：报表导出两个 <code>Task.Run</code>（导出表格、生成报告）；<code>LoopbackSlave::Serve</code> 每连接一条（detach，不回收）。除这些以外没有别的线程。</p>
+<div class="ok">
+<b>一句话结构</b>：采集在 <code>DetectFlow</code>（300 ms 硬节拍）→ 帧进 <code>pending_</code> 队列；界面 300 ms 取空一次，<b>取帧的 P/Invoke 在线程池串行队列上跑</b>，回 UI 线程后逐帧更新实时值并把一帧压进 <code>FrameRing</code>；<b>两个后台事务每 20 ms 从环里整批取帧</b>，累加、满 1 秒出一行、温度段满 120 秒算一次均值全在那里做，结果只以结构体包过界；UI 线程拿到包只做插行与赋值。
+</div>
+
+<h2>1 全景：8 条常驻线程（WPF 2 + DLL 6）+ 1 条串行队列</h2>
+<svg viewBox="0 0 1060 650" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei" font-size="12">
+<defs>
+<marker id="m1" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#0f5fa8"/></marker>
+<marker id="m2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#8a94a0"/></marker>
+<marker id="m3" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#1d6f42"/></marker>
+</defs>
+
+<rect x="8" y="8" width="1044" height="634" rx="8" fill="#fff" stroke="#c9d3dd"/>
+<text x="22" y="28" font-weight="bold" fill="#33404d">同一进程：燃烧器检测上位机.exe（CommonLib.dll 以 DllImport 载入，不是独立服务）</text>
+
+<!-- WPF band -->
+<rect x="20" y="38" width="1020" height="208" rx="6" fill="#f3f8fd" stroke="#b9cbdd"/>
+<text x="32" y="58" font-weight="bold" fill="#0f5fa8">WPF 侧 · CLR 线程</text>
+
+<rect x="32" y="68" width="316" height="166" rx="6" fill="#fff" stroke="#9fb4c8"/>
+<text x="44" y="88" font-weight="bold">① UI 线程（Dispatcher）</text>
+<text x="44" y="108" fill="#5c6672">MainWindow.xaml.cs:64 _pollTimer 300 ms</text>
+<text x="44" y="126" fill="#5c6672">FlowProgressView.xaml.cs:79 自管 1 s 定时器</text>
+<text x="44" y="144" fill="#5c6672">页面导航 Nav 缓存、切语言 ILangRefresh</text>
+<text x="44" y="162" fill="#5c6672">所有 VM 赋值 / 表格 Append / 曲线绘制</text>
+<text x="44" y="182" fill="#a8451b">唯一能碰控件；PullAsync 每拍只在这里跑</text>
+<text x="44" y="204" fill="#5c6672">日志框 AppendLog 也在这里（含滚底）</text>
+
+<rect x="364" y="68" width="320" height="166" rx="6" fill="#fff" stroke="#a9bf8f"/>
+<text x="376" y="88" font-weight="bold">② 流程任务线程（Task.Run）</text>
+<text x="376" y="108" fill="#5c6672">PageForm1DWork / PageThermoCalWork（各一条 while）</text>
+<text x="376" y="126" fill="#5c6672">CAL 第 2~10 项 / MAIN 第 2~18 项</text>
+<text x="376" y="144" fill="#5c6672">一拍 20 ms：查到点没有 / 走倒计时 / Gate 轮询 / TCS 选择</text>
+<text x="376" y="162" fill="#5c6672">取帧 → 累加 → 满 1 秒一行 → 温度段满 120 s 算一次均值</text>
+<text x="376" y="182" fill="#1d6f42">只温度段算一次均值（不占流程步、不 await）</text>
+<text x="376" y="204" fill="#a8451b">不碰控件；日志走 Dispatcher.BeginInvoke</text>
+
+<rect x="700" y="68" width="328" height="166" rx="6" fill="#fff" stroke="#c9d3dd"/>
+<text x="712" y="88" font-weight="bold">③ 线程池串行调用队列（不独占线程）</text>
+<text x="712" y="108" fill="#5c6672">CoreApi.cs:72 RunAsync = ContinueWith 链</text>
+<text x="712" y="126" fill="#5c6672">TaskScheduler.Default：离开 WPF 调度器</text>
+<text x="712" y="144" fill="#5c6672">保证 native 调用按序、不重入</text>
+<text x="712" y="162" fill="#5c6672">承载：PullAsync 的三次读 / 动作提交</text>
+<text x="712" y="182" fill="#5c6672">队列里一次只跑一条，不并发</text>
+<text x="712" y="204" fill="#5c6672">报表导出另起 Task.Run（不经此队列）</text>
+
+<!-- shared belt -->
+<rect x="20" y="256" width="1020" height="96" rx="6" fill="#fcfbf7" stroke="#d8cfae"/>
+<rect x="32" y="262" width="236" height="72" rx="4" fill="#fff" stroke="#d8cfae"/>
+<text x="42" y="282">pending_ 帧队列（DetectFlow 内）</text>
+<text x="42" y="301" fill="#5c6672">满则丢最旧并计 dropped</text>
+<text x="42" y="320" fill="#5c6672">④→入队，①每拍取空</text>
+<rect x="282" y="262" width="236" height="72" rx="4" fill="#fff" stroke="#d8cfae"/>
+<text x="292" y="282">ResultTable 结果槽</text>
+<text x="292" y="301" fill="#5c6672">Alloc / Complete / Abandon</text>
+<text x="292" y="320" fill="#5c6672">⑥写槽，①按 token 读</text>
+<rect x="532" y="262" width="236" height="72" rx="4" fill="#fff" stroke="#d8cfae"/>
+<text x="542" y="282">FlowState 流程快照</text>
+<text x="542" y="301" fill="#5c6672">Phase / Step / StepWaitMs</text>
+<text x="542" y="320" fill="#5c6672">②写，进度条 1 s 读</text>
+<rect x="782" y="262" width="246" height="72" rx="4" fill="#fff" stroke="#d8cfae"/>
+<text x="792" y="282">日志环形 + 曲线 CSV</text>
+<text x="792" y="301" fill="#5c6672">Core_GetLogs 游标增量读</text>
+<text x="792" y="320" fill="#5c6672">只取上次游标之后的新行</text>
+<text x="32" y="349" font-weight="bold" fill="#6b5a20" font-size="11.5">共享区：没有任何一条线程“拥有”它，读走队列/快照锁</text>
+
+<!-- DLL band -->
+<rect x="20" y="364" width="1020" height="266" rx="6" fill="#f7f9f4" stroke="#bfcbb0"/>
+<text x="32" y="384" font-weight="bold" fill="#1d6f42">CommonLib.dll 内 · std::thread 6 条常驻（+ 每连接 1 条 detach）</text>
+
+<rect x="32" y="394" width="336" height="104" rx="6" fill="#fff" stroke="#a9bf8f"/>
+<text x="44" y="413" font-weight="bold">④ DetectFlow::Loop（300 ms）</text>
+<text x="44" y="432" fill="#5c6672">detect_flow.cpp:83 建线程，:149 主体</text>
+<text x="44" y="450" fill="#5c6672">SampleOnce → bus_-&gt;Submit(Poll)</text>
+<text x="44" y="468" fill="#5c6672">BuildData + MergeModbus → dataCb_</text>
+<text x="44" y="486" fill="#5c6672">→ pending_.push_back（帧队列）</text>
+
+<rect x="388" y="394" width="292" height="104" rx="6" fill="#fff" stroke="#a9bf8f"/>
+<text x="400" y="413" font-weight="bold">⑤ DevBus::Loop（串口唯一所有者）</text>
+<text x="400" y="432" fill="#5c6672">device_bus.cpp:76 建线程，:134 主体</text>
+<text x="400" y="450" fill="#5c6672">Pop 优先级 safety &gt; ops &gt; poll</text>
+<text x="400" y="468" fill="#5c6672">dev_-&gt;Poll / Write / Execute（FINS）</text>
+<text x="400" y="486" fill="#5c6672">非轮询才置 busy（界面显示设备忙）</text>
+
+<rect x="700" y="394" width="328" height="104" rx="6" fill="#fff" stroke="#a9bf8f"/>
+<text x="712" y="413" font-weight="bold">⑥ CommandRouter::DispatchLoop</text>
+<text x="712" y="432" fill="#5c6672">command_router.cpp:610 建线程，:647 主体</text>
+<text x="712" y="450" fill="#5c6672">Submit 只 Alloc 槽 + 入队，立刻返回 token</text>
+<text x="712" y="468" fill="#5c6672">本地动作当场完成；PLC 动作 DevBus::Push</text>
+<text x="712" y="486" fill="#5c6672">从不 wait 结果，投完就取下一条</text>
+
+<rect x="32" y="512" width="336" height="100" rx="6" fill="#fff" stroke="#a9bf8f"/>
+<text x="44" y="531" font-weight="bold">⑦ ModbusHub::Loop</text>
+<text x="44" y="550" fill="#5c6672">modbus_hub.cpp:124 建线程</text>
+<text x="44" y="568" fill="#5c6672">网口模块轮询 → channels / 0x8000 哨兵原值</text>
+<text x="44" y="586" fill="#5c6672">结果由 DetectFlow 合进同一帧</text>
+
+<rect x="388" y="512" width="292" height="100" rx="6" fill="#fff" stroke="#a9bf8f"/>
+<text x="400" y="531" font-weight="bold">⑧ Logger::FlusherLoop</text>
+<text x="400" y="550" fill="#5c6672">logger.cpp:70 建线程</text>
+<text x="400" y="568" fill="#5c6672">core_ / serial_ / modbus_ / ui_ 刷盘</text>
+<text x="400" y="586" fill="#5c6672">日志先入环形，再批量落盘</text>
+
+<rect x="700" y="512" width="328" height="100" rx="6" fill="#fff" stroke="#cdc2a8"/>
+<text x="712" y="531" font-weight="bold">⑨ LoopbackSlave（模拟从站）</text>
+<text x="712" y="550" fill="#5c6672">modbus_loopslave.cpp:61 Loop</text>
+<text x="712" y="568" fill="#5c6672">:95 每连接 detach 一条 Serve（不回收）</text>
+<text x="712" y="586" fill="#5c6672">仅仿真/无模块时启用</text>
+
+<!-- arrows（只画线，不放字，说明见图下方图例） -->
+<line x1="120" y1="394" x2="120" y2="350" stroke="#8a94a0" stroke-width="1.2" marker-end="url(#m2)"/>
+<line x1="150" y1="262" x2="150" y2="240" stroke="#8a94a0" stroke-width="1.2" marker-end="url(#m2)"/>
+<line x1="560" y1="236" x2="560" y2="258" stroke="#8a94a0" stroke-width="1.2" marker-end="url(#m2)"/>
+<line x1="370" y1="440" x2="386" y2="440" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#m1)"/>
+<line x1="682" y1="486" x2="698" y2="486" stroke="#1d6f42" stroke-width="1.3" marker-end="url(#m3)"/>
+<line x1="698" y1="440" x2="684" y2="440" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#m1)"/>
+</svg>
+<p class="cap">图 1 · 全景。箭头含义：④→pending_ 帧入队；pending_→① 界面每拍取空（经 ③ 的 <code>Core_GetSnapshot</code>，跨列读不画线）；②→FlowState 流程写快照、进度条读快照；④→⑤ Poll 请求；⑥→⑤ PLC 动作投设备队列；⑤→⑥ 结果写槽。</p>
+
+<h2>2 一拍 300 ms：从 Tick 到界面</h2>
+<svg viewBox="0 0 1060 440" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei" font-size="12">
+<defs><marker id="n1" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#0f5fa8"/></marker>
+<marker id="n2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#8a94a0"/></marker></defs>
+
+<rect x="14" y="24" width="232" height="80" rx="6" fill="#eef3f8" stroke="#9fb4c8"/>
+<text x="26" y="44" font-weight="bold">① UI Tick</text>
+<text x="26" y="62" fill="#5c6672">_pollTimer.Stop()（先停表防重入）</text>
+<text x="26" y="80" fill="#5c6672">开始计时 sw</text>
+
+<rect x="268" y="24" width="236" height="80" rx="6" fill="#eef3f8" stroke="#9fb4c8"/>
+<text x="280" y="44" font-weight="bold">② Bridge.PullAsync</text>
+<text x="280" y="62" fill="#5c6672">_pulling 互斥：本拍未回不重入</text>
+<text x="280" y="80" fill="#5c6672">await _core.RunAsync(...)</text>
+
+<rect x="526" y="24" width="246" height="80" rx="6" fill="#f7f7f9" stroke="#c9d3dd"/>
+<text x="538" y="44" font-weight="bold">③ 串行队列上三次 P/Invoke</text>
+<text x="538" y="62" fill="#5c6672">Core_GetSnapshot（取空帧队列）</text>
+<text x="538" y="80" fill="#5c6672">Core_GetState / Core_GetLogs(游标)</text>
+
+<rect x="794" y="24" width="252" height="80" rx="6" fill="#f4f8ee" stroke="#a9bf8f"/>
+<text x="806" y="44" font-weight="bold">④ 回 UI 线程逐帧 ApplySnapshot</text>
+<text x="806" y="62" fill="#5c6672">一 tick 可能是 1 帧，也可能 2~N 帧</text>
+<text x="806" y="80" fill="#5c6672">逐帧喂同一套处理，分母不少</text>
+
+<line x1="246" y1="64" x2="260" y2="64" stroke="#0f5fa8" stroke-width="1.4" marker-end="url(#n1)"/>
+<line x1="504" y1="64" x2="518" y2="64" stroke="#0f5fa8" stroke-width="1.4" marker-end="url(#n1)"/>
+<line x1="772" y1="64" x2="786" y2="64" stroke="#0f5fa8" stroke-width="1.4" marker-end="url(#n1)"/>
+
+<rect x="14" y="140" width="330" height="96" rx="6" fill="#fff" stroke="#c9d3dd"/>
+<text x="26" y="160" font-weight="bold">A 值更新（每帧）</text>
+<text x="26" y="178" fill="#5c6672">T1~T9 / 进水出水 / 热流 / AR 三格 / 状态字</text>
+<text x="26" y="196" fill="#5c6672">dm0024 三位到位灯、执行输出去回读</text>
+<text x="26" y="214" fill="#5c6672">PLC 无应答 → 状态栏“PLC 无应答”</text>
+
+<rect x="362" y="140" width="352" height="96" rx="6" fill="#fff" stroke="#a9bf8f"/>
+<text x="374" y="160" font-weight="bold">B 一帧进环（每帧，见第 3 节）</text>
+<text x="374" y="178" fill="#5c6672">FrameRing.Push(SampleFrame 13 字段)：只存不算</text>
+<text x="374" y="196" fill="#5c6672">后台事务每 20 ms 整批取走，UI 不算任何数</text>
+<text x="374" y="214" fill="#5c6672">累加 / 每秒一行 / 热电偶均值都不在这里</text>
+
+<rect x="732" y="140" width="314" height="96" rx="6" fill="#fff" stroke="#c9d3dd"/>
+<text x="744" y="160" font-weight="bold">C 曲线与日志</text>
+<text x="744" y="178" fill="#5c6672">_trend.AddTrendPoint（自绘 Canvas）</text>
+<text x="744" y="196" fill="#5c6672">Curves.Append：WPF 自己每秒落一行 CSV</text>
+<text x="744" y="214" fill="#5c6672">SnapshotUpdated 限流 1 s 给外部页用</text>
+
+<line x1="920" y1="104" x2="920" y2="118" stroke="#0f5fa8" stroke-width="1.3"/>
+<line x1="180" y1="118" x2="912" y2="118" stroke="#0f5fa8" stroke-width="1.3"/>
+<line x1="180" y1="118" x2="180" y2="132" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#n1)"/>
+<line x1="480" y1="118" x2="480" y2="132" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#n1)"/>
+<line x1="889" y1="118" x2="889" y2="132" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#n1)"/>
+
+<rect x="14" y="256" width="1032" height="66" rx="6" fill="#eef3f8" stroke="#9fb4c8"/>
+<text x="26" y="276" font-weight="bold">⑤ finally：sw.Stop() → Interval = max(300 − 本次耗时, 30) → Start()</text>
+<text x="26" y="296" fill="#5c6672">拉取快就仍约 300 ms 一拍；拉取超过 300 ms 立刻再拉（下限 30 ms 防空转）。所以“采集帧”和“界面拍”不是同一个时钟。</text>
+<text x="26" y="314" fill="#a8451b">空数组＝DLL 里没有新帧（PLC 无回应或串口被写动作占着）：只记一条“数据停更”，恢复时补一条。</text>
+
+<line x1="14" y1="289" x2="6" y2="289" stroke="#8a94a0" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="6" y1="289" x2="6" y2="60" stroke="#8a94a0" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#n2)"/>
+
+<rect x="14" y="336" width="1032" height="92" rx="6" fill="#fcfbf7" stroke="#d8cfae"/>
+<text x="26" y="356" font-weight="bold">一拍里的时间成本（实测口径）</text>
+<text x="26" y="376" fill="#5c6672">native 那三次读多数在 1~3 ms；真正贵的是 PLC 那一帧（HostLink 一问一答十几到几十毫秒，失败重试可到 2.5 s）——它在 ④ DetectFlow 线程里，不在 UI 线程。</text>
+<text x="26" y="394" fill="#5c6672">UI 线程只在 ApplySnapshot 上花时间：正常 1 帧 &lt; 1 ms；一 tick 拿回 N 帧就 N 倍。</text>
+<text x="26" y="414" fill="#a8451b">流程线程与这条链完全无关：它不看帧有没有来，只看自己的倒计时截止 / Gate 回读 / 选择握手。</text>
+</svg>
+<p class="cap">图 2 · 一拍采集。注意三处“不同时钟”：采集 300 ms（C++）、界面 300 ms（取完再定时）、进度条 1 s（页面自己一个定时器）。</p>
+
+<h2>3 “300 ms 累加 + 写表格”到底怎么累的</h2>
+<p class="lead" style="margin-top:0">v5 起这一整套都在 <b>后台事务</b>里跑（<code>SegmentSink</code> 包着 <code>SampleAggregator</code>）；UI 线程只在 <code>DrainToUi</code> 里把结算好的包插成行。<b>图里的算法口径不变，只是执行线程换了。</b></p>
+<svg viewBox="0 0 1060 580" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei" font-size="12">
+<defs><marker id="p1" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#0f5fa8"/></marker></defs>
+
+<rect x="380" y="14" width="300" height="50" rx="6" fill="#eef3f8" stroke="#9fb4c8"/>
+<text x="394" y="34" font-weight="bold">一帧 DetectData（自带 ts）</text>
+<text x="394" y="52" fill="#5c6672">T1~T7 瞬时值 + T8/T9 + 通道</text>
+
+<rect x="24" y="100" width="312" height="112" rx="6" fill="#fff" stroke="#a9bf8f"/>
+<text x="36" y="120" font-weight="bold">① 秒累加器 _sumT / _sumN</text>
+<text x="36" y="138" fill="#5c6672">每帧 7 通道相加；记首帧 _sumBaseTs</text>
+<text x="36" y="156" fill="#5c6672">SecondDue：ts − 首帧 ≥ 1000 ms</text>
+<text x="36" y="174" fill="#5c6672">TakeSecond：Σ ÷ 帧数（这一秒 3~4 帧）</text>
+<text x="36" y="192" fill="#5c6672">取完即清空，下一批从 0 起</text>
+
+<rect x="368" y="100" width="318" height="112" rx="6" fill="#fff" stroke="#a9bf8f"/>
+<text x="380" y="120" font-weight="bold">② 热电偶均值累加器 _avgSumT / _avgN（只温度段用）</text>
+<text x="380" y="138" fill="#5c6672">每帧 7 通道相加，只加不清</text>
+<text x="380" y="156" fill="#5c6672">与表格无关（不回扫 120 行）</text>
+<text x="380" y="174" fill="#5c6672">TryAverage：Σ ÷ 帧数（≈120 s 内 360~400 帧）</text>
+<text x="380" y="192" fill="#5c6672">只在温度段满 120 s 读一次（不足 120 s 不出值）</text>
+
+<rect x="718" y="100" width="318" height="112" rx="6" fill="#fff" stroke="#a9bf8f"/>
+<text x="730" y="120" font-weight="bold">③ 段内热流 _segSumIn / Out</text>
+<text x="730" y="138" fill="#5c6672">进/出水按秒取（不是每帧），分母=秒数</text>
+<text x="730" y="156" fill="#5c6672">读 0 视为该路没刷上 → 沿用上次有效值</text>
+<text x="730" y="174" fill="#5c6672">HeatRate = 热容 × (均值出 − 均值入)</text>
+<text x="730" y="192" fill="#5c6672">段末停累计，换段清零</text>
+
+<line x1="530" y1="64" x2="530" y2="78" stroke="#0f5fa8" stroke-width="1.3"/>
+<line x1="180" y1="78" x2="877" y2="78" stroke="#0f5fa8" stroke-width="1.3"/>
+<line x1="180" y1="78" x2="180" y2="92" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#p1)"/>
+<line x1="530" y1="78" x2="530" y2="92" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#p1)"/>
+<line x1="877" y1="78" x2="877" y2="92" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#p1)"/>
+
+<rect x="24" y="238" width="312" height="96" rx="6" fill="#fcfbf7" stroke="#d8cfae"/>
+<text x="36" y="258" font-weight="bold">SegmentSink.EmitSecond（满 1 秒）</text>
+<text x="36" y="276" fill="#5c6672">TakeSecond → FlowRowPacket（19 字段）→ _rowQ</text>
+<text x="36" y="294" fill="#5c6672">AccumulateHeat → 包里的顶部进/出水 + 瞬时热流速率</text>
+<text x="36" y="312" fill="#5c6672">UI 收到包才 table.Append（UI 不算数）</text>
+
+<rect x="368" y="238" width="318" height="96" rx="6" fill="#fcfbf7" stroke="#d8cfae"/>
+<text x="380" y="258" font-weight="bold">表格一行（17 列）</text>
+<text x="380" y="276" fill="#5c6672">日期 时间 测试秒 T1~T7</text>
+<text x="380" y="294" fill="#5c6672">进水 出水 水流量 热流速率 热通量</text>
+<text x="380" y="312" fill="#5c6672">压力 温度 流量 备注（瞬时通道值）</text>
+
+<rect x="718" y="238" width="318" height="96" rx="6" fill="#fff" stroke="#c9d3dd"/>
+<text x="730" y="258" font-weight="bold">顶部进/出水 + 平均热流速率</text>
+<text x="730" y="276" fill="#5c6672">③ AccumulateHeat：每满 1 秒累计一次</text>
+<text x="730" y="294" fill="#5c6672">段内从第一秒起算，不分 120 秒前后</text>
+<text x="730" y="312" fill="#5c6672">换段清零，不跨段混算</text>
+
+<line x1="180" y1="212" x2="180" y2="230" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#p1)"/>
+<line x1="336" y1="286" x2="360" y2="286" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#p1)"/>
+<line x1="877" y1="212" x2="877" y2="230" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#p1)"/>
+
+<rect x="24" y="358" width="1012" height="62" rx="6" fill="#fff" stroke="#1d6f42"/>
+<text x="36" y="378" font-weight="bold">界面平均值（1#~7# + AVG）　来源：SegmentSink → FlowAvgPacket → _avgQ</text>
+<text x="36" y="398" fill="#5c6672">段内每秒入队一次（freeze=false，仅显示）；温度段满 120 s 入队 freeze=true 定版；DrainToUi 赋值，AvgCountDownDone 只在 freeze 时置位。</text>
+
+<rect x="24" y="432" width="1012" height="52" rx="6" fill="#eef3f8" stroke="#9fb4c8"/>
+<text x="36" y="452" font-weight="bold">换段 / 段收尾怎么清零（这是“平均值不出数”的老坑）</text>
+<text x="36" y="470" fill="#5c6672">换段：BeginSegment → ResetHeat()；段末：EndSegment → 进/出水与均值定版 → 清秒累加器（不再补不满 1 秒的残余行，全在后台事务那一拍里）</text>
+
+<rect x="24" y="496" width="1012" height="60" rx="6" fill="#fdf6f2" stroke="#e2c3ae"/>
+<text x="36" y="516" fill="#a8451b" font-weight="bold">因此“算平均值”必须发生在段收尾之前</text>
+<text x="36" y="536" fill="#4a2e20">段名一变 null，下一拍就走收尾分支，把 120 秒的帧全清掉；晚一步算，就只能算到 0 帧。</text>
+</svg>
+<p class="cap">图 3 · 累加器。三个累加器服务三种口径：每秒一行、段平均、进/出水平均；每帧只进 ① ②，③ 按秒进。</p>
+
+<h2>4 界面值更新：四个刷新源头</h2>
+<table>
+<tr><th style="width:150px">刷新什么</th><th style="width:210px">谁在刷</th><th style="width:110px">节拍</th><th>说明</th></tr>
+<tr><td>实时值（温度/压力/流量/AR 三格/状态字）</td><td class="mono">CoreBridge.ApplySnapshot</td><td>每帧（≈300 ms）</td><td>UI 线程直接赋 VM；失败不清零、连续失败 3 次才置 <code>arOk=false</code> 显示 --</td></tr>
+<tr><td>试验表格</td><td class="mono">PageWorkBase.PumpFrames → SegmentSink.EmitSecond → CoreBridge.DrainToUi</td><td>跨满 1 秒</td><td>结算在后台事务里做完，UI 只按包 append；换段插文字分隔行</td></tr>
+<tr><td>顶部 1#~7# / AVG</td><td class="mono">FlowAvgPacket → DrainToUi.SetComputedAverages</td><td>秒结算（freeze=false）/ 温度段满 120 s（不足则不出值，v9）</td><td>温度段与进/出水都只累到第 120 秒（之后的帧不再进这两路均值）；<code>freeze=true</code> 结算后不再改，直到下次开始试验</td></tr>
+<tr><td>进度条与步骤面板</td><td class="mono">FlowProgressView.RefreshAsync</td><td>1 s（自己一条 DispatcherTimer）</td><td>只读 FlowState 快照算剩余时间，<b>与采集帧毫无关系</b>（见第 5 节）</td></tr>
+<tr><td>曲线</td><td class="mono">TrendViewModel.AddTrendPoint / Curves.Append</td><td>每帧 + 每秒 CSV</td><td>自绘 Canvas 平移缩放；CSV 是 WPF 自己留的档</td></tr>
+<tr><td>系统运行日志</td><td class="mono">Core_GetLogs(游标) → AppendLog</td><td>每拍</td><td>只取新增行；<code>ScrollToEnd</code> 每次追加后滚底</td></tr>
+</table>
+
+<h2>5 进度条与步骤面板：它和流程是两套时钟</h2>
+<p>流程线程推进步骤靠 20 ms 一拍的截止时刻判定与 Gate 轮询；进度条靠 1 s 定时器读<b>流程状态快照</b>（<code>FlowState</code> 的 <code>Phase / Step / StepName / StepWaitMs / StepElapsedMs</code>）自己算剩余秒数。两者没有握手，所以会出现“进度条还在 1 秒、流程已经到下一步”这种一拍的错位——这就是之前“120 秒一到流程立刻跳走”的观感来源。</p>
+<svg viewBox="0 0 1060 300" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei" font-size="12">
+<defs><marker id="q1" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#0f5fa8"/></marker></defs>
+<rect x="20" y="24" width="270" height="96" rx="6" fill="#fff" stroke="#a9bf8f"/>
+<text x="32" y="44" font-weight="bold">流程线程</text>
+<text x="32" y="62" fill="#5c6672">EnterStep(i+1)：写 Step 与 StepName</text>
+<text x="32" y="80" fill="#5c6672">BeginWait(ms)：StepWaitMs = ms</text>
+<text x="32" y="98" fill="#5c6672">倒计时按截止时刻走</text>
+
+<rect x="330" y="24" width="260" height="96" rx="6" fill="#fcfbf7" stroke="#d8cfae"/>
+<text x="342" y="44" font-weight="bold">FlowState 快照（互斥锁内拷贝）</text>
+<text x="342" y="62" fill="#5c6672">Phase / Step / StepName</text>
+<text x="342" y="80" fill="#5c6672">StepWaitMs / StepElapsedMs</text>
+<text x="342" y="98" fill="#5c6672">GateActive / ManualArrival</text>
+
+<rect x="630" y="24" width="400" height="96" rx="6" fill="#fff" stroke="#9fb4c8"/>
+<text x="642" y="44" font-weight="bold">FlowProgressView（UI 线程，1 s 定时器）</text>
+<text x="642" y="62" fill="#5c6672">RefreshAsync：剩余 = StepWaitMs − StepElapsedMs</text>
+<text x="642" y="80" fill="#5c6672">步骤名过 Friendly 字典（“温度校准 0096”→“温度校准”）</text>
+<text x="642" y="98" fill="#5c6672">显示“第 6/11 步”，与流程日志的步号同源</text>
+
+<line x1="290" y1="72" x2="322" y2="72" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#q1)"/>
+<line x1="590" y1="72" x2="622" y2="72" stroke="#0f5fa8" stroke-width="1.3" marker-end="url(#q1)"/>
+
+<rect x="20" y="150" width="1010" height="128" rx="6" fill="#fdf6f2" stroke="#e2c3ae"/>
+<text x="32" y="172" font-weight="bold" fill="#a8451b">这段的固有限制（不是 bug，是设计取舍）</text>
+<text x="32" y="194" fill="#4a2e20">1) 流程的 120 秒是 wall clock（截止时刻判定），不是“采到 400 帧”；PLC 掉帧、界面卡顿都不会延长它。</text>
+<text x="32" y="214" fill="#4a2e20">2) 进度条的数字是它自己按 1 s 采出来的，永远比流程慢 0~1 s。</text>
+<text x="32" y="234" fill="#4a2e20">3) “倒计时归零”与“平均值定版”已经解耦：定版由后台事务在累加满 120 s 那一刻自己做，见第 7 节。</text>
+<text x="32" y="258" fill="#4a2e20">4) 真正对齐只剩一条路：让流程等“本段帧数够”（尚未做）；现在的口径是“温度段满 120 秒墙钟就结算一次热电偶均值”。</text>
+</svg>
+<p class="cap">图 4 · 两套时钟。左边流程、中间快照、右边进度条。</p>
+
+<h2>6 流程状态机：CAL 10 项 / MAIN 18 项</h2>
+<p>两条流程各自一个 <code>while</code>：<b>第 1 项“开始试验”只是占位</b>，<code>START_TEST</code> 由 <code>StartSession</code> 直接发，循环从第 2 项跑到最后一项。每一拍（20 ms）只干四件事：<b>查到点没有、走倒计时、推进/收步、退出检查</b>；没有 <code>Task.Delay</code>、没有 <code>for(i&lt;step)</code> 的延时链，也没有单独的“结算平均值”步。</p>
+<svg viewBox="0 0 1060 640" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei" font-size="12">
+<defs><marker id="r1" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#8a94a0"/></marker></defs>
+<text x="70" y="30" font-weight="bold" fill="#0f5fa8">CAL · 热电偶 + 热流合并（10 项，循环跑 2~10）</text>
+<line x1="86" y1="46" x2="86" y2="410" stroke="#8a94a0" stroke-width="1.2"/>
+<line x1="86" y1="410" x2="86" y2="418" stroke="#8a94a0" stroke-width="1.2" marker-end="url(#r1)"/>
+<rect x="100" y="46" width="404" height="30" rx="5" fill="#f7f7f9" stroke="#c9d3dd"/><text x="112" y="66" font-size="11">1　开始试验（占位，START_TEST 由 StartSession 发）</text>
+<rect x="100" y="82" width="404" height="30" rx="5" fill="#fff" stroke="#c9d3dd"/><text x="112" y="102" font-size="11">2　预燃等待（页面配置，按截止时刻判）</text>
+<rect x="100" y="118" width="404" height="30" rx="5" fill="#f4f8ee" stroke="#a9bf8f"/><text x="112" y="138" font-size="11">3　温度校准定位 0096 · 动作 MODE_TEMP_CAL</text>
+<rect x="100" y="154" width="404" height="30" rx="5" fill="#fcfbf7" stroke="#d8cfae"/><text x="112" y="174" font-size="11">4　等 DM0024 十位（温度到位）· Gate ack_temp</text>
+<rect x="100" y="190" width="404" height="30" rx="5" fill="#eef3f8" stroke="#0f5fa8"/><text x="112" y="210" font-size="11">5　燃烧计时（热电偶）· 段=温度段</text><text x="386" y="210" fill="#a8451b" font-size="10">只此段算一次均值</text>
+<rect x="100" y="226" width="404" height="30" rx="5" fill="#fff" stroke="#c9d3dd"/><text x="112" y="246" font-size="11">6　等待选择：继续热流校准 / 回原点</text><text x="436" y="246" fill="#a8451b" font-size="10">→ 第 10 步</text>
+<rect x="100" y="262" width="404" height="30" rx="5" fill="#f4f8ee" stroke="#a9bf8f"/><text x="112" y="282" font-size="11">7　热流校准定位 0097 · 动作 MODE_HEAT_CAL</text>
+<rect x="100" y="298" width="404" height="30" rx="5" fill="#fcfbf7" stroke="#d8cfae"/><text x="112" y="318" font-size="11">8　等 DM0024 百位（热流到位）· Gate ack_heat</text>
+<rect x="100" y="334" width="404" height="30" rx="5" fill="#eef3f8" stroke="#0f5fa8"/><text x="112" y="354" font-size="11">9　燃烧计时（热流）· 段=热流段</text>
+<rect x="100" y="370" width="404" height="30" rx="5" fill="#fdf1ec" stroke="#d8a883"/><text x="112" y="390" font-size="11">10　停止 / 回原点 001F · 动作 STOP_TEST</text>
+<rect x="100" y="430" width="404" height="60" rx="5" fill="#fff" stroke="#c9d3dd"/>
+<text x="112" y="450" font-size="11" font-weight="bold">收口（finally，不论完成/停止/异常）</text>
+<text x="112" y="468" fill="#5c6672" font-size="10.5">FreezeElapsed → ClearWatch；停止指令 300 ms 超时；导出由 run 1→0 触发</text>
+<text x="112" y="484" fill="#5c6672" font-size="10.5">报告在 UI 线程排队，导出再 Task.Run</text>
+<text x="560" y="30" font-weight="bold" fill="#0f5fa8">MAIN · 样品测试（18 项，循环跑 2~18）</text>
+<line x1="576" y1="46" x2="576" y2="520" stroke="#8a94a0" stroke-width="1.2"/>
+<line x1="576" y1="520" x2="576" y2="528" stroke="#8a94a0" stroke-width="1.2" marker-end="url(#r1)"/>
+<rect x="590" y="46" width="446" height="22" rx="4" fill="#fff" stroke="#c9d3dd"/><text x="600" y="62" font-size="11">1　开始试验（占位）</text>
+<rect x="590" y="72" width="446" height="22" rx="4" fill="#fff" stroke="#c9d3dd"/><text x="600" y="88" font-size="11">2　预热（页面设定）</text>
+<rect x="590" y="98" width="446" height="22" rx="4" fill="#f4f8ee" stroke="#a9bf8f"/><text x="600" y="114" font-size="11">3　温度校准 0096 · MODE_TEMP_CAL</text>
+<rect x="590" y="124" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="140" font-size="11">4　等 DM0024 十位 · Gate ack_temp</text>
+<rect x="590" y="150" width="446" height="22" rx="4" fill="#eef3f8" stroke="#0f5fa8"/><text x="600" y="166" font-size="11">5　温度段（页面设定）· 段=温度段</text>
+<rect x="590" y="176" width="446" height="22" rx="4" fill="#f4f8ee" stroke="#a9bf8f"/><text x="600" y="192" font-size="11">6　热流校准 0097 · MODE_HEAT_CAL</text>
+<rect x="590" y="202" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="218" font-size="11">7　等 DM0024 百位 · Gate ack_heat</text>
+<rect x="590" y="228" width="446" height="22" rx="4" fill="#eef3f8" stroke="#0f5fa8"/><text x="600" y="244" font-size="11">8　热流段（页面设定）· 段=热流段</text>
+<rect x="590" y="254" width="446" height="22" rx="4" fill="#f4f8ee" stroke="#a9bf8f"/><text x="600" y="270" font-size="11">9　样品测试 0098 · MODE_SAMPLE_TEST</text>
+<rect x="590" y="280" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="296" font-size="11">10　等 DM0024 千位 · Gate ack_sample</text>
+<rect x="590" y="306" width="446" height="22" rx="4" fill="#eef3f8" stroke="#0f5fa8"/><text x="600" y="322" font-size="11">11　样品段（按试验时长）· 段=样品段</text>
+<rect x="590" y="332" width="446" height="22" rx="4" fill="#fff" stroke="#c9d3dd"/><text x="600" y="348" font-size="11">12　回热流校准 0097</text>
+<rect x="590" y="358" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="374" font-size="11">13　等 DM0024 百位 · Gate ack_heat</text>
+<rect x="590" y="384" width="446" height="22" rx="4" fill="#eef3f8" stroke="#0f5fa8"/><text x="600" y="400" font-size="11">14　热流段（页面设定）· 段=热流段</text>
+<rect x="590" y="410" width="446" height="22" rx="4" fill="#fff" stroke="#c9d3dd"/><text x="600" y="426" font-size="11">15　回温度校准 0096</text>
+<rect x="590" y="436" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="452" font-size="11">16　等 DM0024 十位 · Gate ack_temp</text>
+<rect x="590" y="462" width="446" height="22" rx="4" fill="#eef3f8" stroke="#0f5fa8"/><text x="600" y="478" font-size="11">17　温度段（页面设定）· 段=温度段</text>
+<rect x="590" y="488" width="446" height="22" rx="4" fill="#fdf1ec" stroke="#d8a883"/><text x="600" y="504" font-size="11">18　停止 / 回原点 001F</text>
+<rect x="590" y="534" width="446" height="40" rx="4" fill="#fff" stroke="#c9d3dd"/>
+<text x="600" y="551" font-size="10.5" fill="#5c6672">同上收口：停止指令 → FreezeElapsed → ClearWatch；导出由 run 1→0 触发</text>
+<text x="600" y="567" font-size="10.5" fill="#a8451b">全流程只在温度段算一次热电偶均值，第二温度段不再算</text>
+</svg>
+<p class="cap">图 5 · 两条流程的全部步骤与等待方式。灰=动作/占位，绿=定位动作，米=Gate，蓝=计时段（段内每秒一行；只有温度段满 120 s 算一次热电偶均值）。</p>
+
+<h2>7 温度段满 120 秒时发生了什么（逐事件）</h2>
+<table>
+<tr><th style="width:190px">时刻 / 谁</th><th>发生什么</th></tr>
+<tr><td>后台事务那一拍（20 ms）</td><td><code>PumpFrames</code> 从 <code>FrameRing</code> 整批取帧 → <code>SegmentSink.Feed</code>：同一帧进秒累加器与 120 秒累加器（<code>f.PlcOk</code> 为假、时间戳不递增的帧直接丢）</td></tr>
+<tr><td>某帧跨满 1 秒</td><td><code>EmitSecond</code>：<code>TakeSecond</code> 求这一秒均值 → <code>FlowRowPacket</code> 入 <code>_rowQ</code>；同时 <code>AccumulateHeat</code> 把进/出水累进包里（TopMeanIn/Out/HeatRate 未满窗口时为 NaN）</td></tr>
+<tr><td>累加跨度满 120 s（仅温度段）</td><td>同一个 <code>EmitSecond</code> 里 <code>CloseWindow</code>：<code>TryAverage</code> 出 1#~7# 七个均值 → <code>FlowAvgPacket(Freeze=true)</code> 入 <code>_avgQ</code> → 日志“温度段满 120 秒，热电偶平均值结算：累加 N 帧…”</td></tr>
+<tr><td>UI 线程（300 ms 一拍）</td><td><code>DrainToUi</code>：三个队列的元素带流程号，按号路由 → 该流程的 <code>SetSecondAverages</code> / <code>Top.Set</code>（进/出水/平均热流速率/平均热通量）/ <code>SetComputedAverages</code>（Freeze 时置 <code>AvgCountDownDone</code>）/ 该流程的 <code>table.Append</code> / <code>CaptureActive</code> —— <b>只插行与赋值，不做统计</b></td></tr>
+<tr><td>流程倒计时到点（与 120 秒无关）</td><td><code>Enter(下一步)</code> → <code>EndSegment</code>：进/出水定版并把最后一条已出行改写成定值；<b>温度段未满 120 s 不出平均值</b>（v9 取消兜底）；<b>不再补不满 1 秒的残余行</b>（残余帧由 <code>ResetSecond</code> 丢弃）；其他段不出均值 → 告诉界面 <code>capture=false</code></td></tr>
+<tr><td>流程结束 / 回原点 / 关火</td><td><code>Execute</code> 的 finally 收口：停止指令、定格用时、<code>Bridge.RequestExport</code> → UI 线程 <code>OnRunStopped</code> 导出 Excel + 检测报告（<code>ReportArmed</code> 一次性，不会重复导）</td></tr>
+</table>
+<p class="cap">图 6 · 120 秒时间线（v6：只有温度段结算一次，其余段只出表格行）。</p>
+<div class="note">
+已经拆掉的旧坑：结算条件曾经是 <code>flow.AvgGate &amp;&amp; StepElapsedMs &gt;= StepWaitMs</code>，只在 <code>ApplySnapshot</code> 里判。流程一 <code>i++</code>，<code>EnterStep</code> 把 <code>StepWaitMs</code> 清零、<code>AvgGate</code> 变 false，判定窗口只剩几毫秒，撞不上就永远 <code>--</code>。现在定版由后台事务的 <code>EmitSecond</code> 自己判，与流程走到哪一步、界面刷多快都无关；段末残余帧不再补行（v8 口径），<code>EndSegment</code> 也不再兜底结算热电偶平均值（v9），只做定版与清秒累加器。
+</div>
+
+<h2>8 一条动作怎么落到 PLC、结果怎么回来</h2>
+<svg viewBox="0 0 1060 470" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei" font-size="12">
+<defs><marker id="t1" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#0f5fa8"/></marker>
+<marker id="t2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#1d6f42"/></marker></defs>
+
+<rect x="90" y="20" width="240" height="34" rx="4" fill="#eef3f8" stroke="#9fb4c8"/>
+<text x="110" y="43" font-weight="bold">流程/页面（发起方）</text>
+<rect x="400" y="20" width="250" height="34" rx="4" fill="#eef3f8" stroke="#9fb4c8"/>
+<text x="424" y="43" font-weight="bold">CommandRouter（分发）</text>
+<rect x="730" y="20" width="250" height="34" rx="4" fill="#eef3f8" stroke="#9fb4c8"/>
+<text x="760" y="43" font-weight="bold">DevBus / FuelDevice（串口）</text>
+
+<line x1="110" y1="54" x2="110" y2="440" stroke="#c9d3dd" stroke-width="1"/>
+<line x1="440" y1="54" x2="440" y2="440" stroke="#c9d3dd" stroke-width="1"/>
+<line x1="790" y1="54" x2="790" y2="440" stroke="#c9d3dd" stroke-width="1"/>
+
+<line x1="118" y1="86" x2="434" y2="86" stroke="#0f5fa8" stroke-width="1.4" marker-end="url(#t1)"/>
+<text x="140" y="80" font-size="10.5">① Core_Submit(act,args)：Alloc 结果槽 + 入任务队列，立刻返回 token（0=拒）</text>
+
+<rect x="330" y="98" width="300" height="44" rx="4" fill="#fff" stroke="#c9d3dd"/>
+<text x="340" y="116" font-size="10.5">DispatchLoop 取下一条，判“本地动作 / PLC 动作”</text>
+<text x="340" y="133" font-size="10.5" fill="#5c6672">本地动作当场做完写槽；PLC 动作转投设备队列</text>
+
+<line x1="442" y1="162" x2="784" y2="162" stroke="#0f5fa8" stroke-width="1.4" marker-end="url(#t1)"/>
+<text x="470" y="156" font-size="10.5">② DevBus::Push：safety / ops / poll 三个入口（Poll 只留最新一条）</text>
+
+<rect x="660" y="174" width="300" height="44" rx="4" fill="#fff" stroke="#c9d3dd"/>
+<text x="670" y="192" font-size="10.5">③ Pop 优先级 safety &gt; ops &gt; poll</text>
+<text x="670" y="209" font-size="10.5" fill="#5c6672">Write / Execute 发 FINS 帧，收应答；非 Poll 才置 busy</text>
+
+<line x1="790" y1="238" x2="446" y2="238" stroke="#1d6f42" stroke-width="1.4" marker-end="url(#t2)"/>
+<text x="470" y="232" font-size="10.5" fill="#1d6f42">④ ResultTable::Complete(token, ok, end, tx, rx)</text>
+
+<line x1="438" y1="268" x2="286" y2="268" stroke="#1d6f42" stroke-width="1.4" marker-end="url(#t2)"/>
+<text x="300" y="262" font-size="10.5" fill="#1d6f42">⑤ Core_TakeResult：0=取到 / 1=没好 / 2=失效</text>
+
+<rect x="60" y="300" width="330" height="56" rx="4" fill="#fcfbf7" stroke="#d8cfae"/>
+<text x="70" y="318" font-size="10.5">⑥ 发起方每 20 ms 轮一次（await Task.Delay，不卡线程）</text>
+<text x="70" y="336" font-size="10.5" fill="#5c6672">超时 15000 ms → Core_AbandonResult，迟到结果按代数丢弃</text>
+
+<rect x="60" y="372" width="700" height="56" rx="4" fill="#f1f8f2" stroke="#1d6f42"/>
+<text x="70" y="390" font-size="10.5">⑦ 成功才 ArmModeWatch(gate)，开始等回读灯；失败流程抛异常 → 状态栏亮原因并收口</text>
+<text x="70" y="408" font-size="10.5" fill="#5c6672">停止指令走同一条路，但超时只给 300 ms：失败会写“设备可能仍在运行，请现场确认”</text>
+</svg>
+<p class="cap">图 7 · 动作下发。三条线程只经队列传递，没有任何一条在等另一条“回来干活”。</p>
+
+<h2>9 代码索引（图上的每个框）</h2>
+<table>
+<tr><th style="width:44%">文件 · 方法</th><th style="width:56%">在图里是哪一块 / 干什么</th></tr>
+<tr><td class="mono">MainWindow.xaml.cs:64-83</td><td>UI 线程 300 ms 轮询；先停表、拉完按耗时重置 Interval（下限 30 ms）</td></tr>
+<tr><td class="mono">CoreBridge.cs PullAsync</td><td>一拍：RunAsync 读 Samples/State/Logs → 逐帧 ApplySnapshot → 判 run 1→0 触发导出；返回后由 MainWindow 调 DrainToUi</td></tr>
+<tr><td class="mono">CoreApi.cs:72 RunAsync</td><td>线程池串行队列（ContinueWith + TaskScheduler.Default）</td></tr>
+<tr><td class="mono">CoreBridge.cs ApplySnapshot</td><td>值更新 + 一帧压进 FrameRing + 曲线 + 日志（<b>不再累加、不再插行</b>）</td></tr>
+<tr><td class="mono">Interop\SegmentSink.cs Feed/EmitSecond/EndSegment</td><td>帧 → 秒行 / 温度段均值结算 / 段末只做定版（不补残余行）；只产结构体包，不碰控件</td></tr>
+<tr><td class="mono">CoreBridge.cs DrainToUi</td><td>UI 线程取三个带流程号的队列：按流程路由到各自 Avg / Top / FlowTable，插行、赋秒均值与顶部五格、置 <code>CaptureActive</code></td></tr>
+<tr><td class="mono">Services\PageWorkBase.cs PumpFrames</td><td>整批取帧、段内喂累加、关火判段、Publish 三个队列</td></tr>
+<tr><td class="mono">SampleAggregator.cs:35/75/88</td><td>三个累加器与各自结算口径</td></tr>
+<tr><td class="mono">Services\PageWorkBase.cs</td><td>两个页面后台事务共用的一拍：<code>Tick</code>（查取消 + 20 ms）、<code>PumpFrames</code>（取帧结算）、<code>Enter</code>、<code>Submit</code>、<code>WaitSeconds/WaitUp</code>、<code>ArmGate/GateUp</code>、<code>StartChoice/ChoiceUp</code>、<code>Execute</code>（完成/停止/异常收口 + 停止指令 + 段末收段）。没有步骤顺序</td></tr>
+<tr><td class="mono">Views\PageForm1DWork.cs</td><td>样品测试页的后台事务（MAIN）：一个 <code>while (Stage &gt; 0)</code> + <code>switch</code>，18 个 case 就是 18 步，顺序写死；取帧与统计在 <code>PumpFrames</code></td></tr>
+<tr><td class="mono">Views\PageThermoCalWork.cs</td><td>热电偶校准页的后台事务（CAL）：一个 <code>while</code> + 10 个 case；“回原点”是第 6 步里的一个 if 分支（<code>Stage = origin ? 10 : 7</code>）</td></tr>
+<tr><td class="mono">Services\TestFlowEngine.cs</td><td>唯一对外入口：<code>Start</code>（开会话 + 把后台事务丢进线程）、<code>RequestStop</code>、<code>ConfirmArrival</code>、<code>ChooseContinueHeat/ChooseOrigin</code>、<code>GetState</code>；FlowRunner 已并入</td></tr>
+<tr><td class="mono">Interop\FrameRing.cs</td><td>跨线程环形缓冲：SampleFrame 13 字段、容量 600 帧（≈3 分钟）；<b>生产者是 300 ms 泵，消费者是两个后台事务</b></td></tr><tr><td class="mono">Interop\FlowPackets.cs</td><td>跨线程只传三个只读结构体：FlowRowPacket（19 字段）、FlowAvgPacket、FlowNotePacket</td></tr>
+<tr><td class="mono">FlowState.cs</td><td>相位/步号/计时/<code>GateActive</code>/<code>ManualArrival</code>/选择握手/<code>ActiveSegment</code>，一把锁；快照的 <code>Segment</code> 取自 <code>ActiveSegment</code></td></tr>
+<tr><td class="mono">TestFlowEngine.cs Start</td><td>护栏：显示表步数必须等于后台事务步数（MAIN 18 / CAL 10），不等就不开跑</td></tr>
+<tr><td class="mono">FlowState.cs:EnterStep / BeginWait</td><td>写 Step 与 StepWaitMs（清 0 就在这里发生）</td></tr>
+<tr><td class="mono">FlowProgressView.xaml.cs:79-83</td><td>独立 1 s 定时器读快照，算剩余时间</td></tr>
+<tr><td class="mono">detect_flow.cpp:83/149</td><td>DetectFlow 线程与 300 ms 循环</td></tr>
+<tr><td class="mono">device_bus.cpp:76/121/134</td><td>DevBus 线程、Pop 优先级、busy 语义</td></tr>
+<tr><td class="mono">command_router.cpp:610/632/647</td><td>分发线程、Submit（Alloc + 入队）、DispatchLoop</td></tr>
+<tr><td class="mono">core_api.cpp:102</td><td>Core_GetSnapshot → SnapshotJson（取空帧队列）</td></tr>
+<tr><td class="mono">detect_flow.cpp:143-144</td><td>pending_ 入队与满丢（dropped 计数）</td></tr>
+<tr><td class="mono">modbus_hub.cpp:124 / logger.cpp:70 / modbus_loopslave.cpp:61,95</td><td>Modbus 轮询、日志刷盘、回环从站与每连接 Serve</td></tr>
+<tr><td class="mono">ReportAutoSaver.cs:105/115</td><td>报表导出两条 Task.Run（UI 线程读行、后台写盘）</td></tr>
+</table>
+
+<h2>10 现在这套结构的已知短板（不在本轮改）</h2>
+<table>
+<tr><th style="width:200px">点</th><th>现象 / 后果</th></tr>
+<tr><td>流程计时是墙钟</td><td>120 s 到点即走，与“收了 400 帧”无关；PLC 掉帧时平均值分母偏小（目前用实际帧数，至少不会算错）</td></tr>
+<tr><td>界面推值靠三个队列</td><td>解耦已做（<code>FlowRowPacket / FlowAvgPacket / FlowNotePacket</code>，元素带流程号）；队列无界，若 UI 长时间卡住行会堆在内存里，靠 300 ms 一拍取空</td></tr><tr><td>段末残余帧</td><td>v8 起不满 1 秒的帧不补行、直接丢：每段导出行数比实际时长少不到 1 秒；不足 1 秒的极短段可能一行都没有，只在日志留“本段 0 帧”。这是操作员定的口径，不是缺陷</td></tr><tr><td>平均值口径</td><td>已定稿：热电偶平均值每个流程只算一次（只在温度段，前 120 秒，<b>且必须满 120 秒才出值</b>，不足保持 --）；平均热流速率与进/出水每段前 120 秒、不足 120 秒按段长；样品段与回热流/回温度段不算热电偶均值</td></tr>
+<tr><td>进度条自算表</td><td>比流程慢 0~1 s，看起来像“倒计时还没完就跳走”</td></tr>
+<tr><td>帧队列可能丢帧</td><td>pending_ 满则丢最旧（有 dropped 计数），界面长时间卡顿会少帧</td></tr>
+<tr><td>导出在 UI 线程触发</td><td><code>OnRunStopped</code> 由 PullAsync 判 run 1→0 调用，读行在 UI 线程、写盘在 Task.Run；行多时那一下有尖峰</td></tr>
+</table>
+
+<footer>
+生成于 2026-12-15（v9：热电偶平均值必须满 120 秒才出，短段不兜底；v8：段末不再补不满 1 秒的残余行，表格只留整秒行；v7 两条流程数据完全独立——各一份平均值视图模型、各一份顶部五格、各一张表，队列按流程号路由；v6 的一页面 = UI 的 CS + 后台事务 CS、CAL 10 / MAIN 18、AR 地址 A276、热电偶平均值每流程一次保持不变）· 分支 fix/auto-flow-review · 与代码同步核对；结构有改动时这张图要跟着改（每个框都给了文件与方法）。
+</footer>
+
+</body>
+</html>

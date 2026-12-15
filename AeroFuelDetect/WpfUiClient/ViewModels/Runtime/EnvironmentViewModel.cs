@@ -50,12 +50,14 @@ namespace WpfAppUI.ViewModels
         private string _d8 = "";
         public string D_Data8 { get => _d8; set => Set(ref _d8, value); }
 
-        // ---- 定位页实时位置（AR 区只读，A0275~A0278 / A0322~A0323）----
+        // ---- 定位页实时位置（AR 区只读，A275~A278 / A322~A323）----
         // 旋转：±4348 ↔ ±90°，显示成角度；高度/距离：1 坐标 = 10 脉冲，÷10 显示。
         private int _arRot; public int ArRot { get => _arRot; set { if (Set(ref _arRot, value)) OnPropertyChanged(nameof(ArRotDisplay)); } }
         private int _arHeight; public int ArHeight { get => _arHeight; set { if (Set(ref _arHeight, value)) OnPropertyChanged(nameof(ArHeightDisplay)); } }
         private int _arDist; public int ArDist { get => _arDist; set { if (Set(ref _arDist, value)) OnPropertyChanged(nameof(ArDistDisplay)); } }
         private bool _arOk; public bool ArOk { get => _arOk; set { if (Set(ref _arOk, value)) { OnPropertyChanged(nameof(ArRotDisplay)); OnPropertyChanged(nameof(ArHeightDisplay)); OnPropertyChanged(nameof(ArDistDisplay)); } } }
+        // AR 两帧原始报文（TX/RX/结束码），由 C++ 快照带上来，界面原样显示，不做二次解释。
+        private string _arFrameText = ""; public string ArFrameText { get => _arFrameText; set => Set(ref _arFrameText, value); }
         public string ArRotDisplay => ArOk
             ? (ArRot / 4348.0 * 90.0).ToString("F1", CultureInfo.InvariantCulture) + "°"
             : "--";

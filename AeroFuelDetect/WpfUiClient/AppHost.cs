@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // AppHost：进程内唯一的服务容器（不是“状态大杂烩”，只是装配点）
 //
 // 以前这些服务都是 static 工具类（CoreApi 的调用队列/命令槽、UiLogFile 的常开句柄、
@@ -57,7 +57,11 @@ namespace WpfAppUI
 
         // ---------------- 运行时数据：八个窄模型 ----------------
         public LiveValuesViewModel Live { get; }
-        public AverageViewModel Avg { get; }
+        // 两条流程的数据完全独立：平均值与顶部读数各一份，互不影响、互不清除。
+        public AverageViewModel AvgMain { get; }
+        public AverageViewModel AvgCal { get; }
+        public FlowTopViewModel TopMain { get; }
+        public FlowTopViewModel TopCal { get; }
         public EnvironmentViewModel Env { get; }
         public ConditionsViewModel Cond { get; }
         public FlowRowsViewModel Flows { get; }
@@ -80,15 +84,18 @@ namespace WpfAppUI
             Env = new EnvironmentViewModel();
             Cond = new ConditionsViewModel(Live);
             Status = new StatusBarViewModel(Cond);
-            Avg = new AverageViewModel(Live, () => Bridge!.ResetAvgAccumulators(), s => Status.AppendLog(s));
+            AvgMain = new AverageViewModel(Live, () => Bridge!.ResetAvgAccumulators("MAIN"), s => Status.AppendLog(s));
+            AvgCal  = new AverageViewModel(Live, () => Bridge!.ResetAvgAccumulators("CAL"),  s => Status.AppendLog(s));
+            TopMain = new FlowTopViewModel();
+            TopCal  = new FlowTopViewModel();
             Flows = new FlowRowsViewModel();
             Watch = new ModeWatchViewModel(Status);
             Trend = new TrendFeedViewModel();
 
             Ui = new UiCommandRunner(Core);
-            Bridge = new CoreBridge(Core, Live, Avg, Env, Cond, Flows, Status, Watch, Trend);
+            Bridge = new CoreBridge(Core, Live, AvgMain, AvgCal, TopMain, TopCal, Env, Cond, Flows, Status, Watch, Trend);
             Engine = new TestFlowEngine(Core, Bridge, Cond, Flows, Status, Watch);
-            Saver = new ReportAutoSaver(Live, Avg, Env, Cond, Flows, Status, Trend);
+            Saver = new ReportAutoSaver(Live, AvgMain, AvgCal, Env, Cond, Flows, Status, Trend);
         }
     }
 }

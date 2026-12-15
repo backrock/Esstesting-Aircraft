@@ -438,6 +438,17 @@ HostLinkResult HostLink::FinsReadArea(const std::string& areaCode, unsigned int 
             return res;
         }
         res.endCode = code;
+        // 半截应答不能算成功：调用方按"字数 = 请求数"逐字搬走，
+        // 少回来的那几格会沿用上一次的旧值，看上去像"读到了但不动"。
+        // 所以这里按 FINS 请求的字数硬校验，少了就是失败（可重发）。
+        if (lastWords_.size() < count) {
+            res.ok = false;
+            res.message = "short frame: got " + std::to_string(lastWords_.size()) +
+                          " words, expected " + std::to_string(count);
+            if (a + 1 < attempts) continue;
+            ++errCount_;
+            return res;
+        }
         res.ok = true;
         res.message = "ok (" + std::to_string(lastWords_.size()) + " words)";
         ++okCount_;

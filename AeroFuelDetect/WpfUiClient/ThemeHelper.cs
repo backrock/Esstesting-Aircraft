@@ -37,10 +37,8 @@ namespace WpfAppUI
 
             Current = themeName == "Dark" ? "Dark" : "Light";
 
-            // 系统标题栏是 DWM 画的，换完字典要单独重设一次，否则它会停在启动时的旧配色。
-            // 通用实现放在主题库里（Hmi.Themes.TitleBarTheme），这里只负责通知各窗口。
-            foreach (Window w in app.Windows)
-                Hmi.Themes.TitleBarTheme.Apply(w, Current == "Dark");
+            // 窗口标题栏已经自绘（WindowStyle=None + 顶栏走 Header.Background 令牌），
+            // 换字典时整条顶栏跟着重画，不需要再单独通知 DWM 染系统标题栏。
         }
     }
 }

@@ -20,19 +20,22 @@ namespace WpfAppUI.Services
     {
         private int _busy;
         private readonly LiveValuesViewModel _live;
-        private readonly AverageViewModel _avg;
+        // 两条流程各一份平均值，报告按“刚跑完的那条流程”取自己那份，互不串台。
+        private readonly AverageViewModel _avgMain;
+        private readonly AverageViewModel _avgCal;
         private readonly EnvironmentViewModel _env;
         private readonly ConditionsViewModel _cond;
         private readonly FlowRowsViewModel _flows;
         private readonly StatusBarViewModel _status;
         private readonly TrendFeedViewModel _trend;
 
-        public ReportAutoSaver(LiveValuesViewModel live, AverageViewModel avg, EnvironmentViewModel env,
+        public ReportAutoSaver(LiveValuesViewModel live, AverageViewModel avgMain, AverageViewModel avgCal, EnvironmentViewModel env,
                                ConditionsViewModel cond, FlowRowsViewModel flows,
                                StatusBarViewModel status, TrendFeedViewModel trend)
         {
             _live = live;
-            _avg = avg;
+            _avgMain = avgMain;
+            _avgCal = avgCal;
             _env = env;
             _cond = cond;
             _flows = flows;
@@ -109,8 +112,9 @@ namespace WpfAppUI.Services
                 // 2) 检测报告：只要有数据就出，两个页面用同一个模板；
                 //    跑完 / 中途停止 / 关火 / 异常都出，不再看流程是否 Done。
                 //    平均值直接传界面冻结的 T1..T7（没结算过就传 null，脚本按行数据自算兜底）。
-                var tcAvg = _avg.AvgReady
-                    ? new[] { _avg.AvgT1, _avg.AvgT2, _avg.AvgT3, _avg.AvgT4, _avg.AvgT5, _avg.AvgT6, _avg.AvgT7 }
+                var liveAvg = string.Equals(flowTable.FlowId, "CAL", StringComparison.OrdinalIgnoreCase) ? _avgCal : _avgMain;
+                var tcAvg = liveAvg.AvgReady
+                    ? new[] { liveAvg.AvgT1, liveAvg.AvgT2, liveAvg.AvgT3, liveAvg.AvgT4, liveAvg.AvgT5, liveAvg.AvgT6, liveAvg.AvgT7 }
                     : null;
                 var report = await Task.Run(() => ReportService.GenerateReport(
                     rows, _env.BasicInfo, BuildTestInfo(), mode, tcAvg));

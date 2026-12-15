@@ -21,6 +21,18 @@ namespace WpfAppUI.Views
             _state = new WpfAppUI.ViewModels.Pages.StatusPageVm(AppHost.Current.Live, AppHost.Current.Status);
             DataContext = _state;
         }
+
+        // 日志每追加一批就滚到最后一行：现场盯着看时永远是最新几行，不用手动往下拖。
+        private void OnLogTextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (sender is TextBox box) box.ScrollToEnd();
+        }
+
+        // 切回本页时先把滚动条放到底部，再按新行继续跟随。
+        private void OnLogLoaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is TextBox box) box.ScrollToEnd();
+        }
     }
 }
 

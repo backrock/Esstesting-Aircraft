@@ -170,6 +170,8 @@ namespace WpfAppUI.Localization
             ["COM1｜传感器温度采集（ADAM / Modbus RTU）"] = "COM1 | sensor temperatures (ADAM / Modbus RTU)",
             ["COM1｜模拟量通道（压力 / 流量）"] = "COM1 | analogue channels (pressure / flow)",
             ["COM2｜欧姆龙 PLC Host-Link 状态"] = "COM2 | Omron PLC Host-Link status",
+            ["AR 原始报文｜A276 起 4 字 + A322 起 2 字（实时只读）"] =
+                "AR raw frame | A276 (4 words) + A322 (2 words), live read-only",
             ["温度T1："] = "Temperature T1:",
             ["温度T2："] = "Temperature T2:",
             ["PLC 原始应答帧："] = "PLC raw response frame:",
@@ -210,6 +212,8 @@ namespace WpfAppUI.Localization
             ["流体流量 L/min"] = "Fluid flow L/min",
             ["热电偶平均值"] = "TC average",
             ["测试时间 S"] = "Test time (s)",
+            ["时间"] = "Time",
+            ["结算热电偶平均值"] = "Settle TC average",
             ["1#热电偶 ℃"] = "TC1 (C)",
             ["2#热电偶 ℃"] = "TC2 (C)",
             ["3#热电偶 ℃"] = "TC3 (C)",
@@ -387,8 +391,8 @@ namespace WpfAppUI.Localization
             // ---- 2026-12-11 新增界面（定位页实时位置 / 合并校准页 / 选择弹窗）----
             ["当前位置（实时）"] = "Live position",
             ["旋转"] = "Rotation",
-            ["读 A0275~A0278、A0322~A0323，每秒刷新；PLC 无应答时显示 --。"] =
-                "Reads A0275~A0278 and A0322~A0323, refreshed every second; shows -- when the PLC does not answer.",
+            ["读 A276~A279、A322~A323，每秒刷新；PLC 无应答时显示 --。"] =
+                "Reads A276~A279 and A322~A323, refreshed every second; shows -- when the PLC does not answer.",
             ["一次下发 8 个连续寄存器字，起始字由程序固定，无需填写。"] =
                 "Sends 8 consecutive register words; the start word is fixed in code, nothing to fill in.",
             ["热电偶校准 + 热流校准"] = "Thermocouple calibration + heat-flux calibration",

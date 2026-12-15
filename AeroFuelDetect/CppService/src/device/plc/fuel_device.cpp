@@ -50,8 +50,20 @@ struct DmLiveState {
     std::vector<unsigned int> g;   // G 块 D0258~D0264（[0] = 模拟量量程字）
     std::vector<unsigned int> b;   // B 块 D003C~D004C（端口 1/2 脉冲参数）
     std::vector<unsigned int> d;   // D 块 D006E~D0075（8 个坐标字）
-    // AR 区实时位置（只读）：A0275~A0278 + A0322~A0323，给定位页显示当前坐标用。
-    std::vector<unsigned int> ar;  // [0..1] 旋转，[2..3] 高度，[4..5] 距离（低字在前）
+    // AR 区实时位置（只读）：A276~A279 + A322~A323，给定位页显示当前坐标用。
+    // 端口 0 旋转 A276/A277（低/高）、端口 1 升降 A278/A279、端口 2 前后 A322/A323。
+    // FINS 字地址 = CX 十进制编号转十六进制：A276→0x0114、A322→0x0142。
+    std::vector<unsigned int> ar;  // [0..1] 旋转，[2..3] 升降，[4..5] 前后（低字在前）
+    // AR 读结果的状态：arOk 只在"两帧都成功"时为 true；连续失败到上限就置 false 并清 ar，
+    // 界面回到 "--"，不拿上一次的旧值冒充实时位置。
+    bool arOk = false;
+    int arFailN = 0;               // 连续失败轮数（成功一轮即清零）
+    long long lastArErrMs = 0;     // 失败日志限流：1 秒最多一条
+    long long lastArLogMs = 0;     // 坐标日志：值变化即打，否则 2 秒一条心跳
+    bool arHasLast = false;        // 是否已有上一次打出过的坐标（判断"变化"用）
+    int arLastRot = 0, arLastHgt = 0, arLastDst = 0;
+    // 最近一轮 AR 读的原始报文，给界面（定位页 / 状态监视页）原样显示。
+    std::string arFrameText;
 };
 
 DmLiveState g_dmLive;
@@ -74,6 +86,54 @@ long long LowHigh32Pulse(const std::vector<unsigned int>& w, size_t idx) {
     const long long v = (u & 0x80000000u) ? static_cast<long long>(u) - 4294967296LL
                                           : static_cast<long long>(u);
     return v * 10;
+}
+
+// ---- AR 位置日志（16 进制口径，现场要能直接和 CX 监视对上） ----
+std::string ArHex4(unsigned v) {
+    char b[8];
+    std::snprintf(b, sizeof(b), "%04X", v & 0xFFFFu);
+    return std::string(b);
+}
+
+// 一次 AR 读失败的可读描述：结束码 + 解析/长度原因（来自 HostLinkResult）。
+std::string ArFailText(const omron::HostLinkResult& r) {
+    if (r.ok) return "ok";
+    std::string s = "FAIL endCode=" + (r.endCode.empty() ? std::string("----") : r.endCode);
+    if (!r.message.empty()) s += " reason=" + r.message;
+    return s;
+}
+
+// 一次 AR 读的原始报文行：TX / RX / 结束码，界面直接照原样显示，不做缩写。
+std::string ArReadLine(const omron::HostLinkResult& r) {
+    std::string s = "TX=" + r.tx + " RX=" + r.rx +
+                    " endCode=" + (r.endCode.empty() ? std::string("----") : r.endCode);
+    if (!r.ok) s += " FAIL reason=" + r.message;
+    return s;
+}
+
+// 三组坐标进串口日志（同时镜像到引擎总日志 + 界面"系统运行日志"）：
+// 值变化即打一行，没变化每 2 秒打一条心跳，避免 300 ms 轮询把日志刷爆。
+void LogArPositionIfNeeded(long long now) {
+    if (g_dmLive.ar.size() != 6) return;
+    const int rot = static_cast<int>(LowHigh32(g_dmLive.ar, 0));
+    const int hgt = static_cast<int>(LowHigh32(g_dmLive.ar, 2));
+    const int dst = static_cast<int>(LowHigh32(g_dmLive.ar, 4));
+    const bool changed = !g_dmLive.arHasLast || rot != g_dmLive.arLastRot ||
+                         hgt != g_dmLive.arLastHgt || dst != g_dmLive.arLastDst;
+    if (!changed && now - g_dmLive.lastArLogMs < 2000) return;
+    g_dmLive.arHasLast = true;
+    g_dmLive.arLastRot = rot;
+    g_dmLive.arLastHgt = hgt;
+    g_dmLive.arLastDst = dst;
+    g_dmLive.lastArLogMs = now;
+    char buf[320];
+    std::snprintf(buf, sizeof(buf),
+                  "[AR] A275=%s %s A277=%s %s A322=%s %s | 旋转=%d (%.1f°) 高度=%d (%.1f) 距离=%d (%.1f)",
+                  ArHex4(g_dmLive.ar[0]).c_str(), ArHex4(g_dmLive.ar[1]).c_str(),
+                  ArHex4(g_dmLive.ar[2]).c_str(), ArHex4(g_dmLive.ar[3]).c_str(),
+                  ArHex4(g_dmLive.ar[4]).c_str(), ArHex4(g_dmLive.ar[5]).c_str(),
+                  rot, rot / 4348.0 * 90.0, hgt, hgt / 10.0, dst, dst / 10.0);
+    Logger::SerialLog().Info(buf);
 }
 
 // 梯形速度曲线（频率即脉冲速率，Hz = 脉冲/s）下的整段运动过程。
@@ -395,21 +455,63 @@ void FuelDevice::PollDmExtensions() {
         omron::HostLinkResult rd = plc_.ReadDM(0x006E, 8);
         if (rd.ok) g_dmLive.d = plc_.LastWords();
     }
-    // AR 区实时位置：A0275~A0278（旋转低/高 + 高度低/高）、A0322~A0323（距离低/高）。
+    // AR 区实时位置：A276~A279（旋转低/高 + 升降低/高）、A322~A323（前后低/高）。
+    // 三轴位置字的权威口径（与 PLC 程序 MOV 段、probe_demo 文档一致）：
+    //   端口 0 旋转 A276/A277、端口 1 升降 A278/A279、端口 2 前后 A322/A323——低字在前。
     // 只读，不参与任何动作判定；每轮都读，界面才能跟着机构走。
-    // FINS 区码 "B3" = AR 区，字地址按十六进制给（0275 / 0322）。
+    // FINS 区码 "B3" = AR 区。CX 给的是十进制编号，报文里的字地址必须是十六进制：
+    // A276 → 276 = 0x0114，A322 → 322 = 0x0142。与旧工程 D110 → 0x006E 同一个换算口径。
+    // 2026-12-14 修正：原来从 A275（0x0113）起读 4 字，整体偏了整整一个字——
+    // 旋转变成 A275|A276<<16（真值被抬到高字，显示 = 真值×65536），
+    // 高度变成 A277|A278<<16（取到的是旋转高字 FFFF 或高度低字），
+    // 现场看到 5898240.0° / 145817600.0 / 6553.5 就是这个原因。
+    // 距离 A322/A323 地址本来是对的，现场 2407.0 正常，正好当对照。
     // 两次读之间 LastWords 会被覆盖，所以每读一次立刻搬走。
-    omron::HostLinkResult r1 = plc_.FinsReadArea("B3", 0x0275, 4);
+    // 读失败必须留痕：结果写进串口日志（1 秒最多一条），连续 3 次失败就清 ar、
+    // 置 arOk=false，界面回到 "--"；恢复后打一条恢复日志。
+    const omron::HostLinkResult r1 = plc_.FinsReadArea("B3", 0x0114, 4);   // A276 起 4 字
     if (r1.ok) {
         if (g_dmLive.ar.size() != 6) g_dmLive.ar.assign(6, 0u);
         const auto& w1 = plc_.LastWords();
         for (size_t i = 0; i < w1.size() && i < 4; ++i) g_dmLive.ar[i] = w1[i];
     }
-    omron::HostLinkResult r2 = plc_.FinsReadArea("B3", 0x0322, 2);
+    const omron::HostLinkResult r2 = plc_.FinsReadArea("B3", 0x0142, 2);   // A322 起 2 字
     if (r2.ok) {
         if (g_dmLive.ar.size() != 6) g_dmLive.ar.assign(6, 0u);
         const auto& w2 = plc_.LastWords();
         for (size_t i = 0; i < w2.size() && i < 2; ++i) g_dmLive.ar[4 + i] = w2[i];
+    }
+
+    g_dmLive.arFrameText = "A275(0x0113) | " + ArReadLine(r1) + "\nA322(0x0142) | " + ArReadLine(r2);
+
+    const bool arOkNow = r1.ok && r2.ok;
+    if (arOkNow) {
+        if (g_dmLive.arFailN != 0)
+            Logger::SerialLog().Info("[AR] read recovered after " +
+                                     std::to_string(g_dmLive.arFailN) + " failed round(s)");
+        g_dmLive.arFailN = 0;
+        if (!g_dmLive.arOk) {
+            g_dmLive.arOk = true;
+            Logger::SerialLog().Info("[AR] live position available (A275 / A322)");
+        }
+        LogArPositionIfNeeded(now);
+    } else {
+        ++g_dmLive.arFailN;
+        if (now - g_dmLive.lastArErrMs >= 1000) {
+            g_dmLive.lastArErrMs = now;
+            Logger::SerialLog().Warn("[AR] read failed (" + std::to_string(g_dmLive.arFailN) +
+                                     " round(s) consecutive): A275=" + ArFailText(r1) +
+                                     "; A322=" + ArFailText(r2));
+        }
+        if (g_dmLive.arFailN >= 3 && g_dmLive.arOk) {
+            g_dmLive.arOk = false;
+            g_dmLive.ar.assign(6, 0u);
+            g_dmLive.arHasLast = false;
+            g_dmLive.lastArLogMs = 0;
+            Logger::SerialLog().Error("[AR] live position lost (" +
+                                      std::to_string(g_dmLive.arFailN) +
+                                      " consecutive failures) - UI shows '--' until it reads again");
+        }
     }
 }
 
@@ -424,6 +526,7 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
 
     if (simulate_) {
         sim_.Build(out);
+        out.arFrameText = "SIM: no AR frame sent";
         return true;
     }
 
@@ -469,15 +572,26 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
     }
 
     // 主块读完、A 块已拷贝后，再补读扩展块（E/D/B/G）；不覆盖 out.plcWords。
-    if (out.plcOk) PollDmExtensions();
+    // 主块失败时 AR 也不可能刷新：直接作废，别拿上一轮的坐标冒充实时值。
+    if (out.plcOk) {
+        PollDmExtensions();
+    } else {
+        g_dmLive.ar.assign(6, 0u);
+        g_dmLive.arOk = false;
+        g_dmLive.arFailN = 0;
+        g_dmLive.arHasLast = false;
+    }
 
     // AR 区实时位置（旋转 / 高度 / 距离），低字在前拼 32 位有符号。
-    if (out.plcOk && g_dmLive.ar.size() == 6) {
+    // arOk 由 PollDmExtensions 维护：两帧读成都成功才为 true，连续失败 3 轮即置 false。
+    if (out.plcOk && g_dmLive.arOk && g_dmLive.ar.size() == 6) {
         out.arRot = static_cast<int>(LowHigh32(g_dmLive.ar, 0));
         out.arHeight = static_cast<int>(LowHigh32(g_dmLive.ar, 2));
         out.arDist = static_cast<int>(LowHigh32(g_dmLive.ar, 4));
         out.arOk = true;
     }
+    // 原始报文每轮都带上（成功/失败都带），界面据此判断"到底读到什么"。
+    out.arFrameText = g_dmLive.arFrameText.empty() ? "no AR frame read yet" : g_dmLive.arFrameText;
 
     // Hard-coded word map. These are block offsets, not PLC addresses.
     // T1..T10: x0.1; water/liquid: x0.01 (same as the old Form1D labels).

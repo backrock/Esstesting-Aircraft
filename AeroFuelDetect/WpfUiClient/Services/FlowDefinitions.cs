@@ -1,8 +1,12 @@
 // =============================================================================
-// 流程定义表（原 TestFlowEngine.cs 的一部分，2026-12-14 拆出）
+// 流程显示表（2026-12-14，v4 第二次改口径）
 //
-// 这里只有“数据”：步骤结构体、两条流程的步骤表、段名占位替换。
-// 没有任何可变状态、没有任务、没有设备调用，可以单独单测步骤表本身。
+// 这张表现在只负责“显示”：每个步号叫什么、一条流程有多少步。
+// 进度条分母、步名文字、报告与日志里的步骤名都从这里取。
+//
+// 执行顺序已搬走：MAIN 在 Services\SampleTestLoop.cs，CAL 在 Services\ThermoCalLoop.cs，
+// 各自一个 while 从头写到尾。这里只剩纯数据，没有任务、没有设备调用、没有可变状态。
+// 改顺序请改那两个循环；改文字请改这张表，两边的步号必须对得上。
 // =============================================================================
 using System;
 using System.Collections.Generic;
@@ -22,33 +26,10 @@ namespace WpfAppUI.Services
         FatalStop
     }
 
-    /// <summary>
-    /// 一步的定义：Name 是流程面板上显示的文字；
-    /// Action 是要下发的动作名（null 表示纯等待）；
-    /// WaitMs / WaitTestMinutes / WaitCalPreBurn / WaitCalBurn 是几种等待方式（互斥）；
-    /// Gate 非空表示这一步要等设备到位（值就是 DM0024 的取位口径）。
-    /// </summary>
+    /// <summary>一步的显示文字（只有名字，执行内容不在这里）。</summary>
     public sealed class TestFlowStep
     {
         public string Name { get; init; } = "";
-        public string? Action { get; init; }
-        public int WaitMs { get; init; }
-        public bool WaitTestMinutes { get; init; }
-        public bool WaitCalPreBurn { get; init; }
-        /// <summary>热电偶校准的燃烧计时（秒数取页面 CalBurnSeconds）。</summary>
-        public bool WaitCalBurn { get; init; }
-        /// <summary>热流校准的燃烧计时（秒数取页面 HeatBurnSeconds）。</summary>
-        public bool WaitCalBurnHeat { get; init; }
-        /// <summary>热电偶段跑完，停下来等操作员选择：继续热流校准 / 回原点。</summary>
-        public bool WaitChoice { get; init; }
-        /// <summary>样品测试（MAIN）三段保温：preheat / temp / heat，秒数取页面上填的秒数。</summary>
-        public string? WaitVmSeconds { get; init; }
-        public string? Gate { get; init; }
-        /// <summary>这一步是试验段时写段名（温度段 / 热流段 / 样品段），非试验段留 null。
-        /// 表里是否记数据、分隔行写什么，全看这个字段，不再按步号或步骤文字判断。</summary>
-        public string? Segment { get; init; }
-        /// <summary>这一步的倒计时结束＝平均值定版。</summary>
-        public bool AvgGate { get; init; }
     }
 
     public sealed class TestFlowDefinition
@@ -73,14 +54,12 @@ namespace WpfAppUI.Services
         public long StepWaitMs { get; init; }
         public long StepElapsedMs { get; init; }
         public IReadOnlyList<string> StepNames { get; init; } = Array.Empty<string>();
-        /// <summary>当前步的段名（试验段才非 null）。</summary>
+        /// <summary>当前步的段名（试验段才非 null，由流程循环自己标）。</summary>
         public string? Segment { get; init; }
-        /// <summary>当前步的倒计时归零即平均值定版。</summary>
-        public bool AvgGate { get; init; }
     }
 
     /// <summary>
-    /// 两条流程的步骤表 + 步骤构造 + 占位文字替换。
+    /// 两条流程的步名表 + 占位文字替换。
     /// 到位口径（与旧工程一致）：DM0024 按 4 位十进制看，十位=温度、百位=热流、千位=样品，个位不用。
     /// </summary>
     internal static class FlowDefinitions
@@ -128,73 +107,48 @@ namespace WpfAppUI.Services
                 {
                     Id = "MAIN",
                     Title = "样品测试（旧 Form1D）",
-                    // 三段保温（温度 / 热流 / 样品）+ 回热流、回温度的燃烧段，段名直接挂在步骤上
                     Steps = new[]
                     {
-                        Step("开始试验", action: "START_TEST"),
-                        WaitVm("预热（页面设定）", "preheat"),
-                        Step("温度校准 0096", action: "MODE_TEMP_CAL"),
-                        Gate("等 DM0024 十位（温度到位）", "ack_temp"),
-                        WaitVm("温度段（页面设定）", "temp", "温度段", avgGate: true),
-                        Step("热流校准 0097", action: "MODE_HEAT_CAL"),
-                        Gate("等 DM0024 百位（热流到位）", "ack_heat"),
-                        WaitVm("热流段（页面设定）", "heat", "热流段"),
-                        Step("样品测试 0098", action: "MODE_SAMPLE_TEST"),
-                        Gate("等 DM0024 千位（样品到位）", "ack_sample"),
-                        WaitVm("样品段（按试验时长）", "sample", "样品段"),
-                        Step("回热流校准 0097", action: "MODE_HEAT_CAL"),
-                        Gate("等 DM0024 百位（热流到位）", "ack_heat"),
-                        WaitVm("热流段（页面设定）", "heat", "热流段"),
-                        Step("回温度校准 0096", action: "MODE_TEMP_CAL"),
-                        Gate("等 DM0024 十位（温度到位）", "ack_temp"),
-                        WaitVm("温度段（页面设定）", "temp", "温度段"),
-                        Step("停止 / 回原点 001F", action: "STOP_TEST")
+                        Name("开始试验"),
+                        Name("预热（页面设定）"),
+                        Name("温度校准 0096"),
+                        Name("等 DM0024 十位（温度到位）"),
+                        Name("温度段（页面设定）"),
+                        Name("热流校准 0097"),
+                        Name("等 DM0024 百位（热流到位）"),
+                        Name("热流段（页面设定）"),
+                        Name("样品测试 0098"),
+                        Name("等 DM0024 千位（样品到位）"),
+                        Name("样品段（按试验时长）"),
+                        Name("回热流校准 0097"),
+                        Name("等 DM0024 百位（热流到位）"),
+                        Name("热流段（页面设定）"),
+                        Name("回温度校准 0096"),
+                        Name("等 DM0024 十位（温度到位）"),
+                        Name("温度段（页面设定）"),
+                        Name("停止 / 回原点 001F")
                     }
                 },
                 ["CAL"] = new TestFlowDefinition
                 {
                     Id = "CAL",
                     Title = "热电偶校准 + 热流校准（合并子流程）",
-                    // 第 5 步热电偶燃烧段、第 9 步热流燃烧段；中间的选择步不记
                     Steps = new[]
                     {
-                        Step("开始试验", action: "START_TEST"),
-                        WaitCalPreBurn("预燃等待（页面配置）"),
-                        Step("温度校准定位 0096", action: "MODE_TEMP_CAL"),
-                        Gate("等 DM0024 十位（温度到位）", "ack_temp"),
-                        WaitCalBurn("燃烧计时（热电偶，页面配置）", segment: "温度段", avgGate: true),
-                        Choose("等待选择：继续热流校准 / 回原点"),
-                        Step("热流校准定位 0097", action: "MODE_HEAT_CAL"),
-                        Gate("等 DM0024 百位（热流到位）", "ack_heat"),
-                        WaitCalBurn("燃烧计时（热流，页面配置）", heat: true, segment: "热流段"),
-                        Step("停止 / 回原点 001F", action: "STOP_TEST")
+                        Name("开始试验"),
+                        Name("预燃等待（页面配置）"),
+                        Name("温度校准定位 0096"),
+                        Name("等 DM0024 十位（温度到位）"),
+                        Name("燃烧计时（热电偶，页面配置）"),
+                        Name("等待选择：继续热流校准 / 回原点"),
+                        Name("热流校准定位 0097"),
+                        Name("等 DM0024 百位（热流到位）"),
+                        Name("燃烧计时（热流，页面配置）"),
+                        Name("停止 / 回原点 001F")
                     }
                 }
             };
 
-        private static TestFlowStep Step(string name, string? action = null)
-            => new() { Name = name, Action = action };
-
-        private static TestFlowStep Wait(string name, int ms)
-            => new() { Name = name, WaitMs = ms };
-
-        /// <summary>秒数由页面输入框给出：preheat / temp / heat 三个保温段，sample 是样品段运行时长。
-        /// segment 非空表示这一步是试验段（记数据行）；avgGate 表示倒计时归零即平均值定版。</summary>
-        private static TestFlowStep WaitVm(string name, string which, string? segment = null, bool avgGate = false)
-            => new() { Name = name, WaitVmSeconds = which, Segment = segment, AvgGate = avgGate };
-
-        private static TestFlowStep WaitCalPreBurn(string name) => new() { Name = name, WaitCalPreBurn = true };
-
-        private static TestFlowStep WaitCalBurn(string name, bool heat = false, string? segment = null, bool avgGate = false)
-            => new() { Name = name, WaitCalBurn = !heat, WaitCalBurnHeat = heat, Segment = segment, AvgGate = avgGate };
-
-        private static TestFlowStep Choose(string name)
-            => new() { Name = name, WaitChoice = true };
-
-        private static TestFlowStep Minutes(string name)
-            => new() { Name = name, WaitTestMinutes = true };
-
-        private static TestFlowStep Gate(string name, string channel)
-            => new() { Name = name, Gate = channel };
+        private static TestFlowStep Name(string name) => new() { Name = name };
     }
 }

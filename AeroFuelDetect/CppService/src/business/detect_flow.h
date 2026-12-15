@@ -40,6 +40,8 @@ struct DetectData {
     // AR 区实时位置（只读）：旋转 ±4348 ↔ ±90°，高度/距离 ÷10 即界面坐标。
     int arRot = 0, arHeight = 0, arDist = 0;
     bool arOk = false;
+    // 最近一轮 AR 读的原始报文（TX/RX/结束码），供定位页与状态监视页按原样显示。
+    std::string arFrame;
     std::string ToJson() const;
 };
 

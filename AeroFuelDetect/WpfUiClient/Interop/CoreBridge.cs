@@ -38,14 +38,25 @@ namespace WpfAppUI.Interop
         private bool _started;
         
         private bool _pulling;
-        private long _lastSampleTimestamp;
         private bool _wasRunning;
-        // 帧累加 / 满 1 秒结算 / 2 分钟均值 / 段内热流累计都在 SampleAggregator；
-        // 记录范围（试验段判据、关火锁）在 SegmentTracker。
-        private readonly SampleAggregator _agg = new();
-        private readonly SegmentTracker _seg = new();
-        private DateTime _lastSampleAt;
+        private readonly FrameRing _frameRing = new();
+        internal FrameRing Frames => _frameRing;
+        internal int TakeFrames(out SampleFrame[] frames, out long dropped)
+            => _frameRing.Take(out frames, out dropped);
+        internal double HeatCapacity => _env.HeatCapacity;
+
+        // 流程线程 → UI 线程：结算结果只以纯数据包过界，界面只负责插行 / 赋值。
+        // 每个元素都带流程号（"MAIN" / "CAL"）：两条流程的数据各自独立，
+        // UI 线程按号把包送给那条流程自己的表、平均值、顶部五格，绝不串台。
+        private readonly System.Collections.Concurrent.ConcurrentQueue<(string Flow, FlowRowPacket P)> _rowQ = new();
+        private readonly System.Collections.Concurrent.ConcurrentQueue<(string Flow, FlowAvgPacket P)> _avgQ = new();
+        private readonly System.Collections.Concurrent.ConcurrentQueue<(string Flow, FlowNotePacket P)> _noteQ = new();
+        /// <summary>本秒是否在“采集/记录”状态（点火燃烧中）。UI 线程每 300 ms 读它来切 CaptureActive。</summary>
+        private volatile bool _captureFlag;
+        /// <summary>“复位平均值”请求挂在哪个流程号上：只有那条流程的后台事务能取走，另一条流程看不到。</summary>
+        private volatile string? _resetAvgFlow;
         private JsonElement? _latestSnapshot;
+
         private DateTime _lastSnapshotPublishedAt;
         private DateTime _lastCsvPathAt;
         // 数据停更：DLL 那边一次取走全部待取帧，空数组就表示"没有新帧"。
@@ -65,7 +76,10 @@ namespace WpfAppUI.Interop
 
         // 依赖注入：只拿自己真正要写的那几个窄模型，不接任何“外壳 VM”。
         private readonly LiveValuesViewModel _live;
-        private readonly AverageViewModel _avg;
+        private readonly AverageViewModel _avgMain;
+        private readonly AverageViewModel _avgCal;
+        private readonly FlowTopViewModel _topMain;
+        private readonly FlowTopViewModel _topCal;
         private readonly EnvironmentViewModel _env;
         private readonly ConditionsViewModel _cond;
         private readonly FlowRowsViewModel _flows;
@@ -73,13 +87,18 @@ namespace WpfAppUI.Interop
         private readonly ModeWatchViewModel _watch;
         private readonly TrendFeedViewModel _trend;
 
-        public CoreBridge(CoreApi core, LiveValuesViewModel live, AverageViewModel avg,
+        public CoreBridge(CoreApi core, LiveValuesViewModel live,
+                          AverageViewModel avgMain, AverageViewModel avgCal,
+                          FlowTopViewModel topMain, FlowTopViewModel topCal,
                           EnvironmentViewModel env, ConditionsViewModel cond, FlowRowsViewModel flows,
                           StatusBarViewModel status, ModeWatchViewModel watch, TrendFeedViewModel trend)
         {
             _core = core;
             _live = live;
-            _avg = avg;
+            _avgMain = avgMain;
+            _avgCal = avgCal;
+            _topMain = topMain;
+            _topCal = topCal;
             _env = env;
             _cond = cond;
             _flows = flows;
@@ -87,6 +106,12 @@ namespace WpfAppUI.Interop
             _watch = watch;
             _trend = trend;
         }
+
+        /// <summary>按流程号取那条流程自己的平均值 / 顶部读数 / 表格，两条流程互不串台。</summary>
+        private (AverageViewModel Avg, FlowTopViewModel Top, FlowTable Table) Target(string flow)
+            => string.Equals(flow, "CAL", StringComparison.OrdinalIgnoreCase)
+                ? (_avgCal, _topCal, _flows.CalFlow)
+                : (_avgMain, _topMain, _flows.SampleFlow);
 
         /// <summary>快照发布事件，按 1 秒节流；订阅者只读这份快照，不再单独取数。</summary>
         public event Action<JsonElement>? SnapshotUpdated;
@@ -252,16 +277,8 @@ namespace WpfAppUI.Interop
             }
         }
 
-        private void StartCaptureReport()
-        {
-            // 进入试验段即“本段开始记录”：数据行由 FlushSecondRow 每秒追加，C++ 不再开任何 CSV。
-            _flows.ReportArmed = true;
-            _status.AppendLog("进入试验段，按秒记录试验数据；结束（回原点 / 关火）后自动导出。");
-        }
-
         private void ApplySnapshot(JsonElement c)
         {
-            var out2Before = _status.Out2;
             _live.T1 = GetDouble(c, "t1", _live.T1);
             _live.T2 = GetDouble(c, "t2", _live.T2);
             _live.Pressure = GetDouble(c, "pressure", _live.Pressure);
@@ -291,11 +308,13 @@ namespace WpfAppUI.Interop
             // （旧工程 LabelDT24/26 曾按十进制串取位，留作对照）。到位灯由 C++ 算成 bool。
             _status.StatusLimitText = StatusWordText("DM0018", c, "status_limit_raw");
             _status.StatusOutText = StatusWordText("DM001A", c, "status_out_raw");
-            // 定位页实时位置：AR 区三轴（只读），旋转按 ±4348↔±90° 换算，高度/距离 ÷10。
+            // 定位页实时位置：AR 区三轴（只读，A276~A279 旋转/升降 + A322~A323 前后），旋转按 ±4348↔±90° 换算，高度/距离 ÷10。
             _env.ArOk = GetBool(c, "ar_ok", false);
             _env.ArRot = (int)GetDouble(c, "ar_rot", _env.ArRot);
             _env.ArHeight = (int)GetDouble(c, "ar_height", _env.ArHeight);
             _env.ArDist = (int)GetDouble(c, "ar_dist", _env.ArDist);
+            // AR 原始报文（两帧 TX/RX 原样字符串），定位页与状态监视页直接显示。
+            _env.ArFrameText = GetString(c, "ar_frame", _env.ArFrameText);
             _watch.TickModeWatch();
 
             var ts = (long)GetDouble(c, "timestamp", 0);
@@ -341,6 +360,35 @@ namespace WpfAppUI.Interop
                     curveT = ModuleValue(mv, invalid, "pt1");
                     curveF = ModuleValue(mv, invalid, "flow");
                 }
+                // 进口压力 / 进口流量 / 出口压力 / 出口流量：优先取 192.168.1.11 模拟量模块
+                // 自己的工程量（快照 devices 段里的 eng 对象，本机标定换算后的值）。
+                // 汇总口在线时 .11 处于待命、eng 为空，就退回 values 里的同名字段（APP 转发的数）。
+                // 直连模式下这条路径与 3.1 节的两点标定完全一致，不再经过 ÷100。
+                var analogEng = new System.Collections.Generic.Dictionary<string, double>(StringComparer.Ordinal);
+                if (mbv.TryGetProperty("devices", out var mdev) && mdev.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var one in mdev.EnumerateArray())
+                    {
+                        if (GetString(one, "role", "") != "analog") continue;
+                        if (!one.TryGetProperty("eng", out var eng) || eng.ValueKind != JsonValueKind.Object) continue;
+                        foreach (var p in eng.EnumerateObject())
+                            if (p.Value.ValueKind == JsonValueKind.Number &&
+                                p.Value.TryGetDouble(out var ev) && double.IsFinite(ev))
+                                analogEng[p.Name] = ev;
+                    }
+                }
+                void PreferAnalog(ref double slot, string name)
+                {
+                    if (analogEng.TryGetValue(name, out var av)) slot = av;
+                }
+                PreferAnalog(ref curveP, "pressure");
+                PreferAnalog(ref curveF, "flow");
+                _live.TrendPOut = analogEng.TryGetValue("pressure2", out var apOut)
+                    ? apOut
+                    : (modules.TryGetValue("pressure2", out var mpOut) ? mpOut : double.NaN);
+                _live.TrendFOut = analogEng.TryGetValue("flow2", out var afOut)
+                    ? afOut
+                    : (modules.TryGetValue("flow2", out var mfOut) ? mfOut : double.NaN);
                 _trend.TrendSource = DescribeSource(mbv);
                 _trend.TrendSourceBrief = DescribeSourceBrief(mbv);
             }
@@ -369,161 +417,121 @@ namespace WpfAppUI.Interop
                 _live.T9 = GetDouble(ch, "t9", _live.T9);
                 // 进水 / 出水温度：1.1 版 Form1D 顶部两格（TextBox10 / TextBox11）显示的是
                 // LabelT8 / LabelT9（DM0007 / DM0008 ×0.1）的段内均值，不是 DM000C / DM000E 的真水温，
-                // 所以这里只取原始通道，顶部由 FlushSecondRow 的累计器给值。
+            // 所以这里只取原始通道，顶部均值由流程线程按秒结算后推过来。
                 // 液温：旧工程 Form1D 的 LabelDT16（D0010），同一口径 x0.01。
                 _live.Liquid = GetDouble(ch, "t_liquid", _live.Liquid);
                 _status.O2 = GetDouble(ch, "o2_pct", _status.O2);
                 _status.CO = GetDouble(ch, "co_ppm", _status.CO);
             }
 
-            // 热流速率：1.1 版是「本段满 120 秒后开始累计 T8/T9，取均值再乘热容」，
-            // 这里不再按实时 ΔT 算，改由 FlushSecondRow 的累计器给值（见该方法注释）。
-
-            // 记录范围＝三个试验位置上的燃烧保温段，不是整条流程：
-            // MAIN 第 5 步温度段、第 8 步热流段、第 11 步样品段，以及第 14/17 步回到
-            // 热流位/温度位后的燃烧保温段（同一位置的试验还没结束，仍要记）。
-            // 预热、切位置、等 DM0024 到位、开始/停止这些步骤一概不记。
-            // 校准子流程则是定位到位后的燃烧计时段（第 5 步）。
-            var running = _status.LabelRUN1 == 1;
-            if (running && !_wasRunning)
-            {
-                _seg.OnRunStarted();
-                // 新一轮试验从 0 起：旧工程复位处把 SUMTH/SUMTHB 两组和计数一起清 0。
-                ResetHeatAccumulators();
-            }
-            // 记录/报告口径跟着“正在跑（或刚跑完）的那条流程”走，与当前打开哪一页无关：
-            // 每条流程在 Start 时登记了自己的 FlowTable（表 + 模板 + 导出标题）。
-            // 没跑过任何流程时退回样品表，和以前默认值一致。
-            var table = AppHost.Current.Engine.CurrentTable ?? _flows.SampleFlow;
-            var flowId = table.FlowId;
-            var flow = AppHost.Current.Engine.GetState(flowId);
-            // 平均值什么时候出数，只听右侧那个倒计时（带 AvgGate 标注的步骤）：
-            // StepElapsedMs 走到 StepWaitMs 就是倒计时归零，和 FlowProgressView 用的是同两个量。
-            // 只置真不置假：段一结束流程就跳到下一步，若允许回退会把刚到的信号冲掉。
-            if (flow.AvgGate && flow.StepWaitMs > 0 && flow.StepElapsedMs >= flow.StepWaitMs)
-                _avg.AvgCountDownDone = true;
-            // 哪几步要记数据行由步骤自己带段名（Segment 非空即试验段），这里不按流程名、不按步号分支。
-            var capture = _seg.ShouldRecord(running, flow);
-
-            if (capture && !_live.CaptureActive)
-            {
-                // 换段时先插一行文字分隔（温度段 / 热流段 / 样品段），表里一眼能分出三段。
-                table.Append(new SampleRow
-                {
-                    IsNote = true,
-                    Note = "—— " + Localization.Lang.Translate(flow.Segment!) + " ——",
-                    State = "分段"
-                });
-                _status.AppendLog($"{flow.StepName}：开始按秒记录试验数据。");
-                StartCaptureReport();
-                // 换段＝新一组累计（旧工程热流校准段 SUMTH、样品段 SUMTHB），计数从 0 起。
-                _agg.ResetHeat();            // 段内热流 + 2 分钟均值一起归零（段与段之间不混）
-            }
-
-            if (_live.CaptureActive && out2Before && !_status.Out2)
-            {
-                _seg.Close();
-                capture = false;
-                _status.AppendLog("检测到点火输出已关闭（关火），停止数据加载并按本段数据导出。");
-                AppHost.Current.Saver.OnRunStopped("手动关火");
-            }
-            _live.CaptureActive = capture;
+            // 一帧进环：这里只做“存下来”，不做任何统计。取帧、累加、1 秒结算、满 120 秒定版
+            // 全部在流程的“后台事务”里做（SampleTestWork / ThermoCalWork 的那一拍）。
+            // 一帧进环：这里只做“存下来”，不做任何统计。表格、120 秒均值、进度判定
+            // 全部留给流程循环按秒来取（泵线程与流程线程之间靠这个环解耦，谁也不等谁）。
+            _frameRing.Push(new SampleFrame(
+                ts,
+                _live.T1, _live.T2, _live.T3, _live.T4, _live.T5, _live.T6, _live.T7,
+                _live.T8, _live.T9, _live.WaterRate,
+                _live.TrendP, _live.TrendT, _live.TrendF, _live.PlcOk));
 
             _status.ElapsedMs = (long)GetDouble(c, "elapsed_ms", _status.ElapsedMs);
+        }
 
-            if (!_live.CaptureActive)
+        /// <summary>UI 线程：把两条流程线程结算好的行 / 均值 / 备注取走，按流程号各归各页。</summary>
+        public void DrainToUi()
+        {
+            var on = _captureFlag;
+            if (on && !_live.CaptureActive)
             {
-                // 收尾：段结束时不满 1 秒的那几帧也写一条（"倒计时停了再塞一条"），
-                // 之后才清累加器，避免最后半秒的数据丢掉。
-                if (_agg.HasSecond) FlushSecondRow(table);
-                // 段末"再算一条就结束"：倒计时已归零，就用累加器里所有帧结算最后这一次并定版冻结。
-                // 定版后（SetComputedAverages 里有 _avgFrozen 门）后面的段都改不动它，直到重新开始试验。
-                if (_avg.AvgCountDownDone) PushAverages(true);
-                _lastSampleTimestamp = 0;
-                _agg.ResetSecond();
-                ResetAvgAccumulators();
+                _flows.ReportArmed = true;
+                _status.AppendLog("进入试验段，按秒记录试验数据；结束（回原点 / 关火）后自动导出。");
             }
-            else if (_live.PlcOk && ts > _lastSampleTimestamp)
+            _live.CaptureActive = on;
+
+            (string Flow, FlowNotePacket P) note;
+            while (_noteQ.TryDequeue(out note))
             {
-                // C++ 侧 300 ms 采一次，每帧自带时间戳；这里只做累加。
-                // 表格行不再由外部 1 秒定时器触发（定时器与帧节拍会错位，导致漏条），
-                // 改成"这段样本跨满 1 秒就立刻求平均、插一行"。
-                // 同一帧同时进秒累加器与 2 分钟累加器（一帧算一次，绝不做 T1+T2 这种跨通道相加）。
-                _agg.AddFrame(new[]
+                var target = Target(note.Flow);
+                if (note.P.IsTableNote)
+                    target.Table.Append(new SampleRow { IsNote = true, Note = note.P.Text, State = "分段" });
+                _status.AppendLog(note.P.Text);
+            }
+
+            (string Flow, FlowAvgPacket P) avg;
+            while (_avgQ.TryDequeue(out avg))
+            {
+                var target = Target(avg.Flow);
+                target.Avg.SetComputedAverages(avg.P.T1, avg.P.T2, avg.P.T3, avg.P.T4, avg.P.T5,
+                                               avg.P.T6, avg.P.T7, avg.P.Frames, avg.P.Freeze);
+                if (avg.P.Freeze) target.Avg.AvgCountDownDone = true;
+            }
+
+            (string Flow, FlowRowPacket P) item;
+            while (_rowQ.TryDequeue(out item))
+            {
+                var target = Target(item.Flow);
+                var row = item.P;
+                target.Avg.SetSecondAverages(row.T1, row.T2, row.T3, row.T4, row.T5, row.T6, row.T7);
+                // 该流程自己那五格（水流速率 / 进/出水 / 平均热流速率 / 平均热通量）
+                target.Top.Set(row.WaterRate,
+                    double.IsFinite(row.TopMeanIn) ? row.TopMeanIn : row.WaterIn,
+                    double.IsFinite(row.TopMeanOut) ? row.TopMeanOut : row.WaterOut,
+                    row.TopHeatRate, row.HeatFlux);
+
+                target.Table.Append(new SampleRow
                 {
-                    _live.T1, _live.T2, _live.T3, _live.T4, _live.T5, _live.T6, _live.T7
-                }, ts);
-                _lastSampleAt = DateTimeOffset.FromUnixTimeMilliseconds(ts).LocalDateTime;
-                _lastSampleTimestamp = ts;
-                if (_agg.SecondDue(ts))
-                    FlushSecondRow(table);     // 满 1 秒：这一秒的 3~4 帧求平均后直接插进表格
+                    No = target.Table.NextNo,
+                    Date = row.Time.ToString("yyyy-MM-dd"),
+                    Time = row.Time.ToString("HH:mm:ss.fff"),
+                    T1 = row.T1, T2 = row.T2, T3 = row.T3, T4 = row.T4,
+                    T5 = row.T5, T6 = row.T6, T7 = row.T7,
+                    WaterIn = row.WaterIn, WaterOut = row.WaterOut,
+                    TestSeconds = row.TestSeconds,
+                    WaterRate = row.WaterRate,
+                    HeatRate = row.HeatRate,
+                    HeatFlux = row.HeatFlux,
+                    Pressure = row.Pressure, FluidTemp = row.FluidTemp, Flow = row.Flow,
+                    State = "运行"
+                });
             }
         }
 
-        /// <summary>把当前这段时间内累到的 T1~T7 求平均，追加一行，并刷新第二行平均值。</summary>
-        public void FlushSecondRow(FlowTable table)
+        internal void SetCapture(bool on) => _captureFlag = on;
+
+        // 流程线程 → UI 线程的三个投放口（只放纯数据包，不碰任何控件）。
+        // 两条流程的数据端口各自带流程号：MAIN 的包只进 MAIN 的表/平均值/顶部，CAL 同理。
+        internal void PublishRows(string flow, List<FlowRowPacket> rows)
         {
-            if (!_agg.TakeSecond(out var avg, out _)) return;
-            var t1 = avg[0]; var t2 = avg[1]; var t3 = avg[2]; var t4 = avg[3];
-            var t5 = avg[4]; var t6 = avg[5]; var t7 = avg[6];
-            _avg.SetSecondAverages(t1, t2, t3, t4, t5, t6, t7);
-
-            // 顶部进水/出水：段内从第一秒起就累计 T8/T9，显示"到目前为止的段内均值"。
-            // 1.1 版是"计数过 120 秒才开始累加"，可校准段正好 120 秒时永远进不去，
-            // 顶部就一直是 0（表格列是瞬时值，所以会出现"表格有数、顶部为 0"）。
-            // 分母用实际累计秒数，段结束即停；换段时由下方清零重新累计。
-            // 段内进/出水累计（同时负责“本秒读到 0 就沿用上一次有效值”的口径）。
-            var (meanIn, meanOut) = _agg.AccumulateHeat(_live.T8, _live.T9);
-            _live.WaterIn = meanIn;
-            _live.WaterOut = meanOut;
-            _live.HeatRate = _env.HeatCapacity * (meanOut - meanIn);
-
-            var when = _lastSampleAt == default ? DateTime.Now : _lastSampleAt;
-            var row = new SampleRow
-            {
-                No = table.NextNo,
-                Date = when.ToString("yyyy-MM-dd"),
-                Time = when.ToString("HH:mm:ss.fff"),
-                T1 = t1, T2 = t2, T3 = t3, T4 = t4, T5 = t5, T6 = t6, T7 = t7,
-                WaterIn = _live.T8, WaterOut = _live.T9,
-                TestSeconds = (int)(_status.ElapsedMs / 1000),
-                WaterRate = _live.WaterRate, HeatRate = _live.HeatRate, HeatFlux = _live.HeatFlux,
-                Pressure = double.IsFinite(_live.TrendP) ? _live.TrendP : double.NaN,
-                FluidTemp = double.IsFinite(_live.TrendT) ? _live.TrendT : double.NaN,
-                Flow = double.IsFinite(_live.TrendF) ? _live.TrendF : double.NaN,
-                State = "运行"
-            };
-            table.Append(row);
-
-            // 平均值出数时机：两个页面一致，只听右侧燃烧倒计时（第 5 步 2 分钟），
-            // 归零了才出数，没归零保持 "--"。
-            if (_avg.AvgCountDownDone)
-                PushAverages(false);
+            foreach (var p in rows) _rowQ.Enqueue((flow, p));
+        }
+        internal void PublishAverages(string flow, List<FlowAvgPacket> avgs)
+        {
+            foreach (var p in avgs) _avgQ.Enqueue((flow, p));
+        }
+        internal void PublishNotes(string flow, List<FlowNotePacket> notes)
+        {
+            foreach (var p in notes) _noteQ.Enqueue((flow, p));
         }
 
-        /// <summary>清空 2 分钟平均值的段累加器（换段 / 重新开始试验时调用）。</summary>
-        public void ResetAvgAccumulators() => _agg.ResetAverage();
+        /// <summary>操作员按“复位平均值”：只立一个标记，由那条流程的后台事务在它那一拍里清自己那份累加器。</summary>
+        public void ResetAvgAccumulators(string flow) => _resetAvgFlow = flow;
 
-        /// <summary>
-        /// 把段累加器结算成 7 个通道的平均值推给界面：Σ ÷ 帧数，不碰表格。
-        /// freeze=true 只在段末结算那一次用，界面据此把热电偶段的 2 分钟平均值定版。
-        /// </summary>
-        private void PushAverages(bool freeze)
+        /// <summary>只让标记所属的那条流程取走；另一条流程来取不算数，标记留着给对方。</summary>
+        internal bool TryConsumeResetRequest(string flow)
         {
-            if (!_agg.TryAverage(out var v, out var n)) return;
-            _avg.SetComputedAverages(v[0], v[1], v[2], v[3], v[4], v[5], v[6], n, freeze);
+            var cur = _resetAvgFlow;
+            if (cur is null) return false;
+            if (!string.Equals(cur, flow, StringComparison.OrdinalIgnoreCase)) return false;
+            _resetAvgFlow = null;
+            return true;
         }
 
-        /// <summary>
-        /// 清空热流累计器并让顶部「进水口 / 出水口 / 平均热流速率」回 0，
-        /// 对应旧工程复位处把 SUMTH1/2、SUMTHB1/2、TSTJS2/3、PJTH1/2 全清 0。
-        /// </summary>
-        private void ResetHeatAccumulators()
+        /// <summary>流程线程发现“关火/段结束”，把导出这件事交回 UI 线程（导出是 IO，不在流程里做）。</summary>
+        internal void RequestExport(string reason)
         {
-            _agg.ResetHeat();
-            _live.WaterIn = 0;
-            _live.WaterOut = 0;
-            _live.HeatRate = 0;
+            var app = System.Windows.Application.Current;
+            if (app is null) { AppHost.Current.Saver.OnRunStopped(reason); return; }
+            app.Dispatcher.BeginInvoke(new Action(() => AppHost.Current.Saver.OnRunStopped(reason)));
         }
 
         private void ApplyState(JsonElement c)

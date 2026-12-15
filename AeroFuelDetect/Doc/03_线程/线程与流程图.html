@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -215,7 +215,7 @@ DLL 内是<b>四条自有线程</b>：Router 分发线程（一条）、DevBus �
 </svg>
 <p class="cap">图 4 · 提交路径。红色关键点：<b>Submit 与 Take 之间调用方没有被阻塞</b>；它只是每 20 ms 问一次"好了没"。</p>
 
-<h2>5 试验流程状态机（MAIN 18 步）</h2>
+<h2>5 试验流程状态机（MAIN 18 步；CAL 10 步）</h2>
 <svg viewBox="0 0 1040 400" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei" font-size="11.5">
 <defs><marker id="sm" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#5c6672"/></marker></defs>
 <g>
@@ -260,9 +260,9 @@ DLL 内是<b>四条自有线程</b>：Router 分发线程（一条）、DevBus �
 <line x1="656" y1="289" x2="666" y2="289" stroke="#5c6672" marker-end="url(#sm)"/>
 <line x1="818" y1="289" x2="828" y2="289" stroke="#5c6672" marker-end="url(#sm)"/>
 <text x="20" y="348" fill="#5c6672">★ = 三个试验段（温度 / 热流 / 样品）只有这几步的时间段内才记录试验数据；进入段时插一行文字分隔。</text>
-<text x="20" y="368" fill="#5c6672">Gate 两种放行：自动（读到对应十进制位 = 1）或人工（界面“标记已到位”）。校准流程为 10 步（含第 6 步“等待选择”）。</text>
+<text x="20" y="368" fill="#5c6672">Gate 两种放行：自动（读到对应十进制位 = 1）或人工（界面“标记已到位”）。校准流程为 10 步（第 6 步“等待选择”，热电偶段满 120 秒自动定版）。</text>
 </svg>
-<p class="cap">图 5 · MAIN 18 步。第 5/8/11/14/17 步为记录窗口，其余步只运行不落表。</p>
+<p class="cap">图 5 · MAIN 18 步（另有 1 项“开始试验”占位）。记录窗口仍为第 5/8/11/14/17 步；每个燃烧段每秒一行全记，热电偶平均值全流程只算一次（温度段，取段内前 120 秒，且必须满 120 秒才出值），样品段与第二热流/第二温度段不再算。</p>
 
 <h2>6 模拟分支（simulate=true 时走哪条路）</h2>
 <svg viewBox="0 0 1040 270" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei" font-size="12">
