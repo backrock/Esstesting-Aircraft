@@ -67,8 +67,17 @@
                     <StackPanel Grid.Row="2" Grid.Column="5" Grid.ColumnSpan="9"
                                 Orientation="Horizontal" HorizontalAlignment="Right"
                                 VerticalAlignment="Center" Margin="12,6,80,0">
-                        <Button Content="保存" ToolTip="保存边界条件到 IniSetting.ini" Click="BtnSaveConditions_Click" Width="150" FontSize="{DynamicResource Font.Body.Size}" Padding="8,2" Margin="0,0,8,0"/>
-                        <TextBlock x:Name="CondResult" VerticalAlignment="Center" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                        <Button x:Name="SaveCondBtn" Content="保存" ToolTip="保存边界条件到 IniSetting.ini" Click="BtnSaveConditions_Click" Width="150" FontSize="{DynamicResource Font.Body.Size}" Padding="8,2" Margin="0,0,0,0"/>
+                        <!-- 保存结果改成气泡：贴在“保存”按钮下方弹出，不参与布局，按钮位置不会左右跳。
+                             内容仍写进 CondResult，由 FlowTestPageBase 定时收起（成功 1.8 s / 失败 3 s）。 -->
+                        <Popup x:Name="CondToast" PlacementTarget="{Binding ElementName=SaveCondBtn}" Placement="Bottom"
+                               StaysOpen="True" AllowsTransparency="True" IsHitTestVisible="False"
+                               HorizontalOffset="-60" VerticalOffset="4">
+                            <Border Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Gray.Text.Brush}"
+                                    BorderThickness="1" CornerRadius="6" Padding="10,6" MaxWidth="320" IsHitTestVisible="False">
+                                <TextBlock x:Name="CondResult" TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}"/>
+                            </Border>
+                        </Popup>
                     </StackPanel>
 
                     <!-- 合并流程只有一个预燃等待；燃烧时间两个：热电偶段一段、热流段一段。 -->

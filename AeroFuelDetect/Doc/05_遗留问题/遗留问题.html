@@ -74,7 +74,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>Q-01 D0024 写读同址</td><td>上位机 <code>SUB_C</code> 动作已删除（2026-12-10，连同 SUB_A/B/D 与 SEND_POSITION_4），0024 只读不写，写白名单缩到 9 个地址；PLC 侧仅首轮扫描清 0。原判断：写 1 会把限位字覆盖成“已到位”。若日后恢复子流程写，必须先确认 PLC 真接收这段字</td></tr>
 <tr><td>D000C / D000E 当状态加权字</td><td>否决。状态位一律按十进制取位读，不做加权字</td></tr>
 <tr><td>旧 Form8 页面专用动作（SUB_A~SUB_D、BURNER_ON/OFF、SEND_POSITION_4）</td><td>2026-12-10 从动作表与写白名单整体删除：页面已不存在、PLC 侧零接收；BURNER_ON/OFF 与 OUT2_ON/OFF 同址同值属重复别名</td></tr>
-<tr><td>热电偶平均值能否不满 120 秒兜底（2026-12-15）</td><td>不能。必须满 120 秒才结算，不足保持 <code>--</code>，收段不兜底；温度段填 3 秒实测证明不出值</td></tr>
+<tr><td>样品测试 / 热电偶校准页“保存”后右侧文字挤动按钮（2026-12-15）</td><td>改为气泡：文字放进锚定在“保存”按钮下方的 <code>Popup</code>（<code>PageForm1D.xaml</code>、<code>PageThermoCal.xaml</code> 的 <code>CondToast</code>），不参与行内布局，按钮位置不再左右跳；<code>FlowTestPageBase</code> 用 <code>DispatcherTimer</code> 自动收起，成功 1.8 秒、失败/校验不通过 3 秒，连点重置计时，离开页面即收。实测两页按钮坐标在弹出前后完全一致，气泡 3 秒后消失</td></tr><tr><td>热电偶平均值能否不满 120 秒兜底（2026-12-15）</td><td>不能。必须满 120 秒才结算，不足保持 <code>--</code>，收段不兜底；温度段填 3 秒实测证明不出值</td></tr>
 <tr><td>曲线页数值条是否替换原三格（2026-12-15）</td><td>不替换。原压力/流量/温度三格保留不动，进出口四格追加在后面、字号小一号（文档：数值计算口径 §3.2 / §3.2.1 / §12 v10）</td></tr><tr><td>历史 CSV 解析放 C++</td><td>否决。曲线历史由 WPF <code>TrendCsvStore</code> 直读</td></tr>
 </table>
 

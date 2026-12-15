@@ -96,8 +96,17 @@
                             <TextBlock Text="秒" VerticalAlignment="Center" Foreground="{DynamicResource Gray.Text.Brush}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="保存" ToolTip="保存边界条件与流程时长到 IniSetting.ini" Click="BtnSaveConditions_Click" Width="110" FontSize="{DynamicResource Font.Body.Size}" Padding="8,2" Margin="12,0,8,0"/>
-                            <TextBlock x:Name="CondResult" VerticalAlignment="Center" Foreground="{DynamicResource Gray.Text.Brush}" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+                            <Button x:Name="SaveCondBtn" Content="保存" ToolTip="保存边界条件与流程时长到 IniSetting.ini" Click="BtnSaveConditions_Click" Width="110" FontSize="{DynamicResource Font.Body.Size}" Padding="8,2" Margin="12,0,0,0"/>
+                            <!-- 保存结果改成气泡：贴在“保存”按钮下方弹出，不参与布局，按钮位置不会左右跳。
+                                 内容仍写进 CondResult，由 FlowTestPageBase 定时收起（成功 1.8 s / 失败 3 s）。 -->
+                            <Popup x:Name="CondToast" PlacementTarget="{Binding ElementName=SaveCondBtn}" Placement="Bottom"
+                                   StaysOpen="True" AllowsTransparency="True" IsHitTestVisible="False"
+                                   HorizontalOffset="-60" VerticalOffset="4">
+                                <Border Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Gray.Text.Brush}"
+                                        BorderThickness="1" CornerRadius="6" Padding="10,6" MaxWidth="320" IsHitTestVisible="False">
+                                    <TextBlock x:Name="CondResult" TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}"/>
+                                </Border>
+                            </Popup>
                         </StackPanel>
                     </Grid>
                 </Grid>

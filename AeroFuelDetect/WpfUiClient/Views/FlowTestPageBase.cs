@@ -32,13 +32,42 @@ namespace WpfAppUI.Views
         protected abstract string OtherName { get; }       // 另一条流程叫什么
         protected abstract string StartHint { get; }       // 启动成功后的说明
         protected abstract DataGrid FlowGrid { get; }       // 本页的数据表
-        protected abstract TextBlock ConditionsText { get; }// 边界条件保存结果那一行字
+        protected abstract TextBlock ConditionsText { get; }// 边界条件保存结果那行字（现在放在气泡里）
         protected abstract ObservableCollection<SampleRow> RowsOf(FlowPageVm page);
         protected abstract void OpenReportTarget(FlowPageVm page);
 
         // ---- 可选挂钩 ----
         protected virtual void OnPageLoaded(FlowPageVm page) { }
         protected virtual void OnConditionsSaved(FlowPageVm page) { }
+
+        /// <summary>
+        /// 保存结果气泡（子类把 XAML 里那个 Popup 交进来）。为空时退回“文字留在原位常驻”的老做法。
+        /// 用气泡而不是行内文字，是为了不占布局：文字一出现会把“保存”按钮挤到左边。
+        /// </summary>
+        protected virtual System.Windows.Controls.Primitives.Popup? ConditionsToast => null;
+
+        /// <summary>气泡自动收起的计时器；每次弹出都换新的，避免连点两次留下两个计时。</summary>
+        private System.Windows.Threading.DispatcherTimer? _toastTimer;
+
+        /// <summary>弹出保存结果气泡，dwell 到点自动收起；再次调用立即重置计时。</summary>
+        private void ShowConditionsToast(TimeSpan dwell)
+        {
+            var popup = ConditionsToast;
+            if (popup is null) return;
+            // 连点保存时先收再开，保证气泡每次都重新出现（IsOpen 已是 true 时再置 true 不会重绘）。
+            popup.IsOpen = false;
+            popup.IsOpen = true;
+            _toastTimer?.Stop();
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = dwell };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                if (ReferenceEquals(_toastTimer, timer)) _toastTimer = null;
+                popup.IsOpen = false;
+            };
+            _toastTimer = timer;
+            timer.Start();
+        }
 
         protected FlowPageVm? Vm => DataContext as FlowPageVm;
 
@@ -60,6 +89,10 @@ namespace WpfAppUI.Views
             Unloaded += (_, _) =>
             {
                 if (DataContext is FlowPageVm page) RowsOf(page).CollectionChanged -= RowsChanged;
+                // 离开页面时把还在显示的气泡连计时一起收掉，免得气泡飘在别的页上。
+                _toastTimer?.Stop();
+                _toastTimer = null;
+                if (ConditionsToast is { } toast) toast.IsOpen = false;
             };
         }
 
@@ -177,6 +210,7 @@ namespace WpfAppUI.Views
             {
                 ConditionsText.Foreground = Hmi.Themes.ThemeBrushes.Get("Error.State.Brush");
                 ConditionsText.Text = error;
+                ShowConditionsToast(TimeSpan.FromSeconds(3));   // 失败留 3 秒，够看清原因
                 return;
             }
 
@@ -199,6 +233,7 @@ namespace WpfAppUI.Views
                 ConditionsText.Text = Localization.Lang.Pick(
                     "已保存 " + result.count + " 项到 Ui\\config\\IniSetting.ini。",
                     "Saved " + result.count + " item(s) to Ui\\config\\IniSetting.ini.");
+                ShowConditionsToast(TimeSpan.FromSeconds(1.8)); // 成功只闪一下就走
                 AppHost.Current.Status.AppendLog("试验边界条件已保存：" + result.detail);
                 OnConditionsSaved(page);
             }
@@ -206,6 +241,7 @@ namespace WpfAppUI.Views
             {
                 ConditionsText.Foreground = Hmi.Themes.ThemeBrushes.Get("Error.State.Brush");
                 ConditionsText.Text = Localization.Lang.Pick("保存失败：" + result.detail, "Save failed: " + result.detail);
+                ShowConditionsToast(TimeSpan.FromSeconds(3));   // 失败留 3 秒
                 AppHost.Current.Status.AppendLog("试验边界条件保存失败：" + result.detail);
             }
         }

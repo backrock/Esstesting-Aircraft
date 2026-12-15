@@ -28,6 +28,8 @@ namespace WpfAppUI.Views
 
         protected override DataGrid FlowGrid => SampleGrid;
         protected override TextBlock ConditionsText => CondResult;
+        // 保存结果气泡：文字在气泡里，不占行内布局，按钮不会被挤动。
+        protected override System.Windows.Controls.Primitives.Popup? ConditionsToast => CondToast;
         protected override ObservableCollection<SampleRow> RowsOf(FlowPageVm page) => page.Flows.SampleRows;
 
         public PageForm1D()
