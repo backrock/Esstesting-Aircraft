@@ -167,6 +167,25 @@ namespace WpfAppUI.Views
             });
         }
 
+        // ---- 读当前位置：只读一次 A 区（P3 低优先级，不动机构）----
+        private async void BtnReadAr_Click(object sender, RoutedEventArgs e)
+        {
+            await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, async () =>
+            {
+                var result = await AppHost.Current.Core.RunAsync(() =>
+                {
+                    var ok = AppHost.Current.Core.ArRead("once", out var d);
+                    return (Ok: ok, Detail: d);
+                });
+                if (!IsLoaded) return;
+                var text = result.Ok
+                    ? "读当前位置：已请求读一次 A 区（结果见上方三格与 AR 原始报文）。"
+                    : "读当前位置失败：" + result.Detail;
+                AppHost.Current.Status.AppendLog(text);
+                if (!result.Ok) AppHost.Current.Nav.Host?.ShowMessage(text);
+            });
+        }
+
         private async void BtnOrigin_Click(object sender, RoutedEventArgs e)
         {
             await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, async () =>

@@ -31,6 +31,10 @@ struct DetectData {
     std::map<std::string, double> channels;
     std::vector<std::string> invalidChannels;
     bool plcOk = false;
+    // PLC 上电就绪握手未完成：true 时 plcOk=false，但这不是通信中断，
+    // 界面只显示"PLC 启动中（n s）"，不弹故障、不记通信中断。
+    bool plcStarting = false;
+    int plcStartSec = 0;
     std::string plcEndCode, plcMessage, rawFrame, regText;
     bool modbusOk = false;
     jsonx::Value modbus;

@@ -39,6 +39,16 @@ namespace {
 
 const long long kDmLiveMaxBytes = 10LL * 1024 * 1024;
 
+// ---- 串口负载相关的四个口径（改这里就够了，别散落在各函数里）----
+// 诊断块 B/G/D 默认关闭：只喂 dm_live csv，界面/流程都不消费，每轮多两条帧。
+constexpr bool kReadDiagBlocks = false;
+// A 区当前位置：一帧结束后再等 1 秒发下一帧；窗口最长 180 秒兜底。
+constexpr long long kArReadEveryMs = 1000;
+constexpr long long kArWatchMaxMs = 180000;
+// PLC 上电就绪握手：探测间隔 300 ms，最长等 90 秒（现场实测 59 秒）。
+constexpr long long kPlcReadyProbeGapMs = 300;
+constexpr long long kPlcReadyMaxMs = 90000;
+
 struct DmLiveState {
     FILE* fp = nullptr;
     std::string day;
@@ -64,6 +74,11 @@ struct DmLiveState {
     int arLastRot = 0, arLastHgt = 0, arLastDst = 0;
     // 最近一轮 AR 读的原始报文，给界面（定位页 / 状态监视页）原样显示。
     std::string arFrameText;
+    // 按需读窗口：只在 0096/0097/0098/001F 成功后、开机一次、按钮点击时打开。
+    bool arWatch = false;          // 窗口是否开启
+    long long arWatchStartMs = 0;  // 窗口开启时刻（算 180 s 兜底）
+    long long arLastRoundMs = 0;   // 上一轮 AR 读结束时刻（帧结束才计时）
+    bool arOneShot = false;        // 只读一次（开机 / 界面按钮）
 };
 
 DmLiveState g_dmLive;
@@ -400,6 +415,13 @@ bool FuelDevice::Open() {
     }
     lastOpenError_.clear();
     plc_.SetTraceCallback([](const std::string& s) { Logger::SerialLog().Trace("[PLC] " + s); });
+    // 每次开串口都重新握手：PLC 可能刚上电，或刚被断电重启。
+    plcReadied_ = false;
+    plcProbeStartMs_ = 0;
+    lastProbeMs_ = 0;
+    plcReadyTimeoutLogged_ = false;
+    plcReadFailN_ = 0;
+    arBootReadDone_ = false;
 
     // COM1 不在此开关；这里只管 COM2。
     return true;
@@ -423,6 +445,13 @@ bool FuelDevice::EnsurePlcOpen(std::string& err) {
     }
     lastOpenError_.clear();
     plc_.SetTraceCallback([](const std::string& s) { Logger::SerialLog().Trace("[PLC] " + s); });
+    // 重开串口后先重新握手，不把"上次会话的已就绪"当真。
+    plcReadied_ = false;
+    plcProbeStartMs_ = 0;
+    lastProbeMs_ = 0;
+    plcReadyTimeoutLogged_ = false;
+    plcReadFailN_ = 0;
+    arBootReadDone_ = false;
     Logger::SerialLog().Info("PLC reopened ok (COM2) - link recovered without restarting the program");
     return true;
 }
@@ -439,6 +468,10 @@ bool FuelDevice::IsOpen() const {
 
 void FuelDevice::PollDmExtensions() {
     const long long now = util::NowMs();
+    // ---- 诊断块 B/G/D：默认关闭（kReadDiagBlocks = false）----
+    // 这三块只喂 dm_live_*.csv，界面与流程都不消费；每轮多两条帧会把串口占满，
+    // 50 字主读的间隔被顶到 600 ms 以上。要现场排查时把这个常量改回 true 即可。
+    if (kReadDiagBlocks) {
     // G 块（模拟量单元参数）：量程字 D0258 决定 AI 换算档位，60 秒刷新一次。
     if (g_dmLive.g.empty() || now - g_dmLive.lastRangeMs > 60000) {
         omron::HostLinkResult r = plc_.ReadDM(0x0258, 13);
@@ -455,6 +488,24 @@ void FuelDevice::PollDmExtensions() {
         omron::HostLinkResult rd = plc_.ReadDM(0x006E, 8);
         if (rd.ok) g_dmLive.d = plc_.LastWords();
     }
+    }   // end if (kReadDiagBlocks)
+
+    // ---- A 区当前位置：按需读，不再每轮读 ----
+    //   开窗：0096 / 0097 / 0098 / 001F 下发成功、开机就绪后读一次、界面点"读当前位置"；
+    //   关窗：流程到位或停止（业务层发 ar_read stop）、读失败到上限、或 180 s 兜底。
+    //   节奏：上一帧完全结束后再等 1 秒才发下一帧（成功失败一样），不是固定节拍。
+    if (g_dmLive.arWatch && now - g_dmLive.arWatchStartMs >= kArWatchMaxMs) {
+        g_dmLive.arWatch = false;
+        Logger::SerialLog().Warn("[AR] watch auto-stopped after " +
+                                 std::to_string(kArWatchMaxMs / 1000) + " s (no stop signal received)");
+    }
+    // 两个标志同时为 true（窗口在跑，又压了一次"读当前位置"或开机单读）时以窗口为准：
+    // 直接把一次性读吃掉，否则它会绕过下面 1 秒间隔，在两个窗口帧之间多插一帧。
+    if (g_dmLive.arWatch && g_dmLive.arOneShot) g_dmLive.arOneShot = false;
+    const bool arOneShot = g_dmLive.arOneShot;
+    g_dmLive.arOneShot = false;
+    if (!g_dmLive.arWatch && !arOneShot) return;                                // 空闲：一条 AR 帧都不发
+    if (!arOneShot && now - g_dmLive.arLastRoundMs < kArReadEveryMs) return;    // 帧结束再等 1 秒
     // AR 区实时位置：A276~A279（旋转低/高 + 升降低/高）、A322~A323（前后低/高）。
     // 三轴位置字的权威口径（与 PLC 程序 MOV 段、probe_demo 文档一致）：
     //   端口 0 旋转 A276/A277、端口 1 升降 A278/A279、端口 2 前后 A322/A323——低字在前。
@@ -483,6 +534,8 @@ void FuelDevice::PollDmExtensions() {
     }
 
     g_dmLive.arFrameText = "A275(0x0113) | " + ArReadLine(r1) + "\nA322(0x0142) | " + ArReadLine(r2);
+    // 这一轮（两帧）到此结束，下一次读至少等 1 秒（见上面的 kArReadEveryMs）。
+    g_dmLive.arLastRoundMs = util::NowMs();
 
     const bool arOkNow = r1.ok && r2.ok;
     if (arOkNow) {
@@ -545,6 +598,45 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
             out.error = "plc: " + oe;
         }
     }
+    // ---- PLC 上电就绪握手 ----
+    // CP1H 上电要做单元识别 / IO 存储器清除 / 自诊断 / 程序恢复（手册 2-4-4），
+    // 现场实测约 59 秒。这段期间发帧只会拿到半截应答（34 字符 / 一屏 '?'），
+    // 所以先握手再读：界面显示"PLC 启动中"，不弹故障、不记通信中断、不刷屏。
+    if (plcReady && !plcReadied_) {
+        const long long nowP = util::NowMs();
+        if (plcProbeStartMs_ == 0) {
+            plcProbeStartMs_ = nowP;
+            Logger::SerialLog().Info("PLC 启动中：开始就绪探测（读 D0000 1 字，间隔 300 ms，上限 90 s）");
+        }
+        if (nowP - lastProbeMs_ >= kPlcReadyProbeGapMs) {
+            lastProbeMs_ = nowP;
+            // 三条同时满足才算就绪：'@' 开头、前缀 @00FA0040（结束码 0000）、长度正确且 FCS 通过。
+            // ParseFinsResponse 已经把这三条都校验过，pr.ok 就是结论；失败不改帧，只重发。
+            const omron::HostLinkResult pr = plc_.ReadDM(0, 1);
+            if (pr.ok) {
+                plcReadied_ = true;
+                plcReadyTimeoutLogged_ = false;
+                Logger::SerialLog().Info("PLC ready after " +
+                                         std::to_string((nowP - plcProbeStartMs_) / 1000) + " s");
+            }
+        }
+        if (!plcReadied_) {
+            out.plcOk = false;
+            out.plcStarting = true;
+            out.plcStartSec = static_cast<int>((util::NowMs() - plcProbeStartMs_) / 1000);
+            out.plcEndCode = "----";
+            out.plcMessage = "PLC 启动中（" + std::to_string(out.plcStartSec) + " s）";
+            out.arFrameText = "PLC 启动中，未发送 AR 帧";
+            out.valid = false;
+            out.error.clear();
+            if (out.plcStartSec >= static_cast<int>(kPlcReadyMaxMs / 1000) && !plcReadyTimeoutLogged_) {
+                plcReadyTimeoutLogged_ = true;
+                Logger::SerialLog().Error("PLC 启动超过 " + std::to_string(kPlcReadyMaxMs / 1000) +
+                                          " s 仍未就绪（继续每 300 ms 探一次：查 PLC 运行开关 / COM2 电缆）");
+            }
+            return false;
+        }
+    }
     if (plcReady) {
         omron::HostLinkResult r = plc_.ReadDM(0, static_cast<unsigned int>(W_COUNT));
         out.plcOk = r.ok;
@@ -568,6 +660,23 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
                 regs << buf;
             }
             out.plcRegText = regs.str();
+        }
+        if (!r.ok) {
+            // 连续三次读失败：多半是 PLC 断电/重启，回到"启动中"重新握手，不刷通信中断。
+            if (++plcReadFailN_ >= 3 && plcReadied_) {
+                plcReadied_ = false;
+                plcProbeStartMs_ = 0;
+                plcReadyTimeoutLogged_ = false;
+                Logger::SerialLog().Warn("PLC 主读连续失败 " + std::to_string(plcReadFailN_) +
+                                         " 次：回到上电就绪握手");
+            }
+        } else {
+            plcReadFailN_ = 0;
+            if (!arBootReadDone_) {
+                // 开机就绪后读一次当前位置，界面一进来就有数；之后只在需要时读。
+                arBootReadDone_ = true;
+                g_dmLive.arOneShot = true;
+            }
         }
     }
 
@@ -693,6 +802,13 @@ PlcOpResult FuelDevice::WriteRegisters(unsigned int addr, const std::vector<unsi
         Logger::SerialLog().Error("PLC write skipped: " + out.message);
         return out;
     }
+    if (!plcReadied_) {
+        // 上电初始化没完成时写帧同样会掉进半截应答的坑，而且写不能重发，所以直接拒。
+        out.message = "PLC 启动中（上电初始化未完成），指令未下发；等界面提示 PLC 已就绪后再按";
+        out.endCode = "----";
+        Logger::SerialLog().Warn("PLC write blocked: " + out.message);
+        return out;
+    }
     omron::HostLinkResult r = plc_.WriteDM(addr, words);
     out.ok = r.ok;
     out.tx = r.tx;
@@ -702,6 +818,15 @@ PlcOpResult FuelDevice::WriteRegisters(unsigned int addr, const std::vector<unsi
     if (r.ok)
         Logger::SerialLog().Info("PLC write ok: D" + omron::FormatAddress(addr, plcCfg_.encoding) +
                                 " words=" + std::to_string(words.size()));
+    // 定位/回原点指令下发成功 -> 打开 A 区当前位置的按需读窗口（0096/0097/0098/001F）。
+    // 只在这四条成功后开，别的地方不开；关窗由流程到位/停止（ar_read stop）或 180 s 兜底。
+    if (r.ok && (addr == 0x0096u || addr == 0x0097u || addr == 0x0098u || addr == 0x001Fu)) {
+        g_dmLive.arWatch = true;
+        g_dmLive.arWatchStartMs = util::NowMs();
+        g_dmLive.arLastRoundMs = 0;      // 立刻读第一条
+        Logger::SerialLog().Info("[AR] watch start after D" +
+                                 omron::FormatAddress(addr, plcCfg_.encoding) + " write ok");
+    }
     else
         Logger::SerialLog().Error("PLC write FAILED: " + r.message + " tx=" + util::frameToText(r.tx));
     return out;
@@ -725,6 +850,42 @@ PlcOpResult FuelDevice::ReadRegisters(unsigned int addr, unsigned int count) {
     out.endCode = r.endCode;
     out.message = r.message;
     out.words = plc_.LastWords();
+    return out;
+}
+
+// A 区当前位置的开关（在设备线程上执行，只改状态、不碰串口）。
+// 真正的读在 PollDmExtensions 里：窗口开着或无一次单读时才发帧，
+// 而且一帧完全结束后再等 1 秒（kArReadEveryMs）才发下一帧。
+PlcOpResult FuelDevice::ArReadCommand(const std::string& mode) {
+    PlcOpResult out;
+    const long long now = util::NowMs();
+    if (mode == "start") {
+        g_dmLive.arWatch = true;
+        g_dmLive.arWatchStartMs = now;
+        g_dmLive.arLastRoundMs = 0;      // 立刻读第一条
+        out.ok = true;
+        out.message = "AR 按需读已开启（1 秒一帧，到位/停止即关，最长 " +
+                      std::to_string(kArWatchMaxMs / 1000) + " s）";
+        Logger::SerialLog().Info("[AR] watch start（按需读窗口开启）");
+        return out;
+    }
+    if (mode == "stop") {
+        g_dmLive.arWatch = false;
+        g_dmLive.arOneShot = false;      // 停止时连没执行的一次性读一起作废，停了就不再发 AR 帧
+        out.ok = true;
+        out.message = "AR 按需读已停止";
+        Logger::SerialLog().Info("[AR] watch stop（按需读窗口关闭）");
+        return out;
+    }
+    if (mode == "once") {
+        g_dmLive.arOneShot = true;
+        out.ok = true;
+        out.message = "AR 单次读已排队";
+        Logger::SerialLog().Info("[AR] one-shot read queued");
+        return out;
+    }
+    out.message = "未知的 ar_read mode \"" + mode + "\"（只认 once / start / stop）";
+    Logger::SerialLog().Warn("AR read rejected: " + out.message);
     return out;
 }
 

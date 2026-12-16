@@ -33,10 +33,14 @@
 
 namespace plc {
 
-// 请求类型：轮询（只读快照）/ 单次读 / 单次写 / 批量写 / 按动作名执行（推荐）。
-enum class ReqKind { Poll = 0, Read = 1, Write = 2, Batch = 3, Action = 4 };
-// 优先级：数值越小越优先（Safety=0 安全动作、Ops=1 界面与流程、Poll=2 周期轮询）。
-enum class ReqPrio { Safety = 0, Ops = 1, Poll = 2 };
+// 请求类型：轮询（只读快照）/ 单次读 / 单次写 / 批量写 / 按动作名执行（推荐）/ AR 位置读。
+enum class ReqKind { Poll = 0, Read = 1, Write = 2, Batch = 3, Action = 4, ArRead = 5 };
+// 优先级：数值越小越优先。
+//   Safety = P0 停止/安全动作（永不被取消）
+//   Ops    = P1 写寄存器、批量写、动作（0096 / 0097 / 0098）
+//   Poll   = P2 必须读（主 50 字轮询，单槽只留最新一条）
+//   Diag   = P3 诊断读（B/G/D 块、A 区按需读，单槽只留最新一条，可丢）
+enum class ReqPrio { Safety = 0, Ops = 1, Poll = 2, Diag = 3 };
 
 // 一条设备请求。addr 是 DM 字地址（16 进制书写），value 单字写入值，
 // words 用于批量写；Action 请求只用 action + words（参数），地址由设备模块自己查表。
@@ -118,6 +122,8 @@ public:
     DevResult Execute(const std::string& tag, const std::string& action,
                       const std::vector<unsigned int>& args,
                       ReqPrio prio = ReqPrio::Ops, int waitMs = 2500);
+    // A 区当前位置（只读）。mode: once / start / stop；走 Diag（P3）优先级。
+    DevResult ArRead(const std::string& tag, const std::string& mode, int waitMs = 3000);
     int CancelPending();
     bool Running() const { return running_.load(); }
     size_t Pending() const;
@@ -145,7 +151,8 @@ private:
     std::condition_variable cvReady_;
     std::deque<std::shared_ptr<DevCall>> safety_;
     std::deque<std::shared_ptr<DevCall>> ops_;
-    std::shared_ptr<DevCall> poll_;
+    std::shared_ptr<DevCall> poll_;   // P2 必须读：单槽，新请求取代旧的
+    std::shared_ptr<DevCall> diag_;   // P3 诊断读：单槽，新请求取代旧的
 };
 
 } // namespace plc

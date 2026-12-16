@@ -84,7 +84,8 @@ void DevBus::Stop() {
         for (auto& c : safety_) { c->Abandon("stopped before execution"); if (c->Request().token) ResultTable::Instance().Abandon(c->Request().token, "bus stopped"); }
         for (auto& c : ops_) { c->Abandon("stopped before execution"); if (c->Request().token) ResultTable::Instance().Abandon(c->Request().token, "bus stopped"); }
         if (poll_) { poll_->Abandon("stopped before execution"); if (poll_->Request().token) ResultTable::Instance().Abandon(poll_->Request().token, "bus stopped"); }
-        safety_.clear(); ops_.clear(); poll_.reset();
+        if (diag_) { diag_->Abandon("stopped before execution"); if (diag_->Request().token) ResultTable::Instance().Abandon(diag_->Request().token, "bus stopped"); }
+        safety_.clear(); ops_.clear(); poll_.reset(); diag_.reset();
     }
     cvReady_.notify_all();
     if (th_.joinable() && std::this_thread::get_id() != th_.get_id()) th_.join();
@@ -103,6 +104,10 @@ void DevBus::Push(std::shared_ptr<DevCall> c) {
             if (p == ReqPrio::Poll) {
                 if (poll_) poll_->Abandon("superseded by newer poll");
                 poll_ = c;
+            } else if (p == ReqPrio::Diag) {
+                // P3 诊断读/按需读同样只留最新一条，旧的直接丢（它只是"看一眼"，不是必须）。
+                if (diag_) diag_->Abandon("superseded by newer diag read");
+                diag_ = c;
             } else if (p == ReqPrio::Safety) {
                 if (safety_.size() >= kMaxQueuedRequests) rejected = true;
                 else safety_.push_back(c);
@@ -120,15 +125,18 @@ void DevBus::Push(std::shared_ptr<DevCall> c) {
 
 std::shared_ptr<DevCall> DevBus::Pop() {
     std::unique_lock<std::mutex> lk(mu_);
-    cvReady_.wait(lk, [this] { return !running_.load() || !safety_.empty() || !ops_.empty() || poll_; });
-    if (!safety_.empty()) { auto c = safety_.front(); safety_.pop_front(); return c; }
-    if (!ops_.empty()) { auto c = ops_.front(); ops_.pop_front(); return c; }
-    if (poll_) { auto c = poll_; poll_.reset(); return c; }
+    cvReady_.wait(lk, [this] {
+        return !running_.load() || !safety_.empty() || !ops_.empty() || poll_ || diag_;
+    });
+    if (!safety_.empty()) { auto c = safety_.front(); safety_.pop_front(); return c; }   // P0
+    if (!ops_.empty()) { auto c = ops_.front(); ops_.pop_front(); return c; }           // P1
+    if (poll_) { auto c = poll_; poll_.reset(); return c; }                             // P2
+    if (diag_) { auto c = diag_; diag_.reset(); return c; }                             // P3
     return nullptr;
 }
 
 // 设备线程主体。重点：
-//   1) 优先级顺序固定：安全动作 -> 业务读写 -> 轮询；
+//   1) 优先级顺序固定：安全动作(P0) -> 业务读写(P1) -> 必须读(P2) -> 诊断读(P3)；
 //   2) 只有非轮询请求才置 busy_，界面据此显示"设备忙：写寄存器 xxx"；
 //   3) 每一步都调 call->Complete 释放调用方，绝不吞异常结果。
 void DevBus::Loop() {
@@ -147,9 +155,10 @@ void DevBus::Loop() {
         }
         if (r.kind != ReqKind::Poll) {
             std::lock_guard<std::mutex> lk(infoMu_);
-            busyKind_ = r.kind == ReqKind::Read  ? "读寄存器"
-                      : r.kind == ReqKind::Write ? "写寄存器"
-                      : r.kind == ReqKind::Batch ? "批量写" : "执行动作";
+            busyKind_ = r.kind == ReqKind::Read   ? "读寄存器"
+                      : r.kind == ReqKind::Write  ? "写寄存器"
+                      : r.kind == ReqKind::Batch  ? "批量写"
+                      : r.kind == ReqKind::ArRead ? "读当前位置" : "执行动作";
             busyTag_ = r.tag;
             busy_ = true;
         }
@@ -172,6 +181,10 @@ void DevBus::Loop() {
             break;
         case ReqKind::Action:
             res->plc = dev_->Execute(r.action, r.words);
+            res->ok = res->plc.ok; res->why = res->plc.message;
+            break;
+        case ReqKind::ArRead:
+            res->plc = dev_->ArReadCommand(r.action);
             res->ok = res->plc.ok; res->why = res->plc.message;
             break;
         }
@@ -231,7 +244,19 @@ DevResult DevBus::Execute(const std::string& tag, const std::string& action,
     return Submit(r);
 }
 
-// 取消所有尚未开始执行的普通请求与轮询（安全动作不取消）。
+// A 区当前位置：mode = once / start / stop。
+// 只读、可丢，所以固定走 P3（Diag）；即使被更新的一条取代也不会影响流程。
+DevResult DevBus::ArRead(const std::string& tag, const std::string& mode, int waitMs) {
+    DevRequest r;
+    r.kind = ReqKind::ArRead;
+    r.prio = ReqPrio::Diag;
+    r.action = mode;
+    r.tag = tag;
+    r.waitMs = waitMs;
+    return Submit(r);
+}
+
+// 取消所有尚未开始执行的普通请求、轮询与诊断读（安全动作 P0 不取消）。
 // 流程引擎"停止"时用它，避免停止后队列里的旧步骤还在继续下发。
 int DevBus::CancelPending() {
     std::deque<std::shared_ptr<DevCall>> dropped;
@@ -239,6 +264,7 @@ int DevBus::CancelPending() {
         std::lock_guard<std::mutex> lk(mu_);
         dropped.swap(ops_);
         if (poll_) { dropped.push_back(poll_); poll_.reset(); }
+        if (diag_) { dropped.push_back(diag_); diag_.reset(); }
     }
     int n = 0;
     for (auto& c : dropped) {
@@ -250,7 +276,7 @@ int DevBus::CancelPending() {
 
 size_t DevBus::Pending() const {
     std::lock_guard<std::mutex> lk(mu_);
-    return safety_.size() + ops_.size() + (poll_ ? 1u : 0u);
+    return safety_.size() + ops_.size() + (poll_ ? 1u : 0u) + (diag_ ? 1u : 0u);
 }
 
 } // namespace plc

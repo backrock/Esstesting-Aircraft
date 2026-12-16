@@ -241,8 +241,24 @@ namespace WpfAppUI.Services
                     State.GateActive = false;
                     State.ManualArrival = false;
                 }
+                // 到位了：A 区当前位置没必要再读，关掉按需读窗口（省串口）。
+                StopArWatch();
             }
             return on;
+        }
+
+        /// <summary>关掉 A 区当前位置的按需读窗口：到位/流程收口时调，失败只记日志。</summary>
+        protected void StopArWatch()
+        {
+            try
+            {
+                if (!Core.ArRead("stop", out var why) && !string.IsNullOrEmpty(why))
+                    UiLog("关闭当前位置读取失败：" + why);
+            }
+            catch (Exception ex)
+            {
+                UiLog("关闭当前位置读取异常：" + ex.Message);
+            }
         }
 
         /// <summary>进入“等待选择”步：挂握手对象，再让页面弹窗。</summary>

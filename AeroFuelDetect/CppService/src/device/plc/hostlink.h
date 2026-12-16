@@ -15,7 +15,7 @@
 //   1) 报文里的 "0014" / "001F" 这类 4 位 HEX 是"指令（DM 字地址）"，
 //      不叫"地址"，日志与文档里统一按 16 进制书写。
 //   2) 一条指令只承担一个语义、只写一个值；禁止一帧里塞两种动作，
-//      否则重发（retries）会重复触发不同动作。
+//      否则同一条指令会让 PLC 处理两种语义（重发已全局关闭，这条规则仍然必须守）。
 //   3) 帧格式是 FINS/FA，不是 C 模式 RR/WD，抄旧工程 AForm4.cs 的 OMRONPLC()。
 // ============================================================================
 // Omron Host Link master for CP1H / CP1L / CJ / CS.
@@ -66,7 +66,7 @@ struct HostLinkConfig {
     int unit = 0;                        // 帧头里的 "00"（单元号，现场未改过）
     AddrEncoding encoding = AddrEncoding::Hex; // 本项目固定 HEX（"006E"）
     int responseTimeoutMs = 600;         // 单帧应答超时，现场 600ms 够用
-    int retries = 2;                     // 超时/坏帧后的重发次数（写值幂等，可重发）
+    int retries = 0;                     // 已废弃：读写一律单次，失败只报错、不重发（保留字段仅为兼容 serial.json）
     int maxWordsPerRead = 50;            // 一帧最多 50 字（一个 227 字符应答装得下）
 };
 
@@ -172,6 +172,8 @@ private:
     bool traceEnabled_ = true;
     int okCount_ = 0;
     int errCount_ = 0;
+    // 少字应答的日志限流：不重发，只留痕，1 秒最多一条。
+    long long lastShortFrameWarnMs_ = 0;
 };
 
 } // namespace omron

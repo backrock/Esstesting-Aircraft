@@ -38,6 +38,7 @@ constexpr const char* kAct      = "act";      // {"cmd":"act","act":"OUT1_ON"}
 constexpr const char* kLogs     = "logs";     // {"cmd":"logs","since":<cursor>}
 constexpr const char* kWrite    = "write";    // {"cmd":"write","reg":"0014","value":"0001"}
 constexpr const char* kBatch    = "batch";    // {"cmd":"batch","start":"006E","values":[...]}
+constexpr const char* kArRead   = "ar_read";  // {"cmd":"ar_read","mode":"once|start|stop"}
 } // namespace rpc
 
 // A request line is a single-line JSON object terminated by LF. The reply uses the

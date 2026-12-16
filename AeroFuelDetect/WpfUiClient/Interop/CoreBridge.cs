@@ -283,7 +283,12 @@ namespace WpfAppUI.Interop
             _live.T2 = GetDouble(c, "t2", _live.T2);
             _live.Pressure = GetDouble(c, "pressure", _live.Pressure);
             _live.Flow = GetDouble(c, "flow", _live.Flow);
-            _live.PlcOk = GetBool(c, "plc_ok", false);
+            var plcOkNow = GetBool(c, "plc_ok", false);
+            // PLC 上电就绪握手（手册 2-4-4，现场实测约 59 s）：这段显示"PLC 启动中"，
+            // 不弹故障、不记通信中断——它不是通讯坏了，只是 PLC 还没初始化完。
+            var plcStarting = GetBool(c, "plc_starting", false);
+            var plcStartSec = (int)GetDouble(c, "plc_start_sec", 0);
+            _live.PlcOk = plcOkNow;
             _status.ModbusOk = GetBool(c, "modbus_ok", false);
             // 仿真下 C++ 不再拼假报文，raw_frame 为空；这一格改为固定文案，避免停在上一帧的真实报文。
             var rawFrame = GetString(c, "raw_frame", "");
@@ -293,9 +298,13 @@ namespace WpfAppUI.Interop
             _status.Label2T1 = GetString(c, "reg_text", _status.Label2T1);
             _status.PlcEndCode = GetString(c, "plc_end_code", _status.PlcEndCode);
             _status.LabelRUN1 = GetBool(c, "run", false) ? 1 : 0;
-            _status.DeviceState = GetBool(c, "plc_ok", false)
-                ? WpfAppUI.Localization.Lang.Translate("在线 / PLC 通讯正常")
-                : WpfAppUI.Localization.Lang.Translate("PLC 无应答");
+            if (plcStarting)
+                _status.DeviceState = WpfAppUI.Localization.Lang.Translate("PLC 启动中")
+                                      + $"（{plcStartSec} s）";
+            else
+                _status.DeviceState = plcOkNow
+                    ? WpfAppUI.Localization.Lang.Translate("在线 / PLC 通讯正常")
+                    : WpfAppUI.Localization.Lang.Translate("PLC 无应答");
 
             // 回读字（只读显示）：DM0024 的三个到位灯 + DM0026 的输出去回读
             _status.AckTemp = GetBool(c, "ack_temp", _status.AckTemp);

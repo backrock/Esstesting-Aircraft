@@ -16,11 +16,18 @@
 #include <chrono>
 #include <cstdio>
 #include <sstream>
+#include <thread>
 #include "util/logger.h"
+#include "util/time.h"
 
 namespace omron {
 
 static const char kCR = '\r';
+
+// 帧间保护：任何一帧（读/写）完全收完（收到 '*' + CR 或超时）之后，
+// 固定再等这么久才允许下一帧上线。PLC 在帧间需要处理间隙，背靠背连发
+// 会让上电初期出现"回 34 字符 / 回 ?"这类半截应答。
+static const int kFrameGapMs = 10;
 
 // FCS：逐字节异或（从帧首 '@' 起到 FCS 字段之前），结果取低 8 位，输出 2 位大写 16 进制。
 std::string ComputeFcs(const std::string& body) {
@@ -240,6 +247,8 @@ bool HostLink::SendAndReceive(const std::string& frame, std::string& rx, HostLin
         if (rx.size() >= 2 && rx[rx.size() - 2] == '*' && rx.back() == kCR) break;
         if (rx.size() > 1024) break; // runaway guard
     }
+    // 这一帧（不管成功还是超时）到此结束，先给 PLC 留出帧间间隙，再允许下一条。
+    std::this_thread::sleep_for(std::chrono::milliseconds(kFrameGapMs));
     if (traceEnabled_ && trace_) trace_("RX " + util::frameToText(rx));
     if (rx.empty()) {
         res.timedOut = true;
@@ -353,12 +362,10 @@ HostLinkResult HostLink::WriteDM(unsigned int startAddr, const std::vector<unsig
     return Execute("WD", params.str(), 0, true);
 }
 
-// 读 DM 区（FINS/FA）：一次最多 maxWordsPerRead 个字（默认 50），失败按 retries 重发。
+// 读 DM 区（FINS/FA）：一次最多 maxWordsPerRead 个字（默认 50）。
 // 说明：
-//   - retries=2 表示失败后最多再发 2 帧，总共 3 次；
-//   - PLC 对重复读是幂等的，重发不会产生副作用；
-//   - 收到字数少于请求数时不判失败，只在 message 里标注 "[short frame]"，
-//     由上层决定要不要补读。
+//   - 任何帧都不重发：失败一次就原样返回，由上层计数/报错（重发只会把一次失败放大成占线）；
+//   - 收到字数少于请求数时不判失败，直接用作结果（跟旧工程一致）。
 HostLinkResult HostLink::FinsRead(unsigned int startAddr, unsigned int count) {
     std::lock_guard<std::mutex> lk(mu_);
     HostLinkResult res;
@@ -367,44 +374,28 @@ HostLinkResult HostLink::FinsRead(unsigned int startAddr, unsigned int count) {
         count = static_cast<unsigned int>(cfg_.maxWordsPerRead);
     lastWords_.clear();
     res.tx = BuildFinsReadFrame(cfg_.unit, startAddr, count);
-    // cfg_.retries is how many extra frames may be sent after a failed exchange
-    // (service.json "retries": 2 -> at most 3 frames). The old bench also sent the
-    // same frame twice, so a duplicate is harmless for the PLC.
-    const int attempts = (cfg_.retries > 0 ? cfg_.retries : 0) + 1;
+    // cfg_.retries 字段保留但已不再使用：读写一律单次，失败只报错、不重发。
     std::string rx;
-    for (int a = 0; a < attempts; ++a) {
-        res = HostLinkResult();
-        res.tx = BuildFinsReadFrame(cfg_.unit, startAddr, count);
-        if (!SendAndReceive(res.tx, rx, res)) {
-            if (a + 1 < attempts) {
-                if (traceEnabled_ && trace_) trace_("RETRY " + std::to_string(a + 1) + " read D" +
-                                                    FormatAddress(startAddr, cfg_.encoding) + " after: " + res.message);
-                continue;
-            }
-            ++errCount_;
-            return res;
-        }
-        res.rx = rx;
-        std::string msg, code;
-        if (!ParseFinsResponse(rx, lastWords_, code, msg)) {
-            res.message = msg;
-            res.endCode = code;
-            if (a + 1 < attempts) {
-                if (traceEnabled_ && trace_) trace_("RETRY " + std::to_string(a + 1) + " read after: " + msg);
-                continue;
-            }
-            ++errCount_;
-            return res;
-        }
-        res.endCode = code;
-        res.ok = true;
-        res.message = "ok (" + std::to_string(lastWords_.size()) + " words)";
-        if (lastWords_.size() < count)
-            res.message += " [short frame: expected " + std::to_string(count) + "]";
-        ++okCount_;
+    res = HostLinkResult();
+    res.tx = BuildFinsReadFrame(cfg_.unit, startAddr, count);
+    if (!SendAndReceive(res.tx, rx, res)) {
+        ++errCount_;
         return res;
     }
-    ++errCount_;
+    res.rx = rx;
+    std::string msg, code;
+    if (!ParseFinsResponse(rx, lastWords_, code, msg)) {
+        res.message = msg;
+        res.endCode = code;
+        ++errCount_;
+        return res;
+    }
+    res.endCode = code;
+    res.ok = true;
+    res.message = "ok (" + std::to_string(lastWords_.size()) + " words)";
+    if (lastWords_.size() < count)
+        res.message += " [short frame: expected " + std::to_string(count) + "]";
+    ++okCount_;
     return res;
 }
 
@@ -418,43 +409,39 @@ HostLinkResult HostLink::FinsReadArea(const std::string& areaCode, unsigned int 
     if (count > static_cast<unsigned int>(cfg_.maxWordsPerRead))
         count = static_cast<unsigned int>(cfg_.maxWordsPerRead);
     lastWords_.clear();
-    const int attempts = (cfg_.retries > 0 ? cfg_.retries : 0) + 1;
+    // 不重发：读也单次，失败一次就返回。
     std::string rx;
-    for (int a = 0; a < attempts; ++a) {
-        res = HostLinkResult();
-        res.tx = BuildFinsReadFrameArea(cfg_.unit, areaCode, startAddr, count);
-        if (!SendAndReceive(res.tx, rx, res)) {
-            if (a + 1 < attempts) continue;
-            ++errCount_;
-            return res;
-        }
-        res.rx = rx;
-        std::string msg, code;
-        if (!ParseFinsResponse(rx, lastWords_, code, msg)) {
-            res.message = msg;
-            res.endCode = code;
-            if (a + 1 < attempts) continue;
-            ++errCount_;
-            return res;
-        }
-        res.endCode = code;
-        // 半截应答不能算成功：调用方按"字数 = 请求数"逐字搬走，
-        // 少回来的那几格会沿用上一次的旧值，看上去像"读到了但不动"。
-        // 所以这里按 FINS 请求的字数硬校验，少了就是失败（可重发）。
-        if (lastWords_.size() < count) {
-            res.ok = false;
-            res.message = "short frame: got " + std::to_string(lastWords_.size()) +
-                          " words, expected " + std::to_string(count);
-            if (a + 1 < attempts) continue;
-            ++errCount_;
-            return res;
-        }
-        res.ok = true;
-        res.message = "ok (" + std::to_string(lastWords_.size()) + " words)";
-        ++okCount_;
+    res = HostLinkResult();
+    res.tx = BuildFinsReadFrameArea(cfg_.unit, areaCode, startAddr, count);
+    if (!SendAndReceive(res.tx, rx, res)) {
+        ++errCount_;
         return res;
     }
-    ++errCount_;
+    res.rx = rx;
+    std::string msg, code;
+    if (!ParseFinsResponse(rx, lastWords_, code, msg)) {
+        res.message = msg;
+        res.endCode = code;
+        ++errCount_;
+        return res;
+    }
+    res.endCode = code;
+    // 少字应答：不判失败、不重发，跟旧工程一致——回来几个字就用几个字，
+    // 缺的格子由调用方保持原值（旧 VB 也是"用到哪算到哪"）。
+    // 只在 message 里标注，并限流(1 秒最多一条)打一条串口日志，便于现场核对。
+    res.ok = true;
+    res.message = "ok (" + std::to_string(lastWords_.size()) + " words)";
+    if (lastWords_.size() < count) {
+        res.message += " [short frame: expected " + std::to_string(count) + "]";
+        const long long now = util::NowMs();
+        if (now - lastShortFrameWarnMs_ >= 1000) {
+            lastShortFrameWarnMs_ = now;
+            util::Logger::SerialLog().Warn("[PLC] short frame: got " +
+                std::to_string(lastWords_.size()) + " words, expected " +
+                std::to_string(count) + " (used as-is, not resent)");
+        }
+    }
+    ++okCount_;
     return res;
 }
 
@@ -494,53 +481,40 @@ bool ValidateDmWrite(unsigned int dmAddr, const std::vector<unsigned int>& words
     return true;
 }
 
-// 写 DM 区（FINS/FA）：先过协议层边界校验，再按 retries 重发。
-// 注意：写是不幂等的，重发同一帧仍然安全（写同样的值），但绝不允许上层在一帧内
-// 携带多个语义（一条指令只对应一个写值），否则重发会重复触发不同动作。
+// 写 DM 区（FINS/FA）：先过协议层边界校验，再发一帧，失败直接返回（不重发）。
+// 一条指令只对应一个写值，上层拿到失败原因后由人工决定是否重按。
 HostLinkResult HostLink::FinsWrite(unsigned int startAddr, const std::vector<unsigned int>& words) {
     std::lock_guard<std::mutex> lk(mu_);
     HostLinkResult res;
     std::string why;
     if (!ValidateDmWrite(startAddr, words, why)) { res.message = why; ++errCount_; return res; }
-    const int attempts = (cfg_.retries > 0 ? cfg_.retries : 0) + 1;
+    // 写帧永不重发：失败就原样返回，由界面提示"下发失败，请人工重按"。
+    // 重发会让同一条命令被 PLC 执行两次，对边沿触发的命令字就是两次不同结果。
     std::string rx;
-    for (int a = 0; a < attempts; ++a) {
-        res = HostLinkResult();
-        res.tx = BuildFinsWriteFrame(cfg_.unit, startAddr, words);
-        if (res.tx.size() > 1024) {
-            res.message = "拒绝写入：帧长度 " + std::to_string(res.tx.size()) + " 超过上限 1024";
-            ++errCount_;
-            return res;
-        }
-        if (!SendAndReceive(res.tx, rx, res)) {
-            if (a + 1 < attempts) {
-                if (traceEnabled_ && trace_) trace_("RETRY " + std::to_string(a + 1) + " write D" +
-                                                    FormatAddress(startAddr, cfg_.encoding) + " after: " + res.message);
-                continue;
-            }
-            ++errCount_;
-            return res;
-        }
-        res.rx = rx;
-        std::vector<unsigned int> dummy;
-        std::string msg, code;
-        if (!ParseFinsResponse(rx, dummy, code, msg)) {
-            res.message = msg;
-            res.endCode = code;
-            if (a + 1 < attempts) {
-                if (traceEnabled_ && trace_) trace_("RETRY " + std::to_string(a + 1) + " write after: " + msg);
-                continue;
-            }
-            ++errCount_;
-            return res;
-        }
-        res.endCode = code;
-        res.ok = true;
-        res.message = "ok (wrote " + std::to_string(words.size()) + " word(s))";
-        ++okCount_;
+    res = HostLinkResult();
+    res.tx = BuildFinsWriteFrame(cfg_.unit, startAddr, words);
+    if (res.tx.size() > 1024) {
+        res.message = "拒绝写入：帧长度 " + std::to_string(res.tx.size()) + " 超过上限 1024";
+        ++errCount_;
         return res;
     }
-    ++errCount_;
+    if (!SendAndReceive(res.tx, rx, res)) {
+        ++errCount_;
+        return res;
+    }
+    res.rx = rx;
+    std::vector<unsigned int> dummy;
+    std::string msg, code;
+    if (!ParseFinsResponse(rx, dummy, code, msg)) {
+        res.message = msg;
+        res.endCode = code;
+        ++errCount_;
+        return res;
+    }
+    res.endCode = code;
+    res.ok = true;
+    res.message = "ok (wrote " + std::to_string(words.size()) + " word(s))";
+    ++okCount_;
     return res;
 }
 

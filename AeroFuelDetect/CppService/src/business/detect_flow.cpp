@@ -50,6 +50,7 @@ std::string DetectData::ToJson() const {
     v.set("elapsed_ms", static_cast<long long>(elapsedMs)); v.set("run", running); v.set("running", running);
     v.set("t1", t1); v.set("t2", t2); v.set("pressure", pressure); v.set("flow", flow);
     v.set("plc_ok", plcOk); v.set("plc_end_code", plcEndCode); v.set("raw_frame", rawFrame); v.set("reg_text", regText);
+    v.set("plc_starting", plcStarting); v.set("plc_start_sec", plcStartSec);
     v.set("status_limit_raw", static_cast<int>(statusLimitRaw));
     v.set("status_out_raw", static_cast<int>(statusOutRaw)); v.set("ack_temp", ackTemp); v.set("ack_heat", ackHeat);
     v.set("ack_sample", ackSample); v.set("out1", out1); v.set("out2", out2); v.set("out3", out3);
@@ -100,6 +101,7 @@ void DetectFlow::BuildData(const plc::DeviceSnapshot& s, DetectData& out) {
     out.timestamp=s.ts; out.t1=s.t1; out.t2=s.t2;
     out.pressure=s.channels.count("pressure")?s.channels.at("pressure"):0.0; out.flow=s.channels.count("flow")?s.channels.at("flow"):0.0;
     out.channels=s.channels; out.plcOk=s.plcOk; out.plcEndCode=s.plcEndCode; out.plcMessage=s.plcMessage; out.rawFrame=s.plcRx; out.regText=s.plcRegText;
+    out.plcStarting=s.plcStarting; out.plcStartSec=s.plcStartSec;
     out.statusLimitRaw=s.statusLimitRaw; out.statusOutRaw=s.statusOutRaw;
     out.ackTemp=LimitDigitIsOne(s.statusLimitRaw,1); out.ackHeat=LimitDigitIsOne(s.statusLimitRaw,2); out.ackSample=LimitDigitIsOne(s.statusLimitRaw,3);
     out.out1=s.out1; out.out2=s.out2; out.out3=s.out3;
@@ -131,6 +133,10 @@ bool DetectFlow::SampleOnce(DetectData& out) {
         std::lock_guard<std::mutex> lk(mu_);
         const std::string reason=data.plcMessage.empty()?"unknown":data.plcMessage;
         if(data.plcOk){ if(plcFailStreak_>0){log="PLC read recovered after "+std::to_string(plcFailStreak_)+" failed ticks";plcFailStreak_=0;} }
+        else if(data.plcStarting){
+            // PLC 上电初始化没完成：不算通讯中断、不累计失败、不刷日志（C++ 那边已打"启动中/就绪"）。
+            plcFailStreak_=0;
+        }
         else {++plcFailStreak_;if(data.timestamp-lastPlcFailLogMs_>=kPlcFailLogEveryMs){lastPlcFailLogMs_=data.timestamp;log="PLC read failed ("+std::to_string(plcFailStreak_)+" ticks): "+reason;}}
         ++idx_;
         // 50 字块换算后的有效值不再写 CSV，按 5 秒抽样写一条日志留痕。

@@ -57,6 +57,12 @@ CORE_API int Core_GetState(char* outJson, int outCap);
 // Log ring: {"ok":true,"data":{"cursor":N,"lines":[{"id":..,"text":".."}]}}
 CORE_API int Core_GetLogs(long long sinceId, char* outJson, int outCap);
 
+// A 区当前位置的按需读开关（只读，P3 低优先级）：
+//   mode = "once"  读一次（界面"读当前位置"按钮）
+//        = "start" 打开窗口（0096/0097/0098/001F 下发成功后由 C++ 自己开，界面也可主动开）
+//        = "stop"  关闭窗口（流程到位/停止时由界面调用）
+CORE_API int Core_ArRead(const char* mode, char* outJson, int outCap);
+
 // One named action ("OUT1_ON", "STOP_TEST", "MODE_TEMP_CAL", ...).
 // argsJson may be NULL or an object, e.g. {"value":"0001"}.
 // 同步兼容路径：调用线程上执行完才返回（START_TEST 与命令行诊断在用）。界面新路径改用 Core_Submit。

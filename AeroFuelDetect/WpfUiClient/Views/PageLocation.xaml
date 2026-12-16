@@ -83,8 +83,10 @@
                                 <TextBlock Text="旋转" Width="52" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center"/>
                                 <TextBlock Text="{Binding ArRotDisplay}" FontSize="{DynamicResource Font.Title.Size}" FontWeight="SemiBold"/>
                             </StackPanel>
+                            <Button Content="读当前位置" Margin="0,10,0,0" HorizontalAlignment="Left"
+                                    Click="BtnReadAr_Click" ToolTip="只读一次 A 区当前位置"/>
                             <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}"
-                                       Text="读 A275~A278、A322~A323，每秒刷新；PLC 无应答时显示 --。"/>
+                                       Text="读 A275~A278、A322~A323。只在定位/回原点下发成功后按需读（1 秒一帧，到位即停），或点上面的按钮读一次；PLC 无应答时显示 --。"/>
                         </StackPanel>
                     </Border>
                 </Grid>

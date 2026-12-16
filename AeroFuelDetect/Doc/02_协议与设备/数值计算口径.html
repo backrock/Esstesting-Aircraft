@@ -60,8 +60,8 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <table>
 <tr><th>显示项</th><th>单位</th><th>计算方式</th><th>来源</th><th>换算 / 参数</th><th>刷新与定版</th></tr>
 <tr><td>水流速率</td><td>L/min</td><td><b>不是测量值</b>，是试验条件页的手填设定值，直接显示、直接写进表格"水流量"列</td><td class="mono">C / D</td><td>界面第 9 项 BC9，落盘 <span class="mono">SCANSHUC29</span>；现场没有水流量计</td><td>改输入框即刷新</td></tr>
-<tr><td>进水口温度</td><td>℃</td><td>段内 <b>T8 逐帧累加的平均</b>：ΣT8 ÷ 累加帧数。段满 120 秒定版；不足 120 秒在段末定版</td><td class="mono">A</td><td>T8 = <span class="mono">DM0007</span> × 0.1（PLC 里是 0.1℃ 定点数）</td><td>每结算一行的秒更新；冻结后不再变</td></tr>
-<tr><td>出水口温度</td><td>℃</td><td>同上，用 T9：ΣT9 ÷ 累加帧数</td><td class="mono">A</td><td>T9 = <span class="mono">DM0008</span> × 0.1</td><td>同上</td></tr>
+<tr><td>进水口温度</td><td>℃</td><td>段内 <b>T8 逐帧累加的平均</b>：ΣT8 ÷ 累加帧数。段满 120 秒定版；不足 120 秒在段末定版</td><td class="mono">A</td><td>T8 = <span class="mono">DM0007</span> × 0.1（PLC 里是 0.1℃ 定点数）；来源＝<b>热电偶 8#</b>，2026-12-15 现场接线核对确认，与旧工程一致，不走 COM1 模拟量</td><td>每结算一行的秒更新；冻结后不再变</td></tr>
+<tr><td>出水口温度</td><td>℃</td><td>同上，用 T9：ΣT9 ÷ 累加帧数</td><td class="mono">A</td><td>T9 = <span class="mono">DM0008</span> × 0.1；来源＝<b>热电偶 9#</b>，现场接线核对确认，不走 COM1 模拟量</td><td>同上</td></tr>
 <tr><td>液温</td><td>℃</td><td>瞬时值，不算平均</td><td class="mono">A</td><td><span class="mono">DM0010</span> × 0.01（旧工程 LabelDT16 口径）</td><td>每帧刷新</td></tr>
 <tr><td>平均热流速率</td><td>W</td><td><b>热容 ×（出水平均 − 进水平均）</b>，进出水就是上面两格的均值</td><td class="mono">A + D</td><td>热容取 <span class="mono">SCANSHUC18</span>（默认 227，单位 W/℃）</td><td>随进/出水均值；段满 120 秒或段末定版</td></tr>
 <tr><td>平均热通量</td><td>kW/m²</td><td>应为 热流速率 ÷ 受热面积 A ÷ 1000；<b>受热面积未定，现行恒 0</b></td><td class="mono">E</td><td>缺 A（ini 无此键、界面无此框）</td><td>固定 0.00</td></tr>

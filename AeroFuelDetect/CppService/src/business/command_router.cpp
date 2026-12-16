@@ -280,6 +280,19 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
         return Reply(d);
     }
 
+    if (cmd == rpc::kArRead) {
+        // A 区当前位置：只读、低优先级（P3）。once/start/stop 都只是开关状态，
+        // 真正的读在设备线程 PollDmExtensions 里按"帧结束再等 1 秒"的节奏发。
+        if (!bus_ || !bus_->Running()) return ErrorReply("device bus not running");
+        const std::string mode = req.get("mode").asString("once");
+        const plc::DevResult d = bus_->ArRead("ar:" + mode, mode, 1500);
+        jsonx::Value v = jsonx::Value::MakeObject();
+        v.set("ok", d.ok);
+        v.set("mode", mode);
+        v.set("message", !d.why.empty() ? d.why : d.plc.message);
+        return Reply(v);
+    }
+
     return ErrorReply("unknown cmd \"" + cmd + "\"");
 }
 

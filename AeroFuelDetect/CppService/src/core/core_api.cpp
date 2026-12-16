@@ -111,6 +111,14 @@ int Core_GetLogs(long long sinceId, char* outJson, int outCap) {
     return WriteOut(CoreEngine::Instance().LogsJson(sinceId), outJson, outCap);
 }
 
+int Core_ArRead(const char* mode, char* outJson, int outCap) {
+    const std::string m = (mode && *mode) ? mode : "once";
+    if (m != "once" && m != "start" && m != "stop")
+        return Fail(3, "mode must be once / start / stop", outJson, outCap);
+    const std::string req = "{\"cmd\":\"ar_read\",\"mode\":\"" + m + "\"}";
+    return WriteOut(CoreEngine::Instance().Call(req), outJson, outCap);
+}
+
 int Core_Action(const char* act, const char* argsJson, char* outJson, int outCap) {
     if (!act || !*act) return Fail(3, "action name is empty", outJson, outCap);
     return WriteOut(CoreEngine::Instance().Call(BuildActRequest(act, argsJson, nullptr)), outJson, outCap);

@@ -107,6 +107,11 @@ namespace WpfAppUI.Interop
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         private static extern int Core_Action(string act, string? argsJson, StringBuilder outJson, int outCap);
 
+        // A 区当前位置（只读）：mode = once / start / stop。走设备总线 P3 低优先级，
+        // 只在定位/回原点成功后或人工点按钮时才发帧。
+        [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        private static extern int Core_ArRead(string mode, StringBuilder outJson, int outCap);
+
         // 提交路径：Core_Submit 只分配槽 + 入队，立刻返回 token（0 = 被拒）；
         // Core_TakeResult 0 = 取到 / 1 = 还没好 / 2 = 失效；Core_AbandonResult 放弃。
         [DllImport("CommonLib.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
@@ -215,6 +220,18 @@ namespace WpfAppUI.Interop
                 }
             }
             return (list.ToArray(), cursor);
+        }
+
+        /// <summary>
+        /// A 区当前位置的开关：once = 读一次，start = 开窗口，stop = 关窗口。
+        /// 只改设备侧状态，不阻塞等结果；失败原因写进 detail 由调用方决定要不要提示。
+        /// </summary>
+        public bool ArRead(string mode, out string detail)
+        {
+            var sb = new StringBuilder(1024);
+            var rc = Core_ArRead(mode ?? "once", sb, sb.Capacity);
+            detail = rc == 0 ? "" : (LastError() is { Length: > 0 } e ? e : $"ar_read rc={rc}");
+            return rc == 0;
         }
 
         /// <summary>Sends one named action; returns whether the DLL accepted it.</summary>

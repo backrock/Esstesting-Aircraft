@@ -107,6 +107,11 @@ struct DeviceSnapshot {
     int arHeight = 0;
     int arDist = 0;
     bool arOk = false;
+    // PLC 上电就绪握手：true = 还在等 PLC 完成上电初始化（现场实测约 59 s）。
+    // 这段期间不发 50 字主读、不发扩展读、不发 AR 读，界面显示"PLC 启动中"，
+    // 不弹故障、不记通信中断、不刷屏。
+    bool plcStarting = false;
+    int plcStartSec = 0;
     // 最近一轮 AR 读的原始报文（TX/RX/结束码/字值），定位页与状态监视页直接显示，
     // 现场不用翻串口日志也能核对"到底读到什么"。仿真模式填"仿真模式：未发送 AR 帧"。
     std::string arFrameText;
@@ -138,6 +143,11 @@ public:
     //   查动作表 -> 校验（Validate）-> 组帧（hostlink）-> 写串口。
     // 以后协议变了只改 hostlink / action_table，不动 Router。
     PlcOpResult Execute(const std::string& action, const std::vector<unsigned int>& args);
+
+    // A 区当前位置（只读）的开关：mode = once（单次）/ start（开窗口）/ stop（关窗口）。
+    // 窗口只在 0096/0097/0098/001F 下发成功、开机就绪后、界面点"读当前位置"时打开；
+    // 一帧完全结束后再等 1 秒才发下一帧，到位/停止即关，最长 180 s 兜底。
+    PlcOpResult ArReadCommand(const std::string& mode);
 
     bool Simulate() const { return simulate_; }
     bool WriteEnabled() const { return writeEnabled_; }
@@ -176,6 +186,14 @@ private:
 
     long long lastOpenAttemptMs_ = 0;
     std::string lastOpenError_;
+
+    // ---- PLC 上电就绪握手（读 D0000 x1 三次判据：@ 开头 / 前缀 0040 / FCS 通过）----
+    bool plcReadied_ = false;          // false = 还没握手成功，主读不发
+    long long plcProbeStartMs_ = 0;    // 本轮探测起点（0 = 尚未开始）
+    long long lastProbeMs_ = 0;        // 上次探测时刻（间隔 300 ms）
+    bool plcReadyTimeoutLogged_ = false;
+    int plcReadFailN_ = 0;             // 主读连续失败次数（>=3 认为 PLC 掉电，重新握手）
+    bool arBootReadDone_ = false;      // 开机就绪后已读过一次当前位置
 
     // ---- 仅仿真用：无 PLC 时造一份同构快照 + 模拟定位/回原点的到位回执 ----
     // 实现已拆到 fuel_simulator.h/.cpp（审计 #21）；本类只留一个调用点。
