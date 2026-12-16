@@ -205,19 +205,91 @@ namespace WpfAppUI.Views
             }, safetyCommand: true);
         }
 
-        // ---- 保存: 8 words to D006E + write the coordinates back to ini ----
+        // ---- 下发坐标：只写 D006E..D0075 八连字，IniSetting.ini 一个字都不动 ----
 
-        private async void BtnSave_Click(object sender, RoutedEventArgs e)
+        private async void BtnSend_Click(object sender, RoutedEventArgs e)
         {
-            await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, () => SaveAsync(AppHost.Current.Env));
+            await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, () => SendAsync(AppHost.Current.Env));
         }
 
-        private async Task SaveAsync(EnvironmentViewModel env)
+        private async Task SendAsync(EnvironmentViewModel env)
         {
-            if (!TryWord(env.D_Data1, out var w1, out var bad) || !TryWord(env.D_Data2, out var w2, out bad) ||
-                !TryWord(env.D_Data3, out var w3, out bad) || !TryWord(env.D_Data4, out var w4, out bad) ||
-                !TryWord(env.D_Data5, out var w5, out bad) || !TryWord(env.D_Data6, out var w6, out bad) ||
-                !TryWord(env.D_Data7, out var w7, out bad))
+            if (!ReadWords(env, out var values, out var bad))
+            {
+                var t = $"下发失败：{bad} 不是有效的十进制整数（坐标请填 0..65535，50 = 1 毫米）。";
+                AppHost.Current.Status.AppendLog(t);
+                Show(t, false);
+                return;
+            }
+
+            var sendResult = await AppHost.Current.Core.SubmitActionAsync("SEND_POSITION", new { values }, 15000);
+            if (!IsLoaded) return;
+            var sent = sendResult.Ok;
+            var detail = sendResult.Detail;
+
+            string text = sent
+                ? Localization.Lang.Pick(
+                    $"下发：D006E..D0075 已下发 [{string.Join(",", values)}]。{detail}",
+                    $"Send: D006E..D0075 sent [{string.Join(",", values)}]. {detail}")
+                : Localization.Lang.Pick(
+                    $"下发失败：坐标未下发（{detail}）。IniSetting.ini 未改动。",
+                    $"Send failed: coordinates not sent ({detail}). IniSetting.ini untouched.");
+
+            AppHost.Current.Status.AppendLog(text);
+            Show(text, sent);
+            if (!sent) AppHost.Current.Nav.Host?.ShowMessage(text);
+            if (sent) ProbeDm0024("下发坐标后", force: true);
+            // 下发成功就把这 8 个字原样留一份：判到位之后那段"续读 2 秒"拿它当目标（不做单位换算）。
+            if (sent) env.LastPosWords = values;
+        }
+
+        // ---- 读取 ini：把 SCANSHUC11..18 读回界面（只填格子，不下发、不回写）----
+
+        private void BtnReadIni_Click(object sender, RoutedEventArgs e)
+        {
+            Dictionary<string, string> all;
+            try
+            {
+                all = Services.IniSettingStore.Load();
+            }
+            catch (Exception ex)
+            {
+                var t0 = $"读取 ini 失败：{ex.Message}";
+                AppHost.Current.Status.AppendLog(t0);
+                Show(t0, false);
+                return;
+            }
+
+            var env = AppHost.Current.Env;
+            string Key(string name, string fallback) =>
+                all.TryGetValue(name, out var v) && !string.IsNullOrWhiteSpace(v) ? v.Trim() : fallback;
+
+            env.D_Data1 = Key("SCANSHUC11", env.D_Data1 ?? "");
+            env.D_Data2 = Key("SCANSHUC12", env.D_Data2 ?? "");
+            env.D_Data3 = Key("SCANSHUC13", env.D_Data3 ?? "");
+            env.D_Data4 = Key("SCANSHUC14", env.D_Data4 ?? "");
+            env.D_Data5 = Key("SCANSHUC15", env.D_Data5 ?? "");
+            env.D_Data6 = Key("SCANSHUC16", env.D_Data6 ?? "");
+            env.D_Data7 = Key("SCANSHUC17", env.D_Data7 ?? "");
+            var heatText = Key("SCANSHUC18", "");
+            if (double.TryParse(heatText, out var heatVal)) env.HeatCapacity = heatVal;
+
+            var text = Localization.Lang.Pick(
+                $"已读取 ini：SCANSHUC11..17 = [{env.D_Data1},{env.D_Data2},{env.D_Data3},{env.D_Data4},{env.D_Data5},{env.D_Data6},{env.D_Data7}]，SCANSHUC18（热容系数）= {env.HeatCapacity}。只填界面，未下发 PLC。",
+                $"Loaded from ini: SCANSHUC11..17 = [{env.D_Data1},{env.D_Data2},{env.D_Data3},{env.D_Data4},{env.D_Data5},{env.D_Data6},{env.D_Data7}], SCANSHUC18 (heat capacity) = {env.HeatCapacity}. UI only, nothing sent to PLC.");
+            AppHost.Current.Status.AppendLog(text);
+            Show(text, true);
+        }
+        // ---- 只存 ini：坐标 + 热容系数写 IniSetting.ini，不发任何 PLC 帧（PLC 离线也能存）----
+
+        private async void BtnSaveIni_Click(object sender, RoutedEventArgs e)
+        {
+            await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, () => SaveIniAsync(AppHost.Current.Env));
+        }
+
+        private async Task SaveIniAsync(EnvironmentViewModel env)
+        {
+            if (!ReadWords(env, out var values, out var bad))
             {
                 var t = $"保存失败：{bad} 不是有效的十进制整数（坐标请填 0..65535，50 = 1 毫米）。";
                 AppHost.Current.Status.AppendLog(t);
@@ -225,34 +297,19 @@ namespace WpfAppUI.Views
                 return;
             }
 
-            // Old Form1C computed D_Data4 from the raw box first and sent it. The
-            // 12000 clamp only refilled the box on the next launch; it is not used
-            // by any control logic, so the ini now stores exactly what was sent.
             var heat = (int)Math.Round(env.HeatCapacity);
-            var values = new[]
-            {
-                w1.ToString(), w2.ToString(), w3.ToString(), w4.ToString(),
-                w5.ToString(), w6.ToString(), w7.ToString(), "0"
-            };
-
-            var sendResult = await AppHost.Current.Core.SubmitActionAsync("SEND_POSITION", new { values }, 15000);
-            if (!IsLoaded) return;
-            var sent = sendResult.Ok;
-            var detail = sendResult.Detail;
-
-            // 坐标是操作员本地维护的工艺参数：PLC 是否在线，都不能把新坐标丢掉。
-            // 先写 Ui\config\IniSetting.ini，再推送引擎内存；下发成功与否只影响后面的探针和提示。
             var keys = new Dictionary<string, string>
             {
-                ["SCANSHUC11"] = w1.ToString(),
-                ["SCANSHUC12"] = w2.ToString(),
-                ["SCANSHUC13"] = w3.ToString(),
-                ["SCANSHUC14"] = w4.ToString(),
-                ["SCANSHUC15"] = w5.ToString(),
-                ["SCANSHUC16"] = w6.ToString(),
-                ["SCANSHUC17"] = w7.ToString(),
+                ["SCANSHUC11"] = values[0],
+                ["SCANSHUC12"] = values[1],
+                ["SCANSHUC13"] = values[2],
+                ["SCANSHUC14"] = values[3],
+                ["SCANSHUC15"] = values[4],
+                ["SCANSHUC16"] = values[5],
+                ["SCANSHUC17"] = values[6],
                 ["SCANSHUC18"] = heat.ToString()
             };
+
             var saveResult = await AppHost.Current.Core.RunAsync(() =>
             {
                 try
@@ -267,42 +324,47 @@ namespace WpfAppUI.Views
             });
             if (!IsLoaded) return;
 
-            string text;
-            // 提交路径：结果槽里的 ok 就是设备的真实结论，不再靠 detail 里猜"失败"字样。
-            var sendFailed = !sent;
-            if (sent && !sendFailed && saveResult.FileSaved)
-                text = Localization.Lang.Pick(
-                    $"保存：D006E..D0075 已下发 [{string.Join(",", values)}]；IniSetting.ini 已保存。{detail}",
-                    $"Save: D006E..D0075 sent [{string.Join(",", values)}]; IniSetting.ini saved. {detail}");
-            else if (sent && !sendFailed)
-                text = Localization.Lang.Pick(
-                    $"保存：D006E..D0075 已下发，但 IniSetting.ini 写入失败：{saveResult.Detail}",
-                    $"Save: D006E..D0075 sent, but writing IniSetting.ini failed: {saveResult.Detail}");
-            else if (saveResult.FileSaved && sent)
-                text = Localization.Lang.Pick(
-                    $"保存：坐标已写入 IniSetting.ini；D006E..D0075 下发未成功：{detail}",
-                    $"Save: coordinates written to IniSetting.ini; D006E..D0075 not sent: {detail}");
-            else if (saveResult.FileSaved)
-                text = Localization.Lang.Pick(
-                    $"保存：坐标已写入 IniSetting.ini；下发失败（PLC 未应答）：{detail}",
-                    $"Save: coordinates written to IniSetting.ini; sending failed (no PLC reply): {detail}");
-            else
-                text = Localization.Lang.Pick(
-                    $"保存失败：坐标未下发（{detail}），IniSetting.ini 也未写入（{saveResult.Detail}）。",
-                    $"Save failed: coordinates not sent ({detail}) and IniSetting.ini not written ({saveResult.Detail}).");
+            string text = saveResult.FileSaved
+                ? Localization.Lang.Pick(
+                    $"已存 ini：SCANSHUC11..17 = [{string.Join(",", values[0..7])}]，SCANSHUC18（热容系数）= {heat}。未下发 PLC。",
+                    $"Saved to ini: SCANSHUC11..17 = [{string.Join(",", values[0..7])}], SCANSHUC18 (heat capacity) = {heat}. Nothing sent to PLC.")
+                : Localization.Lang.Pick(
+                    $"保存失败：IniSetting.ini 未写入（{saveResult.Detail}）。坐标未下发。",
+                    $"Save failed: IniSetting.ini not written ({saveResult.Detail}). Nothing sent to PLC.");
 
             AppHost.Current.Status.AppendLog(text);
             if (!saveResult.FileSaved)
                 AppHost.Current.Status.AppendLog("IniSetting.ini 写入失败：" + saveResult.Detail);
             Show(text, saveResult.FileSaved);
-            // 下发失败的结论同时上状态栏；只是 ini 写失败时页面红字已足够，不占状态栏。
-            if (!sent) AppHost.Current.Nav.Host?.ShowMessage(text);
+        }
 
-            if (sent && !sendFailed)
+        /// <summary>
+        /// 七格坐标 → 八连字用的 string[]（第 8 字恒 "0"）。
+        /// 「下发坐标」与「只存 ini」共用这一份校验，保证两条路验证口径一致。
+        /// </summary>
+        private static bool ReadWords(EnvironmentViewModel env, out string[] values, out string bad)
+        {
+            values = Array.Empty<string>();
+            var ok1 = TryWord(env.D_Data1, out var w1, out var b1);
+            var ok2 = TryWord(env.D_Data2, out var w2, out var b2);
+            var ok3 = TryWord(env.D_Data3, out var w3, out var b3);
+            var ok4 = TryWord(env.D_Data4, out var w4, out var b4);
+            var ok5 = TryWord(env.D_Data5, out var w5, out var b5);
+            var ok6 = TryWord(env.D_Data6, out var w6, out var b6);
+            var ok7 = TryWord(env.D_Data7, out var w7, out var b7);
+            if (!(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7))
             {
-                // 坐标刚写到寄存器，按现场要求立刻读一次 DM0024。
-                ProbeDm0024("保存定位后", force: true);
+                bad = b1 + b2 + b3 + b4 + b5 + b6 + b7;   // 只有失败的那一格非空
+                return false;
             }
+
+            values = new[]
+            {
+                w1.ToString(), w2.ToString(), w3.ToString(), w4.ToString(),
+                w5.ToString(), w6.ToString(), w7.ToString(), "0"
+            };
+            bad = "";
+            return true;
         }
 
         private static bool TryWord(string? text, out int value, out string bad)

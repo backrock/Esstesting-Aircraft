@@ -89,10 +89,8 @@ namespace WpfAppUI
             _pollTimer.Start();
 
             _navTree = new NavTreeController(NavTree);
-            _chrome = new ChromeController(this, BrandSub, MenuTitle, LangLabel, BtnLight, BtnDark,
+            _chrome = new ChromeController(this, BrandSub, MenuTitle,
                                            BtnBack, StatusMsg, Crumb, _navTree);
-
-            LangBox.SelectedIndex = 0;
             Lang.Changed += (_, _) =>
             {
                 _chrome.Update();
@@ -104,7 +102,7 @@ namespace WpfAppUI
             AppHost.Current.Engine.ChoiceRequested += OnCalChoiceRequested;
             AppHost.Current.Nav.Go(null, "PageStatus");
 
-            if (_smokeMode) new SmokeRunner(ContentFrame, LangBox, Crumb).Begin();
+            if (_smokeMode) new SmokeRunner(ContentFrame, Crumb).Begin();
         }
 
         /// <summary>热电偶段烧完：引擎在后台线程触发，切回 UI 线程弹一次选择框。</summary>
@@ -145,13 +143,9 @@ namespace WpfAppUI
         private void TreeSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
             => _navTree.OnSelected(e.NewValue);
 
-        private void LangChanged(object sender, SelectionChangedEventArgs e)
-            => _chrome.OnLanguageChanged(LangBox.SelectedItem as ComboBoxItem);
 
         private void BtnBack_Click(object sender, RoutedEventArgs e) => _chrome.GoBack(ContentFrame);
 
-        private void BtnLightTheme(object sender, RoutedEventArgs e) => AppHost.Current.Theme.ApplyTheme("Light");
-        private void BtnDarkTheme(object sender, RoutedEventArgs e) => AppHost.Current.Theme.ApplyTheme("Dark");
 
         private void FrameNavigated(object sender, NavigationEventArgs e)
         {

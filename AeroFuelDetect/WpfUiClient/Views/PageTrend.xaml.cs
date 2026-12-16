@@ -103,9 +103,12 @@ namespace WpfAppUI.Views
                 // 只靠构造函数里的 RestoreState 有时会被后续布局/事件覆盖回默认值。
                 _suppress = true;
                 CbAuto.IsChecked = _state.Auto;
-                // 数据源再按静态状态钉一次：默认实时，只有操作员亲手选过历史才恢复历史。
-                RbLive.IsChecked = _state.LiveMode;
-                RbHist.IsChecked = !_state.LiveMode;
+                // 数据源固定实时：进页不恢复上次的历史选择，也不自动加载任何 CSV，
+                // 历史文件只能由操作员点「选择历史文件…」当场挑。
+                _histFile = "";
+                _histError = "";
+                RbLive.IsChecked = true;
+                RbHist.IsChecked = false;
                 _suppress = false;
                 if (!_axisLoaded) LoadAxisRange();
                 _repaint.Start();
@@ -135,7 +138,9 @@ namespace WpfAppUI.Views
                 case 3: RbAll.IsChecked = true; break;
                 default: RbP.IsChecked = true; break;
             }
-            if (_state.LiveMode) RbLive.IsChecked = true; else RbHist.IsChecked = true;
+            // 数据源恒为实时：历史模式/历史文件都不记忆。
+            RbLive.IsChecked = true;
+            RbHist.IsChecked = false;
             CbAuto.IsChecked = _state.Auto;
             _suppress = false;
 
@@ -167,7 +172,6 @@ namespace WpfAppUI.Views
             _state.Channel = RbAll?.IsChecked == true ? 3
                    : RbT?.IsChecked == true ? 1
                    : RbF?.IsChecked == true ? 2 : 0;
-            _state.LiveMode = IsLive;
             _state.Auto = CbAuto?.IsChecked == true;
             _state.Mini = MiniPanel?.Visibility == Visibility.Visible;
         }
@@ -259,8 +263,6 @@ namespace WpfAppUI.Views
                 _histSource = sourceLabel;
                 _histFile = filePath;
                 _histError = "";
-                _state.SelectedHistoryPath = filePath;
-                _state.LiveMode = false;
             }
             catch (Exception ex)
             {
@@ -383,6 +385,12 @@ namespace WpfAppUI.Views
                 CheckFileExists = true,
                 Multiselect = false
             };
+            // 对话框默认落在“文档”，操作员找不到曲线目录。默认指到本次曲线 CSV 所在目录（bin\Ui\data\RYCURVE）。
+            var csv = AppHost.Current.Status.CsvPath;
+            var curveDir = string.IsNullOrEmpty(csv) ? null : System.IO.Path.GetDirectoryName(csv);
+            if (!string.IsNullOrEmpty(curveDir) && System.IO.Directory.Exists(curveDir))
+                dialog.InitialDirectory = curveDir;
+
             if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
 
             await SelectHistoryFileAsync(dialog.FileName);
@@ -513,6 +521,7 @@ namespace WpfAppUI.Views
                     ? (en ? "   [zoomed " + (_vp.CurSpanMs / 1000.0).ToString("0.#") + " s, right-click to reset]"
                           : "   [已缩放 " + (_vp.CurSpanMs / 1000.0).ToString("0.#") + " s，右键复位]")
                     : (en ? "   wheel = zoom, drag = pan" : "   滚轮缩放 / 左键拖动平移");
+                Foot.ToolTip = null;
             }
             else
             {
@@ -521,13 +530,13 @@ namespace WpfAppUI.Views
                     : string.IsNullOrEmpty(src)
                         ? (en ? "Choose a history CSV file" : "请选择历史 CSV 文件")
                         : (en ? "History source: " : "历史来源：") + src);
-                Foot.Text = en
-                    ? string.Format(CultureInfo.InvariantCulture,
-                        "{0}  points   source={1}   {2}",
-                        series.Count, _histSource, System.IO.Path.GetFileName(_histFile))
-                    : string.Format(CultureInfo.InvariantCulture,
-                        "{0} 点   来源={1}   {2}",
-                        series.Count, _histSource, System.IO.Path.GetFileName(_histFile));
+                // 没选文件的时候整段来源/文件都不显示，只留点数，不要出现空着的“来源=”。
+                var srcPart = string.IsNullOrEmpty(_histSource) ? ""
+                    : (en ? "   source=" + _histSource : "   来源=" + _histSource);
+                var filePart = string.IsNullOrEmpty(_histFile) ? ""
+                    : (en ? "   curve file: " + _histFile : "   当前曲线文件：" + _histFile);
+                Foot.Text = (en ? series.Count + "  points" : series.Count + " 点") + srcPart + filePart;
+                Foot.ToolTip = string.IsNullOrEmpty(_histFile) ? null : _histFile;
                 if (!linked && mbUp)
                 {
                     Foot.Text += en

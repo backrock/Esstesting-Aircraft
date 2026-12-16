@@ -445,7 +445,10 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
 
         // 写完立即按同一地址/字数回读一次，只记日志：坐标是“发出去”还是“设备真收到”
         // 只能靠这一步区分。回读失败或值不一致都不改变本次写动作的返回值。
-        if (r.ok && dev_ && haveAddr) {
+        // [排查期 2026-12-16] 关掉：现场口径为"除 50 字主读外一律不读"，回读是每条写后多一帧读。
+        // 排查结束把 kVerifyAfterWrite 改回 true 即可恢复（代码保留）。
+        constexpr bool kVerifyAfterWrite = false;
+        if (kVerifyAfterWrite && r.ok && dev_ && haveAddr) {
             if (dev_->Simulate()) {
                 Log("回读跳过 " + sp->name + " D" + sp->reg + "：模拟模式");
             } else if (!(bus_ && bus_->Running())) {

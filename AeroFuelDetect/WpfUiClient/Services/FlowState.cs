@@ -30,6 +30,8 @@ namespace WpfAppUI.Services
         internal bool ManualArrival;
         internal Task? Task;
         internal CancellationTokenSource? Cts;
+        /// <summary>本次停止是“只终止流程、不发任何 PLC 指令”（旧工程停止按钮的语义）。</summary>
+        internal bool SilentStop;
         internal bool ChoiceActive;       // 正处于“等待选择”步
         internal bool ChoiceOrigin;       // 该步选了“回原点”，跳过热流段、直接落到最后一步
         internal TaskCompletionSource<bool>? ChoiceTcs;
@@ -78,6 +80,7 @@ namespace WpfAppUI.Services
                 ChoiceActive = false;
                 ChoiceTcs = null;
                 ActiveSegment = null;
+                SilentStop = false;
             }
         }
 

@@ -64,25 +64,37 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
             ch.name = cv.get("name").asString("");
             ch.alias = cv.get("alias").asString("");
             ch.index = static_cast<int>(cv.get("index").asInt(0));
-            ch.isSigned = cv.get("signed").asBool(true);
+            // 2026-12-16：口径按 role 写死在代码里，配置只留 name/index（analog 另留四个量程数）。
+            //   aggregator(.20 汇总口) / pt100(AR0893)：有符号码值 / 100
+            //   analog(AE16 4~20mA)：无符号 0~20000，两点法 (raw-4000)/16000*量程
+            // 配置里显式写了 signed/divide/raw_* 仍然优先（采集参数页要改量程）。
+            const bool roleDiv = (st.cfg.role == "aggregator" || st.cfg.role == "pt100");
+            const bool roleAna = (st.cfg.role == "analog");
+            bool fromRole = false;
+            ch.isSigned = cv.get("signed").asBool(roleDiv);
             if (cv.has("divide")) {
                 ch.divideMode = true;
                 ch.div = cv.get("divide").asDouble(100.0);
+            } else if (roleDiv) {
+                ch.divideMode = true;
+                ch.div = 100.0;
+                fromRole = true;
             } else {
                 // Two-point calibration: (raw - 原值1) / (原值2 - 原值1) * (max - min) + min.
                 // Until the operator fills 原值1/原值2 on the parameter page the span is
                 // zero; fall back to the plain divisor instead of reporting engLow=0.
-                ch.rawLow = cv.get("raw_low").asDouble(0.0);
-                ch.rawHigh = cv.get("raw_high").asDouble(0.0);
+                ch.rawLow = cv.get("raw_low").asDouble(roleAna ? 4000.0 : 0.0);
+                ch.rawHigh = cv.get("raw_high").asDouble(roleAna ? 20000.0 : 0.0);
                 ch.engLow = cv.get("eng_low").asDouble(0.0);
                 ch.engHigh = cv.get("eng_high").asDouble(100.0);
                 ch.div = cv.get("fallback_divide").asDouble(100.0);
                 ch.divideMode = (ch.rawHigh == ch.rawLow);
             }
-            ch.unit = cv.get("unit").asString("");
-            ch.decimals = static_cast<int>(cv.get("decimals").asInt(2));
-            // scale: divideMode only means "no raw span", so it is not calibrated.
-            ch.calibrated = !(ch.divideMode && !cv.has("divide"));
+            // 单位/小数位只给显示用，按通道名派生，不再写进配置。
+            ch.unit.clear();
+            ch.decimals = (ch.name.rfind("pt", 0) == 0) ? 1 : 2;
+            // role 给的除数算已标定；两点法但原值未填才算未标定。
+            ch.calibrated = !(ch.divideMode && !cv.has("divide") && !fromRole);
             if (ch.name.empty()) continue;
             if (ch.index < 0 || ch.index >= st.cfg.count) {
                 err = "channel " + ch.name + " index " + std::to_string(ch.index) +

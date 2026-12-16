@@ -129,6 +129,20 @@ namespace WpfAppUI.Views
         protected async void OilOn(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT3_ON", "喷油 开");
         protected async void OilOff(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT3_OFF", "喷油 关", true);
 
+        /// <summary>
+        /// 停止按钮：只把本页的自动流程终止掉，不发任何 PLC 指令（与旧工程的停止按钮同义）。
+        /// 设备停在原地，火/供油如仍开着，由操作员另行处理。
+        /// </summary>
+        protected void StopTest(object s, RoutedEventArgs e)
+        {
+            if (AppHost.Current.Engine.RequestStop(sendStopCommand: false))
+            {
+                AppHost.Current.Status.AppendLog("流程已终止（未下发停止指令，设备保持当前状态）");
+                return;
+            }
+            AppHost.Current.Status.AppendLog("流程已终止：当前没有在跑的试验");
+        }
+
         protected async void Origin(object s, RoutedEventArgs e)
         {
             // 流程在跑 → 先停流程；没有流程 → 发 STOP_TEST（安全队列，300 ms）。

@@ -65,5 +65,11 @@ namespace WpfAppUI.ViewModels
             ? (ArHeight / 10.0).ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string ArDistDisplay => ArOk
             ? (ArDist / 10.0).ToString("F1", CultureInfo.InvariantCulture) : "--";
+
+        // ---- 最后一次实际下发的 8 字坐标（D006E..D0075 原文，定位页下发成功后写这里）----
+        // 顺序：字1/2 温度位高度/距离、字3/4 热流位高度/距离、字5/6 样品位高度/距离、字7 安全移动、字8 恒 0。
+        // 用途：判到位之后那段"续读 2 秒"要拿它当目标，跟 A 区读回来的显示值直接比，
+        // 不做单位换算（下发多少就跟读数比多少）。没下发过就是 null。
+        public string[]? LastPosWords { get; set; }
     }
 }

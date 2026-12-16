@@ -4,48 +4,81 @@
       Title="状态监视">
     <!-- 本页原先没有外边距，卡片直接贴住左侧导航和顶栏；
          这里补成与其它页面一致的令牌值，别在 Frame 上做全局留白（会把已有 margin 的页面顶宽）。 -->
-    <ScrollViewer Margin="{DynamicResource Space.Normal.Thickness}">
+    <ScrollViewer x:Name="RootScroll" Margin="{DynamicResource Space.Normal.Thickness}">
         <StackPanel>
-            <GroupBox Header="COM1｜传感器温度采集（ADAM / Modbus RTU）">
-                <Grid>
+            <!-- 通讯链路：现场"数不动了"第一眼看这里，分清是 PLC 断还是 Modbus 断，不用翻日志。
+                 温度/压力/流量这些采集值别的页面已经显示，本页不再重复。 -->
+            <GroupBox Header="通讯链路">
+                <Grid Margin="{DynamicResource Space.Normal.Thickness}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="200"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="200"/>
+                        <ColumnDefinition Width="170"/>
+                        <ColumnDefinition Width="240"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Column="0" Text="温度T1：" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Live.T1,StringFormat={}{0:F2} ℃}" FontSize="{DynamicResource Font.Subtitle.Size}"
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="COM2｜欧姆龙 PLC：" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Status.DeviceState}" Margin="0,3"
+                               FontSize="{DynamicResource Font.Subtitle.Size}"
                                Foreground="{DynamicResource Primary.Accent.Brush}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Margin="0,3" VerticalAlignment="Center"
+                               TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}"
+                               Foreground="{DynamicResource Gray.Text.Brush}"
+                               Text="三态：PLC 启动中（N s）→ 在线·PLC 通讯正常 → PLC 无应答。启动中只是等上电就绪，不弹故障、不记通信中断。"/>
 
-                    <TextBlock Grid.Column="2" Text="温度T2：" VerticalAlignment="Center" Margin="20,0,0,0"/>
-                    <TextBlock Grid.Column="3" Text="{Binding Live.T2,StringFormat={}{0:F2} ℃}" FontSize="{DynamicResource Font.Subtitle.Size}"
-                               Foreground="{DynamicResource Primary.Accent.Brush}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Modbus TCP：" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,3" VerticalAlignment="Center"
+                               FontSize="{DynamicResource Font.Subtitle.Size}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="离线"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Warn.State.Brush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Status.ModbusOk}" Value="True">
+                                        <Setter Property="Text" Value="在线"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource Primary.Accent.Brush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,3" VerticalAlignment="Center"
+                               Text="{Binding Status.ModbusSimulateText}" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Warn.State.Brush}" TextWrapping="Wrap"/>
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="COM1｜RS485 仪表：" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="预留，未参与采集" Margin="0,3"
+                               Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="2" Grid.Column="2" Margin="0,3" TextWrapping="Wrap" VerticalAlignment="Center"
+                               FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}"
+                               Text="正式引擎不读 COM1，只在命令行探针里用；压力/流量走 Modbus TCP。"/>
                 </Grid>
             </GroupBox>
 
-            <GroupBox Header="COM1｜模拟量通道（压力 / 流量）">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="200"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="200"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+            <!-- 界面设置：语言与主题从顶栏搬到这里，顶栏只留品牌、面包屑、设备状态与窗口按钮。 -->
+            <GroupBox Header="界面设置">
+                <StackPanel Margin="{DynamicResource Space.Normal.Thickness}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="语言：" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <ComboBox x:Name="LangBox" Width="120" VerticalAlignment="Center" SelectionChanged="LangChanged">
+                            <ComboBoxItem Content="中文" Tag="Zh"/>
+                            <ComboBoxItem Content="English" Tag="En"/>
+                        </ComboBox>
 
-                    <TextBlock Grid.Column="0" Text="压力：" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Live.Pressure,StringFormat={}{0:F3}}" FontSize="{DynamicResource Font.Subtitle.Size}"
-                               Foreground="{DynamicResource Primary.Accent.Brush}" VerticalAlignment="Center"/>
-
-                    <TextBlock Grid.Column="2" Text="流量：" VerticalAlignment="Center" Margin="20,0,0,0"/>
-                    <TextBlock Grid.Column="3" Text="{Binding Live.Flow,StringFormat={}{0:F2}}" FontSize="{DynamicResource Font.Subtitle.Size}"
-                               Foreground="{DynamicResource Primary.Accent.Brush}" VerticalAlignment="Center"/>
-                </Grid>
+                        <TextBlock Text="主题：" VerticalAlignment="Center" Margin="24,0,6,0"/>
+                        <Button x:Name="BtnLight" Content="浅色" Padding="12,3" Margin="0,0,8,0" Click="BtnLightTheme"/>
+                        <Button x:Name="BtnDark" Content="深色" Padding="12,3" Click="BtnDarkTheme"/>
+                        <TextBlock x:Name="ThemeNow" Margin="12,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Gray.Text.Brush}"/>
+                    </StackPanel>
+                    <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}"
+                               Foreground="{DynamicResource Gray.Text.Brush}"
+                               Text="切换后立即生效，整机（含顶栏、日志、曲线）一起换色；语言切换同样即时生效，不需要重启。"/>
+                </StackPanel>
             </GroupBox>
 
             <GroupBox Header="COM2｜欧姆龙 PLC Host-Link 状态">
@@ -60,10 +93,6 @@
                         <TextBlock Text="结束码："/>
                         <TextBlock Text="{Binding Status.PlcEndCode}"/>
                     </StackPanel>
-                    <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
-                        <TextBlock Text="当前曲线文件：" Foreground="{DynamicResource Gray.Text.Brush}"/>
-                        <TextBlock Text="{Binding Status.CsvPath}" Foreground="{DynamicResource Gray.Text.Brush}"/>
-                    </StackPanel>
                 </StackPanel>
             </GroupBox>
 
@@ -77,5 +106,3 @@
         </StackPanel>
     </ScrollViewer>
 </Page>
-
-

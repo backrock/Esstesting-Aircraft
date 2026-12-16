@@ -138,11 +138,14 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>停止当前流程；返回 true 表示流程正在跑、已交给后台收尾。</summary>
-        public bool RequestStop()
+        /// <param name="sendStopCommand">true = 收尾时发 STOP_TEST（回原点按钮用）；
+        /// false = 只终止 WPF 流程，一个字节都不发（旧工程停止按钮的语义）。</param>
+        public bool RequestStop(bool sendStopCommand = true)
         {
             lock (_state.Mu)
             {
                 if (_state.Phase != TestFlowPhase.Running) return false;
+                _state.SilentStop = !sendStopCommand;
                 _state.Cts?.Cancel();
                 return true;
             }

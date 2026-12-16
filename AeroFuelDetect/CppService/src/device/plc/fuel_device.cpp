@@ -40,14 +40,35 @@ namespace {
 const long long kDmLiveMaxBytes = 10LL * 1024 * 1024;
 
 // ---- 串口负载相关的四个口径（改这里就够了，别散落在各函数里）----
+// 【排查期总开关】2026-12-16：现场口径 = 除 50 字主读外一律不读（旧工程也只有这一条读帧）。
+// true = 整个 PollDmExtensions 直接 return：A 区两帧、探针 1/2、B/G/D 诊断块全部不发帧。
+// 2026-12-16 晚：现场要求恢复 A 区读（要看清"判到位那一刻距离差多少"），改回 false。
+// 探针 1/2 仍由 kDiagAxisStatus / kDiagStuckProbe 单独控制，不受本开关影响。
+constexpr bool kReadDisabledForProbe = false;
 // 诊断块 B/G/D 默认关闭：只喂 dm_live csv，界面/流程都不消费，每轮多两条帧。
 constexpr bool kReadDiagBlocks = false;
 // A 区当前位置：一帧结束后再等 1 秒发下一帧；窗口最长 180 秒兜底。
+// A 区一轮读回 6 + 6 字：位置 6 字（旋转/高度/距离）+ 状态 6 字（A280/A281、A326/A327，含 A324/A325 垫字）。
+// 排查结束恢复原状：把两处 FinsReadArea 长度改回 4 / 2，再把这个常量改回 6、删掉落库到 ar[6..11] 的映射。
+constexpr size_t kArTotalWords = 12;
 constexpr long long kArReadEveryMs = 1000;
 constexpr long long kArWatchMaxMs = 180000;
 // PLC 上电就绪握手：探测间隔 300 ms，最长等 90 秒（现场实测 59 秒）。
 constexpr long long kPlcReadyProbeGapMs = 300;
 constexpr long long kPlcReadyMaxMs = 90000;
+
+// ===================== [临时探针] 排查“旋转完不动”专用 =====================
+// 两块都是纯读（FINS 0101 读命令），不写 PLC 任何存储器，排查结束后整段删除：
+//   1) kDiagAxisStatus：只控制 [DIAG] axis status 一行日志；状态字已随 A 区两帧读回（长度 4→6、2→6），不再单独发帧
+//   2) kDiagStuckProbe：旋转已到位、但高度/距离 60 秒不动时，补一枪 A444 / A438 / A100~A107
+// 排查期间保持 true；要做“干净基线”对比时把这里改 false 即可。
+// 探针 1（不发帧，只把已有的 A 区读数按轴打一行日志）：保留，用来看"哪一轴在动、动多少"。
+constexpr bool kDiagAxisStatus = true;
+// 探针 2（卡住 6 s 补读 A444/A438/A100~A107，会额外发 3 条帧）：本次恢复 A 区读时先关掉，
+// 它跟"看得清坐标"无关，只会多占串口。要看时改回 true。
+constexpr bool kDiagStuckProbe = false;
+constexpr long long kDiagStuckHoldMs = 6000;
+// =================== [临时探针] 结束（删除时连字段一起删） ===================
 
 struct DmLiveState {
     FILE* fp = nullptr;
@@ -79,6 +100,10 @@ struct DmLiveState {
     long long arWatchStartMs = 0;  // 窗口开启时刻（算 180 s 兜底）
     long long arLastRoundMs = 0;   // 上一轮 AR 读结束时刻（帧结束才计时）
     bool arOneShot = false;        // 只读一次（开机 / 界面按钮）
+    // [临时探针] 卡死自检用：坐标最后一次变化的时刻 + 是否已补读过异常码（开窗时复位）
+    int diagPrevRot = 0, diagPrevHgt = 0, diagPrevDst = 0;
+    long long diagLastChangeMs = 0;
+    bool diagProbeDone = false;
 };
 
 DmLiveState g_dmLive;
@@ -129,7 +154,7 @@ std::string ArReadLine(const omron::HostLinkResult& r) {
 // 三组坐标进串口日志（同时镜像到引擎总日志 + 界面"系统运行日志"）：
 // 值变化即打一行，没变化每 2 秒打一条心跳，避免 300 ms 轮询把日志刷爆。
 void LogArPositionIfNeeded(long long now) {
-    if (g_dmLive.ar.size() != 6) return;
+    if (g_dmLive.ar.size() != kArTotalWords) return;
     const int rot = static_cast<int>(LowHigh32(g_dmLive.ar, 0));
     const int hgt = static_cast<int>(LowHigh32(g_dmLive.ar, 2));
     const int dst = static_cast<int>(LowHigh32(g_dmLive.ar, 4));
@@ -467,6 +492,14 @@ bool FuelDevice::IsOpen() const {
 }
 
 void FuelDevice::PollDmExtensions() {
+    // ================= 排查期总开关（2026-12-16） =================
+    // 旧工程只有一条读帧：读 D0000 起 50 字（@00FA0000000000101820000000032）。
+    // 没有 A 区读、没有诊断块读、没有写后回读。现在按"除 50 字外一律不读"的口径，
+    // 本函数整体屏蔽（A 区两帧 0x0114/0x0142、探针 1 状态字日志、探针 2 A444/A438/A100~A107、
+    // 以及本来就没开的 B/G/D 诊断块）。代码全部保留，排查结束删掉这一行 return 即可恢复。
+    // 同时保留：50 字主读、PLC 就绪握手（读 D0000 1 字）。
+    if (kReadDisabledForProbe) return;
+    // ============================================================
     const long long now = util::NowMs();
     // ---- 诊断块 B/G/D：默认关闭（kReadDiagBlocks = false）----
     // 这三块只喂 dm_live_*.csv，界面与流程都不消费；每轮多两条帧会把串口占满，
@@ -520,20 +553,45 @@ void FuelDevice::PollDmExtensions() {
     // 两次读之间 LastWords 会被覆盖，所以每读一次立刻搬走。
     // 读失败必须留痕：结果写进串口日志（1 秒最多一条），连续 3 次失败就清 ar、
     // 置 arOk=false，界面回到 "--"；恢复后打一条恢复日志。
-    const omron::HostLinkResult r1 = plc_.FinsReadArea("B3", 0x0114, 4);   // A276 起 4 字
+    // 位置 + 状态一帧读回（不连续的两块用"起点提前、长度拉长"合成两条帧）：
+    //   0x0114 起 6 字 = A276 A277 A278 A279 A280 A281
+    //     旋转低/高、升降低/高、旋转状态、高度状态 —— 本来就连着，一帧搞定
+    //   0x0142 起 6 字 = A322 A323 A324 A325 A326 A327
+    //     距离低/高、A324/A325（读回不用，白白带 2 字）、距离状态 A326、A327
+    //   每帧多读 2 字只多 8 字符（≈2.3 ms），比原来多两条帧（≈20 ms/条）便宜得多。
+    // 排查结束要恢复原状：两条 FinsReadArea 长度改回 4 / 2，删掉下面两段状态映射与 [DIAG] 那行即可。
+    const omron::HostLinkResult r1 = plc_.FinsReadArea("B3", 0x0114, 6);   // A276~A281
     if (r1.ok) {
-        if (g_dmLive.ar.size() != 6) g_dmLive.ar.assign(6, 0u);
+        if (g_dmLive.ar.size() != kArTotalWords) g_dmLive.ar.assign(kArTotalWords, 0u);
         const auto& w1 = plc_.LastWords();
-        for (size_t i = 0; i < w1.size() && i < 4; ++i) g_dmLive.ar[i] = w1[i];
+        for (size_t i = 0; i < 4 && i < w1.size(); ++i) g_dmLive.ar[i] = w1[i];   // A276~A279 → ar[0..3]
+        if (w1.size() >= 6) {
+            g_dmLive.ar[6] = w1[4];                                              // A280 旋转状态
+            g_dmLive.ar[7] = w1[5];                                              // A281 高度状态
+        }
     }
-    const omron::HostLinkResult r2 = plc_.FinsReadArea("B3", 0x0142, 2);   // A322 起 2 字
+    const omron::HostLinkResult r2 = plc_.FinsReadArea("B3", 0x0142, 6);   // A322~A327
     if (r2.ok) {
-        if (g_dmLive.ar.size() != 6) g_dmLive.ar.assign(6, 0u);
+        if (g_dmLive.ar.size() != kArTotalWords) g_dmLive.ar.assign(kArTotalWords, 0u);
         const auto& w2 = plc_.LastWords();
-        for (size_t i = 0; i < w2.size() && i < 2; ++i) g_dmLive.ar[4 + i] = w2[i];
+        for (size_t i = 0; i < 2 && i < w2.size(); ++i) g_dmLive.ar[4 + i] = w2[i]; // A322/A323 → ar[4..5]
+        if (w2.size() >= 6) {
+            g_dmLive.ar[8] = w2[2];                                              // A324（读回不用）
+            g_dmLive.ar[9] = w2[3];                                              // A325（读回不用）
+            g_dmLive.ar[10] = w2[4];                                             // A326 距离状态
+            g_dmLive.ar[11] = w2[5];                                             // A327
+        }
     }
 
-    g_dmLive.arFrameText = "A275(0x0113) | " + ArReadLine(r1) + "\nA322(0x0142) | " + ArReadLine(r2);
+    // [临时探针 1：kDiagAxisStatus] 只打一行日志，不再单独发帧（状态字已随上面两帧读回）
+    if (kDiagAxisStatus && r1.ok && r2.ok) {
+        Logger::SerialLog().Info("[DIAG] axis status: A280/A281=" + ArHex4(g_dmLive.ar[6] & 0xFFFFu) +
+                                 "/" + ArHex4(g_dmLive.ar[7] & 0xFFFFu) +
+                                 " A326/A327=" + ArHex4(g_dmLive.ar[10] & 0xFFFFu) +
+                                 "/" + ArHex4(g_dmLive.ar[11] & 0xFFFFu));
+    }
+
+    g_dmLive.arFrameText = "A276~A281(0x0114) | " + ArReadLine(r1) + "\nA322~A327(0x0142) | " + ArReadLine(r2);
     // 这一轮（两帧）到此结束，下一次读至少等 1 秒（见上面的 kArReadEveryMs）。
     g_dmLive.arLastRoundMs = util::NowMs();
 
@@ -545,7 +603,7 @@ void FuelDevice::PollDmExtensions() {
         g_dmLive.arFailN = 0;
         if (!g_dmLive.arOk) {
             g_dmLive.arOk = true;
-            Logger::SerialLog().Info("[AR] live position available (A275 / A322)");
+            Logger::SerialLog().Info("[AR] live position available (A276 / A322)");
         }
         LogArPositionIfNeeded(now);
     } else {
@@ -553,17 +611,60 @@ void FuelDevice::PollDmExtensions() {
         if (now - g_dmLive.lastArErrMs >= 1000) {
             g_dmLive.lastArErrMs = now;
             Logger::SerialLog().Warn("[AR] read failed (" + std::to_string(g_dmLive.arFailN) +
-                                     " round(s) consecutive): A275=" + ArFailText(r1) +
+                                     " round(s) consecutive): A276=" + ArFailText(r1) +
                                      "; A322=" + ArFailText(r2));
         }
         if (g_dmLive.arFailN >= 3 && g_dmLive.arOk) {
             g_dmLive.arOk = false;
-            g_dmLive.ar.assign(6, 0u);
+            g_dmLive.ar.assign(kArTotalWords, 0u);
             g_dmLive.arHasLast = false;
             g_dmLive.lastArLogMs = 0;
             Logger::SerialLog().Error("[AR] live position lost (" +
                                       std::to_string(g_dmLive.arFailN) +
                                       " consecutive failures) - UI shows '--' until it reads again");
+        }
+    }
+
+    // ---- [临时探针 2：kDiagStuckProbe] 只读，命中一次即只补一枪，排查完整段删除 ----
+    // 命中条件：旋转已经转到位（≠0）、高度和距离都还是 0，且三轴一起连续 60 秒没有任何变化。
+    // 这时补读 A444（旋转停止异常码）、A438（距离停止异常码）、A100~A107（异常履历 8 条），
+    //   原始帧：@00FA0000000000101B301BC00000107*（A444 1 字）
+    //           @00FA0000000000101B301B600000172*（A438 1 字）
+    //           @00FA0000000000101B300640000080C*（A100~A107 8 字）
+    if (kDiagStuckProbe && arOkNow && g_dmLive.ar.size() == kArTotalWords) {
+        const int rot = static_cast<int>(LowHigh32(g_dmLive.ar, 0));
+        const int hgt = static_cast<int>(LowHigh32(g_dmLive.ar, 2));
+        const int dst = static_cast<int>(LowHigh32(g_dmLive.ar, 4));
+        if (rot != g_dmLive.diagPrevRot || hgt != g_dmLive.diagPrevHgt ||
+            dst != g_dmLive.diagPrevDst) {
+            g_dmLive.diagPrevRot = rot;
+            g_dmLive.diagPrevHgt = hgt;
+            g_dmLive.diagPrevDst = dst;
+            g_dmLive.diagLastChangeMs = now;
+        } else if (!g_dmLive.diagProbeDone && rot != 0 && hgt == 0 && dst == 0 &&
+                   now - g_dmLive.diagLastChangeMs >= kDiagStuckHoldMs) {
+            g_dmLive.diagProbeDone = true;
+            Logger::SerialLog().Warn("[DIAG] stuck: rot=" + ArHex4(static_cast<unsigned>(rot) & 0xFFFFu) +
+                                     " hgt=0 dst=0 for " + std::to_string(kDiagStuckHoldMs / 1000) +
+                                     " s, probing A444/A438/A100~A107");
+            const omron::HostLinkResult p0 = plc_.FinsReadArea("B3", 0x01BC, 1);  // A444
+            std::string v0;
+            if (p0.ok) { const std::vector<unsigned int> w = plc_.LastWords();
+                v0 = w.empty() ? std::string("----") : ArHex4(w[0] & 0xFFFFu); }
+            else v0 = "FAIL:" + ArFailText(p0);
+            const omron::HostLinkResult p1 = plc_.FinsReadArea("B3", 0x01B6, 1);  // A438
+            std::string v1;
+            if (p1.ok) { const std::vector<unsigned int> w = plc_.LastWords();
+                v1 = w.empty() ? std::string("----") : ArHex4(w[0] & 0xFFFFu); }
+            else v1 = "FAIL:" + ArFailText(p1);
+            const omron::HostLinkResult p2 = plc_.FinsReadArea("B3", 0x0064, 8);  // A100~A107
+            std::string v2;
+            if (p2.ok) {
+                const std::vector<unsigned int> w = plc_.LastWords();
+                for (size_t i = 0; i < w.size(); ++i) v2 += (i ? " " : "") + ArHex4(w[i] & 0xFFFFu);
+            } else v2 = "FAIL:" + ArFailText(p2);
+            Logger::SerialLog().Warn("[DIAG] A444(rot stop code)=" + v0 + " A438(dist stop code)=" + v1 +
+                                     " A100~A107=" + (v2.empty() ? std::string("----") : v2));
         }
     }
 }
@@ -685,7 +786,7 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
     if (out.plcOk) {
         PollDmExtensions();
     } else {
-        g_dmLive.ar.assign(6, 0u);
+        g_dmLive.ar.assign(kArTotalWords, 0u);
         g_dmLive.arOk = false;
         g_dmLive.arFailN = 0;
         g_dmLive.arHasLast = false;
@@ -693,7 +794,7 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
 
     // AR 区实时位置（旋转 / 高度 / 距离），低字在前拼 32 位有符号。
     // arOk 由 PollDmExtensions 维护：两帧读成都成功才为 true，连续失败 3 轮即置 false。
-    if (out.plcOk && g_dmLive.arOk && g_dmLive.ar.size() == 6) {
+    if (out.plcOk && g_dmLive.arOk && g_dmLive.ar.size() == kArTotalWords) {
         out.arRot = static_cast<int>(LowHigh32(g_dmLive.ar, 0));
         out.arHeight = static_cast<int>(LowHigh32(g_dmLive.ar, 2));
         out.arDist = static_cast<int>(LowHigh32(g_dmLive.ar, 4));
@@ -820,12 +921,16 @@ PlcOpResult FuelDevice::WriteRegisters(unsigned int addr, const std::vector<unsi
                                 " words=" + std::to_string(words.size()));
     // 定位/回原点指令下发成功 -> 打开 A 区当前位置的按需读窗口（0096/0097/0098/001F）。
     // 只在这四条成功后开，别的地方不开；关窗由流程到位/停止（ar_read stop）或 180 s 兜底。
-    if (r.ok && (addr == 0x0096u || addr == 0x0097u || addr == 0x0098u || addr == 0x001Fu)) {
+    if (!kReadDisabledForProbe && r.ok && (addr == 0x0096u || addr == 0x0097u || addr == 0x0098u || addr == 0x001Fu)) {
+        
         g_dmLive.arWatch = true;
         g_dmLive.arWatchStartMs = util::NowMs();
         g_dmLive.arLastRoundMs = 0;      // 立刻读第一条
+        g_dmLive.diagPrevRot = 0; g_dmLive.diagPrevHgt = 0; g_dmLive.diagPrevDst = 0;  // [临时探针]
+        g_dmLive.diagLastChangeMs = 0; g_dmLive.diagProbeDone = false;                 // [临时探针]
+        // [排查期] 读已整体屏蔽，窗口标志虽然置上但一帧都不会发，这行日志不再打，免得日志误导。
         Logger::SerialLog().Info("[AR] watch start after D" +
-                                 omron::FormatAddress(addr, plcCfg_.encoding) + " write ok");
+                                     omron::FormatAddress(addr, plcCfg_.encoding) + " write ok");
     }
     else
         Logger::SerialLog().Error("PLC write FAILED: " + r.message + " tx=" + util::frameToText(r.tx));
@@ -835,6 +940,14 @@ PlcOpResult FuelDevice::WriteRegisters(unsigned int addr, const std::vector<unsi
 PlcOpResult FuelDevice::ReadRegisters(unsigned int addr, unsigned int count) {
     std::lock_guard<std::mutex> lk(mu_);
     PlcOpResult out;
+    // [排查期 2026-12-16] 双保险：这条"任意地址读"的唯一调用者是
+    // command_router.cpp 的写后回读（已由 kVerifyAfterWrite=false 关掉；全工程无其它调用者），
+    // 这里再挡一道，即使将来把回读接回来也发不出帧。
+    if (kReadDisabledForProbe) {
+        out.ok = false;
+        out.message = "读寄存器已临时屏蔽（排查期只保留 50 字主读）";
+        return out;
+    }
     if (simulate_) {
         out.ok = true;
         out.tx = omron::BuildFinsReadFrame(plcCfg_.unit, addr, count);
@@ -859,10 +972,18 @@ PlcOpResult FuelDevice::ReadRegisters(unsigned int addr, unsigned int count) {
 PlcOpResult FuelDevice::ArReadCommand(const std::string& mode) {
     PlcOpResult out;
     const long long now = util::NowMs();
+    // [排查期] 除 50 字主读外一律不读：AR 窗口/单读一律不受理，界面点"读当前位置"直接得到这句提示。
+    if (kReadDisabledForProbe && mode != "stop") {
+        out.ok = false;
+        out.message = "A 区读已临时屏蔽（排查期只保留 50 字主读）";
+        return out;
+    }
     if (mode == "start") {
         g_dmLive.arWatch = true;
         g_dmLive.arWatchStartMs = now;
         g_dmLive.arLastRoundMs = 0;      // 立刻读第一条
+        g_dmLive.diagPrevRot = 0; g_dmLive.diagPrevHgt = 0; g_dmLive.diagPrevDst = 0;  // [临时探针]
+        g_dmLive.diagLastChangeMs = 0; g_dmLive.diagProbeDone = false;                 // [临时探针]
         out.ok = true;
         out.message = "AR 按需读已开启（1 秒一帧，到位/停止即关，最长 " +
                       std::to_string(kArWatchMaxMs / 1000) + " s）";
@@ -874,7 +995,9 @@ PlcOpResult FuelDevice::ArReadCommand(const std::string& mode) {
         g_dmLive.arOneShot = false;      // 停止时连没执行的一次性读一起作废，停了就不再发 AR 帧
         out.ok = true;
         out.message = "AR 按需读已停止";
-        Logger::SerialLog().Info("[AR] watch stop（按需读窗口关闭）");
+        // [排查期] 窗口从来没开过（start/once 一律被拒），这行"窗口关闭"日志会误导人，屏蔽掉。
+        if (!kReadDisabledForProbe)
+            Logger::SerialLog().Info("[AR] watch stop（按需读窗口关闭）");
         return out;
     }
     if (mode == "once") {

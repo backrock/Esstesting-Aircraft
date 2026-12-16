@@ -20,13 +20,13 @@ namespace WpfAppUI.Diagnostics
     public sealed class SmokeRunner
     {
         private readonly Frame _frame;
-        private readonly ComboBox _langBox;
+    
         private readonly TextBlock _crumb;
 
-        public SmokeRunner(Frame frame, ComboBox langBox, TextBlock crumb)
+        public SmokeRunner(Frame frame, TextBlock crumb)
         {
             _frame = frame;
-            _langBox = langBox;
+
             _crumb = crumb;
         }
 
@@ -99,12 +99,12 @@ namespace WpfAppUI.Diagnostics
 
                     if (i == 8)
                     {
-                        _langBox.SelectedIndex = 1;
+                        Lang.Set(UiLang.En);       // 顶栏语言框已搬到状态页，冒烟直接切服务
                         report.AppendLine("LANG En ok");
                     }
                     if (i == 10)
                     {
-                        _langBox.SelectedIndex = 0;
+                        Lang.Set(UiLang.Zh);
                         report.AppendLine("LANG Zh ok");
                     }
 

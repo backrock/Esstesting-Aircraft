@@ -21,11 +21,9 @@
         public TrendFeedViewModel Trend { get; }
 
         public int Channel;                 // 0 压力 / 1 温度 / 2 流量 / 3 全部
-        public bool LiveMode = true;        // 默认实时采集；历史文件必须由操作员手动选
         public bool UserPick;               // 操作员亲手点过数据源
         public bool Auto = true;            // Y 轴自适应
         public bool Mini;                   // 小看板开合
         public double MiniHeight = 130.0;   // 小看板每块曲线的高度（拖拽手柄改）
-        public string SelectedHistoryPath = "";
     }
 }

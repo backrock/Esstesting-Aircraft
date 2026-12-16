@@ -1,8 +1,10 @@
 // =============================================================================
-// ChromeController：窗口“外壳外观”的全部逻辑（顶栏文字 / 面包屑 / 状态栏提示 / 语言框 / 主题按钮 / 返回）
+// ChromeController：窗口“外壳外观”的全部逻辑（顶栏文字 / 面包屑 / 状态栏提示 / 返回）
 //   从 MainWindow 拆出来的原因：它只碰这些控件和 Lang/Theme 两处服务，
 //   和页面、流程、采集没有任何关系；改文案只改这一个文件。
-//   状态栏提示条自带 5 秒后自动恢复的定时器，也归这里（原来在窗口里再挂一个 _msgTimer）。
+//   2026-12-16：语言下拉与浅色/深色按钮从顶栏搬到「状态监视」页（PageStatus），
+//   这里不再持有 LangLabel / BtnLight / BtnDark；状态栏提示空闲时留空，
+//   只在使用 ShowMessage 的 5 秒内显示临时消息（原来常驻一句“就绪…”占位）。
 // =============================================================================
 using System;
 using System.Windows;
@@ -18,9 +20,6 @@ namespace WpfAppUI.Shell
         private readonly Window _window;
         private readonly TextBlock _brandSub;
         private readonly TextBlock _menuTitle;
-        private readonly TextBlock _langLabel;
-        private readonly Button _btnLight;
-        private readonly Button _btnDark;
         private readonly Button _btnBack;
         private readonly TextBlock _statusMsg;
         private readonly TextBlock _crumb;
@@ -28,16 +27,13 @@ namespace WpfAppUI.Shell
         private readonly DispatcherTimer _msgTimer;
         private string _message = string.Empty;
 
-        public ChromeController(Window window, TextBlock brandSub, TextBlock menuTitle, TextBlock langLabel,
-                                Button btnLight, Button btnDark, Button btnBack, TextBlock statusMsg,
+        public ChromeController(Window window, TextBlock brandSub, TextBlock menuTitle,
+                                Button btnBack, TextBlock statusMsg,
                                 TextBlock crumb, NavTreeController tree)
         {
             _window = window;
             _brandSub = brandSub;
             _menuTitle = menuTitle;
-            _langLabel = langLabel;
-            _btnLight = btnLight;
-            _btnDark = btnDark;
             _btnBack = btnBack;
             _statusMsg = statusMsg;
             _crumb = crumb;
@@ -48,7 +44,7 @@ namespace WpfAppUI.Shell
             {
                 _msgTimer.Stop();
                 _message = string.Empty;
-                _statusMsg.Text = Lang.Key("app.status");
+                _statusMsg.Text = string.Empty;      // 空闲不占位
             };
         }
 
@@ -59,12 +55,9 @@ namespace WpfAppUI.Shell
                 : "燃烧试验上位机 - 航空器材料燃烧测试方法 2.0";
             _brandSub.Text = Lang.Key("app.sub");
             _menuTitle.Text = Lang.Key("app.menu");
-            _langLabel.Text = Lang.Key("app.lang");
-            _btnLight.Content = Lang.Key("app.light");
-            _btnDark.Content = Lang.Key("app.dark");
             _btnBack.Content = "←";
             _btnBack.ToolTip = Lang.Key("app.back");
-            _statusMsg.Text = _message.Length > 0 ? _message : Lang.Key("app.status");
+            _statusMsg.Text = _message;              // 只有临时消息，空闲为空串
 
             _tree.Rebuild();
             UpdateCrumb();
@@ -73,20 +66,13 @@ namespace WpfAppUI.Shell
 
         public void UpdateCrumb() => _crumb.Text = AppHost.Current.Nav.Crumb();
 
-        /// <summary>状态栏提示：显示 5 秒后自动回到默认文案。</summary>
+        /// <summary>状态栏提示：显示 5 秒后自动清空。</summary>
         public void ShowMessage(string message)
         {
             _message = message;
             _statusMsg.Text = message;
             _msgTimer.Stop();
             _msgTimer.Start();
-        }
-
-        public void OnLanguageChanged(ComboBoxItem? item)
-        {
-            if (item is null) return;
-            var tag = item.Tag as string;
-            Lang.Set(tag == "En" ? UiLang.En : UiLang.Zh);
         }
 
         public void GoBack(Frame frame)

@@ -58,8 +58,6 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
@@ -77,22 +75,7 @@
                            Foreground="{DynamicResource Primary.Accent.Brush}" FontSize="13"
                            TextTrimming="CharacterEllipsis"/>
 
-                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0"
-                            WindowChrome.IsHitTestVisibleInChrome="True">
-                    <TextBlock x:Name="LangLabel" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <ComboBox x:Name="LangBox" Width="112" SelectionChanged="LangChanged">
-                        <ComboBoxItem Content="中文" Tag="Zh"/>
-                        <ComboBoxItem Content="English" Tag="En"/>
-                    </ComboBox>
-                </StackPanel>
-
-                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center"
-                            WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button x:Name="BtnLight" Padding="10,3" Click="BtnLightTheme"/>
-                    <Button x:Name="BtnDark" Padding="10,3" Click="BtnDarkTheme"/>
-                </StackPanel>
-
-                <Border Grid.Column="5" Margin="10,0,0,0" Padding="10,3" CornerRadius="10"
+                <Border Grid.Column="3" Margin="10,0,0,0" Padding="10,3" CornerRadius="10"
                         WindowChrome.IsHitTestVisibleInChrome="True"
                         BorderBrush="{DynamicResource Primary.Accent.Brush}" BorderThickness="1" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
@@ -104,7 +87,7 @@
                 </Border>
 
                 <!-- 最小化 / 最大化（还原）/ 关闭：样式全部来自主题库，悬停与关闭红底也是令牌 -->
-                <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,0,0,0">
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,0,0,0">
                     <Button x:Name="BtnMin" Style="{DynamicResource WindowCaptionButton}" Height="44"
                             Click="BtnMin_Click" ToolTip="最小化">
                         <Path Width="10" Height="1" Data="M 0,0 L 10,0"
@@ -156,13 +139,12 @@
                    JournalOwnership="OwnsJournal"/>
         </Grid>
 
-        <!-- status bar: hint | readback (read only) | csv path -->
+        <!-- status bar: hint（仅临时消息，空闲留空） | 回读条（只读） -->
         <Border Grid.Row="2" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}"
                 BorderThickness="0,1,0,0" Padding="12,6">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="StatusMsg" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -203,13 +185,6 @@
                     </Border>
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="16,0,0,0"
-                            VerticalAlignment="Center">
-                    <TextBlock Text="曲线数据：" Foreground="{DynamicResource Gray.Text.Brush}"
-                               VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding Status.CsvPath}" Foreground="{DynamicResource Gray.Text.Brush}"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
             </Grid>
         </Border>
     </Grid>

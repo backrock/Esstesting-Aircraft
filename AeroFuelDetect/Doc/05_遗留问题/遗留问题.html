@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -65,6 +65,26 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>G-12</td><td>段末不满 1 秒的残帧丢弃</td><td>表格行数＝整秒数；段长 &lt;1 秒时可能一行都没有</td><td>设计取舍（v8 定稿），不补残行</td></tr>
 <tr><td>G-13</td><td>均值分母按帧不按秒</td><td>PLC 应答快慢会让某些秒权重略高；分母用实际帧数，不会算错但非严格按秒</td><td>要严格按秒需先按秒存样本再平均</td></tr><tr><td>G-07</td><td><b>已修正（2026-12-14）：</b>根因是 FINS 读起始字偏了一个字——原来读 <code>A275</code>(0x0113) 起 4 字，实际应读 <code>A276</code>(0x0114) 起 4 字（端口 0 旋转 A276/A277、端口 1 升降 A278/A279、端口 2 前后 A322/A323，低字在前）。偏一字后旋转变成 <code>A275|A276&lt;&lt;16</code>（真值抬到高字＝×65536），高度变成 <code>A277|A278&lt;&lt;16</code>（取到旋转高字 0xFFFF 或高度低字）；距离 A322/A323 地址一直是对的，现场 2407.0 正常，正好当对照。<code>fuel_device.cpp</code> 已改读 0x0114，C++ 与 WPF 均编译通过，仿真显示 高度 345.0 / 距离 737.0 / 旋转 90.0°；真机待复验。</td><td>现场两帧实拍：<b>高度 6553.5 / 145817600.0</b>（6553.5＝<code>0xFFFF</code>÷10，即拿到单字哨兵没拼双字；145817600＝<code>2225×65536</code>）；<b>旋转 −5896883.5° / 5898240.0°</b>（5898240＝<code>90×65536</code>，即 ±4348↔±90 的换算乘到了 2<sup>16</sup>）；<b>距离 0.0 / 2407.0</b> 量级正常。三处同一症状：32 位值的<b>高字/低字拼接与符号扩展</b>错了，或把 <code>0xFFFF</code> 当有效字。截图存档：<code>05_遗留问题/定位值实拍_A.png</code>、<code>定位值实拍_B.png</code></td><td>现场复验方式：定位页三格看旋转是否在 ±90 内、高度/距离是否为两三位数；若仍异常，再用 CX 监视 A276~A279 的 16 进制字对比 AR 原始报文</td></tr>
 </table>
+
+<h2>排查中：旋转完不动（2026-12-16，临时探针待清理）</h2>
+<p class="lead">现象：设备刚上电后第一次发 0096，机构只旋转 90°、不前进不升高，流程停在“等 D0024 十位 == 1”；点回原点后再发 0096 三段全走。排查原则：<b>先查上位机侧</b>，不预设 PLC 有问题。</p>
+<table>
+<tr><th>#</th><th>项</th><th>结论 / 证据</th></tr>
+<tr><td>R-01</td><td><b>读 A 区当前位置本身没有错</b></td><td>按当前解析口径（数据从响应第 23 个字符起、低字在前拼 32 位）复算 <code>serial_20261215.log</code> 全部 11672 条 A 区应答：卡住那次（10:45:49→10:46:28）<code>A276=10FC</code>（4348 = 90.0°）不动、<code>A278=0000</code>、<code>A322=0000</code>，同刻 <code>D0024=0000</code>；成功那次（10:47:16→10:47:39）<code>A276</code> 一点一点爬到 <code>10F9</code>、<code>A322</code> 爬到 <code>4650</code>(1800.0)、<code>A278</code> 爬到 <code>41AA</code>，与机构动作逐帧对得上。地址（<code>B3 0114</code> 起 4 字 = A276/A277/A278/A279、<code>B3 0142</code> 起 2 字 = A322/A323）、拼接、FCS 全部正确</td></tr>
+<tr><td>R-02</td><td><b>读 A 区不可能造成“不动”</b></td><td>AR 两帧是 <code>0101</code> 读命令，PLC 只在 FCS 通过时回数据，不写任何存储器（同 <code>COM2_欧姆龙CP1H_通信接口确认表.html</code> §14.2 口径）。机器只旋转不前进时，读数如实反映“没动”，不是读错</td></tr>
+<tr><td>R-03</td><td><b>日志标签错（已修）</b></td><td><code>fuel_device.cpp</code> 里 <code>arFrameText</code> 与 <code>[AR] live position available</code> 曾写 <code>A275(0x0113)</code>，实际读的是 <code>0114</code>（A276）。2026-12-16 已统一改为 <code>A276(0x0114)</code>，排查时别再按 0113 去 CX 对照</td></tr>
+<tr><td>R-04</td><td>A 区状态字与官方位定义对不上（未结）</td><td><code>COM2_欧姆龙CP1H_通信接口确认表.html</code> §9.4 记录：现场 <code>A326</code> 读到 <code>0200</code>/<code>0100</code>/<code>0400</code>，按手册附-19 应落在 bit3 完成 / bit4 输出中 / bit5 无原点，实际落在 bit8~bit10。需在“轴正在输出”的已知状态再读一次验证（临时探针 1 就是干这个的）</td></tr>
+<tr><td>R-05</td><td>定位页已加操作提示</td><td><code>PageLocation.xaml</code> 顶部加重点提示，按 PLC 手册口径表述而非断言现象：上电后原点未确立（<code>A280</code>/<code>A281</code> bit5 为 ON），手册规定绝对定位可能不生效，机构可能只旋转、不前进不升高，这不是故障；建议先回原点再定位/开始试验。页面文案已按操作员阅读习惯浓缩为两句。给操作人员看的，不是给开发看的</td></tr>
+</table>
+<p><b>临时探针（排查结束按本清单整段删除，不要让它们留在交付版本里）：</b></p>
+<table>
+<tr><th>编号</th><th>位置</th><th>内容</th><th>删除方法</th></tr>
+<tr><td>D-01</td><td><code>fuel_device.cpp</code> 匿名命名空间 + <code>PollDmExtensions()</code></td><td><code>kDiagAxisStatus</code>（默认 true）：状态字不再单独发帧，改成把 A 区两条帧读长从 4 / 2 扩到 6 / 6——<code>0x0114</code> 起 6 字带回 <code>A276~A281</code>（旋转/高度坐标 + 两轴状态），<code>0x0142</code> 起 6 字带回 <code>A322~A327</code>（距离坐标 + <code>A324/A325</code> 垫字 + 距离状态），落 <code>[DIAG] axis status:</code> 一行；轮次仍是 2 帧，比原 4 帧省约 35 ms</td><td>常量改 false 只停日志；排查结束：两条 <code>FinsReadArea</code> 长度改回 4 / 2，删掉 <code>ar[6..11]</code> 的状态映射与 <code>[DIAG] axis status</code> 那段，<code>kArTotalWords</code> 改回 6</td></tr>
+<tr><td>D-02</td><td><code>fuel_device.cpp</code> <code>PollDmExtensions()</code> 末尾</td><td><code>kDiagStuckProbe</code>（<b>2026-12-16 晚起默认 false</b>：恢复 A 区读时一并关掉，它跟"看清坐标"无关，只会在卡住 6 秒时多发 3 条帧；要看时改回 true）：旋转≠0、高度和距离仍为 0、三轴连续 60 秒无变化时，补读 <code>A444</code>（旋转停止异常码）、<code>A438</code>（距离停止异常码）、<code>A100~A107</code>（异常履历 8 条）各一枪，落 <code>[DIAG] stuck:</code></td><td>常量改 false 即静默；删除时连 <code>DmLiveState</code> 里 <code>diagPrevRot/diagPrevHgt/diagPrevDst/diagLastChangeMs/diagProbeDone</code> 与两处开窗复位一起删</td></tr>
+<tr><td>D-03</td><td><code>fuel_device.cpp</code> 常量区 + <code>PollDmExtensions()</code> 首行；<code>command_router.cpp</code> 写动作回读段</td><td><b>排查期全屏蔽（2026-12-16 白天生效，同日晚上已部分恢复）</b>：<code>kReadDisabledForProbe</code> 曾置 <code>true</code>，<code>PollDmExtensions()</code> 第一行直接 <code>return</code>，除 50 字主读外一条读帧都不发；实测该轮 15:33 之后串口只剩 50 字读 + 写帧，A 区/<code>[DIAG]</code> 零帧，现象照旧复现——据此排除"读帧负载导致机构不动"。<b>2026-12-16 晚已改回 <code>kReadDisabledForProbe = false</code> 恢复 A 区按需读</b>；<code>command_router.cpp</code> 的 <code>kVerifyAfterWrite</code> 仍为 <code>false</code>（写后回读不开）。参照旧工程：旧工程全套帧只有 1 条读（<code>@00FA0000000000101820000000032</code>，即 D0000 起 50 字）+ 若干单字写，无 A 区读、无写后回读</td><td>恢复 A 区读只需 <code>kReadDisabledForProbe = false</code>（已做）；要连写后回读一起恢复则把 <code>kVerifyAfterWrite</code> 改回 <code>true</code></td></tr>
+<tr><td>D-04</td><td><code>PageWorkBase.cs</code> <code>GateUp()</code> / <code>StartArTail()</code>；<code>EnvironmentViewModel.LastPosWords</code>；<code>PageLocation.xaml.cs</code> 下发成功处</td><td><b>判到位后的"续读尾巴"（2026-12-16 晚新增，正式逻辑非临时）</b>：原来到位置一竖就 <code>StopArWatch()</code>，最后一次坐标停在目标前（实测 14:57 判到位时距离 2573.9、目标 2685，差 111.1）。现在改成到位后继续读到最久 <code>2000 ms</code>：期间 <code>|A322 距离显示值 − 下发距离字| &lt; 5</code> 就提前停，2 秒到也停，停窗原因写进日志（差值多少）。目标取最后一次 <code>SEND_POSITION</code> 下发的 8 字原文（<code>Env.LastPosWords</code>），温度/热流/样品分别取字 2/4/6，与读数同口径直接比、不做单位换算；没下发过坐标则保持"到位即停"。<b>流程放行条件不变：仍只认 <code>D0018</code>，与旧工程一致</b>，续读在后台跑不耽误下一步</td><td>不想要就删 <code>StartArTail()</code>/<code>CancelArTail()</code>、<code>GateUp</code> 里改回 <code>StopArWatch()</code>，并删 <code>LastPosWords</code> 与其赋值</td></tr>
+</table>
+<p class="note">两个探针都是 <code>0101</code> 只读帧，不写 PLC；但会多占串口时间。要做“干净基线”对比（复现原现象且不加负载）时，把两个常量都改成 <code>false</code> 再跑。</p>
 
 <h2>已关闭（留档，避免重提）</h2>
 <table>
