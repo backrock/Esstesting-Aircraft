@@ -64,6 +64,12 @@ enum PlcWordIndex : unsigned int {
     W_COUNT = 50
 };
 
+// ---- D70~D77 诊断块（不在 50 字主读窗口里，只在 A 区窗口开着时按需读）----
+// D74 = PLS2 装载的脉冲目标值（低字，D75 应为 0000），D70~D73 是相邻设定字。
+// FINS 字地址按十六进制：D70 → 70 = 0x0046。
+static constexpr unsigned int kD74Base = 0x0046;   // 0x46 = 70
+static constexpr unsigned int kD74Count = 8;
+
 struct PlcOpResult {
     bool ok = false;
     std::string tx;
@@ -115,6 +121,14 @@ struct DeviceSnapshot {
     // 最近一轮 AR 读的原始报文（TX/RX/结束码/字值），定位页与状态监视页直接显示，
     // 现场不用翻串口日志也能核对"到底读到什么"。仿真模式填"仿真模式：未发送 AR 帧"。
     std::string arFrameText;
+
+    // ---- D70~D77 诊断块（只在 AR 窗口期读）----
+    // D74 = PLS2 脉冲目标值，D75 应为 0000。运动过程中每个扫描周期都在重写，
+    // 跑完保持最后写入值，所以窗口内或事后读到的都是同一个数。
+    unsigned int diagD[kD74Count]{};   // D70~D77 原样
+    unsigned int dm0074 = 0;           // D74（脉冲目标值，低字）
+    unsigned int dm0075 = 0;           // D75（应为 0000）
+    bool diagDOk = false;              // 这一轮是否读到
 };
 
 class FuelDevice : public module::DeviceModule {
@@ -165,6 +179,9 @@ private:
 
     // 主轮询之后的扩展读：G 块量程每 60 s、E/D/B 块每 2 s，供 dm_live csv 落盘用。
     void PollDmExtensions();
+    // 判到位那一拍（D0024 某一位 0→1）自动核对 D74 脉冲目标值与 A322 实到距离，
+    // 差超过 kD74GapWarn 就写一条 Warn —— 用来抓"没走到位却判到位"。
+    void CheckArrivalAgainstD74(DeviceSnapshot& out);
     // Reopens COM2 when it is not open (rate limited). Every write and every poll
     // goes through this, so unplugging / closing the old bench software recovers
     // instead of leaving the process dead until a restart.

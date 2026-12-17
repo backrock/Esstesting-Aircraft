@@ -35,10 +35,10 @@ namespace WpfAppUI.Views
             try
             {
                 var count = BasicInfoStore.Save(env.BasicInfo);
-                // 防火时间就是旧工程的试验时长（SCANSHUC10），顺手同步给流程用。
-                if (int.TryParse(env.BasicInfo.FireMinutes, NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes)
-                    && minutes > 0)
-                    AppHost.Current.Cond.TestMinutes = minutes;
+                // 防火时间（秒）= 样品测试页的样品段时长（SCANSHUC40），顺手同步给流程用。
+                if (int.TryParse(env.BasicInfo.FireSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sec)
+                    && sec > 0)
+                    AppHost.Current.Cond.SampleSeconds = sec;      // 分钟视图由 SampleSeconds setter 自己同步
                 SaveHint.Text = Localization.Lang.Pick($"已保存到 IniSetting.ini（{count} 项），下次打开自动带入。",
                     $"Saved to IniSetting.ini ({count} item(s)); loaded automatically next time.");
                 AppHost.Current.Status.AppendLog($"Form1B 基本信息已写回 IniSetting.ini：{count} 项");

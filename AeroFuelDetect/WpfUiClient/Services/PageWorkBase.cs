@@ -349,22 +349,26 @@ namespace WpfAppUI.Services
                 State.ChoiceTcs = tcs;
                 State.ChoiceActive = true;
                 State.ChoiceOrigin = false;
+                State.ChoiceStop = false;
             }
             _choiceTcs = tcs;
             try { ChoiceRequested?.Invoke(); }
             catch { /* 弹窗失败不影响流程 */ }
         }
 
-        /// <summary>这一拍操作员点了没有；origin=true 表示选了“回原点”，由调用方决定往哪走。</summary>
-        protected bool ChoiceUp(out bool origin)
+        /// <summary>这一拍操作员点了没有；choice 给出选的是哪一路，由调用方决定往哪走。</summary>
+        protected bool ChoiceUp(out CalChoice choice)
         {
-            origin = false;
+            choice = CalChoice.ContinueHeat;
             var tcs = _choiceTcs;
             if (tcs is null || !tcs.Task.IsCompleted) return false;
             lock (State.Mu)
             {
-                origin = State.ChoiceOrigin;
+                choice = State.ChoiceStop ? CalChoice.Stop
+                       : State.ChoiceOrigin ? CalChoice.Origin
+                       : CalChoice.ContinueHeat;
                 State.ChoiceOrigin = false;
+                State.ChoiceStop = false;
                 State.ChoiceActive = false;
                 State.ChoiceTcs = null;
             }

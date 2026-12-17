@@ -52,9 +52,9 @@ namespace WpfAppUI.Views
 
         protected override void OnConditionsSaved(FlowPageVm page)
         {
-            // 样品段时长对外仍写 SCANSHUC10（分钟），基本信息页那份“防火时间”同步成四舍五入后的分钟数。
-            page.Cond.TestMinutes = Math.Max(0, (int)Math.Round(page.Cond.SampleSeconds / 60.0, MidpointRounding.AwayFromZero));
-            AppHost.Current.Env.BasicInfo.FireMinutes = page.Cond.TestMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            // 样品段时长只存 SCANSHUC40（秒）；基本信息页的“防火时间 s”同步成同一个秒数。
+            // TestMinutes 是 SampleSeconds 的分钟视图，setter 里已自动同步，不再落 ini。
+            AppHost.Current.Env.BasicInfo.FireSeconds = page.Cond.SampleSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         protected override void OpenReportTarget(FlowPageVm page)

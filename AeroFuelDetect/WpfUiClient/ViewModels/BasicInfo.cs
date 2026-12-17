@@ -19,7 +19,9 @@ namespace WpfAppUI.ViewModels
         private string _ambientTemp = "";
         private string _ambientHumidity = "";
         private string _testDate = "";
-        private string _fireMinutes = "";
+        /// <summary>防火时间，单位秒（与样品测试页的“样品”格是同一个值，落 ini 的 SCANSHUC40）。
+        /// 2026-12-17：原来这里是“分钟”且另存 SCANSHUC10，与样品页的秒数两份互相覆盖，已合并为一个秒值。</summary>
+        private string _fireSeconds = "";
 
         public string SampleName { get => _sampleName; set => Set(ref _sampleName, value); }
         public string SpecModel { get => _specModel; set => Set(ref _specModel, value); }
@@ -30,7 +32,7 @@ namespace WpfAppUI.ViewModels
         public string AmbientTemp { get => _ambientTemp; set => Set(ref _ambientTemp, value); }
         public string AmbientHumidity { get => _ambientHumidity; set => Set(ref _ambientHumidity, value); }
         public string TestDate { get => _testDate; set => Set(ref _testDate, value); }
-        public string FireMinutes { get => _fireMinutes; set => Set(ref _fireMinutes, value); }
+        public string FireSeconds { get => _fireSeconds; set => Set(ref _fireSeconds, value); }
 
         public event PropertyChangedEventHandler? PropertyChanged;
 

@@ -22,6 +22,7 @@ using System.Windows.Navigation;
 using System.Windows.Threading;
 using WpfAppUI.Diagnostics;
 using WpfAppUI.Localization;
+using WpfAppUI.Services;
 using WpfAppUI.Shell;
 using WpfAppUI.ViewModels;
 using WpfAppUI.Views.Dialogs;
@@ -122,15 +123,20 @@ namespace WpfAppUI
                 var dlg = new CalChoiceDialog(this, Icon);
                 dlg.ShowDialog();
 
-                if (dlg.ContinueHeat)
+                switch (dlg.Choice)
                 {
-                    if (!AppHost.Current.Engine.ChooseContinueHeat())
-                        AppHost.Current.Status.AppendLog("选择继续热流校准失败：流程已不在等待选择状态。");
-                }
-                else
-                {
-                    if (!AppHost.Current.Engine.ChooseOrigin())
-                        AppHost.Current.Status.AppendLog("选择回原点失败：流程已不在等待选择状态。");
+                    case CalChoice.ContinueHeat:
+                        if (!AppHost.Current.Engine.ChooseContinueHeat())
+                            AppHost.Current.Status.AppendLog("选择继续热流校准失败：流程已不在等待选择状态。");
+                        break;
+                    case CalChoice.Origin:
+                        if (!AppHost.Current.Engine.ChooseOrigin())
+                            AppHost.Current.Status.AppendLog("选择回原点失败：流程已不在等待选择状态。");
+                        break;
+                    default:
+                        if (!AppHost.Current.Engine.ChooseStopAtChoice())
+                            AppHost.Current.Status.AppendLog("选择停止失败：流程已不在等待选择状态。");
+                        break;
                 }
             }
             finally

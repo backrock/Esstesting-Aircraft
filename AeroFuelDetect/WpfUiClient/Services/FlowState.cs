@@ -13,6 +13,14 @@ using WpfAppUI.ViewModels;
 
 namespace WpfAppUI.Services
 {
+    /// <summary>“等待选择”步的操作员选择（热电偶段烧完后的三选一）。</summary>
+    public enum CalChoice
+    {
+        ContinueHeat,   // 继续热流校准
+        Origin,         // 回原点：跳过热流段，直接走最后一步“停止 / 回原点 001F”
+        Stop,           // 停止：流程就此结束，不下发任何 PLC 指令
+    }
+
     internal sealed class FlowState
     {
         internal readonly object Mu = new();
@@ -34,6 +42,7 @@ namespace WpfAppUI.Services
         internal bool SilentStop;
         internal bool ChoiceActive;       // 正处于“等待选择”步
         internal bool ChoiceOrigin;       // 该步选了“回原点”，跳过热流段、直接落到最后一步
+        internal bool ChoiceStop;         // 该步选了“停止”：流程就此结束，不下发任何 PLC 指令
         internal TaskCompletionSource<bool>? ChoiceTcs;
         /// <summary>当前步的段名：由流程循环在启动保温/燃烧段时写、进下一步时清（试验段才非 null）。</summary>
         internal string? ActiveSegment;
@@ -77,6 +86,7 @@ namespace WpfAppUI.Services
                 GateActive = false;
                 ManualArrival = false;
                 ChoiceOrigin = false;
+                ChoiceStop = false;
                 ChoiceActive = false;
                 ChoiceTcs = null;
                 ActiveSegment = null;

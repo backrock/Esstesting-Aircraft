@@ -54,8 +54,8 @@
             <TextBlock Grid.Row="4" Text="检测日期：" VerticalAlignment="Center"/>
             <TextBox Grid.Row="4" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.TestDate, UpdateSourceTrigger=PropertyChanged}"/>
 
-            <TextBlock Grid.Row="4" Grid.Column="2" Text="防火时间 min：" VerticalAlignment="Center" Margin="12,0,0,0"/>
-            <TextBox Grid.Row="4" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.FireMinutes, UpdateSourceTrigger=PropertyChanged}"/>
+            <TextBlock Grid.Row="4" Grid.Column="2" Text="防火时间 s：" VerticalAlignment="Center" Margin="12,0,0,0"/>
+            <TextBox Grid.Row="4" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.FireSeconds, UpdateSourceTrigger=PropertyChanged}"/>
         </Grid>
 
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,18,0,0">

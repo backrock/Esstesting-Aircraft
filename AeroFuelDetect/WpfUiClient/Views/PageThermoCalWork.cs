@@ -70,13 +70,20 @@ namespace WpfAppUI.Views
                         if (WaitUp()) Stage = 6;
                         break;
 
-                    // ---- 6 等待选择：继续热流校准 / 回原点 ----
+                    // ---- 6 等待选择：继续热流校准 / 回原点 / 停止 ----
                     case 6:
                         if (Enter(6)) StartChoice();
-                        if (ChoiceUp(out var origin))
+                        if (ChoiceUp(out var choice))
                         {
                             // 留痕由 TestFlowEngine（操作员那一下）负责，这里只决定往哪走。
-                            Stage = origin ? 10 : 7;
+                            if (choice == CalChoice.Stop)
+                            {
+                                // 停止：流程就此收口，不发 001F、不回原点、设备留在原地。
+                                lock (State.Mu) State.SilentStop = true;
+                                UiLog("选择：停止（流程结束，不下发指令，设备保持当前状态）");
+                                throw new System.OperationCanceledException();
+                            }
+                            Stage = choice == CalChoice.Origin ? 10 : 7;
                         }
                         break;
 

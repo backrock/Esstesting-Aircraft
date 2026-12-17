@@ -69,9 +69,9 @@
                     <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Cond.BC9, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
                     <TextBlock Text="L/min" Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
 
-                    <!-- 第 3 行：左边是样品测试流程里可手填的四段时间（分钟），右边是保存按钮。
+                    <!-- 第 3 行：左边是样品测试流程里可手填的四段时间（秒），右边是保存按钮。
                          预热 = 流程第 2 步；温度 = 温度段保温（第 5、17 步）；热流 = 热流段保温（第 8、14 步）；
-                         样品 = 样品段运行时长，写回 SCANSHUC10（基本信息页的“防火时间”同一份值）。 -->
+                         样品 = 样品段运行时长，写 SCANSHUC40（与基本信息页的“防火时间 s”同一个值）。 -->
                     <Grid Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="13" Margin="0,8,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>

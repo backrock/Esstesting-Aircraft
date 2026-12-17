@@ -198,6 +198,22 @@ namespace WpfAppUI.Services
             return true;
         }
 
+        /// <summary>“等待选择”步：操作员选「停止」——流程就此收口，不发 001F、不回原点、设备留在原地。</summary>
+        public bool ChooseStopAtChoice()
+        {
+            TaskCompletionSource<bool>? tcs;
+            lock (_state.Mu)
+            {
+                if (_state.Phase != TestFlowPhase.Running || !_state.ChoiceActive) return false;
+                _state.ChoiceActive = false;         // 立刻藏掉弹窗触发点，避免连点两次
+                _state.ChoiceStop = true;
+                tcs = _state.ChoiceTcs;
+            }
+            UiLog("选择：停止（流程结束，不下发指令）");
+            tcs?.TrySetResult(true);
+            return true;
+        }
+
         internal void UiLog(string text)
         {
             var app = System.Windows.Application.Current;

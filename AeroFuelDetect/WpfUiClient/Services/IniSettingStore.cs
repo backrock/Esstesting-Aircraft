@@ -111,7 +111,8 @@ namespace WpfAppUI.Services
                     temp_c = D("SCANSHUC4"),
                     humidity_pct = D("SCANSHUC5"),
                     date = S("SCANSHUC9"),
-                    test_minutes = I("SCANSHUC10", 5)
+                    // 样品段时长只有 SCANSHUC40（秒）一个键，这里原样给出秒，不做分钟换算。
+                    sample_seconds = I("SCANSHUC40", 300)
                 },
                 position = new
                 {

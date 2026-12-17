@@ -152,8 +152,8 @@ namespace WpfAppUI.Controls
             if (zh == "燃烧计时（按页面设定）") return en ? $"Thermo burn {burnThermo} s" : $"热电偶燃烧计时 {burnThermo} 秒";
             if (zh == "热流燃烧计时（按页面设定）") return en ? $"Heat-flux burn {burnHeat} s" : $"热流燃烧计时 {burnHeat} 秒";
             // CAL 合并子流程的两段燃烧：引擎已经把秒数拼进名字，这里只翻前缀。
-            if (zh == "等待选择：继续热流校准 / 回原点")
-                return en ? "Choice: continue heat-flux / return to origin" : zh;
+            if (zh == "等待选择：继续热流校准 / 回原点 / 停止")
+                return en ? "Choice: continue heat-flux / return to origin / stop" : zh;
             var mBurn = Regex.Match(zh, "^(热电偶燃烧计时|热流燃烧计时) (\\d+) 秒$");
             if (mBurn.Success)
                 return en

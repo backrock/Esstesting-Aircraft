@@ -104,6 +104,14 @@ struct DmLiveState {
     int diagPrevRot = 0, diagPrevHgt = 0, diagPrevDst = 0;
     long long diagLastChangeMs = 0;
     bool diagProbeDone = false;
+    // ---- D70~D77 诊断块（只在 AR 窗口期读，平时零帧）----
+    // D74 = PLS2 脉冲目标值，D75 应为 0000；D70~D73 是相邻设定字。
+    unsigned int d74[kD74Count]{};     // D70~D77 原样
+    bool d74Ok = false;
+    bool d74HasLast = false;           // 是否已打过日志（判断"变化即打"）
+    unsigned int d74LastLog[kD74Count]{};
+    long long lastD74LogMs = 0;
+    unsigned int lastLimitRaw = 0;     // 上一拍 D0024，用来抓"某一位 0→1"（判到位瞬间）
 };
 
 DmLiveState g_dmLive;
@@ -592,7 +600,40 @@ void FuelDevice::PollDmExtensions() {
     }
 
     g_dmLive.arFrameText = "A276~A281(0x0114) | " + ArReadLine(r1) + "\nA322~A327(0x0142) | " + ArReadLine(r2);
-    // 这一轮（两帧）到此结束，下一次读至少等 1 秒（见上面的 kArReadEveryMs）。
+
+    // ---- D70~D77 诊断块（D74 = PLS2 脉冲目标值）----
+    // 只在 AR 窗口期读（与 A 区同一个开关），平时零帧，不给 50 字主读添负担。
+    // D74 运动过程中每个扫描周期都在重写，跑完保持最后写入值，所以窗口内读到就是最终值。
+    // 日志带 A322 实到距离，现场一眼就能看出"目标 68E2、实到 6668"这种差。
+    {
+        const omron::HostLinkResult r3 = plc_.ReadDM(kD74Base, kD74Count);
+        if (r3.ok) {
+            const auto& w3 = plc_.LastWords();
+            for (size_t i = 0; i < kD74Count; ++i)
+                g_dmLive.d74[i] = (i < w3.size()) ? w3[i] : 0u;
+            g_dmLive.d74Ok = true;
+            const bool changed = !g_dmLive.d74HasLast ||
+                std::memcmp(g_dmLive.d74LastLog, g_dmLive.d74, sizeof(unsigned int) * kD74Count) != 0;
+            if (changed || now - g_dmLive.lastD74LogMs >= 2000) {
+                g_dmLive.d74HasLast = true;
+                std::memcpy(g_dmLive.d74LastLog, g_dmLive.d74, sizeof(unsigned int) * kD74Count);
+                g_dmLive.lastD74LogMs = now;
+                const int dstNow = static_cast<int>(LowHigh32(g_dmLive.ar, 4));
+                const bool arHas = g_dmLive.ar.size() >= 6;
+                char buf[300];
+                std::snprintf(buf, sizeof(buf),
+                              "[D74] D70=%04X D71=%04X D72=%04X D73=%04X D74=%04X D75=%04X | A322=%04X 距离=%d(%.1f)",
+                              g_dmLive.d74[0], g_dmLive.d74[1], g_dmLive.d74[2], g_dmLive.d74[3],
+                              g_dmLive.d74[4], g_dmLive.d74[5],
+                              arHas ? g_dmLive.ar[4] : 0u, dstNow, dstNow / 10.0);
+                Logger::SerialLog().Info(buf);
+            }
+        } else {
+            g_dmLive.d74Ok = false;
+        }
+    }
+
+    // 这一轮（三帧）到此结束，下一次读至少等 1 秒（见上面的 kArReadEveryMs）。
     g_dmLive.arLastRoundMs = util::NowMs();
 
     const bool arOkNow = r1.ok && r2.ok;
@@ -803,6 +844,14 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
     // 原始报文每轮都带上（成功/失败都带），界面据此判断"到底读到什么"。
     out.arFrameText = g_dmLive.arFrameText.empty() ? "no AR frame read yet" : g_dmLive.arFrameText;
 
+    // ---- D70~D77 诊断块（只在 AR 窗口期读到）带进快照，定位页显示 D74、日志已单独打印 ----
+    if (g_dmLive.d74Ok) {
+        for (size_t i = 0; i < kD74Count; ++i) out.diagD[i] = g_dmLive.d74[i];
+        out.dm0074 = g_dmLive.d74[4];
+        out.dm0075 = g_dmLive.d74[5];
+        out.diagDOk = true;
+    }
+
     // Hard-coded word map. These are block offsets, not PLC addresses.
     // T1..T10: x0.1; water/liquid: x0.01 (same as the old Form1D labels).
     if (out.plcOk) {
@@ -851,11 +900,45 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
         if (out.channels.count("t1")) out.t1 = out.channels["t1"];
         if (out.channels.count("t2")) out.t2 = out.channels["t2"];
     }
+    // 判到位那一拍核对 D74 目标脉冲与 A322 实到距离：只在 D0024 某一位 0→1 那一拍打一条 Warn。
+    if (out.plcOk) CheckArrivalAgainstD74(out);
+
     // 常驻轮询自动落盘，不需要用 --dm-map 手工跑。
     WriteDmLiveRow(out);
     // 快照有效与否只看 COM2。
     out.valid = out.plcOk;
     return out.valid;
+}
+
+// 判到位那一拍（D0024 的某一位 0→1）核对 D74（PLS2 目标脉冲）与 A322（实到距离）：
+// 目标 68E2（26850）、实到 6668（26216）、差 027A（634），一条 Warn 就够现场定性。
+// 阈值 100 脉冲；差 ≤ 阈值不打（正常收尾的那点余差不算故障）。
+void FuelDevice::CheckArrivalAgainstD74(DeviceSnapshot& out) {
+    constexpr long long kD74GapWarn = 100;
+    const unsigned int cur = out.statusLimitRaw;
+    const unsigned int prev = g_dmLive.lastLimitRaw;
+    g_dmLive.lastLimitRaw = cur;
+    if (prev == cur) return;
+    // 三位各占一位十进制：百位温度、十位热流、个位样品（旧工程 Form1D 口径）。
+    const bool tOn = (cur / 100u) % 10u == 1u && (prev / 100u) % 10u != 1u;
+    const bool hOn = (cur / 10u) % 10u == 1u && (prev / 10u) % 10u != 1u;
+    const bool sOn = cur % 10u == 1u && prev % 10u != 1u;
+    if (!tOn && !hOn && !sOn) return;
+    if (!g_dmLive.d74Ok || !g_dmLive.arOk) return;
+    const unsigned int tgtLo = g_dmLive.d74[4];     // D74 低字
+    const unsigned int tgtHi = g_dmLive.d74[5];     // D75（应为 0000）
+    const long long tgt = tgtHi == 0u ? static_cast<long long>(tgtLo)
+                                      : static_cast<long long>((static_cast<unsigned long long>(tgtHi) << 16) | tgtLo);
+    const long long actual = static_cast<long long>(LowHigh32(g_dmLive.ar, 4));   // A322/A323
+    const long long gap = tgt >= actual ? tgt - actual : actual - tgt;
+    if (tgt == 0 || gap <= kD74GapWarn) return;
+    const char* who = tOn ? "温度位" : (hOn ? "热流位" : "样品位");
+    char buf[400];
+    std::snprintf(buf, sizeof(buf),
+                  "[D74] 判到位（%s）但脉冲目标 %04X(%lld) 与实到 A322=%04X(%lld) 差 %04X(%lld)",
+                  who, tgtLo, tgt, g_dmLive.ar[4], actual,
+                  static_cast<unsigned>(gap & 0xFFFFu), gap);
+    Logger::SerialLog().Warn(buf);
 }
 
 PlcOpResult FuelDevice::WriteRegister(unsigned int addr, unsigned int value) {

@@ -7,10 +7,11 @@
 //   PT100 模块 ：8 个输入寄存器，原始值 / 100 = ℃（有符号）
 //   模拟量模块：16 个输入寄存器，ch0 = 压力，ch8 = 质量流量
 //
-// 两条取数路径（SetSourceMode 切换，改完重启生效）：
-//   aggregator（默认）：读从站 APP 的汇总口（一次 24 字把两块模块的通道拼在一起）
-//   direct            ：绕过 APP，直连 192.168.1.11 / .12 两块模块
-// 汇总口在线时不会去轮询直连模块；汇总口掉线才由直连模块接管（fallback 标记）。
+// 数据源（2026-12-17 起自动切换，无开关）：
+//   从站 APP 汇总口优先：127.0.0.1:502（从站 APP 把算好的 24 个工程量一次给出来，÷100）
+//   主站模块备用      ：192.168.1.11（模拟量 16 字，原始 4~20 mA 码，按厂家公式两点法换算）、
+//                       192.168.1.12（PT100 8 字，÷100 有符号）
+// 从站在线时不轮询主站模块；从站掉线，主站模块自动接手；从站恢复后主站模块让位。
 //
 // 数据可靠性约定（现场验收要求）：
 //   - 模块断链时把上一次读数作废（DropDevice），不允许旧值继续冒充在线；
@@ -111,9 +112,7 @@ public:
     bool Init(const jsonx::Value& cfg, std::string& err);
     // 配置唯一来源：Modbus\config\modbus.json（Init 一次读完）。引擎不再接受界面侧的
     // 覆盖文件——界面要改地址/标定就直接改这份 json，改完重启程序生效。
-    // "aggregator" = 用从站 APP 汇总口（默认）；"direct" = 绕过 APP 直连 .11/.12。
-    // 数据源开关就在 modbus_tcp.source_mode 里，Init 读它。
-    void SetSourceMode(const std::string& mode);
+    // 数据源不再有开关：主站模块(.11/.12)优先，APP 汇总口(127.0.0.1:502)自动备用。
     void Start();                       // background thread every poll_ms
     void Stop();
     bool Running() const { return running_.load(); }

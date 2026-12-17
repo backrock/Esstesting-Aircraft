@@ -31,7 +31,9 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
     devices_.clear();
     values_.clear();
     valueTs_.clear();
-    enabled_ = cfg.get("enabled").asBool(false);
+    // 2026-12-17：删掉“总开关 + 手动切换源”，采集常开，数据源自动判定：
+    //   从站 APP 汇总口（127.0.0.1:502）优先；它没开/掉线时自动连主站模块 .11/.12。
+    enabled_ = true;
     simulate_ = cfg.get("simulate").asBool(false);
     simStartMs_ = util::NowMs();
     pollMs_ = static_cast<int>(cfg.get("poll_ms").asInt(400));
@@ -54,8 +56,12 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
         st.cfg.start = static_cast<int>(d.get("start").asInt(0));
         st.cfg.count = static_cast<int>(d.get("count").asInt(8));
         st.cfg.connectTimeoutMs = static_cast<int>(d.get("connect_timeout_ms").asInt(800));
-        st.cfg.enabled = d.get("enabled").asBool(true);
-        st.cfg.fallback = d.get("fallback").asBool(false);
+        // 2026-12-17：删掉配置里的 enabled / fallback 开关，优先级由 role 决定——
+        //   从站 APP 汇总口（role=aggregator，127.0.0.1:502，给的是算好的工程量，÷100）优先；
+        //   主站模块 .11/.12（role=analog / pt100，给 4~20 mA 原始码，按厂家公式两点法）作为备用：
+        //   从站在线时不轮询主站模块，从站掉线后主站模块自动接手，从站恢复后自动让位。
+        st.cfg.enabled = true;
+        st.cfg.fallback = (st.cfg.role != "aggregator");
 
         const jsonx::Value& chs = d.get("channels");
         for (size_t c = 0; c < chs.size(); ++c) {
@@ -108,16 +114,22 @@ bool ModbusHub::Init(const jsonx::Value& cfg, std::string& err) {
         }
         devices_.push_back(std::move(st));
     }
-    // 数据源开关只认 modbus.json 的 source_mode（aggregator / direct），没有第二份覆盖。
-    if (!devices_.empty()) SetSourceMode(cfg.get("source_mode").asString("aggregator"));
+    // 数据源不再由配置开关决定：从站 APP 汇总口优先，主站模块 .11/.12 自动备用（见 role 判定）。
+    if (!devices_.empty()) {
+        std::string pri, bak;
+        for (const auto& d : devices_) {
+            if (!d.cfg.fallback) pri += (pri.empty() ? "" : ",") + d.cfg.key;
+            else bak += (bak.empty() ? "" : ",") + d.cfg.key;
+        }
+        util::Logger::ModbusLog().Info("modbus source: 从站汇总口优先(" + pri + ")，主站模块备用(" + bak + ")");
+    }
 
     if (enabled_ && devices_.empty()) {
-        err = "modbus_tcp enabled but no devices configured";
+        err = "modbus_tcp 没有配置任何设备";
         return false;
     }
     util::Logger::ModbusLog().Info("modbus tcp: devices=" + std::to_string(devices_.size()) +
-                                  " poll=" + std::to_string(pollMs_) + "ms enabled=" +
-                                  (enabled_ ? "true" : "false"));
+                                  " poll=" + std::to_string(pollMs_) + "ms");
     return true;
 }
 
@@ -144,22 +156,6 @@ void ModbusHub::Stop() {
     for (auto& d : devices_) d.client.Close();
     std::lock_guard<std::mutex> lk(mu_);
     for (auto& d : devices_) d.online = false;
-}
-
-void ModbusHub::SetSourceMode(const std::string& mode) {
-    // 注意：不加锁——只由 Init 在启动阶段单线程调用一次。
-    for (auto& d : devices_) {
-        if (mode == "direct") {
-            // 直连模式：汇总口停掉，两张模块从"备用"升成主用，自己算标定。
-            if (d.cfg.role == "aggregator") { d.cfg.enabled = false; }
-            else { d.cfg.fallback = false; }
-        } else {
-            if (d.cfg.role == "aggregator") { d.cfg.enabled = true; }
-            else { d.cfg.fallback = true; }
-        }
-    }
-    util::Logger::ModbusLog().Info(std::string("modbus source mode = ") +
-                                  (mode == "direct" ? "direct (.11/.12)" : "aggregator (slave20)"));
 }
 
 unsigned int ModbusHub::RawFromEng(const MbChannelConfig& ch, double eng) {    double raw = 0.0;
@@ -266,8 +262,9 @@ void ModbusHub::PollOnce() {
     if (simulate_) {
         SimulatePoll();
         return;
-    }    // 主源优先：从站 APP 的汇总口（24 字）在线时，备用模块（.11/.12 直连）完全不轮询，
-    // 既省一次 TCP 连接，也不会和从站 APP 抢 MT3A 的两个客户端名额。
+    }
+    // 从站 APP 汇总口优先：它在线时主站模块 .11/.12 不轮询（也省下 MT3A 的两个客户端名额）；
+    // 从站掉线后主站模块自动接手，从站恢复后主站模块自动让位。
     bool primaryUp = false;
     for (const auto& d : devices_) {
         if (d.cfg.enabled && !d.cfg.fallback && d.online) { primaryUp = true; break; }
@@ -281,13 +278,15 @@ void ModbusHub::PollOnce() {
             if (d.online) {
                 DropDevice(d);
                 d.online = false;
-                d.error = "standby (primary online)";
-                util::Logger::ModbusLog().Info("modbus " + d.cfg.key + " -> standby (primary source online)");
+                d.error = "standby (从站汇总口在线)";
+                util::Logger::ModbusLog().Info("modbus " + d.cfg.key + " -> standby（从站汇总口在线）");
             }
             continue;
         }
-        // 主源掉线时按 5 s 退避重试，别让每个采集周期都卡满一次连接超时。
-        if (!d.cfg.fallback && !d.online && now < d.retryAfterMs) continue;
+        // 掉线按退避重试，别让每个采集周期都卡满一次连接超时：
+        // 从站汇总口 5 s；备用主站模块 2 s（从站一时半会儿回不来时能更快接手）。
+        if (!d.online && now < d.retryAfterMs) continue;
+        const int backoffMs = d.cfg.fallback ? 2000 : 5000;
 
         const bool wasOnline = d.online;
         if (!d.client.Connected()) {
@@ -296,7 +295,7 @@ void ModbusHub::PollOnce() {
                 ++d.errCount;
                 d.online = false;
                 d.error = cerr;
-                if (!d.cfg.fallback) d.retryAfterMs = util::NowMs() + 5000;
+                d.retryAfterMs = util::NowMs() + backoffMs;
                 DropDevice(d);
                 if (wasOnline) util::Logger::ModbusLog().Warn("modbus " + d.cfg.key + " offline: " + cerr);
                 continue;
@@ -310,7 +309,7 @@ void ModbusHub::PollOnce() {
             d.online = false;
             d.error = rerr;
             if (!d.client.Connected()) d.client.Close();
-            if (!d.cfg.fallback) d.retryAfterMs = util::NowMs() + 5000;
+            d.retryAfterMs = util::NowMs() + backoffMs;
             DropDevice(d);
             if (wasOnline) util::Logger::ModbusLog().Warn("modbus " + d.cfg.key + " read failed: " + rerr);
             continue;
@@ -438,8 +437,19 @@ std::string ModbusHub::DeviceJson(const MbDeviceState& d) {
     if (d.online && d.raw.size() >= static_cast<size_t>(d.cfg.count)) {
         for (const auto& ch : d.cfg.channels) {
             const unsigned int w = d.raw[static_cast<size_t>(ch.index)];
-            eng.set(ch.name, Scale(ch, w));
-            // 不再把 0x8000 标成 invalid：界面按原值显示，由现场自行判断线路。
+            // 和 PollOnce 同一套判据：开路哨兵、量程外的字不算数，直接标 invalid 不给值。
+            // 不判的话 raw=0 会被两点法外推成 (0-4000)/16000*量程 = -100 bar，界面上就是个负值。
+            const bool noSignal =
+                (w == 0x8000u || w == 0xFFFFu) ||
+                (!ch.divideMode && (static_cast<double>(w) < ch.rawLow || static_cast<double>(w) > ch.rawHigh));
+            if (noSignal) {
+                bad.push(jsonx::Value(ch.name));
+                if (!ch.alias.empty()) bad.push(jsonx::Value(ch.alias));
+                continue;
+            }
+            const double v = Scale(ch, w);
+            eng.set(ch.name, v);
+            if (!ch.alias.empty()) eng.set(ch.alias, v);
         }
     }
     o.set("eng", eng);

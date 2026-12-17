@@ -27,7 +27,7 @@ namespace WpfAppUI.ViewModels
         public BasicInfo BasicInfo { get; } = new()
         {
             TestDate = System.DateTime.Now.ToString("yyyy-MM-dd"),
-            FireMinutes = "5"
+            FireSeconds = "300"
         };
 
         // Form1C positioning coordinates. DECIMAL, exactly what the operator typed in
@@ -54,8 +54,8 @@ namespace WpfAppUI.ViewModels
         // 旋转：±4348 ↔ ±90°，显示成角度；高度/距离：1 坐标 = 10 脉冲，÷10 显示。
         private int _arRot; public int ArRot { get => _arRot; set { if (Set(ref _arRot, value)) OnPropertyChanged(nameof(ArRotDisplay)); } }
         private int _arHeight; public int ArHeight { get => _arHeight; set { if (Set(ref _arHeight, value)) OnPropertyChanged(nameof(ArHeightDisplay)); } }
-        private int _arDist; public int ArDist { get => _arDist; set { if (Set(ref _arDist, value)) OnPropertyChanged(nameof(ArDistDisplay)); } }
-        private bool _arOk; public bool ArOk { get => _arOk; set { if (Set(ref _arOk, value)) { OnPropertyChanged(nameof(ArRotDisplay)); OnPropertyChanged(nameof(ArHeightDisplay)); OnPropertyChanged(nameof(ArDistDisplay)); } } }
+        private int _arDist; public int ArDist { get => _arDist; set { if (Set(ref _arDist, value)) { OnPropertyChanged(nameof(ArDistDisplay)); OnPropertyChanged(nameof(Dm0074GapDisplay)); } } }
+        private bool _arOk; public bool ArOk { get => _arOk; set { if (Set(ref _arOk, value)) { OnPropertyChanged(nameof(ArRotDisplay)); OnPropertyChanged(nameof(ArHeightDisplay)); OnPropertyChanged(nameof(ArDistDisplay)); OnPropertyChanged(nameof(Dm0074GapDisplay)); } } }
         // AR 两帧原始报文（TX/RX/结束码），由 C++ 快照带上来，界面原样显示，不做二次解释。
         private string _arFrameText = ""; public string ArFrameText { get => _arFrameText; set => Set(ref _arFrameText, value); }
         public string ArRotDisplay => ArOk
@@ -65,6 +65,36 @@ namespace WpfAppUI.ViewModels
             ? (ArHeight / 10.0).ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string ArDistDisplay => ArOk
             ? (ArDist / 10.0).ToString("F1", CultureInfo.InvariantCulture) : "--";
+
+        // ---- D74 脉冲目标值（只读，定位页一行显示）----
+        // 由 C++ 在 A 区窗口期按需读 D70~D77 带上来的 D74；平时不读就是 0（显示 --）。
+        // 显示与 A322 实到距离之差，现场直接看"目标 68E2、实到 6668、差 634"。
+        private int _dm0074;
+        public int Dm0074
+        {
+            get => _dm0074;
+            set
+            {
+                if (Set(ref _dm0074, value))
+                {
+                    OnPropertyChanged(nameof(Dm0074Display));
+                    OnPropertyChanged(nameof(Dm0074GapDisplay));
+                }
+            }
+        }
+        public string Dm0074Display => Dm0074 == 0
+            ? "--"
+            : Dm0074.ToString("X4", CultureInfo.InvariantCulture);
+        public string Dm0074GapDisplay
+        {
+            get
+            {
+                if (Dm0074 == 0) return "--";
+                if (!ArOk) return "--";
+                var gap = Dm0074 - ArDist;       // 同为脉冲原值（1 坐标 = 10 脉冲），直接相减
+                return gap.ToString(CultureInfo.InvariantCulture);
+            }
+        }
 
         // ---- 最后一次实际下发的 8 字坐标（D006E..D0075 原文，定位页下发成功后写这里）----
         // 顺序：字1/2 温度位高度/距离、字3/4 热流位高度/距离、字5/6 样品位高度/距离、字7 安全移动、字8 恒 0。

@@ -70,10 +70,10 @@ namespace WpfAppUI.Services
             cond.PreheatSeconds = ParseInt(ini, "SCANSHUC37", cond.PreheatSeconds);
             cond.TempHoldSeconds = ParseInt(ini, "SCANSHUC38", cond.TempHoldSeconds);
             cond.HeatHoldSeconds = ParseInt(ini, "SCANSHUC39", cond.HeatHoldSeconds);
-            // 样品段秒数：有 40 就用 40（精确到秒），没有就按 10 的分钟数折算（老配置兼容）。
+            // 样品段秒数：唯一来源就是 SCANSHUC40。老键 SCANSHUC10（分钟）已废除，代码不再读。
             var sampleSec = ini.TryGetValue("SCANSHUC40", out var s40) && int.TryParse((s40 ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v40)
                 ? Math.Clamp(v40, 0, 36000)
-                : Math.Clamp(cond.TestMinutes, 0, 600) * 60;
+                : cond.SampleSeconds;
             cond.SampleSeconds = sampleSec;
         }
 
@@ -117,12 +117,12 @@ namespace WpfAppUI.Services
             kvs["SCANSHUC30"] = cond.CalPreBurnSeconds.ToString(CultureInfo.InvariantCulture);
             kvs["SCANSHUC31"] = cond.CalBurnSeconds.ToString(CultureInfo.InvariantCulture);
             kvs["SCANSHUC33"] = cond.HeatBurnSeconds.ToString(CultureInfo.InvariantCulture);
-            // 样品测试（MAIN）三段保温秒数 + 样品段时长（防火时间 SCANSHUC10，基本信息页同一份值）。
+            // 样品测试（MAIN）三段保温秒数 + 样品段时长（防火时间），统一落 SCANSHUC40（秒）。
             kvs["SCANSHUC37"] = cond.PreheatSeconds.ToString(CultureInfo.InvariantCulture);
             kvs["SCANSHUC38"] = cond.TempHoldSeconds.ToString(CultureInfo.InvariantCulture);
             kvs["SCANSHUC39"] = cond.HeatHoldSeconds.ToString(CultureInfo.InvariantCulture);
             kvs["SCANSHUC40"] = cond.SampleSeconds.ToString(CultureInfo.InvariantCulture);
-            kvs["SCANSHUC10"] = Math.Max(0, (int)Math.Round(cond.SampleSeconds / 60.0, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture);
+            // 老的 SCANSHUC10（分钟）已废止：就这一个键，不再反写第二份值。
             IniSettingStore.Save(kvs);
             return kvs.Count;
         }

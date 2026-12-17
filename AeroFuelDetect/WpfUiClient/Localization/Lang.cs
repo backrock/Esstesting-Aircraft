@@ -281,13 +281,8 @@ namespace WpfAppUI.Localization
             ["对应旧 LabVIEW「参数」页（旧 .NET 上位机没有这一页，压力/流量是 LabVIEW 单独采集的）。本页直接改引擎的 config\\modbus.json（唯一采集配置），地址与标定改完重启程序生效。"] =
                 "Maps to the old LabVIEW Parameters page (the legacy .NET app had none; pressure/flow came from LabVIEW). This page edits the engine's config\\modbus.json directly (the only acquisition config); restart after changing addresses or calibration.",
             ["保存（写 config\\modbus.json）"] = "Save (writes config\\modbus.json)",
-            ["数据源（曲线取哪一路）"] = "Data source (which path the trend uses)",
-            ["从站汇总口 127.0.0.1:502（APP 已算好的 24 个工程量）"] =
-                "Slave aggregator 127.0.0.1:502 (24 engineering values computed by the APP)",
-            ["直连 .11 / .12 两张模块（自己按 4~20 mA 标定）"] =
-                "Connect directly to the .11 / .12 modules (calibrated here for 4-20 mA)",
-            ["直连模式会停掉汇总口，压力/流量改读 .11、温度改读 .12；标定就是下面那两组原值。改完重启程序生效。"] =
-                "Direct mode stops the aggregator: pressure/flow read from .11, temperature from .12; calibration uses the two raw pairs below. Restart to apply.",
+            ["数据源自动切换：127.0.0.1:502 从站 APP 汇总口优先，读不到自动落到 192.168.1.11/.12 主站模块，不需要手动开关。本页直接改引擎的 config\\modbus.json（唯一采集配置），地址与标定改完重启程序生效。"] =
+                "Source switches automatically: the slave APP aggregator at 127.0.0.1:502 comes first, falling back to the .11/.12 master modules. No manual switch. This page edits config\\modbus.json (the only acquisition config); restart after changing addresses or calibration.",
             ["模拟量模块（压力 / 流量）"] = "Analog module (pressure / flow)",
             ["IP 地址"] = "IP address",
             ["起始寄存器"] = "Start register",
@@ -417,7 +412,16 @@ namespace WpfAppUI.Localization
             ["热电偶校准完成"] = "Thermocouple calibration finished",
             ["热电偶段已烧完。\n要继续跑热流校准，还是现在回原点？"] =
                 "Thermocouple stage finished.\nContinue with heat-flux calibration, or return to origin now?",
+            ["热电偶段已烧完。\n继续跑热流校准、现在回原点，还是就此停止？"] =
+                "Thermocouple stage finished.\nContinue with heat-flux calibration, return to origin, or stop here?",
             ["继续热流校准"] = "Continue heat-flux calibration",
+            ["停止"] = "Stop",
+            ["只终止本次流程，不下发任何指令，设备保持当前状态"] =
+                "Ends this run only; no command is sent and the equipment stays as it is",
+            ["选择：停止（流程结束，不下发指令，设备保持当前状态）"] =
+                "Choice: stop (run ends here, no command sent, equipment stays as it is",
+            ["选择停止失败：流程已不在等待选择状态。"] =
+                "Stop choice failed: the flow is no longer waiting for a choice.",
         };
 
         private static string? Lookup(string zh)

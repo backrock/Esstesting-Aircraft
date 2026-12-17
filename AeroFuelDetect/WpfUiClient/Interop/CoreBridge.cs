@@ -158,7 +158,8 @@ namespace WpfAppUI.Interop
                 _env.EnvTemp = GetDouble(b, "temp_c", _env.EnvTemp);
                 _env.EnvHumidity = GetDouble(b, "humidity_pct", _env.EnvHumidity);
                 _env.TestDate = GetString(b, "date", _env.TestDate);
-                _cond.TestMinutes = (int)GetDouble(b, "test_minutes", _cond.TestMinutes);
+                // 样品段时长以秒为准（SCANSHUC40）；分钟视图由 SampleSeconds setter 自己算。
+                _cond.SampleSeconds = (int)GetDouble(b, "sample_seconds", _cond.SampleSeconds);
             }
             if (ini.TryGetProperty("position", out var p) && p.ValueKind == JsonValueKind.Object)
             {
@@ -193,7 +194,7 @@ namespace WpfAppUI.Interop
             Services.BasicInfoStore.LoadInto(_env.BasicInfo);
             _live.RaiseAll(); _env.RaiseAll(); _cond.RaiseAll(); _status.RaiseAll();       // after every block, not between them
             var count = Services.IniSettingStore.Load().Count;
-            _status.AppendLog($"IniSetting.ini 已由 WPF 读取：{count} 个键，样品 {_env.SampleId}，时长 {_cond.TestMinutes} 分钟");
+            _status.AppendLog($"IniSetting.ini 已由 WPF 读取：{count} 个键，样品 {_env.SampleId}，样品段时长 {_cond.SampleSeconds} 秒（SCANSHUC40）");
         }
 
         public void Stop()
@@ -324,6 +325,8 @@ namespace WpfAppUI.Interop
             _env.ArDist = (int)GetDouble(c, "ar_dist", _env.ArDist);
             // AR 原始报文（两帧 TX/RX 原样字符串），定位页与状态监视页直接显示。
             _env.ArFrameText = GetString(c, "ar_frame", _env.ArFrameText);
+            // D74 脉冲目标值（D70~D77 诊断块，只在 A 区窗口期读）：定位页一行显示，平时是 0。
+            _env.Dm0074 = (int)GetDouble(c, "dm0074", _env.Dm0074);
             _watch.TickModeWatch();
 
             var ts = (long)GetDouble(c, "timestamp", 0);

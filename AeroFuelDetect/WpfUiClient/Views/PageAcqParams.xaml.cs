@@ -57,8 +57,6 @@ namespace WpfAppUI.Views
                     ApplyDefaults();
                     return;
                 }
-                ApplySourceMode(Str(mb["source_mode"]));
-
                 if (FindDev(mb, "analog") is JsonObject a)
                 {
                     AnalogIp.Text = Str(a["ip"]); AnalogPort.Text = Str(a["port"]);
@@ -83,20 +81,12 @@ namespace WpfAppUI.Views
 
         private void ApplyDefaults()
         {
-            ApplySourceMode("aggregator");
             AnalogIp.Text = "192.168.1.11"; AnalogPort.Text = "502"; AnalogUnit.Text = "1";
             AnalogFc.Text = "4"; AnalogStart.Text = "0"; AnalogCount.Text = "16";
             PtIp.Text = "192.168.1.12"; PtPort.Text = "502"; PtUnit.Text = "1";
             PtFc.Text = "4"; PtStart.Text = "0"; PtCount.Text = "8";
             PressureMin.Text = "0"; PressureMax.Text = "400"; PressureRaw1.Text = "4000"; PressureRaw2.Text = "20000";
             FlowMin.Text = "0"; FlowMax.Text = "20"; FlowRaw1.Text = "4000"; FlowRaw2.Text = "20000";
-        }
-
-        private void ApplySourceMode(string? mode)
-        {
-            bool direct = string.Equals(mode, "direct", StringComparison.OrdinalIgnoreCase);
-            RbSrcDirect.IsChecked = direct;
-            RbSrcAgg.IsChecked = !direct;
         }
 
         private void FillChannel(JsonObject mb, string chName, TextBox lo, TextBox hi, TextBox raw1, TextBox raw2)
@@ -133,8 +123,7 @@ namespace WpfAppUI.Views
                     return;
                 }
 
-                // 数据源开关：改 modbus_tcp.source_mode（引擎 Init 读它）。
-                mb["source_mode"] = RbSrcDirect.IsChecked == true ? "direct" : "aggregator";
+                // 数据源不再写开关：主站模块(.11/.12)优先、汇总口自动备用，由引擎按 role 判定。
 
                 PatchDev(mb, "analog", AnalogIp.Text.Trim(), I(AnalogPort, 502), I(AnalogUnit, 1),
                          I(AnalogFc, 4), I(AnalogStart, 0), I(AnalogCount, 16));

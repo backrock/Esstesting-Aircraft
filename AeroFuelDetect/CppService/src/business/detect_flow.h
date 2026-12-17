@@ -46,6 +46,11 @@ struct DetectData {
     bool arOk = false;
     // 最近一轮 AR 读的原始报文（TX/RX/结束码），供定位页与状态监视页按原样显示。
     std::string arFrame;
+    // D70~D77 诊断块（只在 AR 窗口期读到）：D74 = PLS2 脉冲目标值，D75 应为 0000。
+    // 定位页显示 D74，串口日志单独打印整块。
+    unsigned int dm0074 = 0, dm0075 = 0;
+    bool diagDOk = false;
+    std::vector<unsigned int> diagD;   // D70~D77 原样
     std::string ToJson() const;
 };
 

@@ -1,6 +1,6 @@
 ﻿// =============================================================================
 // ConditionsViewModel：试验条件、时长与曲线轴范围（操作员可改的那些值）
-//   基本信息页：TestMinutes / SampleSeconds（样品段时长，秒填、分钟存）
+//   基本信息页/样品页：SampleSeconds（样品段时长，统一按秒存 SCANSHUC40；TestMinutes 只是显示视图）
 //   样品流程三段保温：PreheatSeconds / TempHoldSeconds / HeatHoldSeconds（秒）
 //   校准流程：CalPreBurnSeconds / CalBurnSeconds / HeatBurnSeconds（秒）
 //   边界条件：BC1..BC9（IniSetting.ini [Parameter] SCANSHUC21..29），
@@ -8,8 +8,8 @@
 //   曲线页轴范围：PressureMin/Max、TempMin/Max、FlowMin/Max、TimeWindowSec
 //   仿真开关：Simulate（引擎跑仿真后端时为 true，以 DLL 回读为准）
 //
-// 关键口径：试验时长对外仍是分钟（防火时间 SCANSHUC10 / 报告 / C++ test_minutes），
-// 样品测试页上手填的是秒，两者在 SampleSeconds / TestMinutes 之间保持同步。
+// 关键口径：试验时长的唯一存储是 IniSetting.ini 的 SCANSHUC40（秒），
+// 样品测试页与基本信息页“防火时间”都填秒，显示层才按需换算成分钟。
 // =============================================================================
 using System.Globalization;
 
@@ -24,7 +24,7 @@ namespace WpfAppUI.ViewModels
         /// <summary>样品段时长/分钟数变了：状态栏的倒计时文字要跟着重算。</summary>
         public event System.Action? DurationChanged;
 
-        // 试验时长（分钟口径）：报告、C++ test_minutes、基本信息页都用它。
+        // 试验时长的分钟视图：只给状态栏倒计时文字用，由 SampleSeconds setter 自动同步，不落 ini。
         private int _testMinutes = 5;
         public int TestMinutes
         {
@@ -33,8 +33,7 @@ namespace WpfAppUI.ViewModels
             {
                 if (!Set(ref _testMinutes, value)) return;
                 DurationChanged?.Invoke();
-                // 试验时长对外仍是分钟（防火时间 SCANSHUC10 / 报告 / C++ test_minutes），
-                // 样品测试页上手填的是秒，两者在 setter 里保持同步。
+                // 分钟只是显示视图（状态栏倒计时），存储仍以 SampleSeconds（SCANSHUC40 秒）为准。
                 if (_sampleSeconds != value * 60)
                 {
                     _sampleSeconds = value * 60;
@@ -43,13 +42,23 @@ namespace WpfAppUI.ViewModels
             }
         }
 
-        // 样品段运行时长（秒）：页面直接填秒，流程按秒等待；保存时另存 SCANSHUC40，
-        // 同时把四舍五入后的分钟数写回 SCANSHUC10，保证基本信息页/报告那边仍是分钟口径。
+        // 样品段运行时长（秒）：页面直接填秒，流程按秒等待；ini 只存这一个键 SCANSHUC40。
+        // TestMinutes 是同一数值的四舍五入分钟视图，两个 setter 互相保持同步（不落 ini）。
         private int _sampleSeconds = 300;
         public int SampleSeconds
         {
             get => _sampleSeconds;
-            set { if (Set(ref _sampleSeconds, value)) DurationChanged?.Invoke(); }
+            set
+            {
+                if (!Set(ref _sampleSeconds, value)) return;
+                var minutes = Math.Max(0, (int)Math.Round(value / 60.0, MidpointRounding.AwayFromZero));
+                if (_testMinutes != minutes)
+                {
+                    _testMinutes = minutes;                       // 直接改字段，避免走 TestMinutes setter 再算一遍
+                    OnPropertyChanged(nameof(TestMinutes));
+                }
+                DurationChanged?.Invoke();
+            }
         }
 
         // 校准页的两个可配置时间：点火后先等待，再移动到校准位；到位后开始计燃烧时间。
@@ -65,7 +74,7 @@ namespace WpfAppUI.ViewModels
         // 样品测试（MAIN 流程）的三段保温时长，单位“秒”（用户口径：流程时间是按秒走的）。
         //   预热（第 2 步）、温度段保温（第 5 / 17 步）、热流段保温（第 8 / 14 步，前后两段共用本值）；
         //   ini 键 SCANSHUC37/38/39（旧 34/35/36 是分钟口径，已弃用不再读）；
-        //   样品段时长不在这里，仍走 TestMinutes（= IniSetting.ini SCANSHUC10「防火时间」，单位分钟）。
+        //   样品段时长不在这里，走 SampleSeconds（= IniSetting.ini SCANSHUC40，单位秒）。
         private int _preheatSeconds = 300;
         public int PreheatSeconds { get => _preheatSeconds; set => Set(ref _preheatSeconds, value); }
         private int _tempHoldSeconds = 300;

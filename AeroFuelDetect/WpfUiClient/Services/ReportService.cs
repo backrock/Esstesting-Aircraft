@@ -115,7 +115,8 @@ namespace WpfAppUI.Services
                         ["SCANSHUC7"] = basic.FuelType ?? "",
                         ["SCANSHUC8"] = basic.ReportNo ?? "",
                         ["SCANSHUC9"] = basic.TestDate ?? "",
-                        ["SCANSHUC10"] = basic.FireMinutes ?? ""
+                        // 防火时间用同一个键 SCANSHUC40（秒）；脚本 I4 写“防火时间min”时自己除以 60。
+                        ["SCANSHUC40"] = basic.FireSeconds ?? ""
                     };
                     args.Add("-BasicInfoJson");
                     args.Add(JsonSerializer.Serialize(map));
