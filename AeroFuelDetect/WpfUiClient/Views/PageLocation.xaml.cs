@@ -102,8 +102,8 @@ namespace WpfAppUI.Views
                 return (false, 0, $"探针[{moment}] 读取 DM0018 失败：快照里没有 status_limit_raw。");
 
             var raw = rawElement.GetInt32();
-            var low4 = (raw % 10000 + 10000) % 10000;
-            var digits = low4.ToString("D4");
+            // 取位只走 Interop\PlcCoord（C# 侧唯一一份）：千 百 十 个，place 1=个…4=千。
+            var digits = Interop.PlcCoord.Digits(raw);
             var d1 = digits[0];   // 千位 -> 样品
             var d2 = digits[1];   // 百位 -> 热流
             var d3 = digits[2];   // 十位 -> 温度

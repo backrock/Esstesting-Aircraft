@@ -835,7 +835,7 @@ int DmMapProbe(const std::string& cfgHint, int timeoutMs) {
         for (unsigned i = 0; i < 8; ++i) {
             const unsigned raw = blocks[2].w[i];
             const int sv = static_cast<int>(raw & 0x8000u ? (raw | 0xFFFF0000u) : raw);
-            const long long pulse = static_cast<long long>(sv) * 10;
+            const long long pulse = plc::CoordToPulse(sv);   // 坐标×10 只在 plc::CoordToPulse 一处
             char b[96];
             std::snprintf(b, sizeof(b), "%+lld 脉冲（值 %d ×10）", pulse, sv);
             emit("  D" + hex4(0x006Eu + i) + "  原值 " + hex4(raw) + "  " + b);

@@ -53,6 +53,12 @@ constexpr bool kReadDiagBlocks = false;
 constexpr size_t kArTotalWords = 12;
 constexpr long long kArReadEveryMs = 1000;
 constexpr long long kArWatchMaxMs = 180000;
+// 关窗判据（全工程只此一处，见 PollDmExtensions 里的"关窗的唯一判据"段）：
+//   读数 A322/10 == 目标坐标  -> 到位，立刻关窗；
+//   8 秒还没相等             -> 关窗（单次兜底）。
+// 容差 1（下发口径，0.1 厘米），因为 A322 本来就是 /10 显示。
+constexpr long long kArArriveTimeoutMs = 8000;
+constexpr long long kArEqualTolCoord = 1;
 // PLC 上电就绪握手：探测间隔 300 ms，最长等 90 秒（现场实测 59 秒）。
 constexpr long long kPlcReadyProbeGapMs = 300;
 constexpr long long kPlcReadyMaxMs = 90000;
@@ -95,22 +101,33 @@ struct DmLiveState {
     int arLastRot = 0, arLastHgt = 0, arLastDst = 0;
     // 最近一轮 AR 读的原始报文，给界面（定位页 / 状态监视页）原样显示。
     std::string arFrameText;
-    // 按需读窗口：只在 0096/0097/0098/001F 成功后、开机一次、按钮点击时打开。
-    bool arWatch = false;          // 窗口是否开启
-    long long arWatchStartMs = 0;  // 窗口开启时刻（算 180 s 兜底）
-    long long arLastRoundMs = 0;   // 上一轮 AR 读结束时刻（帧结束才计时）
-    bool arOneShot = false;        // 只读一次（开机 / 界面按钮）
-    // [临时探针] 卡死自检用：坐标最后一次变化的时刻 + 是否已补读过异常码（开窗时复位）
-    int diagPrevRot = 0, diagPrevHgt = 0, diagPrevDst = 0;
-    long long diagLastChangeMs = 0;
-    bool diagProbeDone = false;
-    // ---- D70~D77 诊断块（只在 AR 窗口期读，平时零帧）----
-    // D74 = PLS2 脉冲目标值，D75 应为 0000；D70~D73 是相邻设定字。
-    unsigned int d74[kD74Count]{};     // D70~D77 原样
-    bool d74Ok = false;
-    bool d74HasLast = false;           // 是否已打过日志（判断"变化即打"）
-    unsigned int d74LastLog[kD74Count]{};
-    long long lastD74LogMs = 0;
+    // ---- A 区按需读窗口：开关 + 关窗判据，全工程只有 win 这一组状态 ----
+    // 开：0096/0097/0098/001F 写成功（流程下发与定位页手动同一入口）、开机一次、界面按钮；
+    // 关：读数==目标即关、8 秒没相等兜底关、180 秒安全网、业务层 ar_read stop。
+    struct ArWindow {
+        bool on = false;                     // 窗口是否开启
+        long long startMs = 0;               // 开窗时刻（算 180 s 安全网）
+        long long lastRoundMs = 0;           // 上一轮 AR 读结束时刻（帧结束才计时）
+        bool oneShot = false;                // 只读一次（开机 / 界面按钮）
+        std::vector<unsigned int> posBatch;  // 最近一次下发的 8 字坐标批 D006E~D0075
+        bool targetSet = false;              // 本次窗口有没有对比目标
+        long long target = 0;                // 目标坐标，与 A322/10 同一口径
+        long long arriveStartMs = 0;         // 本次下发时刻（算 8 秒单次兜底）
+    } win;
+    // [临时探针] 卡死自检：坐标最后一次变化时刻 + 是否已补读过异常码（开窗时复位）
+    struct StuckProbe {
+        int prevRot = 0, prevHgt = 0, prevDst = 0;
+        long long lastChangeMs = 0;
+        bool done = false;
+    } probe;
+    // ---- D70~D77 诊断块（只在窗口期读，平时零帧）：D74 = PLS2 脉冲目标值，D75 应为 0000 ----
+    struct D74Diag {
+        unsigned int w[kD74Count]{};   // D70~D77 原样
+        bool ok = false;
+        bool hasLast = false;          // 是否已打过日志（判断"变化即打"）
+        unsigned int lastLog[kD74Count]{};
+        long long lastLogMs = 0;
+    } d74dg;
     unsigned int lastLimitRaw = 0;     // 上一拍 D0024，用来抓"某一位 0→1"（判到位瞬间）
 };
 
@@ -122,18 +139,18 @@ unsigned LowHigh32(const std::vector<unsigned int>& w, size_t idx) {
     return (w[idx] & 0xFFFFu) | ((w[idx + 1] & 0xFFFFu) << 16);
 }
 
-// 16 位有符号坐标字 -> 真实脉冲（×10）。
+// 16 位有符号坐标字 -> 真实脉冲。
 long long SignedPulse(unsigned raw) {
     const int v = (raw & 0x8000u) ? static_cast<int>(raw | 0xFFFF0000u) : static_cast<int>(raw);
-    return static_cast<long long>(v) * 10;
+    return CoordToPulse(v);
 }
 
-// 32 位有符号值（低字在前）-> 真实脉冲（×10），位置字可能是负坐标。
+// 32 位有符号值（低字在前）-> 真实脉冲，位置字可能是负坐标。
 long long LowHigh32Pulse(const std::vector<unsigned int>& w, size_t idx) {
     const unsigned u = LowHigh32(w, idx);
     const long long v = (u & 0x80000000u) ? static_cast<long long>(u) - 4294967296LL
                                           : static_cast<long long>(u);
-    return v * 10;
+    return CoordToPulse(v);
 }
 
 // ---- AR 位置日志（16 进制口径，现场要能直接和 CX 监视对上） ----
@@ -180,7 +197,8 @@ void LogArPositionIfNeeded(long long now) {
                   ArHex4(g_dmLive.ar[0]).c_str(), ArHex4(g_dmLive.ar[1]).c_str(),
                   ArHex4(g_dmLive.ar[2]).c_str(), ArHex4(g_dmLive.ar[3]).c_str(),
                   ArHex4(g_dmLive.ar[4]).c_str(), ArHex4(g_dmLive.ar[5]).c_str(),
-                  rot, rot / 4348.0 * 90.0, hgt, hgt / 10.0, dst, dst / 10.0);
+                  rot, rot / 4348.0 * 90.0, hgt, static_cast<double>(PulseToCoord(hgt)),
+                  dst, static_cast<double>(PulseToCoord(dst)));
     Logger::SerialLog().Info(buf);
 }
 
@@ -394,6 +412,21 @@ void WriteDmLiveRow(const DeviceSnapshot& out) {
 
 }  // namespace
 
+// 坐标 <-> 脉冲（唯一实现）：1 坐标 = 10 脉冲，旧工程 ×10 口径。必须放在匿名命名空间之外。
+long long CoordToPulse(long long coord) { return coord * kPulsePerCoord; }
+long long PulseToCoord(long long pulse) { return pulse / kPulsePerCoord; }
+
+// 十进制取位（全工程唯一实现，必须在匿名命名空间之外，否则链接成内部函数）：
+// raw 当 4 位十进制数看，取第 place 位是否为 1。place：1=个、2=十、3=百、4=千。
+// 调用方：detect_flow.cpp 的 LimitDigitIsOne（判到位）、本文件 out1/2/3（判输出）、
+// CheckArrivalAgainstD74（判到位那一拍）。全工程不再有第二份 %10 取位。
+bool DigitIsOne(unsigned int raw, int place) {
+    if (place < 1 || place > 4) return false;
+    unsigned int div = 1u;
+    for (int i = 1; i < place; ++i) div *= 10u;
+    return (raw / div) % 10u == 1u;
+}
+
 // 串口段解析统一在 config/serial_section（COM1/COM2 共用一套字段名），
 // 本文件不再自己复制一份，也不再为了这个函数去 include COM1 的头文件。
 
@@ -535,18 +568,18 @@ void FuelDevice::PollDmExtensions() {
     //   开窗：0096 / 0097 / 0098 / 001F 下发成功、开机就绪后读一次、界面点"读当前位置"；
     //   关窗：流程到位或停止（业务层发 ar_read stop）、读失败到上限、或 180 s 兜底。
     //   节奏：上一帧完全结束后再等 1 秒才发下一帧（成功失败一样），不是固定节拍。
-    if (g_dmLive.arWatch && now - g_dmLive.arWatchStartMs >= kArWatchMaxMs) {
-        g_dmLive.arWatch = false;
+    if (g_dmLive.win.on && now - g_dmLive.win.startMs >= kArWatchMaxMs) {
+        g_dmLive.win.on = false;
         Logger::SerialLog().Warn("[AR] watch auto-stopped after " +
                                  std::to_string(kArWatchMaxMs / 1000) + " s (no stop signal received)");
     }
     // 两个标志同时为 true（窗口在跑，又压了一次"读当前位置"或开机单读）时以窗口为准：
     // 直接把一次性读吃掉，否则它会绕过下面 1 秒间隔，在两个窗口帧之间多插一帧。
-    if (g_dmLive.arWatch && g_dmLive.arOneShot) g_dmLive.arOneShot = false;
-    const bool arOneShot = g_dmLive.arOneShot;
-    g_dmLive.arOneShot = false;
-    if (!g_dmLive.arWatch && !arOneShot) return;                                // 空闲：一条 AR 帧都不发
-    if (!arOneShot && now - g_dmLive.arLastRoundMs < kArReadEveryMs) return;    // 帧结束再等 1 秒
+    if (g_dmLive.win.on && g_dmLive.win.oneShot) g_dmLive.win.oneShot = false;
+    const bool arOneShot = g_dmLive.win.oneShot;
+    g_dmLive.win.oneShot = false;
+    if (!g_dmLive.win.on && !arOneShot) return;                                // 空闲：一条 AR 帧都不发
+    if (!arOneShot && now - g_dmLive.win.lastRoundMs < kArReadEveryMs) return;    // 帧结束再等 1 秒
     // AR 区实时位置：A276~A279（旋转低/高 + 升降低/高）、A322~A323（前后低/高）。
     // 三轴位置字的权威口径（与 PLC 程序 MOV 段、probe_demo 文档一致）：
     //   端口 0 旋转 A276/A277、端口 1 升降 A278/A279、端口 2 前后 A322/A323——低字在前。
@@ -601,6 +634,35 @@ void FuelDevice::PollDmExtensions() {
 
     g_dmLive.arFrameText = "A276~A281(0x0114) | " + ArReadLine(r1) + "\nA322~A327(0x0142) | " + ArReadLine(r2);
 
+    // ============================ 关窗的唯一判据 ============================
+    // 全工程只有这一段决定"到没到位、要不要关 A 区窗口"，流程下发和定位页手动下发走的是同一段。
+    // 判据：读数（A322/10）与目标坐标相等（容差 1）即到位，立刻关窗；8 秒还没相等也关窗。
+    // 180 秒（kArWatchMaxMs）是安全网，不是判据；WPF 侧不再自己判差值。
+    if (g_dmLive.win.on && g_dmLive.win.targetSet && r2.ok && g_dmLive.ar.size() >= 6) {
+        const long long dist = PulseToCoord(static_cast<long long>(LowHigh32(g_dmLive.ar, 4)));
+        const long long gap = dist >= g_dmLive.win.target ? dist - g_dmLive.win.target
+                                                        : g_dmLive.win.target - dist;
+        char buf[220];
+        if (gap < kArEqualTolCoord) {
+            std::snprintf(buf, sizeof(buf),
+                          "[ARR] 到位关窗：读数 %.1f == 目标 %lld（下发后 %lld ms）",
+                          static_cast<double>(dist), g_dmLive.win.target,
+                          now - g_dmLive.win.arriveStartMs);
+            Logger::SerialLog().Info(buf);
+            g_dmLive.win.on = false;
+            g_dmLive.win.targetSet = false;
+        } else if (now - g_dmLive.win.arriveStartMs >= kArArriveTimeoutMs) {
+            std::snprintf(buf, sizeof(buf),
+                          "[ARR] %lld s 未等到相等，兜底关窗：目标 %lld，读数 %.1f，差 %lld",
+                          kArArriveTimeoutMs / 1000, g_dmLive.win.target,
+                          static_cast<double>(dist), gap);
+            Logger::SerialLog().Warn(buf);
+            g_dmLive.win.on = false;
+            g_dmLive.win.targetSet = false;
+        }
+    }
+    // =======================================================================
+
     // ---- D70~D77 诊断块（D74 = PLS2 脉冲目标值）----
     // 只在 AR 窗口期读（与 A 区同一个开关），平时零帧，不给 50 字主读添负担。
     // D74 运动过程中每个扫描周期都在重写，跑完保持最后写入值，所以窗口内读到就是最终值。
@@ -610,31 +672,31 @@ void FuelDevice::PollDmExtensions() {
         if (r3.ok) {
             const auto& w3 = plc_.LastWords();
             for (size_t i = 0; i < kD74Count; ++i)
-                g_dmLive.d74[i] = (i < w3.size()) ? w3[i] : 0u;
-            g_dmLive.d74Ok = true;
-            const bool changed = !g_dmLive.d74HasLast ||
-                std::memcmp(g_dmLive.d74LastLog, g_dmLive.d74, sizeof(unsigned int) * kD74Count) != 0;
-            if (changed || now - g_dmLive.lastD74LogMs >= 2000) {
-                g_dmLive.d74HasLast = true;
-                std::memcpy(g_dmLive.d74LastLog, g_dmLive.d74, sizeof(unsigned int) * kD74Count);
-                g_dmLive.lastD74LogMs = now;
+                g_dmLive.d74dg.w[i] = (i < w3.size()) ? w3[i] : 0u;
+            g_dmLive.d74dg.ok = true;
+            const bool changed = !g_dmLive.d74dg.hasLast ||
+                std::memcmp(g_dmLive.d74dg.lastLog, g_dmLive.d74dg.w, sizeof(unsigned int) * kD74Count) != 0;
+            if (changed || now - g_dmLive.d74dg.lastLogMs >= 2000) {
+                g_dmLive.d74dg.hasLast = true;
+                std::memcpy(g_dmLive.d74dg.lastLog, g_dmLive.d74dg.w, sizeof(unsigned int) * kD74Count);
+                g_dmLive.d74dg.lastLogMs = now;
                 const int dstNow = static_cast<int>(LowHigh32(g_dmLive.ar, 4));
                 const bool arHas = g_dmLive.ar.size() >= 6;
                 char buf[300];
                 std::snprintf(buf, sizeof(buf),
                               "[D74] D70=%04X D71=%04X D72=%04X D73=%04X D74=%04X D75=%04X | A322=%04X 距离=%d(%.1f)",
-                              g_dmLive.d74[0], g_dmLive.d74[1], g_dmLive.d74[2], g_dmLive.d74[3],
-                              g_dmLive.d74[4], g_dmLive.d74[5],
-                              arHas ? g_dmLive.ar[4] : 0u, dstNow, dstNow / 10.0);
+                              g_dmLive.d74dg.w[0], g_dmLive.d74dg.w[1], g_dmLive.d74dg.w[2], g_dmLive.d74dg.w[3],
+                              g_dmLive.d74dg.w[4], g_dmLive.d74dg.w[5],
+                              arHas ? g_dmLive.ar[4] : 0u, dstNow, static_cast<double>(PulseToCoord(dstNow)));
                 Logger::SerialLog().Info(buf);
             }
         } else {
-            g_dmLive.d74Ok = false;
+            g_dmLive.d74dg.ok = false;
         }
     }
 
     // 这一轮（三帧）到此结束，下一次读至少等 1 秒（见上面的 kArReadEveryMs）。
-    g_dmLive.arLastRoundMs = util::NowMs();
+    g_dmLive.win.lastRoundMs = util::NowMs();
 
     const bool arOkNow = r1.ok && r2.ok;
     if (arOkNow) {
@@ -676,15 +738,15 @@ void FuelDevice::PollDmExtensions() {
         const int rot = static_cast<int>(LowHigh32(g_dmLive.ar, 0));
         const int hgt = static_cast<int>(LowHigh32(g_dmLive.ar, 2));
         const int dst = static_cast<int>(LowHigh32(g_dmLive.ar, 4));
-        if (rot != g_dmLive.diagPrevRot || hgt != g_dmLive.diagPrevHgt ||
-            dst != g_dmLive.diagPrevDst) {
-            g_dmLive.diagPrevRot = rot;
-            g_dmLive.diagPrevHgt = hgt;
-            g_dmLive.diagPrevDst = dst;
-            g_dmLive.diagLastChangeMs = now;
-        } else if (!g_dmLive.diagProbeDone && rot != 0 && hgt == 0 && dst == 0 &&
-                   now - g_dmLive.diagLastChangeMs >= kDiagStuckHoldMs) {
-            g_dmLive.diagProbeDone = true;
+        if (rot != g_dmLive.probe.prevRot || hgt != g_dmLive.probe.prevHgt ||
+            dst != g_dmLive.probe.prevDst) {
+            g_dmLive.probe.prevRot = rot;
+            g_dmLive.probe.prevHgt = hgt;
+            g_dmLive.probe.prevDst = dst;
+            g_dmLive.probe.lastChangeMs = now;
+        } else if (!g_dmLive.probe.done && rot != 0 && hgt == 0 && dst == 0 &&
+                   now - g_dmLive.probe.lastChangeMs >= kDiagStuckHoldMs) {
+            g_dmLive.probe.done = true;
             Logger::SerialLog().Warn("[DIAG] stuck: rot=" + ArHex4(static_cast<unsigned>(rot) & 0xFFFFu) +
                                      " hgt=0 dst=0 for " + std::to_string(kDiagStuckHoldMs / 1000) +
                                      " s, probing A444/A438/A100~A107");
@@ -817,7 +879,7 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
             if (!arBootReadDone_) {
                 // 开机就绪后读一次当前位置，界面一进来就有数；之后只在需要时读。
                 arBootReadDone_ = true;
-                g_dmLive.arOneShot = true;
+                g_dmLive.win.oneShot = true;
             }
         }
     }
@@ -845,10 +907,10 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
     out.arFrameText = g_dmLive.arFrameText.empty() ? "no AR frame read yet" : g_dmLive.arFrameText;
 
     // ---- D70~D77 诊断块（只在 AR 窗口期读到）带进快照，定位页显示 D74、日志已单独打印 ----
-    if (g_dmLive.d74Ok) {
-        for (size_t i = 0; i < kD74Count; ++i) out.diagD[i] = g_dmLive.d74[i];
-        out.dm0074 = g_dmLive.d74[4];
-        out.dm0075 = g_dmLive.d74[5];
+    if (g_dmLive.d74dg.ok) {
+        for (size_t i = 0; i < kD74Count; ++i) out.diagD[i] = g_dmLive.d74dg.w[i];
+        out.dm0074 = g_dmLive.d74dg.w[4];
+        out.dm0075 = g_dmLive.d74dg.w[5];
         out.diagDOk = true;
     }
 
@@ -891,9 +953,10 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
         // 001A 是十进制加权字，四路各占一位，1=通 / 2=断：个位 101.04 风机、
         // 十位 101.05 点火、百位 101.06 循环油门、千位 101.07 zdxfczz。
         // 必须按十进制取位，不能按二进制位掩码（2222 是四路全断，不是 bit1）。
-        out.out1 = (out.statusOutRaw / 1u) % 10u == 1u;
-        out.out2 = (out.statusOutRaw / 10u) % 10u == 1u;
-        out.out3 = (out.statusOutRaw / 100u) % 10u == 1u;
+        // 取位走 plc::DigitIsOne（全工程唯一实现），不再在这里写 %10。
+        out.out1 = DigitIsOne(out.statusOutRaw, 1);   // 个位 = 101.04 风机
+        out.out2 = DigitIsOne(out.statusOutRaw, 2);   // 十位 = 101.05 点火
+        out.out3 = DigitIsOne(out.statusOutRaw, 3);   // 百位 = 101.06 循环油门
         // 到位判据只保留一份实现：business\detect_flow.cpp 的 LimitDigitIsOne()
         // 直接吃 statusLimitRaw，这里不再重复取位，免得改一处漏一处。
 
@@ -924,13 +987,15 @@ void FuelDevice::CheckArrivalAgainstD74(DeviceSnapshot& out) {
     const unsigned int prev = g_dmLive.lastLimitRaw;
     g_dmLive.lastLimitRaw = cur;
     if (prev == cur) return;
-    const bool tOn = (cur / 10u) % 10u == 1u && (prev / 10u) % 10u != 1u;      // 十位 = 温度
-    const bool hOn = (cur / 100u) % 10u == 1u && (prev / 100u) % 10u != 1u;    // 百位 = 热流
-    const bool sOn = (cur / 1000u) % 10u == 1u && (prev / 1000u) % 10u != 1u;  // 千位 = 样品
+    // 取位只走 DigitIsOne（同一份实现，与 detect_flow 的 LimitDigitIsOne 口径一致）：
+    // 十位 = 温度、百位 = 热流、千位 = 样品，个位旧工程不取。
+    const bool tOn = DigitIsOne(cur, 2) && !DigitIsOne(prev, 2);
+    const bool hOn = DigitIsOne(cur, 3) && !DigitIsOne(prev, 3);
+    const bool sOn = DigitIsOne(cur, 4) && !DigitIsOne(prev, 4);
     if (!tOn && !hOn && !sOn) return;
-    if (!g_dmLive.d74Ok || !g_dmLive.arOk) return;
-    const unsigned int tgtLo = g_dmLive.d74[4];     // D74 低字
-    const unsigned int tgtHi = g_dmLive.d74[5];     // D75（应为 0000）
+    if (!g_dmLive.d74dg.ok || !g_dmLive.arOk) return;
+    const unsigned int tgtLo = g_dmLive.d74dg.w[4];     // D74 低字
+    const unsigned int tgtHi = g_dmLive.d74dg.w[5];     // D75（应为 0000）
     const long long tgt = tgtHi == 0u ? static_cast<long long>(tgtLo)
                                       : static_cast<long long>((static_cast<unsigned long long>(tgtHi) << 16) | tgtLo);
     const long long actual = static_cast<long long>(LowHigh32(g_dmLive.ar, 4));   // A322/A323
@@ -1007,17 +1072,40 @@ PlcOpResult FuelDevice::WriteRegisters(unsigned int addr, const std::vector<unsi
         Logger::SerialLog().Info("PLC write ok: D" + omron::FormatAddress(addr, plcCfg_.encoding) +
                                 " words=" + std::to_string(words.size()));
     // 定位/回原点指令下发成功 -> 打开 A 区当前位置的按需读窗口（0096/0097/0098/001F）。
-    // 只在这四条成功后开，别的地方不开；关窗由流程到位/停止（ar_read stop）或 180 s 兜底。
+    // 只在这四条成功后开，别的地方不开。关窗判据在 PollDmExtensions 里（全工程只此一处）：
+    // 读数==目标即关、8 秒没相等兜底关、180 秒安全网。
+    // 8 字坐标批（D006E~D0075）单独存一份：定位页先写批、再写 0096/0097/0098，目标要从批里取。
+    if (r.ok && addr == 0x006Eu && words.size() >= 8) {
+        g_dmLive.win.posBatch = words;
+    }
     if (!kReadDisabledForProbe && r.ok && (addr == 0x0096u || addr == 0x0097u || addr == 0x0098u || addr == 0x001Fu)) {
         
-        g_dmLive.arWatch = true;
-        g_dmLive.arWatchStartMs = util::NowMs();
-        g_dmLive.arLastRoundMs = 0;      // 立刻读第一条
-        g_dmLive.diagPrevRot = 0; g_dmLive.diagPrevHgt = 0; g_dmLive.diagPrevDst = 0;  // [临时探针]
-        g_dmLive.diagLastChangeMs = 0; g_dmLive.diagProbeDone = false;                 // [临时探针]
+        g_dmLive.win.on = true;        g_dmLive.win.startMs = util::NowMs();
+        g_dmLive.win.arriveStartMs = g_dmLive.win.startMs;
+        g_dmLive.win.lastRoundMs = 0;      // 立刻读第一条
+        g_dmLive.probe.prevRot = 0; g_dmLive.probe.prevHgt = 0; g_dmLive.probe.prevDst = 0;  // [临时探针]
+        g_dmLive.probe.lastChangeMs = 0; g_dmLive.probe.done = false;                 // [临时探针]
+        // 目标坐标：001F 回原点 = 0；0096/0097/0098 分别取 8 字批里的 字2/字4/字6。
+        // 没有坐标批（posBatch 空）就只开窗不设目标，交给 180 秒安全网，不打相等判据。
+        g_dmLive.win.targetSet = false;
+        g_dmLive.win.target = 0;
+        if (addr == 0x001Fu) {
+            g_dmLive.win.targetSet = true;
+        } else if (g_dmLive.win.posBatch.size() >= 8) {
+            const size_t idx = (addr == 0x0096u) ? kPosWordTemp
+                              : ((addr == 0x0097u) ? kPosWordHeat : kPosWordSample);
+            const unsigned int rawCoord = g_dmLive.win.posBatch[idx] & 0xFFFFu;
+            g_dmLive.win.target = (rawCoord & 0x8000u)
+                ? static_cast<long long>(static_cast<int>(rawCoord | 0xFFFF0000u))
+                : static_cast<long long>(rawCoord);
+            g_dmLive.win.targetSet = true;
+        }
         // [排查期] 读已整体屏蔽，窗口标志虽然置上但一帧都不会发，这行日志不再打，免得日志误导。
         Logger::SerialLog().Info("[AR] watch start after D" +
-                                     omron::FormatAddress(addr, plcCfg_.encoding) + " write ok");
+                                     omron::FormatAddress(addr, plcCfg_.encoding) + " write ok" +
+                                     (g_dmLive.win.targetSet
+                                          ? "，目标 " + std::to_string(g_dmLive.win.target)
+                                          : "，无目标（未收到 D006E 坐标批）"));
     }
     // 失败日志只看 r.ok：早先这里写成 else，只要写的不是那四个地址（006E 坐标批、
     // 0014/0015/0016 供气/点火/喷油）就一律记 ERROR，成功也会打出
@@ -1069,11 +1157,11 @@ PlcOpResult FuelDevice::ArReadCommand(const std::string& mode) {
         return out;
     }
     if (mode == "start") {
-        g_dmLive.arWatch = true;
-        g_dmLive.arWatchStartMs = now;
-        g_dmLive.arLastRoundMs = 0;      // 立刻读第一条
-        g_dmLive.diagPrevRot = 0; g_dmLive.diagPrevHgt = 0; g_dmLive.diagPrevDst = 0;  // [临时探针]
-        g_dmLive.diagLastChangeMs = 0; g_dmLive.diagProbeDone = false;                 // [临时探针]
+        g_dmLive.win.on = true;
+        g_dmLive.win.startMs = now;
+        g_dmLive.win.lastRoundMs = 0;      // 立刻读第一条
+        g_dmLive.probe.prevRot = 0; g_dmLive.probe.prevHgt = 0; g_dmLive.probe.prevDst = 0;  // [临时探针]
+        g_dmLive.probe.lastChangeMs = 0; g_dmLive.probe.done = false;                 // [临时探针]
         out.ok = true;
         out.message = "AR 按需读已开启（1 秒一帧，到位/停止即关，最长 " +
                       std::to_string(kArWatchMaxMs / 1000) + " s）";
@@ -1081,8 +1169,8 @@ PlcOpResult FuelDevice::ArReadCommand(const std::string& mode) {
         return out;
     }
     if (mode == "stop") {
-        g_dmLive.arWatch = false;
-        g_dmLive.arOneShot = false;      // 停止时连没执行的一次性读一起作废，停了就不再发 AR 帧
+        g_dmLive.win.on = false;
+        g_dmLive.win.oneShot = false;      // 停止时连没执行的一次性读一起作废，停了就不再发 AR 帧
         out.ok = true;
         out.message = "AR 按需读已停止";
         // [排查期] 窗口从来没开过（start/once 一律被拒），这行"窗口关闭"日志会误导人，屏蔽掉。
@@ -1091,7 +1179,7 @@ PlcOpResult FuelDevice::ArReadCommand(const std::string& mode) {
         return out;
     }
     if (mode == "once") {
-        g_dmLive.arOneShot = true;
+        g_dmLive.win.oneShot = true;
         out.ok = true;
         out.message = "AR 单次读已排队";
         Logger::SerialLog().Info("[AR] one-shot read queued");

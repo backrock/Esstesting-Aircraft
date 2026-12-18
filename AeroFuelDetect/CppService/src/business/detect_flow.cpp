@@ -29,15 +29,9 @@ using util::Logger;
 // 旧工程 AForm4 把 4 个十六进制字符转成整数再 ToString()（去前导零），所以不足 4 位时
 // 高位按 0 处理，但取位规则不变：从右往左第 3/2/1 位。
 bool LimitDigitIsOne(unsigned int raw, int kind) {
-    const unsigned int low4 = raw % 10000u;
-    unsigned int digit = 0;
-    switch (kind) {
-        case 1: digit = (low4 / 10u) % 10u; break;   // 温度：第 3 位
-        case 2: digit = (low4 / 100u) % 10u; break;  // 热流：第 2 位
-        case 3: digit = low4 / 1000u; break;         // 样品：第 1 位
-        default: return false;
-    }
-    return digit == 1u;
+    // kind 1/2/3 = 温度(十位) / 热流(百位) / 样品(千位)，对应通用取位的第 2/3/4 位。
+    // 这里只做"业务位 → 十进制位"的映射，真正的取位只有一份：plc::DigitIsOne。
+    return plc::DigitIsOne(raw, kind + 1);
 }
 
 // 采集值只进日志，不再落 CSV：Excel / 检测报告全部由 WPF 用自己每秒平均行生成。

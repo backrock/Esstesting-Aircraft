@@ -70,6 +70,24 @@ enum PlcWordIndex : unsigned int {
 static constexpr unsigned int kD74Base = 0x0046;   // 0x46 = 70
 static constexpr unsigned int kD74Count = 8;
 
+// 坐标 <-> 真实脉冲：旧工程口径，1 坐标 = 10 脉冲。全工程只此这一对函数，别再写 ×10 / ÷10。
+constexpr long long kPulsePerCoord = 10;
+long long CoordToPulse(long long coord);       // 坐标 -> 脉冲
+long long PulseToCoord(long long pulse);       // 脉冲 -> 坐标
+
+// 8 字坐标批 D006E~D0075 的三个距离字下标（0 基）：字2=温度、字4=热流、字6=样品。
+// 界面和 C++ 都引这三个常量，别各写 1/3/5。
+constexpr size_t kPosWordTemp = 1;
+constexpr size_t kPosWordHeat = 3;
+constexpr size_t kPosWordSample = 5;
+
+// 十进制取位 —— 全工程唯一实现。
+// DM0018（到位字）、DM001A（输出回读字）都是"4 位十进制加权数"，四路各占一位，
+// 必须一位一位地取（旧工程用 Mid(str, n, 1) 取字符），绝不能当二进制位掩码：
+// 2222 是四路全"断"，不是 bit1。改这里，所有判到位、判输出的地方一起变。
+//   place：1 = 个位、2 = 十位、3 = 百位、4 = 千位；返回该位是否等于 1。
+bool DigitIsOne(unsigned int raw, int place);
+
 struct PlcOpResult {
     bool ok = false;
     std::string tx;

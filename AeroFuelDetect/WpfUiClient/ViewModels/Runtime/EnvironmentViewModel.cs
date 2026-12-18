@@ -62,9 +62,9 @@ namespace WpfAppUI.ViewModels
             ? (ArRot / 4348.0 * 90.0).ToString("F1", CultureInfo.InvariantCulture) + "°"
             : "--";
         public string ArHeightDisplay => ArOk
-            ? (ArHeight / 10.0).ToString("F1", CultureInfo.InvariantCulture) : "--";
+            ? WpfAppUI.Interop.PlcCoord.ToCoord(ArHeight).ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string ArDistDisplay => ArOk
-            ? (ArDist / 10.0).ToString("F1", CultureInfo.InvariantCulture) : "--";
+            ? WpfAppUI.Interop.PlcCoord.ToCoord(ArDist).ToString("F1", CultureInfo.InvariantCulture) : "--";
 
         // ---- D74 脉冲目标值（只读，定位页一行显示）----
         // 由 C++ 在 A 区窗口期按需读 D70~D77 带上来的 D74；平时不读就是 0（显示 --）。

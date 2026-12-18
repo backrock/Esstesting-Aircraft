@@ -138,13 +138,13 @@ namespace WpfAppUI.Interop
         internal (double MeanIn, double MeanOut) AccumulateHeat(double t8, double t9)
         {
             if (_heatWindowClosed) return (_heatMeanIn, _heatMeanOut);
-            if (t8 > 0) { _segSumIn += t8; _heatNIn++; LastWaterIn = t8; }
-            if (t9 > 0) { _segSumOut += t9; _heatNOut++; LastWaterOut = t9; }
+            if (WaterRule.Valid(t8)) { _segSumIn += t8; _heatNIn++; LastWaterIn = t8; }
+            if (WaterRule.Valid(t9)) { _segSumOut += t9; _heatNOut++; LastWaterOut = t9; }
             _segAvgN++;
             // 平均热流速率按“整段”算：段内一直累计，给出的就是“到目前为止的整段均值”，
             // 段末 FreezeHeat() 把这个值定死，导出的整段数就是它。120 秒只用于热电偶均值，不关这一路。
-            double meanIn = _heatNIn > 0 ? _segSumIn / _heatNIn : (LastWaterIn > 0 ? LastWaterIn : double.NaN);
-            double meanOut = _heatNOut > 0 ? _segSumOut / _heatNOut : (LastWaterOut > 0 ? LastWaterOut : double.NaN);
+            double meanIn = _heatNIn > 0 ? _segSumIn / _heatNIn : (WaterRule.Valid(LastWaterIn) ? LastWaterIn : double.NaN);
+            double meanOut = _heatNOut > 0 ? _segSumOut / _heatNOut : (WaterRule.Valid(LastWaterOut) ? LastWaterOut : double.NaN);
             return (meanIn, meanOut);
         }
 

@@ -165,7 +165,7 @@ namespace WpfAppUI.Interop
             // ------------------------------------------------------------------
             double heatRate = double.NaN;
             double heatFlux = double.NaN;
-            if (t8 > 0 && t9 > 0)
+            if (WaterRule.Valid(t8) && WaterRule.Valid(t9))   // 0 是假值，口径见 Interop\PlcCoord.cs
             {
                 heatRate = _heatCapacity() * (t9 - t8);
                 heatFlux = heatRate / (kHeatAreaM2 * 1000.0);

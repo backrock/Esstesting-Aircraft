@@ -266,82 +266,20 @@ namespace WpfAppUI.Services
                     State.GateActive = false;
                     State.ManualArrival = false;
                 }
-                // 到位了先不关窗：再续读 2 秒，看清“判到位那一刻离目标还差多少、之后又走了多少”。
-                // 放行条件不变（只认 D0018），续读在后台跑，不耽误下一步。
-                StartArTail(channel);
+                // 到位了不改窗口：关窗判据在 C++（fuel_device.cpp "关窗的唯一判据" 段）：
+                // 读数==目标即关、8 秒没相等兜底关、180 秒安全网。WPF 不再自己判差值、也不再续读。
             }
             return on;
         }
 
-        // ---- 判到位之后的“续读尾巴”口径 ----
-        // 目标值 = 最后一次下发的坐标原文（Env.LastPosWords 里某个距离字），
-        // 读数 = A322 距离显示值（ArDist/10），两边直接比，不做单位换算。
-        private const long ArTailMs = 2000;          // 续读最长 2 秒
-        private const double ArTailGap = 3.0;        // 差值 < 3（下发口径）就提前停
-        private CancellationTokenSource? _arTailCts;
+        // A 区窗口的开关与判据全在 C++（关窗唯一实现），WPF 只剩"流程收口时掐掉"这一个动作。
 
-        /// <summary>判到位之后继续读 A 区：差值进 3 以内立刻停，否则 2 秒到就停。</summary>
-        protected void StartArTail(string channel)
-        {
-            int idx = channel switch
-            {
-                "ack_temp" => 1,     // 字2 = 温度位距离
-                "ack_heat" => 3,     // 字4 = 热流位距离
-                "ack_sample" => 5,   // 字6 = 样品位距离
-                _ => -1
-            };
-            var words = AppHost.Current?.Env.LastPosWords;
-            int target;
-            if (idx < 0 || words is null || words.Length <= idx || !int.TryParse(words[idx], out target))
-            {
-                StopArWatch();       // 没下发过坐标（或该轴没有目标）：保持老行为，到位即停
-                return;
-            }
-
-            _arTailCts?.Cancel();
-            var cts = new CancellationTokenSource();
-            _arTailCts = cts;
-            UiLog($"到位后续读 {ArTailMs} ms（目标 {target}，差值 < {ArTailGap:F0} 即停）");
-
-            Task.Run(async () =>
-            {
-                var start = Environment.TickCount64;
-                double last = double.NaN;
-                string why;
-                while (true)
-                {
-                    if (cts.IsCancellationRequested) return;
-                    var env = AppHost.Current?.Env;
-                    if (env is not null && env.ArOk)
-                    {
-                        last = env.ArDist / 10.0;
-                        var gap = Math.Abs(last - target);
-                        if (gap < ArTailGap)
-                        {
-                            why = $"差值 {gap:F1} 已小于 {ArTailGap:F0}（目标 {target}，读数 {last:F1}），提前停";
-                            break;
-                        }
-                    }
-                    if (Environment.TickCount64 - start >= ArTailMs)
-                    {
-                        why = double.IsNaN(last)
-                            ? $"{ArTailMs} ms 到，期内没读到 A 区（目标 {target}）"
-                            : $"{ArTailMs} ms 到，差值 {Math.Abs(last - target):F1}（目标 {target}，读数 {last:F1}）";
-                        break;
-                    }
-                    try { await Task.Delay(200, cts.Token); } catch (OperationCanceledException) { return; }
-                }
-                UiLog("A 区续读停止：" + why);
-                StopArWatch();
-            });
-        }
-
-        /// <summary>流程收口时把续读尾巴也掐掉（停了就不再发 A 区帧）。</summary>
+        /// <summary>流程收口/停止时提前关窗（停了就不再发 A 区帧）。</summary>
         protected void CancelArTail()
         {
-            _arTailCts?.Cancel();
-            _arTailCts = null;
+            StopArWatch();
         }
+
 
         /// <summary>关掉 A 区当前位置的按需读窗口：到位/流程收口时调，失败只记日志。</summary>
         protected void StopArWatch()
