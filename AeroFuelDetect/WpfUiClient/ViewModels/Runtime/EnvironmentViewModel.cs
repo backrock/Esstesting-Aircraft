@@ -3,7 +3,7 @@
 //   SampleId / HoseModel / EnvTemp / EnvHumidity / TestDate —— 旧 Form1B 基本信息，报告直读
 //   HeatCapacity —— 热容（计算热流速率用）
 //   SafeMove —— 回原点的安全移动量
-//   D_Data1..8 —— 旧 Form1C 定位坐标（十进制原值，50 单位 = 1 mm；
+//   D_Data1..8 —— 旧 Form1C 定位坐标（十进制原值，50 单位 = 1 厘米；
 //                十六进制帧由 C++ 的 HEX4W2 口径生成，界面不再换算）
 //   ArRot / ArHeight / ArDist —— 定位页 A 区只读实时位置（旋转 ±4348↔±90°，高度/距离 1 坐标 = 10 脉冲）
 // 这些值的写入方是 CoreBridge.ApplyIni（读 ini 后灌进来），页面只读。
@@ -31,7 +31,7 @@ namespace WpfAppUI.ViewModels
         };
 
         // Form1C positioning coordinates. DECIMAL, exactly what the operator typed in
-        // the old textboxes (50 units = 1 mm). The C++ engine turns them into 4 hex
+        // the old textboxes (50 units = 1 cm). The C++ engine turns them into 4 hex
         // digits for the FINS frame, the same way the old HEX4W2() did.
         private string _d1 = "";
         public string D_Data1 { get => _d1; set => Set(ref _d1, value); }

@@ -21,7 +21,7 @@
                 </StackPanel>
             </Border>
 
-            <GroupBox Header="定位坐标｜高度 / 距离（单位：50 = 1 毫米，十进制填写）">
+            <GroupBox Header="定位坐标｜高度 / 距离（单位：50 = 1 厘米，十进制填写）">
                 <Grid Margin="{DynamicResource Space.Normal.Thickness}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="140"/>

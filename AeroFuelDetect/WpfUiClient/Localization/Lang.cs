@@ -365,8 +365,8 @@ namespace WpfAppUI.Localization
             ["当前曲线文件："] = "Current curve file:",
 
             // ---------- 位置定位 ----------
-            ["定位坐标｜高度 / 距离（单位：50 = 1 毫米，十进制填写）"] =
-                "Position table | height / distance (unit: 50 = 1 mm, decimal)",
+            ["定位坐标｜高度 / 距离（单位：50 = 1 厘米，十进制填写）"] =
+                "Position table | height / distance (unit: 50 = 1 cm, decimal)",
             ["高度坐标"] = "Height",
             ["距离坐标"] = "Distance",
             ["回原点 / 停止试验 → D001F=0001"] = "Origin / stop test -> D001F=0001",

@@ -597,7 +597,7 @@ AeroFuelDetect · 动力软管组件 2　　分支 <code>fix/auto-flow-review</c
 <tbody>
 <tr><td>Word（单字写）</td><td><code>SubmitActionAsync("OUT2_ON", null, …)</code></td><td>写值固定在表里，调用方不带参数</td></tr>
 <tr><td>Local（不碰 PLC）</td><td><code>CoreApi.Action("START_TEST", new { flow }, …)</code></td><td>纯内存，就地执行，不走队列</td></tr>
-<tr><td>Batch（多字写）</td><td><code>SubmitActionAsync("SEND_POSITION", new { values }, …)</code></td><td><code>values</code> 是十进制字符串数组（<code>0..65535</code>，50 = 1 毫米），C++ 收到再转 16 进制帧</td></tr>
+<tr><td>Batch（多字写）</td><td><code>SubmitActionAsync("SEND_POSITION", new { values }, …)</code></td><td><code>values</code> 是十进制字符串数组（<code>0..65535</code>，50 = 1 厘米），C++ 收到再转 16 进制帧</td></tr>
 </tbody>
 </table>
 

@@ -14,7 +14,7 @@
 //   - 一条指令只做一件事，一条动作只写一个值，不做"一帧多动作"；
 //   - 定位类字（D0096/D0097/D0098 的行程量）在界面与 ini 里是"十进制数"，
 //     旧工程用 HEX4W2 只是在组帧时转成 4 位 16 进制显示，数值本身不是 16 进制。
-//     例：4220 = 84.4 mm（每毫米 50 脉冲）。这一条最容易弄错，改代码前先看 ParseWordDecimal。
+//     例：4220 = 84.4 厘米（每厘米 50 单位）。这一条最容易弄错，改代码前先看 ParseWordDecimal。
 // =============================================================================
 #include "command_router.h"
 #include "business/result_table.h"
@@ -88,7 +88,7 @@ bool WordFromValue(const jsonx::Value& v, unsigned int& out) {
 
 // Positioning words are DECIMAL in the UI and in IniSetting.ini. The old Form1C
 // passed them through HEX4W2(), which only turned the decimal number into 4 hex
-// digits for the frame; the number itself was never hex. 4220 = 84.4 mm at 50/1mm.
+// digits for the frame; the number itself was never hex. 4220 = 84.4 cm at 50/1cm.
 unsigned int ParseWordDecimal(const std::string& text, bool& ok) {
     ok = false;
     if (text.empty()) return 0;

@@ -1015,7 +1015,10 @@ PlcOpResult FuelDevice::WriteRegisters(unsigned int addr, const std::vector<unsi
         Logger::SerialLog().Info("[AR] watch start after D" +
                                      omron::FormatAddress(addr, plcCfg_.encoding) + " write ok");
     }
-    else
+    // 失败日志只看 r.ok：早先这里写成 else，只要写的不是那四个地址（006E 坐标批、
+    // 0014/0015/0016 供气/点火/喷油）就一律记 ERROR，成功也会打出
+    // "PLC write FAILED: ok (wrote N words)" 这种自相矛盾的行（2026-12-18 真机日志里 11 条）。
+    if (!r.ok)
         Logger::SerialLog().Error("PLC write FAILED: " + r.message + " tx=" + util::frameToText(r.tx));
     return out;
 }

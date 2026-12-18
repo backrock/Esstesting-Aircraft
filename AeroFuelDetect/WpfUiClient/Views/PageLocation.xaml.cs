@@ -16,11 +16,11 @@ namespace WpfAppUI.Views
     ///   「定位」(3 buttons) -> one mode word each: D0096 / D0097 / D0098 = 0001.
     ///   「保存」            -> 8 words at D006E (last word always 0000) + IniSetting.ini.
     ///   「原点」            -> D001F = 0001 (same register as 停止 / flame out).
-    /// Coordinates are DECIMAL (50 units = 1 mm); the engine turns them into hex for
+    /// Coordinates are DECIMAL (50 units = 1 cm); the engine turns them into hex for
     /// the FINS frame, exactly like the old HEX4W2() did.
     ///
     /// 中文补充（最容易出错的地方）：
-    ///   界面和 IniSetting.ini 里的坐标是"十进制数"（50 单位 = 1 mm，例 4220 = 84.4 mm），
+    ///   界面和 IniSetting.ini 里的坐标是"十进制数"（50 单位 = 1 厘米，例 4220 = 84.4 厘米），
     ///   不是 16 进制。旧工程的 HEX4W2 只是把这个十进制数转成 4 位 16 进制字符拿去组帧，
     ///   数值本身没变。日志里显示坐标时仍按十进制，地址/指令字才按 16 进制。
     ///   写定位字前必须先有"白名单 + 边界"两层校验，由 C++ 侧完成，本页不做任何钳位。
@@ -216,7 +216,7 @@ namespace WpfAppUI.Views
         {
             if (!ReadWords(env, out var values, out var bad))
             {
-                var t = $"下发失败：{bad} 不是有效的十进制整数（坐标请填 0..65535，50 = 1 毫米）。";
+                var t = $"下发失败：{bad} 不是有效的十进制整数（坐标请填 0..65535，50 = 1 厘米）。";
                 AppHost.Current.Status.AppendLog(t);
                 Show(t, false);
                 return;
@@ -291,7 +291,7 @@ namespace WpfAppUI.Views
         {
             if (!ReadWords(env, out var values, out var bad))
             {
-                var t = $"保存失败：{bad} 不是有效的十进制整数（坐标请填 0..65535，50 = 1 毫米）。";
+                var t = $"保存失败：{bad} 不是有效的十进制整数（坐标请填 0..65535，50 = 1 厘米）。";
                 AppHost.Current.Status.AppendLog(t);
                 Show(t, false);
                 return;

@@ -29,6 +29,15 @@ namespace WpfAppUI.Interop
         /// <summary>本段是否要算热电偶平均值：只有温度段是 true（每流程只算一次）。</summary>
         private bool _thermoAverage;
 
+        /// <summary>
+        /// 受热面积 A（m²），铜管外表面：A = π·D·L
+        ///   D = 0.0127 m（外径 12.70 mm，壁厚 0.8 mm，内径 11.10 mm）
+        ///   L = 0.380 m（管长 380 mm）
+        ///   A = π × 0.0127 × 0.380 = 0.0151613 m²
+        /// 热通量 q[W/m²] = Q / A，界面按 kW/m² 显示。
+        /// </summary>
+        private const double kHeatAreaM2 = 0.0151613;
+
         /// <summary>当前段名（"温度段"/"热流段"/"样品段"…）；null 表示不在任何段里。</summary>
         internal string? Segment { get; private set; }
         internal bool Active => Segment is not null;
@@ -137,13 +146,35 @@ namespace WpfAppUI.Interop
             double fluidTemp = f.FluidTemp;
             double flow = f.Flow;
             double waterRate = f.WaterRate;
-            // 热通量缺受热面积，暂按 0 占位（口径未定，见文档“遗留问题”）。
-            double heatFlux = 0;
+
+            // ------------------------------------------------------------------
+            // 热流速率 Q 与热通量 q（口径：标准 6.2.4 传热装置 Q = ṁ·C·ΔT）
+            //
+            // 热流速率（W）：旧工程 SCANSHUC18 口径，把流量折成固定常数
+            //     Q[W] = SCANSHUC18 × (T9 − T8) = 227 × ΔT，ΔT = 出水温度 − 进水温度
+            //     227 W/℃ 等价于 ṁC = 0.0542 kg/s ≈ 3.25 L/min 的水
+            //     （ρ = 998.98 kg/m³、C = 4.189 kJ/(kg·℃)）
+            //
+            // 热通量（kW/m²）：面积按铜管外表面
+            //     q[kW/m²] = Q / A / 1000，A = π·D·L = π × 0.0127 × 0.380 = 0.0151613 m²
+            //     ⇒ q[kW/m²] = 227 × ΔT / 15.161 ≈ 14.973 × ΔT
+            //     例：ΔT = 41 ℃ → q ≈ 614 kW/m²
+            //
+            // 进水/出水任一读到 0：说明这一拍 PLC 没给温度（换段、定位瞬间），
+            // 不算，宁可出 "--"，也不出 227×(0−19) = −4313 W 这种假数。
+            // ------------------------------------------------------------------
+            double heatRate = double.NaN;
+            double heatFlux = double.NaN;
+            if (t8 > 0 && t9 > 0)
+            {
+                heatRate = _heatCapacity() * (t9 - t8);
+                heatFlux = heatRate / (kHeatAreaM2 * 1000.0);
+            }
 
             rows.Add(new FlowRowPacket(when,
                 avg[0], avg[1], avg[2], avg[3], avg[4], avg[5], avg[6],
                 t8, t9, waterRate,
-                _heatCapacity() * (t9 - t8), heatFlux,
+                heatRate, heatFlux,
                 pressure, fluidTemp, flow,
                 (int)(elapsedMs / 1000), meanIn, meanOut, topHeat));
 

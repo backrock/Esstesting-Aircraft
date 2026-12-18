@@ -64,7 +64,7 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td>出水口温度</td><td>℃</td><td>同上，用 T9：ΣT9 ÷ 累加帧数</td><td class="mono">A</td><td>T9 = <span class="mono">DM0008</span> × 0.1；来源＝<b>热电偶 9#</b>，现场接线核对确认，不走 COM1 模拟量</td><td>同上</td></tr>
 <tr><td>液温</td><td>℃</td><td>瞬时值，不算平均</td><td class="mono">A</td><td><span class="mono">DM0010</span> × 0.01（旧工程 LabelDT16 口径）</td><td>每帧刷新</td></tr>
 <tr><td>平均热流速率</td><td>W</td><td><b>热容 ×（出水平均 − 进水平均）</b>，进出水就是上面两格的均值</td><td class="mono">A + D</td><td>热容取 <span class="mono">SCANSHUC18</span>（默认 227，单位 W/℃）</td><td>随进/出水均值；段满 120 秒或段末定版</td></tr>
-<tr><td>平均热通量</td><td>kW/m²</td><td>应为 热流速率 ÷ 受热面积 A ÷ 1000；<b>受热面积未定，现行恒 0</b></td><td class="mono">E</td><td>缺 A（ini 无此键、界面无此框）</td><td>固定 0.00</td></tr>
+<tr><td>平均热通量</td><td>kW/m²</td><td><b>热流速率 ÷ A ÷ 1000</b>；A = π·D·L = π × 0.0127 × 0.380 = <b>0.0151613 m²</b>（铜管外表面）</td><td class="mono">A + D + 常量</td><td>A 写死在 <span class="mono">SegmentSink.kHeatAreaM2</span>；进水/出水任一为 0 → 不出值（<code>--</code>）</td><td>随热流速率；段满 120 秒或段末定版</td></tr>
 <tr><td>流体压力</td><td>bar</td><td><b>两条路两种换算，见 3.1</b>：<br>汇总口 → 原始字 ÷100；<br>直连 .11 → 两点标定（4000→0 bar、20000→400 bar）</td><td class="mono">B</td><td>变送器 T-647-03：0~40 MPa 对应 4~20 mA，换成 bar 是 0~400；无符号原始字</td><td>400 ms</td></tr>
 <tr><td>流体温度</td><td>℃</td><td>原始字 ÷100（0.01℃），汇总口与直连 .12 同一算法</td><td class="mono">B</td><td>.12 PT100 第 1 路（pt1，偏移 0）；有符号；开路 0x8000 → 判无效</td><td>400 ms</td></tr>
 <tr><td>流体流量</td><td>L/min</td><td>汇总口 → ÷100；直连 .11 → 两点标定（4000→0、20000→20 L/min，量程占位）</td><td class="mono">B</td><td>.11 ch8（偏移 8 = 30009）；量程 20 L/min 是标牌占位，未按流量计铭牌确认</td><td>400 ms</td></tr>
@@ -127,8 +127,8 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td>10</td><td>进口水温</td><td>℃</td><td><b>该秒最后一帧的 T8 瞬时值</b></td><td class="mono">A</td><td>行内是瞬时，顶部是段内均值，两者不同口径，都保留</td></tr>
 <tr><td>11</td><td>出口水温</td><td>℃</td><td>该秒最后一帧的 T9 瞬时值</td><td class="mono">A</td><td>同上</td></tr>
 <tr><td>12</td><td>水流量</td><td>L/min</td><td>BC9 设定值</td><td class="mono">C</td><td>不是实测；与"流体流量"是两个不同的量</td></tr>
-<tr><td>13</td><td>热流速率</td><td>W</td><td><b>热容 ×（T9 − T8）</b>，用该行瞬时的进/出水</td><td class="mono">A + D</td><td>可为负：出水低于进水时是负值（传感器接线/未加热时会看到 −20 左右）</td></tr>
-<tr><td>14</td><td>热通量</td><td>kW/m²</td><td>占位，恒 0</td><td class="mono">E</td><td>等受热面积定下来再改公式</td></tr>
+<tr><td>13</td><td>热流速率</td><td>W</td><td><b>热容 ×（T9 − T8）</b>，用该行瞬时的进/出水</td><td class="mono">A + D</td><td>T8 或 T9 任一读到 0（该拍 PLC 没给温度：换段、定位瞬间）→ 不出值，显示 <code>--</code>；不再出 −4313 W 这种假数</td></tr>
+<tr><td>14</td><td>热通量</td><td>kW/m²</td><td><b>热流速率 ÷ A ÷ 1000</b>，A = 0.0151613 m²</td><td class="mono">A + D + 常量</td><td>同上：T8/T9 任一为 0 不出值</td></tr>
 <tr><td>15</td><td>流体压力</td><td>kPa</td><td>压力 bar × 100</td><td class="mono">B</td><td>界面按整数显示（F0），导出保留原始精度</td></tr>
 <tr><td>16</td><td>流体温度</td><td>℃</td><td>网口模块温度瞬时值</td><td class="mono">B</td><td>—</td></tr>
 <tr><td>17</td><td>流体流量</td><td>L/min</td><td>网口模块流量瞬时值</td><td class="mono">B</td><td>—</td></tr>
@@ -138,7 +138,12 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <h2 id="s6">6 热流速率 / 热通量 / 热容</h2>
 <p><b>热流速率（W）</b>＝ 热容 ×（出水温度 − 进水温度）。物理含义：水从进水口到出水口被火焰加热后带走的热量，等于水的质量流量 × 比热 × 温升；这里把"质量流量 × 比热"合成一个常数——热容，单位 W/℃（每升 1℃ 对应多少瓦）。</p>
 <p><b>热容</b>＝ <span class="mono">SCANSHUC18</span>（ini 键 <code>heat_capacity</code>），界面试验条件页可改，默认 227。这个数来自厂家标定/水当量计算，不是现场测量：它由水的比热容和水路流量换算而来，等于"每秒钟流过多少水"与"水比热"的乘积。改它，全部热流速率按比例缩放。</p>
-<p><b>热通量（kW/m²）</b>＝ 热流速率 ÷ 受热面积 A ÷ 1000。A 是软管受火焰照射的有效面积（m²），应由软管规格型号 + 试验布置给出（厂家图纸/试验大纲），目前 ini 与界面都没有这一项，所以代码里显式写 0 占位，表格列和顶部格都显示 0.00。</p>
+<p><b>原始公式</b>：标准 6.2.4 传热装置 <b>Q = ṁ·C·ΔT</b>（ρ = 998.98 kg/m³、C = 4.189 kJ/(kg·℃)、ΔT = T出 − T入）。本工程把"质量流量 × 比热"折成常数，即 <b>Q[W] = SCANSHUC18 × ΔT</b>。</p>
+<p><b>热容</b>＝ <span class="mono">SCANSHUC18</span>（ini 键 <code>heat_capacity</code>），界面试验条件页可改，默认 <b>227 W/℃</b>。227 ÷ 4189 = 0.0542 kg/s ≈ <b>3.25 L/min 的水</b>——这个常数隐含"固定 3.25 L/min 水流量"的假设，与 <span class="mono">SCANSHUC29</span> 填的 3.6 L/min 是两个独立的东西（按 3.6 L/min 应该是 251 W/℃，两者差 10.7%）。</p>
+<p><b>热通量（kW/m²）</b>＝ 热流速率 ÷ 受热面积 A ÷ 1000，<b>A 取铜管外表面</b>（火焰在外壁加热）：</p>
+<div class="rule"><b>A = π·D·L</b><br>D = 0.0127 m（外径 12.70 mm；壁厚 0.8 mm，内径 11.10 mm）<br>L = 0.380 m（受热管长 380 mm）<br><b>A = π × 0.0127 × 0.380 = 0.0151613 m²</b><br><br><b>q[kW/m²] = 227 × ΔT ÷ 0.0151613 ÷ 1000 = 14.973 × ΔT</b><br>ΔT = 41 ℃（进 19、出 60）→ Q = 9307 W → <b>q ≈ 614 kW/m²</b><br>ΔT = 0.1 ℃ → Q = 22.7 W → q ≈ 1.5 kW/m²</div>
+<p>壁厚带来的温差可忽略：铜 λ ≈ 401 W/(m·K)，ΔT壁 = q·t/λ = 614 000 × 0.0008 / 401 ≈ 1.2 K。若改按内表面算（A = π × 0.0111 × 0.380 = 0.013251 m²），热通量比外表面大 14.4%；本工程统一按外表面，常量写死在 <code>SegmentSink.kHeatAreaM2 = 0.0151613</code>。</p>
+<p><b>进水或出水读到 0 就不算</b>：某一拍 PLC 没给温度（换段、定位瞬间），原算法会出 227×(0−19) = −4313 W 的假热流速率和对应的假热通量。现在两条都按"T8 &gt; 0 且 T9 &gt; 0 才计算，否则显示 <code>--</code>"。</p>
 <p>两个"热流速率"不要混：<b>表格行</b>用该秒瞬时的 T8/T9；<b>顶部平均</b>用段内进/出水帧均值的差，满 120 秒定版。</p>
 
 <h2 id="s7">7 常量与参数总表</h2>
@@ -151,11 +156,11 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td>采集节拍</td><td class="mono">400 ms</td><td>Modbus 轮询周期（与旧 LabVIEW 一致）</td><td>配置 <code>modbus.json</code></td><td>影响曲线密度，不影响表格（表格按 1 秒结算）</td></tr>
 <tr><td>流程拍子</td><td class="mono">20 ms</td><td>后台流程 Tick；每拍从帧环取帧</td><td>代码常量</td><td>—</td></tr>
 <tr><td>统计窗口</td><td class="mono">120 s</td><td>热电偶平均值、进/出水均值的取数长度（段短按段长）</td><td>试验大纲（旧工程口径）</td><td>改则均值取数范围变</td></tr>
-<tr><td>热容</td><td class="mono">SCANSHUC18</td><td>W/℃，见第 6 节</td><td>厂家标定 / 试验条件页</td><td>直接缩放热流速率</td></tr>
+<tr><td>热容</td><td class="mono">SCANSHUC18</td><td>W/℃，见第 6 节；227 ≈ 3.25 L/min 水（按 3.6 L/min 应为 251）</td><td>厂家标定 / 试验条件页</td><td>直接缩放热流速率</td></tr>
 <tr><td>水流速率设定</td><td class="mono">SCANSHUC29</td><td>L/min，"水流量"列显示值</td><td>操作员手填</td><td>只影响显示与记录，不参与热流计算</td></tr>
 <tr><td>校准段长</td><td class="mono">SCANSHUC30/31/33</td><td>预燃 3 s、热电偶燃烧 140 s、热流燃烧 40 s</td><td>操作员手填（试验条件页）</td><td>决定表格行数与是否够 120 秒</td></tr>
 <tr><td>样品流程段长</td><td class="mono">SCANSHUC37~40、10</td><td>预热/温度/热流/样品各 300 s 量级，样品分钟数单列</td><td>操作员手填</td><td>同上</td></tr>
-<tr><td>受热面积 A</td><td class="mono">（缺）</td><td>m²，热通量分母</td><td>厂家图纸 / 试验大纲</td><td>暂无；定为 0 占位</td></tr>
+<tr><td>受热面积 A</td><td class="mono">0.0151613</td><td>m²，热通量分母；A = π·D·L（外径 12.70 mm、管长 380 mm）</td><td>写死在 <code>SegmentSink.kHeatAreaM2</code></td><td>换管径/管长就要改这个常量</td></tr>
 </table>
 
 <h2 id="s8">8 三条结算口径（定稿，不要再改）</h2>
@@ -169,7 +174,7 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><th>位置</th><th>格式</th><th>说明</th></tr>
 <tr><td>顶部水流速率 / 进/出水</td><td>F1</td><td>1 位小数；无值 <code>--</code></td></tr>
 <tr><td>顶部平均热流速率</td><td>F2</td><td>2 位小数；定版时内部先按 0.1 四舍五入</td></tr>
-<tr><td>顶部平均热通量</td><td>F2</td><td>现行恒 0.00</td></tr>
+<tr><td>顶部平均热通量</td><td>F2</td><td>kW/m²；无值 <code>--</code></td></tr>
 <tr><td>流体压力 / 流体流量</td><td>F2 / F2</td><td>bar、L/min</td></tr>
 <tr><td>流体温度、液温、T1~T7、平均值</td><td>F1 / F1</td><td>℃</td></tr>
 <tr><td>表格压力列</td><td>F0</td><td>kPa 取整显示；导出按原精度</td></tr>
@@ -184,7 +189,7 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td>3</td><td><b>汇总口 ÷100 与直连两点标定不一致（最高优先）</b></td><td>汇总口通道配置是 <code>divide:100</code>，直连 .11 是两点标定（4000→0、20000→400 bar / 20 L/min）。若 APP 原样转发原始计数，两条路结果差 100 倍（4016 → 40.16 vs 0.4 bar），切换数据源时数字会突变。现状 <code>source_mode=aggregator</code> + 仿真，界面值来自仿真，无法据此判断</td><td>关仿真抓一帧对比（见 3.1 判定方法），然后二选一：APP 发工程值 ×100，或把汇总口通道改成与直连相同的两点标定。只动配置/APP，不动换算代码</td></tr>
 <tr><td>4</td><td>流体温度标度注释与配置不一致</td><td>配置注释写"温度按 0.1℃（raw/10）"，实际通道是 <code>divide:100</code>（0.01℃）</td><td>以配置为准（÷100）；现场用冰水/室温两点核对一次</td></tr>
 <tr><td>5</td><td>流体流量量程占位 20 L/min</td><td>实测已到 79.5 L/min，占位量程失效；现按 ÷100 无上限，未做两点标定</td><td>按流量计铭牌改量程或做两点标定，否则绝对量不可信</td></tr>
-<tr><td>6</td><td>受热面积 A 缺失</td><td>热通量恒 0，报告"热通量"列为 0</td><td>由软管规格 + 试验大纲给出 A，再改公式</td></tr>
+<tr><td>6</td><td>热通量未做平滑</td><td>表格列是每秒瞬时值（q = 14.973 × 瞬时ΔT），燃烧段锯齿明显；T8/T9 任一为 0 已按规则不出值</td><td>要平滑再加 3 秒滑动平均</td></tr>
 <tr><td>7</td><td>均值分母是帧数不是秒数</td><td>PLC 应答快慢会让某些秒权重略高，与"按秒平均"有细微差别</td><td>现行按帧；若要按秒，需先按秒存样本再平均</td></tr>
 <tr><td>8</td><td>"水流量"与"流体流量"易混</td><td>前者是设定值（3.6），后者是实测（79.5），量级完全不同</td><td>表格表头可加"（设定）"标注，避免现场误读</td></tr>
 </table>
@@ -193,7 +198,7 @@ footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:v
 <table>
 <tr><th>文件</th><th>管什么</th></tr>
 <tr><td class="mono">Interop\SampleAggregator.cs</td><td>帧累加、满 1 秒结算、120 秒窗口、进/出水累计、Σ÷帧数；常量 <code>WindowSeconds=120</code></td></tr>
-<tr><td class="mono">Interop\SegmentSink.cs</td><td>每段开始/结束、秒行组装、热流速率＝热容×(T9−T8)、热通量占位、收段定版</td></tr>
+<tr><td class="mono">Interop\SegmentSink.cs</td><td>每段开始/结束、秒行组装、热流速率＝热容×(T9−T8)、热通量＝热流速率÷A÷1000（A = 0.0151613 m²，常量 <code>kHeatAreaM2</code>）、T8/T9 任一为 0 不出值、收段定版</td></tr>
 <tr><td class="mono">Interop\CoreBridge.cs</td><td>快照拆值（T1~T9、液温、压力/温度/流量）、按流程号路由到各页、复位请求</td></tr>
 <tr><td class="mono">ViewModels\Runtime\FlowTopViewModel.cs</td><td>顶部五格（水流速率/进/出水/平均热流速率/平均热通量），NaN 保留上次值</td></tr>
 <tr><td class="mono">ViewModels\Runtime\AverageViewModel.cs</td><td>七路平均值与 AVG（内部五个平均）显示</td></tr>
