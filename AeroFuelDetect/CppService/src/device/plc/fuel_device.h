@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 // ============================================================================
 // 设备层：欧姆龙 CP1H（Host Link，COM2）—— 只管 PLC，不碰 COM1
 // ----------------------------------------------------------------------------
@@ -9,8 +9,8 @@
 //
 // 关键约定：
 //   - PlcWordIndex 是"这一帧 50 字里的偏移"，不是 PLC 地址。
-//     例如 W_LIMIT_STATUS = 24 表示 plcWords[24]，对应 D0024 这个指令，
-//     绝不要在这里做 0x24 之类的换算。
+//     例如 W_LIMIT_STATUS = 24 表示 plcWords[24]，对应帧地址 DM0018（五十字块 0000~0032 的十六进制写法）。
+//     旧工程 strIncoming2B[i] 的下标也是同一个数，两边一一对应。
 //   - 状态字（到位/供气/点火/喷油）与读数取自同一帧，保证"看到的状态"
 //     与"同一时刻的读数"是同一拍的数据。
 //   - 仿真模式（simulate_）与真实模式共用同一套上层接口，
@@ -33,8 +33,8 @@ namespace plc {
 
 // One FA frame reads DM0000..DM0049 (50 words, 227-char response), exactly the
 // constant in AForm4.cs. The enum is the block offset, not the PLC address:
-//   W_LIMIT_STATUS = 24 means plcWords[24], i.e. the 25th word in this block.
-// Do not turn it into 0x24 / D0024 address arithmetic.
+//   W_LIMIT_STATUS = 24 means plcWords[24], i.e. the 25th word in this block,
+// which is frame address DM0018 (hex, within the 50-word block 0000..0032).
 enum PlcWordIndex : unsigned int {
     W_T1 = 0,              // 旧 LabelT1，x0.1 ℃
     W_T2 = 1,              // 旧 LabelT2，x0.1 ℃
@@ -51,14 +51,14 @@ enum PlcWordIndex : unsigned int {
     // 现场实测 DM12=2221 -> 22.21 ℃、DM14=2212 -> 22.12 ℃（现场联调记录）。照旧工程取这两路。
     W_WATER_IN = 12,
     W_WATER_OUT = 14,
-    // 偏移 16（D0010）：旧工程 Form1D 的 LabelDT16 直接显示这一字，x0.01 ℃ 取液温
+    // 偏移 16（DM0010，帧地址）：旧工程 Form1D 的 LabelDT16 直接显示这一字，x0.01 ℃ 取液温
     // （与进水/出水同口径；PDF 把它写成状态加权字 3，待现场温度计定标）。
     W_LIQUID = 16,
     W_RS1 = 17,            // 旧 LabelRS1，热流/冷却水相关原始值
     W_TA2 = 19,             // 旧 LabelTA2，温度校准页原始值
 
-    W_LIMIT_STATUS = 24,   // 旧 strIncoming2B[24]，到位状态；不是 PLC 地址 D0024
-    W_OUT_STATUS = 26,     // 旧 strIncoming2B[26]，供气/点火/喷油状态；不是 PLC 地址 D0026
+    W_LIMIT_STATUS = 24,   // 旧 strIncoming2B[24]，限位到位字 = 帧地址 DM0018
+    W_OUT_STATUS = 26,     // 旧 strIncoming2B[26]，供气/点火/喷油回读字 = 帧地址 DM001A
 
     // 其余偏移旧工程没有解释，但整块 50 字原样保存，读到什么就是什么。
     W_COUNT = 50

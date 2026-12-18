@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -405,8 +405,8 @@ namespace WpfAppUI.Localization
                 "Save test conditions and step durations to IniSetting.ini",
             ["旧工程里此入口是空页"] = "Empty page in the legacy project",
             ["燃油火焰冲击 - 子菜单"] = "Fuel flame impingement - submenu",
-            ["回读状态字（只读）：DM0018 是位置加权字，十位==1 温度到位、百位==1 热流计到位、千位==1 样品到位；DM001A 是输出侧加权字，个位==1 风机（供气）通、十位==1 点火通、百位==1 循环油门（喷油）通，其余数值（含 2）都算断。每秒刷新一次。"] =
-                "Read-back status words (read-only): DM0018 is the position word — tens digit==1 temperature in place, hundreds==1 heat-flux sensor in place, thousands==1 sample in place; DM001A is the output word — units==1 blower (air) on, tens==1 ignition on, hundreds==1 circulating fuel valve (injection) on; any other value (including 2) counts as off. Refreshed once per second.",
+            ["回读状态字（只读）：DM0018 是限位到位字（旧工程 Form1D 的 WEI1/2/3），十位==1 温度到位、百位==1 热流到位、千位==1 样品到位，个位旧工程不取；DM001A 是输出侧加权字，个位==1 供气通、十位==1 点火通、百位==1 喷油通，其余数值（含 2）都算断。每秒刷新一次。"] =
+                "Read-back status words (read-only): DM0018 is the limit/arrival word (legacy WEI1/2/3) — tens digit==1 temperature in place, hundreds==1 heat flux in place, thousands==1 sample in place, units digit is not used by the legacy project; DM001A is the output word — units==1 air supply on, tens==1 ignition on, hundreds==1 fuel injection on; any other value (including 2) counts as off. Refreshed once per second.",
 
             // 选择弹窗（MainWindow 代码里 new Window 拼出来的那几个字符串）
             ["热电偶校准完成"] = "Thermocouple calibration finished",

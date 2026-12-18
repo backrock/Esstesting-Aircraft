@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 // ============================================================================
 // 仿真端：没有 PLC/串口时，按同一套数据结构造一份"看起来像真的"快照
 // ----------------------------------------------------------------------------
@@ -18,14 +18,14 @@ class FuelSimulator
 public:
     // 定位/回原点写指令（D0096/D0097/D0098/001F）之后模拟 PLC 的到位回执：
     // 非 001F 不置位（保持"未定位"，正好用来验证人工放行）；001F 在 1.5 s 后把
-    // DM0024 状态字清零。enc 只用于日志里把地址写成 D00xx。
+    // DM0018 状态字清零。enc 只用于日志里把地址写成 D00xx。
     void OnLimitWrite(unsigned int addr, omron::AddrEncoding enc);
 
     // 填满一份快照（调用方需先置 out.ts）。不碰串口、不发帧。
     void Build(DeviceSnapshot& out);
 
 private:
-    unsigned int limit_ = 7;        // 当前 DM0024 值（十进制，旧工程按 4 位串取位）
+    unsigned int limit_ = 7;        // 当前 DM0018 值（十进制，旧工程按 4 位串取位）
     unsigned int target_ = 7;       // 目标值
     long long changeMs_ = 0;        // 目标值的生效时刻
 };

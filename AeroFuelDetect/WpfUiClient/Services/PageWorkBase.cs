@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 每个页面那条“后台事务”的公共底座（2026-12-14 v5）
 //
 // 一个页面 = 两个文件：页面自己的 UI（xaml.cs，只摆控件、刷显示）＋ 这个后台 CS。
@@ -243,7 +243,7 @@ namespace WpfAppUI.Services
             _ => 0
         };
 
-        /// <summary>开始等一个到位灯（DM0024 的某一位）。</summary>
+        /// <summary>开始等一个到位灯（DM0018 的某一位）。</summary>
         protected void ArmGate()
         {
             lock (State.Mu)
@@ -277,10 +277,10 @@ namespace WpfAppUI.Services
         // 目标值 = 最后一次下发的坐标原文（Env.LastPosWords 里某个距离字），
         // 读数 = A322 距离显示值（ArDist/10），两边直接比，不做单位换算。
         private const long ArTailMs = 2000;          // 续读最长 2 秒
-        private const double ArTailGap = 5.0;        // 差值 < 5（下发口径）就提前停
+        private const double ArTailGap = 3.0;        // 差值 < 3（下发口径）就提前停
         private CancellationTokenSource? _arTailCts;
 
-        /// <summary>判到位之后继续读 A 区：差值进 5 以内立刻停，否则 2 秒到就停。</summary>
+        /// <summary>判到位之后继续读 A 区：差值进 3 以内立刻停，否则 2 秒到就停。</summary>
         protected void StartArTail(string channel)
         {
             int idx = channel switch

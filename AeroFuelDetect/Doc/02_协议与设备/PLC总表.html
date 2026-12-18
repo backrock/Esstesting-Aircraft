@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -154,6 +154,7 @@ code, .mono { font-family: Consolas,"Courier New",monospace; font-size:7.8pt; }
 <tr><td>输出加权</td><td>D001A</td><td>101.04 风机</td><td>101.05 点火</td><td>101.06 磨油门</td><td>101.07 zdxfczz</td></tr>
 </table>
 <div class="sub">例：D0018 = 2122 → 只有百位为 1（热流计到位），其余未到位；1111 → 四个全到位。<b>不可按二进制位掩码解</b>（把 2222 当 bit1 是错的）。</div>
+<div class="note"><b>地址写法（全工程统一，以此为准）</b>：D 区地址一律按<b>帧内十六进制</b>写（五十字块 DM0000~DM0032，plcWords[24] = DM0018、plcWords[26] = DM001A）。PLC 编程软件（CX-Programmer）和旧工程界面按十进制显示，同一字会写成 D24 / D26，遇到就按 <b>DM0018 / DM001A</b> 看，不要当成 DM0024 / DM0026（那是 36 / 38 号字，与到位无关）。</div>
 
 <div class="pagebreak"></div>
 <h2>§6　D006E 起的 8 个字 = 三段定位速度</h2>

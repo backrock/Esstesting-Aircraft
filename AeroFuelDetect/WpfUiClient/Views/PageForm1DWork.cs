@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 样品测试页（PageForm1D）的后台事务 —— MAIN 流程全在这里跑
 //
 // 这个页面就两个文件：PageForm1D.xaml.cs（只摆控件、刷显示）＋ 本文件（后台事务）。
@@ -15,7 +15,7 @@
 //   Enter(n)      —— 第一次进这一步时才执行（写步号、清上一步状态、打日志）
 //   Submit(x)     —— 只有动作步用，同步等 15 秒
 //   WaitSeconds() —— 只有保温/燃烧步用，起倒计时后每拍看 WaitUp()
-//   GateUp()      —— 只有到位步用，每拍看 DM0024 那一位（或人工确认）
+//   GateUp()      —— 只有到位步用，每拍看 DM0018 那一位（或人工确认）
 // 一拍结束时 Tick(token) 睡 20 ms，停止按钮 20 ms 内就能打断。
 //
 // 步号与 FlowDefinitions 里的显示表一一对应（那边只管文字和总步数，不管顺序）。
@@ -66,7 +66,7 @@ namespace WpfAppUI.Views
                         Stage = 4;
                         break;
 
-                    // ---- 4 等 DM0024 十位（温度到位）----
+                    // ---- 4 等 DM0018 十位（温度到位）----
                     case 4:
                         if (Enter(4)) ArmGate();
                         if (GateUp("ack_temp")) Stage = 5;
@@ -84,7 +84,7 @@ namespace WpfAppUI.Views
                         Stage = 7;
                         break;
 
-                    // ---- 7 等 DM0024 百位（热流到位）----
+                    // ---- 7 等 DM0018 百位（热流到位）----
                     case 7:
                         if (Enter(7)) ArmGate();
                         if (GateUp("ack_heat")) Stage = 8;
@@ -102,7 +102,7 @@ namespace WpfAppUI.Views
                         Stage = 10;
                         break;
 
-                    // ---- 10 等 DM0024 千位（样品到位）----
+                    // ---- 10 等 DM0018 千位（样品到位）----
                     case 10:
                         if (Enter(10)) ArmGate();
                         if (GateUp("ack_sample")) Stage = 11;
@@ -120,7 +120,7 @@ namespace WpfAppUI.Views
                         Stage = 13;
                         break;
 
-                    // ---- 13 等 DM0024 百位（热流到位）----
+                    // ---- 13 等 DM0018 百位（热流到位）----
                     case 13:
                         if (Enter(13)) ArmGate();
                         if (GateUp("ack_heat")) Stage = 14;
@@ -138,7 +138,7 @@ namespace WpfAppUI.Views
                         Stage = 16;
                         break;
 
-                    // ---- 16 等 DM0024 十位（温度到位）----
+                    // ---- 16 等 DM0018 十位（温度到位）----
                     case 16:
                         if (Enter(16)) ArmGate();
                         if (GateUp("ack_temp")) Stage = 17;

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -199,7 +199,7 @@ DetectFlow::Loop → SampleOnce → DevBus::Submit(ReqKind::Poll) → DevBus::Pu
 映射
 FuelDevice::Poll 把 lastWords_ 拷到 plcWords[50]，再解出
   T1..T10（×0.1）、进水/出水/液温（÷100）、
-  statusLimitRaw = D0024、statusOutRaw = D0026、out1..out3（十进制取位）
+  statusLimitRaw = D0018、statusOutRaw = D001A、out1..out3（十进制取位）
 → DetectFlow::BuildData → LimitDigitIsOne(raw, 1|2|3) → ackTemp / ackHeat / ackSample
 → DetectFlow::SampleOnce 末尾写入 last_
 
@@ -265,7 +265,7 @@ DetectFlow::Loop → SampleOnce → DevBus::Submit(Poll) → DevBus::Loop → Fu
 
 SimulatePoll 生成：
   t1/t2 正弦值、pressure/flow 正弦值、plcWords（T1..T10、进出水、液温、
-  D0024 = simLimit_（默认 7 = 未定位）、D0026 = 2211）
+  D0018 = simLimit_（默认 7 = 未定位）、D001A = 2211）
   plcTx = BuildFinsReadFrame(unit, 0, 50)；plcRx = 227 字符伪应答（含 ComputeFcs）
 之后与真机同一条管道：DeviceSnapshot → BuildData → last_ → snapshot → CoreBridge → 页面
 
@@ -293,7 +293,7 @@ SimulatePoll 生成：
 <h3>6.8 三类返回体的字段</h3>
 <table>
 <tr><th>返回体</th><th>字段（节选，均为 JSON）</th></tr>
-<tr><td class="mono">snapshot</td><td><code>ts, t1..t10, in_temp, out_temp, liquid_temp, pressure, flow, heat_rate, plc_ok, plc_end_code, plc_reg_text, status_limit(D0024), status_out(D0026), ack_temp, ack_heat, ack_sample, modbus{p} / channels, calibrated</code></td></tr>
+<tr><td class="mono">snapshot</td><td><code>ts, t1..t10, in_temp, out_temp, liquid_temp, pressure, flow, heat_rate, plc_ok, plc_end_code, plc_reg_text, status_limit(D0018), status_out(D001A), ack_temp, ack_heat, ack_sample, modbus{p} / channels, calibrated</code></td></tr>
 <tr><td class="mono">state</td><td><code>run, simulate</code></td></tr>
 <tr><td class="mono">logs</td><td><code>cursor, lines[]{id,level,time,text}</code></td></tr>
 </table>
@@ -359,7 +359,7 @@ SimulatePoll 生成：
 
 <h2 id="s11">11 未闭合项</h2>
 <ul>
-<li><b>D0024 写读同址已消除</b>：旧动作表里的 <code>SUB_A~SUB_D</code>（写 0022~0025）与 <code>SEND_POSITION_4</code>（写 002D~0030）随旧 Form8 页面一并删除——这些地址在 PLC 交叉引用表里零接收，其中 0022 还是“执行样品位置”字、0024 是限位状态字，空写只会污染读数。现在写白名单只剩 9 个地址。</li>
+<li><b>D0018 写读同址已消除</b>：旧动作表里的 <code>SUB_A~SUB_D</code>（写 0022~0025）与 <code>SEND_POSITION_4</code>（写 002D~0030）随旧 Form8 页面一并删除——这些地址在 PLC 交叉引用表里零接收，其中 0022 还是“执行样品位置”字、0024 是限位状态字，空写只会污染读数。现在写白名单只剩 9 个地址。</li>
 <li><b>无单字/任意区读接口</b>：排障要看某个 DM 字只能整块读 50 字再数偏移。</li>
 <li><b>Modbus RTU（COM1）未接</b>：类已实现，无配置项与轮询，属功能缺口。</li>
 <li><b>压力/流量量程待现场确认</b>：换算走两点线性（raw 4000~20000 → eng 0~满量程），压力满量程按变送器铭牌 T-647-03（0~40 MPa = 400 bar）已算有据，流量 20 L/min 是管路标牌的占位值。÷100 只在 <code>raw_low=raw_high</code>（没填量程）时才兜底，现在正常路径不会走到。</li>

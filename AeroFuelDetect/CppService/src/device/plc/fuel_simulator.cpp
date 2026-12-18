@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 仿真端实现（审计 #21 拆出）
 //   原代码在 fuel_device.cpp 的 SimulatePoll / SimulateApplyLimitWrite 两个函数里，
 //   这里原样搬过来，只把 simLimit_ / simLimitTarget_ / simLimitChangeMs_ 改成
@@ -20,18 +20,18 @@ using util::Logger;
 
 void FuelSimulator::OnLimitWrite(unsigned int addr, omron::AddrEncoding enc)
 {
-    // 模拟模式不伪造到位回执：定位写之后 DM0024 仍停在“未定位”（7），
+    // 模拟模式不伪造到位回执：定位写之后 DM0018 仍停在“未定位”（7），
     // 流程会卡在“等设备到位”，正好用来验证界面上的“标记已到位”人工放行。
     // 只有回原点（0x001F）才把到位状态清零。
     if (addr != 0x001F) {
         Logger::SerialLog().Info("SIM 定位写 D" + omron::FormatAddress(addr, enc) +
-                                " -> 模拟不置到位，DM0024 保持 " + std::to_string(limit_));
+                                " -> 模拟不置到位，DM0018 保持 " + std::to_string(limit_));
         return;
     }
     target_ = 7;
     changeMs_ = util::NowMs() + 1500;   // 模拟 PLC 执行机构的动作时间
     Logger::SerialLog().Info("SIM 定位写 D" + omron::FormatAddress(addr, enc) +
-                           " -> 1.5s 后 DM0024 置 7（回原点，到位状态清零）");
+                           " -> 1.5s 后 DM0018 置 7（回原点，到位状态清零）");
 }
 
 void FuelSimulator::Build(DeviceSnapshot& out)
@@ -40,7 +40,7 @@ void FuelSimulator::Build(DeviceSnapshot& out)
     // 定位写指令的到位回执：到点后把状态字换成目标值，模拟 PLC 的到位点亮。
     if (limit_ != target_ && out.ts >= changeMs_) {
         limit_ = target_;
-        Logger::SerialLog().Info("SIM DM0024 -> " + std::to_string(limit_) + "（到位回执生效）");
+        Logger::SerialLog().Info("SIM DM0018 -> " + std::to_string(limit_) + "（到位回执生效）");
     }
     out.valid = true;
     out.t1 = 25.0 + 2.2 * std::sin(t / 7.0);

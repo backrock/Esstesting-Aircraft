@@ -222,7 +222,7 @@ DLL 内是<b>四条自有线程</b>：Router 分发线程（一条）、DevBus �
 <rect x="20" y="26" width="150" height="46" rx="5" fill="#eef3f8" stroke="#9fb4c8"/><text x="30" y="46">1 开始试验</text><text x="30" y="63" fill="#5c6672">本地动作，不写 PLC</text>
 <rect x="182" y="26" width="150" height="46" rx="5" fill="#f4f8ee" stroke="#a9bf8f"/><text x="192" y="46">2 预热</text><text x="192" y="63" fill="#5c6672">300 s</text>
 <rect x="344" y="26" width="150" height="46" rx="5" fill="#fdf3ec" stroke="#d8a883"/><text x="354" y="46">3 温度校准</text><text x="354" y="63" fill="#5c6672">指令 0096</text>
-<rect x="506" y="26" width="150" height="46" rx="5" fill="#fdf6f2" stroke="#d8a883"/><text x="516" y="46">4 Gate 温度</text><text x="516" y="63" fill="#5c6672">等 D0024 十位=1</text>
+<rect x="506" y="26" width="150" height="46" rx="5" fill="#fdf6f2" stroke="#d8a883"/><text x="516" y="46">4 Gate 温度</text><text x="516" y="63" fill="#5c6672">等 D0018 十位=1</text>
 <rect x="668" y="26" width="150" height="46" rx="5" fill="#e9f2ea" stroke="#9dbfa4"/><text x="678" y="46">5 温度段 300 s</text><text x="678" y="63" fill="#5c6672">★记录试验数据</text>
 <rect x="830" y="26" width="180" height="46" rx="5" fill="#fdf3ec" stroke="#d8a883"/><text x="840" y="46">6 热流校准</text><text x="840" y="63" fill="#5c6672">指令 0097</text>
 </g>
@@ -326,7 +326,7 @@ DLL 内是<b>四条自有线程</b>：Router 分发线程（一条）、DevBus �
 <tr><td>界面卡住但数据还在涨</td><td>有人在同步路径上发设备动作：查是否误用 <code>Core_Action</code>（应改 <code>SubmitActionAsync</code>）</td></tr>
 <tr><td>点“停止”立刻提示失败</td><td>300 ms 内没等到回帧：设备线程正在发上一条帧，或串口/PLC 无应答；提示里已要求现场确认实际状态</td></tr>
 <tr><td>动作发出去了，界面却说超时</td><td>等待方 <code>AbandonResult</code> 先把槽判失效了；设备后来写的迟到结果会按 gen 丢弃（不重发）</td></tr>
-<tr><td>状态栏一直“未到位”</td><td>DM0024 十/百/千位没变 1；或 simulate 下定位写故意不置位</td></tr>
+<tr><td>状态栏一直“未到位”</td><td>DM0018 十/百/千位没变 1；或 simulate 下定位写故意不置位</td></tr>
 <tr><td>曲线空但状态页有值</td><td>曲线只认 Modbus TCP，PLC 串口值不进曲线</td></tr>
 <tr><td>关窗后最后几行日志丢了</td><td>强杀进程未走 <code>CoreEngine::Stop()</code>（Stop 会先停分发线程再排空日志）</td></tr>
 </table>

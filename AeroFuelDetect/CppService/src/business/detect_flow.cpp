@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 采集循环 + 试验会话实现
 //
 // 一次循环（Loop）：
@@ -19,7 +19,7 @@
 
 using util::Logger;
 
-// 现场口径（与旧工程 Form1D 完全一致）：DM0024 按 4 位十进制字符串看。
+// 现场口径（与旧工程 Form1D 完全一致）：DM0018 按 4 位十进制字符串看。
 // 旧工程 Form1D.Timer1_Tick（1139~1202 行）的原始取位，不折算、不换位：
 //   LabelDT24 = strIncoming2B[24]，4 位十进制串，Form1D 用 Mid(str, N, 1) 取字符。
 //   WEI1 = Mid(DT24,3,1) → 第 3 位（十位） → 流程里当 0096 温度到位
@@ -101,7 +101,7 @@ void DetectFlow::EmitLog(const std::string& text) {
     if (cb) cb(text); else Logger::Instance().Info(text);
 }
 
-// 快照 -> DetectData：数值取自 PLC 同一帧；到位三位按 LimitDigitIsOne 从 DM0024 取；
+// 快照 -> DetectData：数值取自 PLC 同一帧；到位三位按 LimitDigitIsOne 从 DM0018 取；
 // 试验计时只在 testActive_ 为真时累加（停止后 elapsedMs 归零，界面不再计时）。
 void DetectFlow::BuildData(const plc::DeviceSnapshot& s, DetectData& out) {
     out.timestamp=s.ts; out.t1=s.t1; out.t2=s.t2;

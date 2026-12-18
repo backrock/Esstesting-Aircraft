@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // CoreBridge：WPF 与 CommonLib.dll 之间唯一的"取数桥"
 //
 // 职责：
@@ -316,7 +316,7 @@ namespace WpfAppUI.Interop
                     ? WpfAppUI.Localization.Lang.Translate("在线 / PLC 通讯正常")
                     : WpfAppUI.Localization.Lang.Translate("PLC 无应答");
 
-            // 回读字（只读显示）：DM0024 的三个到位灯 + DM0026 的输出去回读
+            // 回读字（只读显示）：DM0018 的三个到位灯 + DM001A 的输出去回读
             _status.AckTemp = GetBool(c, "ack_temp", _status.AckTemp);
             _status.AckHeat = GetBool(c, "ack_heat", _status.AckHeat);
             _status.AckSample = GetBool(c, "ack_sample", _status.AckSample);

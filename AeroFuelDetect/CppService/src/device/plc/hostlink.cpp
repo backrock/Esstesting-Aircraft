@@ -519,7 +519,7 @@ HostLinkResult HostLink::FinsWrite(unsigned int startAddr, const std::vector<uns
 }
 
 // MS/MF 是 C 模式的状态/故障查询命令，仅探针台与老工作台使用；
-// 本项目判断设备状态不靠这两个命令，而是读 DM0024 的位（见 fuel_device.cpp）。
+// 本项目判断设备状态不靠这两个命令，而是读 DM0018 的位（见 fuel_device.cpp）。
 HostLinkResult HostLink::ReadStatus() { return Execute("MS", "01", 0, false); }
 HostLinkResult HostLink::ReadFault() { return Execute("MF", "00", 0, false); }
 

@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 热电偶校准页（PageThermoCal）的后台事务 —— CAL 流程全在这里跑
 //
 // 这个页面就两个文件：PageThermoCal.xaml.cs（只摆控件、刷显示）＋ 本文件（后台事务）。
@@ -58,7 +58,7 @@ namespace WpfAppUI.Views
                         Stage = 4;
                         break;
 
-                    // ---- 4 等 DM0024 十位（温度到位）----
+                    // ---- 4 等 DM0018 十位（温度到位）----
                     case 4:
                         if (Enter(4)) ArmGate();
                         if (GateUp("ack_temp")) Stage = 5;
@@ -93,7 +93,7 @@ namespace WpfAppUI.Views
                         Stage = 8;
                         break;
 
-                    // ---- 8 等 DM0024 百位（热流到位）----
+                    // ---- 8 等 DM0018 百位（热流到位）----
                     case 8:
                         if (Enter(8)) ArmGate();
                         if (GateUp("ack_heat")) Stage = 9;

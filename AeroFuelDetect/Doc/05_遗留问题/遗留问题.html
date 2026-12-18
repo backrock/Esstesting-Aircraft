@@ -39,7 +39,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>Q-06</td><td>DM002D~0030 现值 50/50/12000/2000<span class="p3">已关闭</span></td><td>量级像阈值不像坐标；对应的 <code>SEND_POSITION_4</code> 四字批已于 2026-12-10 删除（PLC 侧零引用）</td><td>上位机不再写这 4 字，定位只走 <code>SEND_POSITION</code> 的 D006E~0075 8 字批</td><td>无需裁决；这 4 字由 PLC 程序自管</td></tr>
 <tr><td>Q-07</td><td>DM0019 = 0016（22）</td><td>疑计时或序号</td><td>不影响功能</td><td>长时间观察是否递增</td></tr>
 <tr><td>Q-08</td><td>DM0009~000B = 7FFF</td><td>T10 及后两字断偶/未接</td><td>温度字段显示为无效</td><td>查热电偶接线；7FFF 不按 0 处理</td></tr>
-<tr><td>Q-09</td><td>D0026 十进制位序</td><td>按“个位风机 / 十位点火 / 百位循环油门 / 千位 zdxfczz”解读</td><td>状态页输出指示可能对应错位</td><td>逐路点 OUT1/2/3，看哪个十进制位变</td></tr>
+<tr><td>Q-09</td><td>D001A 十进制位序</td><td>按“个位风机 / 十位点火 / 百位循环油门 / 千位 zdxfczz”解读</td><td>状态页输出指示可能对应错位</td><td>逐路点 OUT1/2/3，看哪个十进制位变</td></tr>
 <tr><td>Q-10</td><td>三模式字复位时机</td><td>0096/0097/0098 写 0001 后由谁清 0 未确认</td><td>连续跑两条流程可能残留上次模式</td><td>跑完一条流程后读回该字，确认是否自清</td></tr>
 <tr><td>Q-13</td><td><b>进出口 = 第 1 路 / 第 2 路 是假定</b></td><td>曲线页四格：进口压力 <code>pressure</code>(ch0/30001)、出口压力 <code>pressure2</code>(ch1/30002)、进口流量 <code>flow</code>(ch8/30009)、出口流量 <code>flow2</code>(ch9/30010)。现场 16 路若是“支路 1~8”而不是“进口 + 出口”，映射即错</td><td>四格数字配错探头，看着有值但语义错</td><td>按现场接线表核对每根线接哪一路，错了只改 <code>CoreBridge</code> 里一处字典查找的键名</td></tr>
 <tr><td>Q-14</td><td>“压力”与“进口压力”显示同一个数</td><td>两格都取第 1 路；只因要求保留原有三格才并排出现两个相同的数</td><td>现场看着像重复行，易误以为两路不一致</td><td>决定：前面那格换别的通道，或只保留进口那格（改一行绑定）</td></tr>
@@ -67,10 +67,10 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 </table>
 
 <h2>排查中：旋转完不动（2026-12-16，临时探针待清理）</h2>
-<p class="lead">现象：设备刚上电后第一次发 0096，机构只旋转 90°、不前进不升高，流程停在“等 D0024 十位 == 1”；点回原点后再发 0096 三段全走。排查原则：<b>先查上位机侧</b>，不预设 PLC 有问题。</p>
+<p class="lead">现象：设备刚上电后第一次发 0096，机构只旋转 90°、不前进不升高，流程停在“等 D0018 十位 == 1”；点回原点后再发 0096 三段全走。排查原则：<b>先查上位机侧</b>，不预设 PLC 有问题。</p>
 <table>
 <tr><th>#</th><th>项</th><th>结论 / 证据</th></tr>
-<tr><td>R-01</td><td><b>读 A 区当前位置本身没有错</b></td><td>按当前解析口径（数据从响应第 23 个字符起、低字在前拼 32 位）复算 <code>serial_20261215.log</code> 全部 11672 条 A 区应答：卡住那次（10:45:49→10:46:28）<code>A276=10FC</code>（4348 = 90.0°）不动、<code>A278=0000</code>、<code>A322=0000</code>，同刻 <code>D0024=0000</code>；成功那次（10:47:16→10:47:39）<code>A276</code> 一点一点爬到 <code>10F9</code>、<code>A322</code> 爬到 <code>4650</code>(1800.0)、<code>A278</code> 爬到 <code>41AA</code>，与机构动作逐帧对得上。地址（<code>B3 0114</code> 起 4 字 = A276/A277/A278/A279、<code>B3 0142</code> 起 2 字 = A322/A323）、拼接、FCS 全部正确</td></tr>
+<tr><td>R-01</td><td><b>读 A 区当前位置本身没有错</b></td><td>按当前解析口径（数据从响应第 23 个字符起、低字在前拼 32 位）复算 <code>serial_20261215.log</code> 全部 11672 条 A 区应答：卡住那次（10:45:49→10:46:28）<code>A276=10FC</code>（4348 = 90.0°）不动、<code>A278=0000</code>、<code>A322=0000</code>，同刻 <code>D0018=0000</code>；成功那次（10:47:16→10:47:39）<code>A276</code> 一点一点爬到 <code>10F9</code>、<code>A322</code> 爬到 <code>4650</code>(1800.0)、<code>A278</code> 爬到 <code>41AA</code>，与机构动作逐帧对得上。地址（<code>B3 0114</code> 起 4 字 = A276/A277/A278/A279、<code>B3 0142</code> 起 2 字 = A322/A323）、拼接、FCS 全部正确</td></tr>
 <tr><td>R-02</td><td><b>读 A 区不可能造成“不动”</b></td><td>AR 两帧是 <code>0101</code> 读命令，PLC 只在 FCS 通过时回数据，不写任何存储器（同 <code>COM2_欧姆龙CP1H_通信接口确认表.html</code> §14.2 口径）。机器只旋转不前进时，读数如实反映“没动”，不是读错</td></tr>
 <tr><td>R-03</td><td><b>日志标签错（已修）</b></td><td><code>fuel_device.cpp</code> 里 <code>arFrameText</code> 与 <code>[AR] live position available</code> 曾写 <code>A275(0x0113)</code>，实际读的是 <code>0114</code>（A276）。2026-12-16 已统一改为 <code>A276(0x0114)</code>，排查时别再按 0113 去 CX 对照</td></tr>
 <tr><td>R-04</td><td>A 区状态字与官方位定义对不上（未结）</td><td><code>COM2_欧姆龙CP1H_通信接口确认表.html</code> §9.4 记录：现场 <code>A326</code> 读到 <code>0200</code>/<code>0100</code>/<code>0400</code>，按手册附-19 应落在 bit3 完成 / bit4 输出中 / bit5 无原点，实际落在 bit8~bit10。需在“轴正在输出”的已知状态再读一次验证（临时探针 1 就是干这个的）</td></tr>
@@ -92,7 +92,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>自动时序（12 状态机自动点火/开阀）</td><td>代码与配置整体删除，任何情况下不自动控制设备，只人工逐条下发</td></tr>
 <tr><td>“开始试验”是否要写寄存器</td><td>不写。旧工程也只置软件 RUN 标志，新工程一致</td></tr>
 <tr><td>报告查询该开哪个文件夹</td><td>固定规则：有报告开 <code>RYREPT2</code>，没有开 <code>RYDATA</code>，不做目录扫描判断</td></tr>
-<tr><td>Q-01 D0024 写读同址</td><td>上位机 <code>SUB_C</code> 动作已删除（2026-12-10，连同 SUB_A/B/D 与 SEND_POSITION_4），0024 只读不写，写白名单缩到 9 个地址；PLC 侧仅首轮扫描清 0。原判断：写 1 会把限位字覆盖成“已到位”。若日后恢复子流程写，必须先确认 PLC 真接收这段字</td></tr>
+<tr><td>Q-01 D0018 写读同址</td><td>上位机 <code>SUB_C</code> 动作已删除（2026-12-10，连同 SUB_A/B/D 与 SEND_POSITION_4），DM0018（plcWords[24]）只读不写，写白名单缩到 9 个地址；PLC 侧仅首轮扫描清 0。原判断：写 1 会把限位字覆盖成“已到位”。若日后恢复子流程写，必须先确认 PLC 真接收这段字</td></tr>
 <tr><td>D000C / D000E 当状态加权字</td><td>否决。状态位一律按十进制取位读，不做加权字</td></tr>
 <tr><td>旧 Form8 页面专用动作（SUB_A~SUB_D、BURNER_ON/OFF、SEND_POSITION_4）</td><td>2026-12-10 从动作表与写白名单整体删除：页面已不存在、PLC 侧零接收；BURNER_ON/OFF 与 OUT2_ON/OFF 同址同值属重复别名</td></tr>
 <tr><td>样品测试 / 热电偶校准页“保存”后右侧文字挤动按钮（2026-12-15）</td><td>改为气泡：文字放进锚定在“保存”按钮下方的 <code>Popup</code>（<code>PageForm1D.xaml</code>、<code>PageThermoCal.xaml</code> 的 <code>CondToast</code>），不参与行内布局，按钮位置不再左右跳；<code>FlowTestPageBase</code> 用 <code>DispatcherTimer</code> 自动收起，成功 1.8 秒、失败/校验不通过 3 秒，连点重置计时，离开页面即收。实测两页按钮坐标在弹出前后完全一致，气泡 3 秒后消失</td></tr><tr><td>热电偶平均值能否不满 120 秒兜底（2026-12-15）</td><td>不能。必须满 120 秒才结算，不足保持 <code>--</code>，收段不兜底；温度段填 3 秒实测证明不出值</td></tr>

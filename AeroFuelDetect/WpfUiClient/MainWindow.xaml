@@ -1,4 +1,4 @@
-<Window x:Class="WpfAppUI.MainWindow"
+﻿<Window x:Class="WpfAppUI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:WpfAppUI.ViewModels"
@@ -149,7 +149,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="StatusMsg" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
 
-                <!-- 回读条：DM0024 的温/热/样到位灯 + DM0026 输出去回读 + 模式回读提示。
+                <!-- 回读条：DM0018 的温/热/样到位灯 + DM001A 输出去回读 + 模式回读提示。
                      全部只读显示；程序不会因为它未到位而补发任何帧。 -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"
                             ToolTip="回读状态字（只读）：DM0018 是位置加权字，十位==1 温度到位、百位==1 热流计到位、千位==1 样品到位；DM001A 是输出侧加权字，个位==1 风机（供气）通、十位==1 点火通、百位==1 循环油门（喷油）通，其余数值（含 2）都算断。每秒刷新一次。">
@@ -168,7 +168,7 @@
                     <TextBlock Text="{Binding Status.StatusOutText}" FontSize="{DynamicResource Font.Caption.Size}"
                                Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
 
-                    <!-- DM0026 三个输出回读灯，与旧工程“供气/点火/喷油”三个按钮同判据 -->
+                    <!-- DM001A 三个输出回读灯，与旧工程“供气/点火/喷油”三个按钮同判据 -->
                     <TextBlock Text="气" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="供气输出回读"/>
                     <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding Status.Out1}"/>
 

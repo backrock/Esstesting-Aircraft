@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 设备层实现：PLC（Host Link/FA 帧）+ DM 实时落盘
 //
 // 一次 Poll 做的事（顺序固定）：
@@ -913,16 +913,20 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
 // 判到位那一拍（D0024 的某一位 0→1）核对 D74（PLS2 目标脉冲）与 A322（实到距离）：
 // 目标 68E2（26850）、实到 6668（26216）、差 027A（634），一条 Warn 就够现场定性。
 // 阈值 100 脉冲；差 ≤ 阈值不打（正常收尾的那点余差不算故障）。
+// 取位口径（与 detect_flow.cpp 的 LimitDigitIsOne 同一份实现依据，旧工程 Form1D.Timer1_Tick）：
+//   DM0018（plcWords[24]）当 4 位十进制串看，Mid(str,3,1)=十位 → WEI1 → 温度；
+//                                Mid(str,2,1)=百位 → WEI2 → 热流；
+//                                Mid(str,1,1)=千位 → WEI3 → 样品；
+//   个位（第 4 位）旧工程不取。别写成“百位温度/十位热流/个位样品”，那是错的。
 void FuelDevice::CheckArrivalAgainstD74(DeviceSnapshot& out) {
     constexpr long long kD74GapWarn = 100;
     const unsigned int cur = out.statusLimitRaw;
     const unsigned int prev = g_dmLive.lastLimitRaw;
     g_dmLive.lastLimitRaw = cur;
     if (prev == cur) return;
-    // 三位各占一位十进制：百位温度、十位热流、个位样品（旧工程 Form1D 口径）。
-    const bool tOn = (cur / 100u) % 10u == 1u && (prev / 100u) % 10u != 1u;
-    const bool hOn = (cur / 10u) % 10u == 1u && (prev / 10u) % 10u != 1u;
-    const bool sOn = cur % 10u == 1u && prev % 10u != 1u;
+    const bool tOn = (cur / 10u) % 10u == 1u && (prev / 10u) % 10u != 1u;      // 十位 = 温度
+    const bool hOn = (cur / 100u) % 10u == 1u && (prev / 100u) % 10u != 1u;    // 百位 = 热流
+    const bool sOn = (cur / 1000u) % 10u == 1u && (prev / 1000u) % 10u != 1u;  // 千位 = 样品
     if (!tOn && !hOn && !sOn) return;
     if (!g_dmLive.d74Ok || !g_dmLive.arOk) return;
     const unsigned int tgtLo = g_dmLive.d74[4];     // D74 低字

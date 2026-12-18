@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // ModeWatchViewModel：模式字（0096/0097/0098）下发后的“回读到位”跟踪
 //   点过 MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST 之后由界面自己计秒：
 //     wait → ok / late（XAML 按 ModeWatchState 上色），“manual” 表示人工确认到位。
@@ -42,7 +42,7 @@ namespace WpfAppUI.ViewModels
             }
         }
 
-        /// <summary>模式字下发成功后调用：开始计秒，等 DM0024 对应灯亮。</summary>
+        /// <summary>模式字下发成功后调用：开始计秒，等 DM0018 对应灯亮。</summary>
         public void ArmModeWatch(string act)
         {
             string key;
@@ -59,7 +59,7 @@ namespace WpfAppUI.ViewModels
             TickModeWatch();
         }
 
-        /// <summary>人工放行（DM0024 等不到位时点“标记已到位”）：状态栏改成人工确认，别再红着报未到位。</summary>
+        /// <summary>人工放行（DM0018 等不到位时点“标记已到位”）：状态栏改成人工确认，别再红着报未到位。</summary>
         public void MarkModeAckManual()
         {
             if (_watchKey.Length == 0) return;
@@ -81,7 +81,7 @@ namespace WpfAppUI.ViewModels
                 : "回读：等待下发模式字";
         }
 
-        /// <summary>每个快照 tick 调一次。只读 DM0024 的三个灯，不产生任何写动作。</summary>
+        /// <summary>每个快照 tick 调一次。只读 DM0018 的三个灯，不产生任何写动作。</summary>
         public void TickModeWatch()
         {
             // 空闲态也每 tick 刷新一次：切换中英文后这句提示要立刻跟着变。

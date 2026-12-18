@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
@@ -57,7 +57,7 @@ namespace WpfAppUI.Views
         private void OnSnapshotUpdated(JsonElement snapshot)
             => ProbeDm0024("持续读取", force: false, snapshot);
 
-        // ---- DM0024 探针：只读全局快照，不发任何写帧 ----
+        // ---- DM0018 探针：只读全局快照，不发任何写帧 ----
         // 取位照旧工程 Form1D.Timer1_Tick：4 位十进制串，Mid(str,N,1) 从左取。
         //   第1位（千位）= 0098 样品定位
         //   第2位（百位）= 0097 热流定位
@@ -159,7 +159,7 @@ namespace WpfAppUI.Views
 
                 if (!ok) return;
 
-                // 定位动作成功了：登记“该等哪个回读灯”（DM0024 的十/百/千位）。
+                // 定位动作成功了：登记“该等哪个回读灯”（DM0018 的十/百/千位）。
                 AppHost.Current.Watch.ArmModeWatch(action);
 
                 // 下发后强制打一条；持续读取循环不重启，后面只打变化值。

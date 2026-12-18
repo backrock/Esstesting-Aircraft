@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -60,8 +60,8 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><th>#</th><th>看什么</th><th>期望</th></tr>
 <tr><td>R1</td><td>温度 T1~T7</td><td>接近室温，彼此相差 ≤1 ℃；<code>7FFF</code> 表示断偶，不按 0 显示</td></tr>
 <tr><td>R2</td><td>进/出水、液温</td><td>÷100 后 22.xx ℃ 量级</td></tr>
-<tr><td>R3</td><td>限位状态字 <code>D0024</code></td><td>十进制千/百/十位分别对应 样品/热流/温度；未到位为 0</td></tr>
-<tr><td>R4</td><td>输出回读 <code>D0026</code></td><td>个/十/百/千位分别对应 风机/点火/循环油门/zdxfczz</td></tr>
+<tr><td>R3</td><td>限位状态字 <code>D0018</code>（plcWords[24]）</td><td>十进制十位=温度、百位=热流、千位=样品，<b>1 才是到位，2 是未到位</b>（个位旧工程不取）</td></tr>
+<tr><td>R4</td><td>输出回读 <code>D001A</code></td><td>个/十/百/千位分别对应 风机/点火/循环油门/zdxfczz</td></tr>
 <tr><td>R5</td><td>曲线页</td><td>三通道有数据；无数据显示“-- 无数据”，不显示上次值</td></tr>
 <tr><td>R6</td><td>状态页</td><td>COM1 / COM2 两套协议互不干扰，各自显示在线状态</td></tr>
 </table>

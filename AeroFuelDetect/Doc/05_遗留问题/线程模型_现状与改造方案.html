@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -154,7 +154,7 @@ AeroFuelDetect · 动力软管组件 2　　分支 <code>fix/auto-flow-review</c
 
 <div class="step"><div class="arrow">↓</div><div class="chip w">WPF UI</div>
   <div class="body w">拿到 <code>ok/detail</code> → 日志写"已下发"
-  <span class="sub">这个 <code>ok</code> 是"帧写成功"，不是"到位"；到位另靠 DM0024 回读。</span></div></div>
+  <span class="sub">这个 <code>ok</code> 是"帧写成功"，不是"到位"；到位另靠 DM0018 回读。</span></div></div>
 
 <div class="step" style="margin-top:14px"><div class="arrow"></div><div class="chip r">300 ms 采样</div>
   <div class="body r">同一时刻 <code>PullAsync</code> 提交的 <code>Snapshot+State+Logs</code> 排在上面动作之后
@@ -309,7 +309,7 @@ AeroFuelDetect · 动力软管组件 2　　分支 <code>fix/auto-flow-review</c
 <tbody>
 <tr><td>L1 帧级</td><td>几十 ms</td><td>设备线程写帧 + 读应答 + 校验 FCS/结束码。<strong>不能省</strong>：串口单工，不读完应答，下一帧会被上一帧的尾巴污染。</td></tr>
 <tr><td>L2 写入生效</td><td>PLC 扫描周期，几 ms</td><td>没人等。HostLink 写应答只说明"已写进寄存器"，不等于已生效。</td></tr>
-<tr><td>L3 机械动作完成</td><td>秒级～分钟级</td><td>业务层等，只能靠回读状态位（<code>DM0024</code> / <code>DM0018</code> / <code>DM001A</code>）或定时。<strong>绝不能靠写动作的返回值</strong></td></tr>
+<tr><td>L3 机械动作完成</td><td>秒级～分钟级</td><td>业务层等，只能靠回读状态位（限位 <code>DM0018</code> / 输入 <code>DM0019</code> / 输出 <code>DM001A</code>）或定时。<strong>绝不能靠写动作的返回值</strong></td></tr>
 </tbody>
 </table>
 
@@ -329,7 +329,7 @@ AeroFuelDetect · 动力软管组件 2　　分支 <code>fix/auto-flow-review</c
 <thead><tr><th style="width:210px">动作</th><th style="width:120px">类型</th><th>完成怎么判</th><th style="width:230px">重复下发</th></tr></thead>
 <tbody>
 <tr><td><code>OUT1/2/3_ON/OFF</code>（含点火）</td><td>置位</td><td>回读 <code>DM001A</code> 对应位 / 目视</td><td>幂等：同值再写寄存器不变，PLC 无新动作；要点第二次必须先写 0 再写 1</td></tr>
-<tr><td><code>MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST</code>（D0096~0098=1）</td><td>触发</td><td>看 <code>DM0024</code> 十/百/个位</td><td>取决于 PLC 是边沿还是电平：不清零的电平触发，第二次写 1 无效——<strong>需去 PLC 侧确认，不猜</strong></td></tr>
+<tr><td><code>MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST</code>（D0096~0098=1）</td><td>触发</td><td>看 <code>DM0018</code> 十/百/个位</td><td>取决于 PLC 是边沿还是电平：不清零的电平触发，第二次写 1 无效——<strong>需去 PLC 侧确认，不猜</strong></td></tr>
 <tr><td><code>STOP_TEST</code>（D001F=1 回原点）</td><td>触发 + 安全</td><td>回原点完成位</td><td>永远接受，插安全队列；同时清掉排队的普通动作（<code>CancelPending</code>）</td></tr>
 <tr><td><code>TEST_END</code>（D001E=1）</td><td>触发</td><td>同停止</td><td>幂等</td></tr>
 <tr><td><code>SEND_POSITION</code>（D006E 起 8 字）</td><td>参数</td><td>无需完成判断（写进去即写完）</td><td>覆盖语义；<strong>运动中途改坐标应拒绝</strong>，不排队</td></tr>

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -128,9 +128,9 @@ for (每个字符 c，含起始 '@'，不含 FCS 本身与其后的 '*')  FCS ^=
 <tr><td>21</td><td class="mono">DM0015</td><td><b>OUT2 指令字 · 点火继电器</b>（1=点火，0=熄火）</td><td>布尔</td><td class="mono">0000</td><td>0</td><td>✅ 写</td></tr>
 <tr><td>22</td><td class="mono">DM0016</td><td><b>OUT3 指令字</b>（磨油门，写 0001/0000）</td><td>布尔</td><td class="mono">0000</td><td>0</td><td>✅ 写</td></tr>
 <tr><td>23</td><td class="mono">DM0017</td><td>未用</td><td>—</td><td class="mono">0000</td><td>0</td><td>✅</td></tr>
-<tr><td>24</td><td class="mono">DM0018</td><td>温度通道</td><td>÷100 ℃</td><td class="mono">08AE</td><td>22.22</td><td>❓ 语义</td></tr>
+<tr><td>24</td><td class="mono">DM0018</td><td><b>限位到位字</b>（4 位十进制：十=温度 百=热流 千=样品，1=到位 2=未到位）</td><td>逐位 1/2</td><td class="mono">08AE</td><td>2222</td><td>✅ 已核对（旧工程 WEI1/2/3）</td></tr>
 <tr><td>25</td><td class="mono">DM0019</td><td>计数/通道</td><td>原值</td><td class="mono">0016</td><td>22</td><td>❓ 疑计时或序号</td></tr>
-<tr><td>26</td><td class="mono">DM001A</td><td>温度通道</td><td>÷100 ℃</td><td class="mono">08AE</td><td>22.22</td><td>❓ 语义</td></tr>
+<tr><td>26</td><td class="mono">DM001A</td><td><b>输出回读字</b>（4 位十进制：个=供气 十=点火 百=喷油）</td><td>逐位 1/2</td><td class="mono">08AE</td><td>2222</td><td>✅ 已核对（旧工程 Button4/5/6）</td></tr>
 <tr><td>27</td><td class="mono">DM001B</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
 <tr><td>28</td><td class="mono">DM001C</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
 <tr><td>29</td><td class="mono">DM001D</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
@@ -140,9 +140,9 @@ for (每个字符 c，含起始 '@'，不含 FCS 本身与其后的 '*')  FCS ^=
 <tr><td>33</td><td class="mono">DM0021</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
 <tr><td>34</td><td class="mono">DM0022</td><td>PLC 执行样品位置（0~13）</td><td>十进制数</td><td>—</td><td>PLC 段1 步14 起自写；上位机<b>不再写</b>（旧 SUB_A 已删）</td><td>✅ 读</td></tr>
 <tr><td>35</td><td class="mono">DM0023</td><td>PLC 交叉引用表内零接收（恒 0）</td><td>—</td><td>0000</td><td>旧上位机 SUB_B 是空写，动作已删</td><td>未用</td></tr>
-<tr><td>36</td><td class="mono">DM0024</td><td><b>限位状态字</b>（十进制位：千=样品/百=热流/十=温度）</td><td>十进制取位</td><td class="mono">0000 / 7</td><td>仅作读判到位；旧 SUB_C 空写已删，写读同址隐患随之消除</td><td>✅ 读</td></tr>
+<tr><td>36</td><td class="mono">DM0024</td><td>上电清零后无指令动（旧 SUB_C 空写已删）</td><td>恒 0</td><td class="mono">0000</td><td>未用；限位到位读的是第 24 字（上面 DM0018 那行）</td><td>—</td></tr>
 <tr><td>37</td><td class="mono">DM0025</td><td>PLC 交叉引用表内零引用</td><td>—</td><td>—</td><td>旧上位机 SUB_D 是空写，动作已删</td><td>未用</td></tr>
-<tr><td>38</td><td class="mono">DM0026</td><td><b>输出回读字</b>（十进制：个=风机/十=点火/百=循环油门/千=zdxfczz）</td><td>十进制取位</td><td class="mono">2211</td><td>见状态页</td><td>✅ 读</td></tr>
+<tr><td>38</td><td class="mono">DM0026</td><td>零引用</td><td>—</td><td class="mono">—</td><td>未用；输出回读读的是第 26 字（上面 DM001A 那行）</td><td>—</td></tr>
 <tr><td>39</td><td class="mono">DM0027</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
 <tr><td>40</td><td class="mono">DM0028</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
 <tr><td>41</td><td class="mono">DM0029</td><td>未用</td><td>—</td><td>—</td><td>—</td><td>未观测</td></tr>
@@ -282,7 +282,7 @@ COM1 那套（RS485 仪表）的解析/轮询/换算已独立在 <span class="mo
 <tr><td>C 模式 RR/WD</td><td>❌</td><td>本项目不用，仅为其他机台保留</td></tr>
 <tr><td>写 DO/CIO 位区</td><td>❌</td><td>有硬接线需求再评估</td></tr>
 <tr><td>COM1 模块型号与从站号</td><td>❓</td><td>必须现场逐台探测后填配置，禁止猜</td></tr>
-<tr><td>D0024 写读同址</td><td>✅ 已关闭</td><td>旧 SUB_C 动作已删，0024 只读；见《遗留问题》已关闭表 Q-01</td></tr>
+<tr><td>D0018 写读同址</td><td>✅ 已关闭</td><td>旧 SUB_C 动作已删，DM0018（plcWords[24]）只读；见《遗留问题》已关闭表 Q-01</td></tr>
 <tr><td>压力流量满量程</td><td>❓</td><td>压力 400 bar 有铭牌；流量 20 L/min 是占位值，待流量计铭牌改 <code>eng_high</code></td></tr>
 </table>
 <hr class="sep">

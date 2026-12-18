@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -12,7 +12,7 @@ namespace WpfAppUI.Controls
 {
     /// <summary>
     /// 只读流程进度：流程状态由 WPF 的 TestFlowEngine 维护，这里不启动流程、不下发任何帧。
-    /// 显示给设备操作员看，步骤名统一换成通俗说法（不带 0096 / DM0024 这类编号）。
+    /// 显示给设备操作员看，步骤名统一换成通俗说法（不带 0096 / DM0018 这类编号）。
     /// 设备迟迟不反馈到位时，等待这一步会显示“标记已到位”按钮人工放行；过步自动隐藏。
     /// </summary>
     public partial class FlowProgressView : UserControl
@@ -55,9 +55,9 @@ namespace WpfAppUI.Controls
             ["样品段（按试验时长）"] = "样品段运行（按设定时长）",
             ["预燃等待（页面配置）"] = "预燃等待（按页面设定）",
             ["燃烧计时（页面配置）"] = "燃烧计时（按页面设定）",
-            ["等 DM0024 十位（温度到位）"] = "等设备温度位到位",
-            ["等 DM0024 百位（热流到位）"] = "等设备热流位到位",
-            ["等 DM0024 千位（样品到位）"] = "等设备样品位到位",
+            ["等 DM0018 十位（温度到位）"] = "等设备温度位到位",
+            ["等 DM0018 百位（热流到位）"] = "等设备热流位到位",
+            ["等 DM0018 千位（样品到位）"] = "等设备样品位到位",
             ["结算热电偶平均值"] = "结算热电偶平均值（定格 120 秒均值）"
         };
 

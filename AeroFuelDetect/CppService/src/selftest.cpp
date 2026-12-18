@@ -1,4 +1,4 @@
-#include "selftest.h"
+﻿#include "selftest.h"
 #include <windows.h>
 #include <chrono>
 #include <cmath>
@@ -264,18 +264,18 @@ int RunSelfTest(const std::string& configPath) {
         Check(catalog.find("START_TEST") != std::string::npos, "START_TEST still exists (arms session only)");
     }
 
-    // ---- 回读到位灯（DM0024 按旧工程 Form1D 的 4 位十进制取位）+ 快照键。这里只是
+    // ---- 回读到位灯（DM0018 按旧工程 Form1D 的 4 位十进制取位）+ 快照键。这里只是
     //      "显示用的只读值"，断言它是只读的：DetectData 里没有任何写入口。
     {
-        Check(!LimitDigitIsOne(0, 1), "DM0024=0000 -> 温度未到位");
+        Check(!LimitDigitIsOne(0, 1), "DM0018=0000 -> 温度未到位");
         // 旧工程取位：第3位(十位)=温度、第2位(百位)=热流、第1位(千位)=样品
-        Check(LimitDigitIsOne(10, 1), "DM0024=0010 -> 温度到位（第3位=1）");
-        Check(LimitDigitIsOne(100, 2), "DM0024=0100 -> 热流到位（第2位=1）");
-        Check(LimitDigitIsOne(1000, 3), "DM0024=1000 -> 样品到位（第1位=1）");
-        Check(!LimitDigitIsOne(10, 3), "DM0024=0010 对样品位不算到位");
-        Check(!LimitDigitIsOne(1000, 1), "DM0024=1000 对温度位不算到位");
+        Check(LimitDigitIsOne(10, 1), "DM0018=0010 -> 温度到位（第3位=1）");
+        Check(LimitDigitIsOne(100, 2), "DM0018=0100 -> 热流到位（第2位=1）");
+        Check(LimitDigitIsOne(1000, 3), "DM0018=1000 -> 样品到位（第1位=1）");
+        Check(!LimitDigitIsOne(10, 3), "DM0018=0010 对样品位不算到位");
+        Check(!LimitDigitIsOne(1000, 1), "DM0018=1000 对温度位不算到位");
         Check(!LimitDigitIsOne(7, 1) && !LimitDigitIsOne(7, 2) && !LimitDigitIsOne(7, 3),
-              "DM0024=007（模拟端默认）三个灯都不亮");
+              "DM0018=007（模拟端默认）三个灯都不亮");
 
         DetectData d;
         d.statusLimitRaw = 10;   // 0010 -> 第3位(十位)=1，温度到位

@@ -1,8 +1,8 @@
 ﻿// =============================================================================
 // StatusBarViewModel：窗口底部状态栏 + 只读回读灯 + 界面日志
 //   设备/流程状态：DeviceState / PlcEndCode / CsvPath / LabelRUN1 / Label2T0 / Label2T1
-//   回读灯：AckTemp / AckHeat / AckSample（DM0024 三个到位灯，只显示不下发）、
-//           Out1..3（DM0026，D0014~D0016 输出回读）
+//   回读灯：AckTemp / AckHeat / AckSample（DM0018 三个到位灯，只显示不下发）、
+//           Out1..3（DM001A，D0014~D0016 输出回读）
 //   原始监视：StatusLimitText（DM0018）/ StatusOutText（DM001A）/ O2 / CO
 //   通讯：ModbusOk / ModbusSimulateText
 //   时间：ElapsedMs（快照来）→ ElapsedText / RemainingText（由界面自己算，C++ 不再算 remaining_ms）
@@ -51,8 +51,8 @@ namespace WpfAppUI.ViewModels
         public int LabelRUN1 { get => _labelRUN1; set => Set(ref _labelRUN1, value); }
 
         // ---------------- 回读提示（只读：界面只改文字和颜色，绝不下发） ----------------
-        // DM0024 的三个到位灯：C++ 按旧工程口径取十进制位（右起第 3/2/1 位 == 1）算成 bool，界面只显示。
-        // DM0026 是 D0014/D0015/D0016 的输出回读灯。
+        // DM0018 的三个到位灯：C++ 按旧工程口径取十进制位（右起第 3/2/1 位 == 1）算成 bool，界面只显示。
+        // DM001A 是 D0014/D0015/D0016 的输出回读灯。
         private bool _ackTemp; public bool AckTemp { get => _ackTemp; set => Set(ref _ackTemp, value); }
         private bool _ackHeat; public bool AckHeat { get => _ackHeat; set => Set(ref _ackHeat, value); }
         private bool _ackSample; public bool AckSample { get => _ackSample; set => Set(ref _ackSample, value); }

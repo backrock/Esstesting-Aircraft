@@ -254,7 +254,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <rect x="14" y="140" width="330" height="96" rx="6" fill="#fff" stroke="#c9d3dd"/>
 <text x="26" y="160" font-weight="bold">A 值更新（每帧）</text>
 <text x="26" y="178" fill="#5c6672">T1~T9 / 进水出水 / 热流 / AR 三格 / 状态字</text>
-<text x="26" y="196" fill="#5c6672">dm0024 三位到位灯、执行输出去回读</text>
+<text x="26" y="196" fill="#5c6672">dm0018 三位到位灯、执行输出去回读</text>
 <text x="26" y="214" fill="#5c6672">PLC 无应答 → 状态栏“PLC 无应答”</text>
 
 <rect x="362" y="140" width="352" height="96" rx="6" fill="#fff" stroke="#a9bf8f"/>
@@ -418,11 +418,11 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <rect x="100" y="46" width="404" height="30" rx="5" fill="#f7f7f9" stroke="#c9d3dd"/><text x="112" y="66" font-size="11">1　开始试验（占位，START_TEST 由 StartSession 发）</text>
 <rect x="100" y="82" width="404" height="30" rx="5" fill="#fff" stroke="#c9d3dd"/><text x="112" y="102" font-size="11">2　预燃等待（页面配置，按截止时刻判）</text>
 <rect x="100" y="118" width="404" height="30" rx="5" fill="#f4f8ee" stroke="#a9bf8f"/><text x="112" y="138" font-size="11">3　温度校准定位 0096 · 动作 MODE_TEMP_CAL</text>
-<rect x="100" y="154" width="404" height="30" rx="5" fill="#fcfbf7" stroke="#d8cfae"/><text x="112" y="174" font-size="11">4　等 DM0024 十位（温度到位）· Gate ack_temp</text>
+<rect x="100" y="154" width="404" height="30" rx="5" fill="#fcfbf7" stroke="#d8cfae"/><text x="112" y="174" font-size="11">4　等 DM0018 十位（温度到位）· Gate ack_temp</text>
 <rect x="100" y="190" width="404" height="30" rx="5" fill="#eef3f8" stroke="#0f5fa8"/><text x="112" y="210" font-size="11">5　燃烧计时（热电偶）· 段=温度段</text><text x="386" y="210" fill="#a8451b" font-size="10">只此段算一次均值</text>
 <rect x="100" y="226" width="404" height="30" rx="5" fill="#fff" stroke="#c9d3dd"/><text x="112" y="246" font-size="11">6　等待选择：继续热流校准 / 回原点</text><text x="436" y="246" fill="#a8451b" font-size="10">→ 第 10 步</text>
 <rect x="100" y="262" width="404" height="30" rx="5" fill="#f4f8ee" stroke="#a9bf8f"/><text x="112" y="282" font-size="11">7　热流校准定位 0097 · 动作 MODE_HEAT_CAL</text>
-<rect x="100" y="298" width="404" height="30" rx="5" fill="#fcfbf7" stroke="#d8cfae"/><text x="112" y="318" font-size="11">8　等 DM0024 百位（热流到位）· Gate ack_heat</text>
+<rect x="100" y="298" width="404" height="30" rx="5" fill="#fcfbf7" stroke="#d8cfae"/><text x="112" y="318" font-size="11">8　等 DM0018 百位（热流到位）· Gate ack_heat</text>
 <rect x="100" y="334" width="404" height="30" rx="5" fill="#eef3f8" stroke="#0f5fa8"/><text x="112" y="354" font-size="11">9　燃烧计时（热流）· 段=热流段</text>
 <rect x="100" y="370" width="404" height="30" rx="5" fill="#fdf1ec" stroke="#d8a883"/><text x="112" y="390" font-size="11">10　停止 / 回原点 001F · 动作 STOP_TEST</text>
 <rect x="100" y="430" width="404" height="60" rx="5" fill="#fff" stroke="#c9d3dd"/>
@@ -435,19 +435,19 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <rect x="590" y="46" width="446" height="22" rx="4" fill="#fff" stroke="#c9d3dd"/><text x="600" y="62" font-size="11">1　开始试验（占位）</text>
 <rect x="590" y="72" width="446" height="22" rx="4" fill="#fff" stroke="#c9d3dd"/><text x="600" y="88" font-size="11">2　预热（页面设定）</text>
 <rect x="590" y="98" width="446" height="22" rx="4" fill="#f4f8ee" stroke="#a9bf8f"/><text x="600" y="114" font-size="11">3　温度校准 0096 · MODE_TEMP_CAL</text>
-<rect x="590" y="124" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="140" font-size="11">4　等 DM0024 十位 · Gate ack_temp</text>
+<rect x="590" y="124" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="140" font-size="11">4　等 DM0018 十位 · Gate ack_temp</text>
 <rect x="590" y="150" width="446" height="22" rx="4" fill="#eef3f8" stroke="#0f5fa8"/><text x="600" y="166" font-size="11">5　温度段（页面设定）· 段=温度段</text>
 <rect x="590" y="176" width="446" height="22" rx="4" fill="#f4f8ee" stroke="#a9bf8f"/><text x="600" y="192" font-size="11">6　热流校准 0097 · MODE_HEAT_CAL</text>
-<rect x="590" y="202" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="218" font-size="11">7　等 DM0024 百位 · Gate ack_heat</text>
+<rect x="590" y="202" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="218" font-size="11">7　等 DM0018 百位 · Gate ack_heat</text>
 <rect x="590" y="228" width="446" height="22" rx="4" fill="#eef3f8" stroke="#0f5fa8"/><text x="600" y="244" font-size="11">8　热流段（页面设定）· 段=热流段</text>
 <rect x="590" y="254" width="446" height="22" rx="4" fill="#f4f8ee" stroke="#a9bf8f"/><text x="600" y="270" font-size="11">9　样品测试 0098 · MODE_SAMPLE_TEST</text>
-<rect x="590" y="280" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="296" font-size="11">10　等 DM0024 千位 · Gate ack_sample</text>
+<rect x="590" y="280" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="296" font-size="11">10　等 DM0018 千位 · Gate ack_sample</text>
 <rect x="590" y="306" width="446" height="22" rx="4" fill="#eef3f8" stroke="#0f5fa8"/><text x="600" y="322" font-size="11">11　样品段（按试验时长）· 段=样品段</text>
 <rect x="590" y="332" width="446" height="22" rx="4" fill="#fff" stroke="#c9d3dd"/><text x="600" y="348" font-size="11">12　回热流校准 0097</text>
-<rect x="590" y="358" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="374" font-size="11">13　等 DM0024 百位 · Gate ack_heat</text>
+<rect x="590" y="358" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="374" font-size="11">13　等 DM0018 百位 · Gate ack_heat</text>
 <rect x="590" y="384" width="446" height="22" rx="4" fill="#eef3f8" stroke="#0f5fa8"/><text x="600" y="400" font-size="11">14　热流段（页面设定）· 段=热流段</text>
 <rect x="590" y="410" width="446" height="22" rx="4" fill="#fff" stroke="#c9d3dd"/><text x="600" y="426" font-size="11">15　回温度校准 0096</text>
-<rect x="590" y="436" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="452" font-size="11">16　等 DM0024 十位 · Gate ack_temp</text>
+<rect x="590" y="436" width="446" height="22" rx="4" fill="#fcfbf7" stroke="#d8cfae"/><text x="600" y="452" font-size="11">16　等 DM0018 十位 · Gate ack_temp</text>
 <rect x="590" y="462" width="446" height="22" rx="4" fill="#eef3f8" stroke="#0f5fa8"/><text x="600" y="478" font-size="11">17　温度段（页面设定）· 段=温度段</text>
 <rect x="590" y="488" width="446" height="22" rx="4" fill="#fdf1ec" stroke="#d8a883"/><text x="600" y="504" font-size="11">18　停止 / 回原点 001F</text>
 <rect x="590" y="534" width="446" height="40" rx="4" fill="#fff" stroke="#c9d3dd"/>
