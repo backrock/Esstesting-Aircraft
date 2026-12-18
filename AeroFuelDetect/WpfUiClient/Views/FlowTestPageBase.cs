@@ -184,7 +184,11 @@ namespace WpfAppUI.Views
                     return (testStarted, testDetail);
                 });
                 if (!IsLoaded) return;
-                page.Flows.ReportArmed = false;
+                // 2026-12-17：开始试验就立刻允许保存。原来这里先关、等“进入试验段”才开，
+                // 导致开试验后马上停止（还没进段）时一行都不存；现在只要这一轮产生过数据就落 Excel。
+                // 同时复位本轮结算标记，否则上一轮的结算会把这一轮导出挡掉。
+                AppHost.Current.Bridge.BeginSettlementRound();
+                page.Flows.ReportArmed = result.testStarted;
                 AppHost.Current.Status.AppendLog(result.testStarted
                     ? $"开始试验：{result.testDetail}"
                     : $"开始试验失败：{result.testDetail}");

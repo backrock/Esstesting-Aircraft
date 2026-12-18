@@ -40,7 +40,7 @@ namespace WpfAppUI.Views
 
         protected override void OpenReportTarget(FlowPageVm page)
         {
-            var ok = ReportService.OpenFolder(ReportService.DataDir, out var detail);
+            var ok = ReportService.OpenFolder(ReportService.ReportDir, out var detail);
             AppHost.Current.Status.AppendLog(ok ? "已打开数据表目录：" + detail : "打开数据表目录失败：" + detail);
         }
     }

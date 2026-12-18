@@ -891,6 +891,16 @@ namespace WpfAppUI.Views
         {
             if (MiniPanel is null || MiniPanel.Visibility != Visibility.Visible) return;
 
+            // 刚由 Collapsed 切成 Visible（或页面一进来 Mini 就是展开状态）时，这一拍布局还没跑，
+            // 三块小曲线的 ActualWidth/ActualHeight 仍是 0，TrendPainter.DrawMini 会当场 return——
+            // 表现就是“第一次打开小看板空白，关掉再开才有”。这里先强制同步布局一次再画。
+            if ((MiniP is not null && (MiniP.ActualWidth < 20 || MiniP.ActualHeight < 20)) ||
+                (MiniF is not null && (MiniF.ActualWidth < 20 || MiniF.ActualHeight < 20)) ||
+                (MiniT is not null && (MiniT.ActualWidth < 20 || MiniT.ActualHeight < 20)))
+            {
+                MiniPanel.UpdateLayout();
+            }
+
             DrawMini(MiniP, series, p => p.Pressure, PressureBrush, 0);
             DrawMini(MiniF, series, p => p.Flow, FlowBrush, 2);
             DrawMini(MiniT, series, p => p.Temperature, TempBrush, 1);

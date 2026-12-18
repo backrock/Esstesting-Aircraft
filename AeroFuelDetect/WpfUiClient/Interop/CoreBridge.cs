@@ -39,6 +39,13 @@ namespace WpfAppUI.Interop
         
         private bool _pulling;
         private bool _wasRunning;
+        /// <summary>本轮试验是否已由“流程收尾”结算过（2026-12-17）。
+        /// “停止”按钮不发 001F，PLC 的 RUN1 一直是 1，只靠 run 位触发导出会一条数据都不落；
+        /// 所以导出改由流程收尾主动触发，run 位只作兜底，靠这个标记去重。</summary>
+        private bool _runSettled;
+        /// <summary>本轮收尾是否“只存数据、不出报告”（样品测试中途停止）。run 位/关火这些余波
+        /// 也要沿用同一口径，否则停止之后还会补出一份报告。</summary>
+        private bool _runOnlyData;
         private readonly FrameRing _frameRing = new();
         internal FrameRing Frames => _frameRing;
         internal int TakeFrames(out SampleFrame[] frames, out long dropped)
@@ -262,8 +269,10 @@ namespace WpfAppUI.Interop
 
                 // run 1→0：不管是手动停止、流程走完 TEST_END，还是异常停止，都按
                 // “开始到停止这一段”生成 Excel；数据行一直在 WPF 这边攒着，C++ 不落文件。
+                // 兜底：流程收尾已经把本轮结算过（_runSettled）就不再重复出。
                 var running = _status.LabelRUN1 == 1;
-                if (_wasRunning && !running) AppHost.Current.Saver.OnRunStopped("试验停止 / 回原点");
+                if (_wasRunning && !running && !_runSettled)
+                    AppHost.Current.Saver.OnRunStopped("试验停止 / 回原点", withReport: !_runOnlyData);
                 _wasRunning = running;
 
                 if (result.Cursor != _logCursor)
@@ -538,12 +547,42 @@ namespace WpfAppUI.Interop
             return true;
         }
 
-        /// <summary>流程线程发现“关火/段结束”，把导出这件事交回 UI 线程（导出是 IO，不在流程里做）。</summary>
-        internal void RequestExport(string reason)
+        /// <summary>
+        /// 流程线程发现“流程收尾（正常完成 / 停止 / 回原点 / 异常）”，把导出这件事交回 UI 线程
+        /// （导出是 IO，不在流程里做）。2026-12-17 起这是导出的主触发点：
+        /// “停止”按钮不下发 001F，PLC 的 RUN1 不变，只靠 run 位会永远不导出。
+        /// </summary>
+        /// <param name="withReport">false = 只落数据 Excel，不出检测报告（样品测试中途停止用）。</param>
+        internal void RequestExport(string reason, bool withReport = true)
         {
             var app = System.Windows.Application.Current;
-            if (app is null) { AppHost.Current.Saver.OnRunStopped(reason); return; }
-            app.Dispatcher.BeginInvoke(new Action(() => AppHost.Current.Saver.OnRunStopped(reason)));
+            if (app is null)
+            {
+                if (_runSettled) return;
+                DrainToUi();
+                _runSettled = true;
+                _runOnlyData = !withReport;
+                AppHost.Current.Saver.OnRunStopped(reason, withReport);
+                return;
+            }
+            app.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                // 本轮已经结算过就不再出：关火 / run 位这些余波不能在停止之后再补一份报告。
+                if (_runSettled) return;
+                // 先把队列里还没落进表的行取空，再导出，避免最后 0~2 行漏掉。
+                DrainToUi();
+                _runSettled = true;
+                _runOnlyData = !withReport;
+                AppHost.Current.Saver.OnRunStopped(reason, withReport);
+            }));
+        }
+
+        /// <summary>“开始试验”时复位本轮结算标记（必须在开始那一刻复位，
+        /// 否则上一轮结算过的标记会把这一轮的导出全部挡掉）。</summary>
+        internal void BeginSettlementRound()
+        {
+            _runSettled = false;
+            _runOnlyData = false;
         }
 
         private void ApplyState(JsonElement c)

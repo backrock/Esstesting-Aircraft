@@ -88,6 +88,11 @@ namespace WpfAppUI.Services
             _sink.ResetForNewRun();      // 只在“开始试验”这一刻清；流程中途换段不再清平均值
             State.SetPhase(TestFlowPhase.Running, "");
 
+            // 2026-12-17：收尾必须结算本段数据。“停止”按钮不下发 001F，PLC 的 RUN1 一直是 1，
+            // 原来只靠 run 位触发导出，手动停止时一条数据都不落 Excel。
+            string finishReason = "流程完成";
+            bool onlyDataExcel = false;
+
             try
             {
                 body();
@@ -102,12 +107,21 @@ namespace WpfAppUI.Services
                 State.SetPhase(TestFlowPhase.Stopping);
                 UiLog($"流程已停止：{def.Title}");
                 // 旧工程“停止”按钮只终止流程、不碰设备；回原点按钮才发 STOP_TEST。
+                // 样品测试的中途停止只存数据 Excel、不出检测报告；校准流程无论选停止还是
+                // 回原点都出报告（现场要求：校准数据要留报告）。
                 bool silent;
                 lock (State.Mu) silent = State.SilentStop;
                 if (silent)
+                {
                     UiLog("未下发停止指令：设备保持当前状态（火/供油如仍开着，请现场手动关）");
+                    finishReason = "中途停止";
+                    onlyDataExcel = string.Equals(FlowId, "MAIN", StringComparison.OrdinalIgnoreCase);
+                }
                 else
+                {
+                    finishReason = "回原点";
                     StopDevice();
+                }
                 State.SetPhase(TestFlowPhase.Stopped);
             }
             catch (Exception ex)
@@ -115,6 +129,7 @@ namespace WpfAppUI.Services
                 EndSegment(null);
                 State.SetPhase(TestFlowPhase.FatalStop, ex.Message);
                 UiLog($"流程异常停止：{ex.Message}");
+                finishReason = "异常停止";
                 StopDevice();
             }
             finally
@@ -133,6 +148,8 @@ namespace WpfAppUI.Services
                 Bridge.SetCapture(false);
                 State.FreezeElapsed();
                 ClearWatch();
+                // 主触发点：正常完成 / 停止 / 回原点 / 异常，这里的每一段数据都要落 Excel。
+                Bridge.RequestExport(finishReason, withReport: !onlyDataExcel);
             }
         }
 

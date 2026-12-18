@@ -43,12 +43,14 @@ namespace WpfAppUI.Services
             _trend = trend;
         }
 
-        public void OnRunStopped(string why = "")
+        /// <param name="withReport">true = 数据 Excel + 检测报告；false = 只保存数据 Excel。
+        /// 样品测试中途“停止”只存数据，不出报告（2026-12-17 现场要求）。</param>
+        public void OnRunStopped(string why = "", bool withReport = true)
         {
             if (!_flows.ReportArmed) return;
             _flows.ReportArmed = false;
             if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0) return;
-            _ = ExportAsync(why);
+            _ = ExportAsync(why, withReport);
         }
 
         /// <summary>
@@ -87,7 +89,7 @@ namespace WpfAppUI.Services
             };
         }
 
-        private async Task ExportAsync(string why)
+        private async Task ExportAsync(string why, bool withReport)
         {
             try
             {
@@ -109,8 +111,14 @@ namespace WpfAppUI.Services
                     flowTable.ExportTitle));
                 _status.AppendLog(table.Ok ? "Excel 已导出：" + table.Path : "Excel 导出失败：" + table.Error);
 
+                if (!withReport)
+                {
+                    _status.AppendLog("中途停止：只保存数据 Excel，按要求不出检测报告。");
+                    return;
+                }
+
                 // 2) 检测报告：只要有数据就出，两个页面用同一个模板；
-                //    跑完 / 中途停止 / 关火 / 异常都出，不再看流程是否 Done。
+                //    跑完 / 回原点 / 校准页选停止都出，不再看流程是否 Done。
                 //    平均值直接传界面冻结的 T1..T7（没结算过就传 null，脚本按行数据自算兜底）。
                 var liveAvg = string.Equals(flowTable.FlowId, "CAL", StringComparison.OrdinalIgnoreCase) ? _avgCal : _avgMain;
                 var tcAvg = liveAvg.AvgReady
