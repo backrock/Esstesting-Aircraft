@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -13,11 +13,13 @@ namespace WpfAppUI.Services
     /// Excel 与检测报告全部归 WPF：数据源就是界面每秒平均出来的一行行（SampleRow），
     /// 不再读 C++ 的任何 CSV。写一份 17 列临时 CSV → Ui\config\make_report.ps1 出 xlsx。
     ///
-    /// 三种口径（与现场一致）：
-    ///   thermo  热电偶校准：时间 + T1~T7 + 热电偶平均值，不出检测报告
-    ///   heat    热流校准：时间 + 水温/水流量/热流/热通量/流体压力/流体温度/流体流量，不出检测报告
-    ///   data    样品测试的纯数据表（17 列，字段与 bin\检测报告.xlsx 的原始数据页一致）
-    ///   sample  样品测试完整成功才套 bin\检测报告.xlsx 模板出检测报告
+    /// 四种口径（与现场一致）：
+    ///   thermo      热电偶校准：时间 + T1~T7 + 热电偶平均值；检测报告套模板，只填热电偶段
+    ///   heat        热流校准的数据简表：时间 + 水温/水流量/热流/热通量/流体压力·温度·流量（无热电偶）
+    ///   data        样品测试的纯数据表（17 列，字段与 bin\检测报告.xlsx 的原始数据页一致）
+    ///   heatreport  热流校准报告：WPF 直接生成（试验报告 + 原始数据 + 进出口水温两条曲线），
+    ///               不含任何热电偶；不依赖 检测报告.xlsx 模板
+    ///   sample      样品测试完整成功才套 bin\检测报告.xlsx 模板出检测报告
     /// </summary>
     public static class ReportService
     {
@@ -26,7 +28,7 @@ namespace WpfAppUI.Services
         /// Time 是“测试时间，s”（模板原始数据页第 2 列就是秒），Clock 是时刻，只在简表里当“时间”。
         /// </summary>
         private const string CsvHeader =
-            "TDATE,Time,T1,T2,T3,T4,T5,T6,T7,T进口水温,T出口水温,水L/min,W,KW/M2,KPA,T液体温度,液体流量L/min,Sec,Clock,Note";
+            "TDATE,Time,T1,T2,T3,T4,T5,T6,T7,T进口水温,T出口水温,水L/min,W,KW/M2,KPA,T流体温度,液体流量L/min,Sec,Clock,Note";
 
         public static string DataDir => Path.Combine(AppContext.BaseDirectory, "Ui", "data", "RYDATA");
         public static string ReportDir => Path.Combine(AppContext.BaseDirectory, "Ui", "data", "RYREPT2");
@@ -36,13 +38,15 @@ namespace WpfAppUI.Services
                                                                       string? suffixOverride = null)
         {
             var suffix = suffixOverride ?? (mode == "thermo" ? "热电偶校准" : mode == "heat" ? "热流校准" : "数据");
-            var outPath = Path.Combine(DataDir, DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_" + suffix + ".xlsx");
+            // 文件名统一“名称_时间”：热流校准实时数据_20261219_203015.xlsx
+            var outPath = Path.Combine(DataDir, suffix + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".xlsx");
             return Run(rows, outPath, mode, null);
         }
 
         /// <summary>
-        /// 检测报告：两个试验页共用 bin\检测报告.xlsx 模板（BasicInfo + 原始数据整块）。
-        /// mode=cal 时只填热电偶段平均值，模板里的“后段”一组留空。
+        /// 检测报告：样品测试套 bin\检测报告.xlsx 模板（BasicInfo + 原始数据整块）；
+        /// 热电偶校准（mode=thermo）用同一模板但只填热电偶段平均值；
+        /// 热流校准（mode=heatreport）由脚本另搭一张不含热电偶、进口/出口水温两条曲线的报告。
         /// tcAverages 传界面冻结的 T1..T7（7 个），脚本据此写 B14..I14 与 F15，
         /// 不再从行数据重算，保证报告与界面同一组数；传 null 才回落脚本自算。
         /// </summary>
@@ -51,8 +55,11 @@ namespace WpfAppUI.Services
                                                                           string mode = "sample",
                                                                           IReadOnlyList<double>? tcAverages = null)
         {
-            // 两个页面用同一模板、同一文件名（时间戳区分），报告上不做区分。
-            var outPath = Path.Combine(ReportDir, DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_检测报告.xlsx");
+            // 文件名统一“名称_时间”：热流校准报告_20261219_203015.xlsx / 热电偶校准报告_… / 检测报告_…
+            var title = mode == "heatreport" ? "热流校准报告"
+                      : (mode == "cal" || mode == "thermo") ? "热电偶校准报告"
+                      : "检测报告";
+            var outPath = Path.Combine(ReportDir, title + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".xlsx");
 
             string? avgJson = null;
             if (tcAverages is { Count: 7 })
@@ -80,8 +87,19 @@ namespace WpfAppUI.Services
                 var script = Path.Combine(baseDir, "Ui", "config", "make_report.ps1");
                 if (!File.Exists(script)) return (false, "", "报告脚本不存在：" + script);
 
-                var template = Path.Combine(baseDir, "检测报告.xlsx");
-                if (!File.Exists(template)) template = Path.Combine(baseDir, "Ui", "config", "检测报告.xlsx");
+                // 模板属于资源文件，只在 Assets 下放一份（不进 Ui\config）；旧的 bin 路径保留兼容，找到就用。
+                string? template = null;
+                foreach (var cand in new[]
+                {
+                    Path.Combine(baseDir, "Assets", "Legacy", "检测报告.xlsx"),
+                    Path.Combine(baseDir, "..", "Assets", "Legacy", "检测报告.xlsx"),
+                    Path.Combine(baseDir, "检测报告.xlsx"),
+                    Path.Combine(baseDir, "Ui", "config", "检测报告.xlsx")
+                })
+                {
+                    if (File.Exists(cand)) { template = cand; break; }
+                }
+                template ??= Path.Combine(baseDir, "..", "Assets", "Legacy", "检测报告.xlsx");
                 if ((mode == "sample" || mode == "cal") && !File.Exists(template))
                     return (false, "", "报告模板不存在：" + template);
 

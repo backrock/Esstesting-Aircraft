@@ -33,13 +33,8 @@ namespace WpfAppUI.Services
         private readonly ModeWatchViewModel _watch;
 
         private readonly PageForm1DWork _main;
-        private readonly PageThermoCalWork _cal;
-
-        /// <summary>
-        /// 流程走到“等待选择”步时触发（后台线程），页面订阅后弹窗问
-        /// 「继续热流校准 / 回原点」；点继续调 ChooseContinueHeat()，点回原点调 ChooseOrigin()。
-        /// </summary>
-        public event Action? ChoiceRequested;
+        private readonly PageTempCalWork _temp;
+        private readonly PageHeatCalWork _heat;
 
         public TestFlowEngine(CoreApi core, CoreBridge bridge, ConditionsViewModel cond,
                               FlowRowsViewModel flows, StatusBarViewModel status, ModeWatchViewModel watch)
@@ -51,11 +46,8 @@ namespace WpfAppUI.Services
             _watch = watch;
 
             _main = new PageForm1DWork(core, bridge, cond, flows, status, watch, _state);
-            _cal = new PageThermoCalWork(core, bridge, cond, flows, status, watch, _state);
-
-            // 两条后台事务各自在“等待选择”步触发，统一转给页面。
-            _main.ChoiceRequested += () => ChoiceRequested?.Invoke();
-            _cal.ChoiceRequested += () => ChoiceRequested?.Invoke();
+            _temp = new PageTempCalWork(core, bridge, cond, flows, status, watch, _state);
+            _heat = new PageHeatCalWork(core, bridge, cond, flows, status, watch, _state);
         }
 
         public bool IsBusy => _state.IsBusy;
@@ -83,9 +75,13 @@ namespace WpfAppUI.Services
             }
 
             // 护栏：显示表的步数必须与那条 while 的实际步数一致，否则进度条分母会错。
-            var loopSteps = string.Equals(def.Id, "CAL", StringComparison.OrdinalIgnoreCase)
-                ? PageThermoCalWork.StepCount
-                : PageForm1DWork.StepCount;
+            var worker = WorkerFor(def.Id);
+            if (worker is null)
+            {
+                detail = "流程未配置后台事务：" + def.Id;
+                return false;
+            }
+            var loopSteps = worker.StepCountOf;
             if (def.Steps.Count != loopSteps)
             {
                 detail = Localization.Lang.Pick(
@@ -127,15 +123,21 @@ namespace WpfAppUI.Services
             }
 
             var cts = new CancellationTokenSource();
-            var worker = string.Equals(def.Id, "CAL", StringComparison.OrdinalIgnoreCase)
-                ? (PageWorkBase)_cal
-                : _main;
 
             _state.BeginRun(def, _flows.TableFor(def.Id));
             _state.Cts = cts;
-            _state.Task = Task.Run(() => worker.Run(def, cts.Token));
+            _state.Task = Task.Run(() => worker!.Run(def, cts.Token));
             return true;
         }
+
+        /// <summary>按流程号取那一条后台事务（同样只有这一处映射）。</summary>
+        private PageWorkBase? WorkerFor(string flowId) => flowId?.ToUpperInvariant() switch
+        {
+            "TEMP" => _temp,
+            "HEAT" => _heat,
+            "MAIN" => _main,
+            _ => null
+        };
 
         /// <summary>停止当前流程；返回 true 表示流程正在跑、已交给后台收尾。</summary>
         /// <param name="sendStopCommand">true = 收尾时发 STOP_TEST（回原点按钮用）；
@@ -164,53 +166,6 @@ namespace WpfAppUI.Services
             }
             UiLog("人工确认到位，继续下一步：" + stepName);
             _watch.MarkModeAckManual();
-            return true;
-        }
-
-        /// <summary>“等待选择”步：操作员选「继续热流校准」。返回 false 表示当前不在该步，点了没用。</summary>
-        public bool ChooseContinueHeat()
-        {
-            TaskCompletionSource<bool>? tcs;
-            lock (_state.Mu)
-            {
-                if (_state.Phase != TestFlowPhase.Running || !_state.ChoiceActive) return false;
-                _state.ChoiceActive = false;         // 立刻藏掉弹窗触发点，避免连点两次
-                tcs = _state.ChoiceTcs;
-            }
-            UiLog("选择：继续热流校准");
-            tcs?.TrySetResult(true);
-            return true;
-        }
-
-        /// <summary>“等待选择”步：操作员选「回原点」，跳过热流段，直接执行最后一步“停止 / 回原点 001F”。</summary>
-        public bool ChooseOrigin()
-        {
-            TaskCompletionSource<bool>? tcs;
-            lock (_state.Mu)
-            {
-                if (_state.Phase != TestFlowPhase.Running || !_state.ChoiceActive) return false;
-                _state.ChoiceActive = false;         // 立刻藏掉弹窗触发点，避免连点两次
-                _state.ChoiceOrigin = true;
-                tcs = _state.ChoiceTcs;
-            }
-            UiLog("选择：回原点（跳过热流段，直接执行停止 / 回原点）");
-            tcs?.TrySetResult(true);
-            return true;
-        }
-
-        /// <summary>“等待选择”步：操作员选「停止」——流程就此收口，不发 001F、不回原点、设备留在原地。</summary>
-        public bool ChooseStopAtChoice()
-        {
-            TaskCompletionSource<bool>? tcs;
-            lock (_state.Mu)
-            {
-                if (_state.Phase != TestFlowPhase.Running || !_state.ChoiceActive) return false;
-                _state.ChoiceActive = false;         // 立刻藏掉弹窗触发点，避免连点两次
-                _state.ChoiceStop = true;
-                tcs = _state.ChoiceTcs;
-            }
-            UiLog("选择：停止（流程结束，不下发指令）");
-            tcs?.TrySetResult(true);
             return true;
         }
 

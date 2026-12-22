@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B4 脉冲停止功能：方案、定版与上线验证</title><style>
+:root{--ink:#1f2328;--sub:#57606a;--line:#d8dee4;--brand:#12395c;--brand2:#1f5c8b;--soft:#f6f8fa}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f4;color:var(--ink);
+ font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,-apple-system,sans-serif;
+ font-size:15px;line-height:1.78}
+main.doc{max-width:1000px;margin:32px auto;padding:44px 52px 64px;background:#fff;border-radius:6px;
+ box-shadow:0 1px 3px rgba(0,0,0,.10),0 8px 24px rgba(0,0,0,.06)}
+h1,h2,h3,h4,h5{color:var(--brand);line-height:1.35;font-weight:700}
+h1{font-size:26px;margin:0 0 8px;padding-bottom:14px;border-bottom:3px solid var(--brand)}
+h2{font-size:21px;margin:42px 0 14px;padding:10px 14px;background:#eaf1f8;border-left:6px solid var(--brand2);border-radius:0 4px 4px 0}
+h3{font-size:17px;margin:28px 0 10px;padding-left:10px;border-left:4px solid #b9cbdc;color:var(--brand2)}
+h4{font-size:15.5px;margin:20px 0 8px}
+h5{font-size:14.5px;margin:16px 0 6px;color:var(--brand2)}
+p{margin:10px 0}
+a{color:var(--brand2)}
+strong{color:#0b2d4a}
+hr{border:0;border-top:1px solid var(--line);margin:30px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+blockquote{margin:16px 0;padding:10px 16px;color:var(--sub);background:var(--soft);
+ border-left:4px solid #b6c2cd;border-radius:0 4px 4px 0}
+blockquote p{margin:4px 0}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:var(--brand);color:#fff;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#f7f9fb}
+tbody tr:hover{background:#eef4fa}
+code{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:13px;background:#eaeff4;
+ color:#0b3d64;padding:1px 5px;border-radius:3px;word-break:break-word}
+pre{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--brand2);
+ border-radius:4px;padding:14px 16px;overflow-x:auto;margin:16px 0;line-height:1.62}
+pre code{background:none;color:var(--ink);padding:0;font-size:12.8px;border-radius:0}
+.meta{color:var(--sub);font-size:13px;margin:0 0 22px}
+.note{margin:14px 0;padding:9px 14px;font-size:13.5px;color:#7a5a1e;background:#fdf6e3;
+ border-left:4px solid #d9b25a;border-radius:0 4px 4px 0}
+.toc{background:#f7f9fb;border:1px solid var(--line);border-radius:5px;padding:14px 20px;margin:0 0 30px;font-size:14px}
+.toc b{display:block;margin-bottom:6px;color:var(--brand)}
+.toc a{display:block;padding:2px 0;text-decoration:none;color:#2c5d86}
+.toc a:hover{text-decoration:underline}
+.toc .sub{padding-left:20px;color:#57606a;font-size:13.5px}
+.back{display:inline-block;margin-bottom:18px;font-size:13px;color:var(--sub);text-decoration:none}
+.back:hover{color:var(--brand2)}
+@media print{body{background:#fff}main.doc{box-shadow:none;margin:0;padding:0;max-width:none}
+ h2{page-break-after:avoid}table,pre,blockquote{page-break-inside:avoid}.back,.toc{display:none}}
+@media(max-width:720px){main.doc{margin:0;padding:22px 18px 40px;border-radius:0}th{white-space:normal}}
+</style></head><body><main class="doc">
+<a class="back" href="index.html">&larr; 返回目录</a>
+<h1>B4 脉冲停止功能：方案、定版与上线验证</h1>
+<p class="meta">第二类：PLC ↔ 上位机（四）｜问题定位、梯形图定版、上位机改动、报文与时序、风险清单、上线前三层验证</p>
+<div class="toc"><b>目录</b>
+<a href="#p1">第一部分 · 方案与复核（原 11 号文）</a>
+<div class="sub">零、本版复核结论（先看这张表）</div>
+<div class="sub">一、问题定位</div>
+<div class="sub">二、指令与地址分配</div>
+<div class="sub">四、CX-Programmer 操作步骤</div>
+<div class="sub">五、上位机改动</div>
+<div class="sub">八、测试用例</div>
+<div class="sub">十、与安全功能的关系</div>
+<div class="sub">十一、复核中查到的两个旧地址问题</div>
+<div class="sub">十二、可行性判定，和你那三个现场现象</div>
+<div class="sub">十三、风险清单与现场补救</div>
+<div class="sub">附录 A 官方依据</div>
+<div class="sub">附录 B 本版复核记录</div>
+<a href="#p14">第二部分 · 定版抄录（原 12 号文）</a>
+<div class="sub">一、PLC 侧：定版梯形图</div>
+<div class="sub">二、上位机侧：定版报文</div>
+<div class="sub">三、上位机时序（照这四步写）</div>
+<div class="sub">四、下载与首检（5 步，顺序不能换）</div>
+<div class="sub">五、现象对照表（现场直接查）</div>
+<a href="#p20">第三部分 · 上线前验证（原 13 号文）</a>
+<div class="sub">0 结论先行</div>
+<div class="sub">1 A 层：只读验证（现在就做）</div>
+<div class="sub">2 B 层：下载后验证</div>
+<div class="sub">3 C 层：现场带机械验证</div>
+<div class="sub">4 验证程序怎么用</div>
+<div class="sub">5 一页速查：每项的帧</div>
+<div class="sub">6 判定汇总</div>
+<div class="sub">7 不过怎么办</div>
+<div class="sub">8 回滚</div>
+</div>
+<h2 id="p1">第一部分 · 方案与复核（原 11 号文）</h2>
+
+<p class="sub">2026-12-16 复核 ｜ 上一版 2026-12-10 ｜ 范围：只做「让脉冲输出停下来」，不断动力、不碰燃烧器、不做安全回路</p>
+
+<blockquote class="warn">
+<p><strong>本功能不是安全功能，不能叫急停。</strong>CP1H 手册 p10 原文：「对于紧急停止电路、互锁电路、限位电路等与安全保护有关的电路，<strong>必须用 PLC 外部的控制电路进行构筑</strong>。」手册全篇「急停」只出现在安全注意事项里，没有急停指令、没有安全等级认证（CP1H 只符合 EN61131-2，不是 EN ISO 13849 / IEC 61508）。按钮文案用「停止」，不要用红色蘑菇头。</p>
+</blockquote>
+
+
+<h3 id="c0">零、本版复核结论（先看这张表）</h3>
+
+<p>上真机前把旧版逐条对着官方手册和工程源文件重查了一遍。<strong>核心方案没变，改了两处写法、补了一个前提、发现一处旧地址问题。</strong></p>
+
+<table>
+<thead><tr><th style="width:4%">#</th><th style="width:20%">复核项</th><th style="width:22%">旧版</th><th style="width:34%">本版结论</th><th style="width:20%">依据</th></tr></thead>
+<tbody>
+<tr>
+  <td>1</td><td>FCS 计算范围</td><td>未单列</td>
+  <td><span class="tag t-ok">确认</span>范围<strong>含 <code>@</code></strong>，8 条报文逐条复算全部通过</td>
+  <td>协议手册 p13；现场帧 <code>…000171*</code> 反算一致</td>
+</tr>
+<tr>
+  <td>2</td><td><code>INI</code> 的 S 操作数</td><td>写 <code>D99</code> 占位</td>
+  <td><span class="tag t-fix">改</span>改用常数 <code>#0000</code>，与官方示例同款，不再占 D99</td>
+  <td>编程手册 3-481 示例</td>
+</tr>
+<tr>
+  <td>3</td><td>端口 2 位置地址</td><td><code>A322/A323</code></td>
+  <td><span class="tag t-ok">确认</span>正确；<code>A326</code> 是状态字不是位置</td>
+  <td>操作手册 附-18</td>
+</tr>
+<tr>
+  <td>4</td><td>停止后完成标志</td><td>不会置位</td>
+  <td><span class="tag t-ok">确认</span>附-19 明写「运行开始/停止时清除」→ <strong>必须清步序，否则流程死等</strong></td>
+  <td>操作手册 附-19</td>
+</tr>
+<tr>
+  <td>5</td><td>停止后再发同一坐标续走</td><td>从两条规则推出</td>
+  <td><span class="tag t-fix">补前提</span>必须<strong>原点已确定</strong>；原点未确定时绝对定位本身就会 ER 不执行</td>
+  <td>附-18 注 + 编程手册 3-499</td>
+</tr>
+<tr>
+  <td>6</td><td>地址占用</td><td>D43 / D80~D90 / D99 / W1.00 空闲</td>
+  <td><span class="tag t-ok">确认</span>全文 3029 行逐项检索，全部 <strong>0 命中</strong></td>
+  <td>cxt 全文检索</td>
+</tr>
+<tr>
+  <td>7</td><td>顺带发现</td><td>—</td>
+  <td><span class="tag t-chg">新</span>程序 1934 行 <code>MOVL A330 D612</code>，<strong>A330 不在脉冲输出地址表里</strong>，D612 的值需重新确认</td>
+  <td>操作手册 附-18</td>
+</tr>
+<tr>
+  <td>8</td><td><code>D80</code> 的语义</td><td>「停止完成」</td>
+  <td><span class="tag t-chg">改判</span>实际是「三端口都无输出」，<strong>正常到位后也是 1</strong>。改名为 PULSE_IDLE，上位机不能用它判「被停止」</td>
+  <td>附-19 输出中标志定义 + 现场「到位后停住」的现象</td>
+</tr>
+</tbody>
+</table>
+
+<div class="lead"><strong>动手前只需要记住三件事：</strong>报文照抄第 6 章（FCS 已复算）；清步序必须逐条写、不能靠行 835 自动清零；<code>@INI</code> 的 <code>@</code> 不能省。</div>
+
+<hr>
+
+
+<h3 id="c1">一、问题定位</h3>
+
+<p>现在按界面的「停止」按钮，实际发生的是：</p>
+
+<ol>
+<li><code>POST /v1/stop</code>（P0）叫醒 device_comm；</li>
+<li>device_comm 发的是 <code>001F ← 0001</code>，即<strong>回原点</strong>；</li>
+<li>PLC 收到的是「回原点」，不是「停」。</li>
+</ol>
+
+<p>结果：轴可能不动，也可能因为回原点逻辑反而动起来；且 <code>001F</code> 的完成标志和正常回原点混在一起，上位机分不清。</p>
+
+<p><code>PLS2</code> 定位指令一旦起动，中途没有别的办法让它停——只能靠 <code>INI</code>。现有梯形图里有两条 <code>INI</code>，逐行核对如下（cxt 1283 / 1362 行）：</p>
+
+<pre><code>1283: @INI(880) #2 #2 D400
+1362: @INI(880) #1 #2 D400</code></pre>
+
+<p>两条都是 <code>C2 = #2</code>（变更当前值），配合 <code>MOVL #0 D400</code> 做回零清位置，<strong>没有一条是 <code>C2 = #3</code>（脉冲输出停止）</strong>。这条能力必须新增。</p>
+
+<p>手动点动的停止走的是另一条路：<code>W5.00~W5.05</code> 六个点动位的下降沿触发 <code>SPED(885)</code> 目标频率 <code>&amp;0</code>。按编程手册 3-491 的停止方式表，<code>SPED</code> 连续 + 目标频率 0Hz 属于<strong>即刻停止</strong>，不是斜坡减速。这条路径由物理按钮和步序驱动，上位机写不进去。</p>
+
+<p>本文新增的是<strong>针对上位机发起的运动</strong>（<code>D28</code> 步序 → <code>PLS2</code> 绝对定位），与上面两条路径都不重叠。</p>
+
+
+<h3 id="c2">二、指令与地址分配</h3>
+
+<table>
+<thead><tr><th>地址</th><th>谁写</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td><code>002B</code>（D43）</td><td>上位机写 <code>0001</code>，PLC 清 <code>0000</code></td><td>脉冲停止指令</td></tr>
+<tr><td>D80</td><td>PLC</td><td><strong>当前无脉冲输出</strong>：<code>0001</code> = 三个端口都不在输出中。<span class="tag t-fix">v2 改名</span>正常到位后它<strong>也是 1</strong>，不能当「被停止」用</td></tr>
+<tr><td>D81 / D82</td><td>PLC</td><td>端口 0 停止瞬间位置（低 / 高）</td></tr>
+<tr><td>D83 / D84</td><td>PLC</td><td>端口 1 停止瞬间位置</td></tr>
+<tr><td>D85 / D86</td><td>PLC</td><td>端口 2 停止瞬间位置</td></tr>
+<tr><td><code>W1.00</code></td><td>PLC</td><td>停止触发脉冲（内部，单周期）</td></tr>
+</tbody>
+</table>
+
+<h4>2.1 占用核对（本版重新做过）</h4>
+
+<p>对 <code>plc程序信息.cxp.cxt</code> 全文 3029 行逐项正则检索：</p>
+
+<table>
+<thead><tr><th>被查符号</th><th>命中数</th><th>结论</th></tr></thead>
+<tbody>
+<tr><td><code>D43</code></td><td>0</td><td>空闲</td></tr>
+<tr><td><code>D80</code> ~ <code>D90</code></td><td>0</td><td>空闲</td></tr>
+<tr><td><code>D99</code></td><td>0</td><td>空闲（本版已不用）</td></tr>
+<tr><td><code>W1.00</code> ~ <code>W1.09</code></td><td>0</td><td>空闲</td></tr>
+</tbody>
+</table>
+
+<p>对照：程序里实际在用的 D 区集中在 <code>D0~D40</code>、<code>D60~D120</code>、<code>D400</code>、<code>D600~D612</code>。</p>
+
+<blockquote class="warn">
+<p><strong>三条不能占：</strong></p>
+<p>① <code>D45~D48</code>——程序里没有赋值，但 2026-12-02 现场实测是 <code>0032 / 0032 / 2EE0 / 07D0</code>，说明有程序外的写入源（上位机或 HMI）在写，占了会打架。</p>
+<p>② <code>D400</code>——已被两条 <code>INI #x #2</code> 的 S 操作数占用。</p>
+<p>③ <code>D110~D117</code>——八个定位字，PLC 在跑流程时会读。</p>
+</blockquote>
+
+
+<p class="note">原「三、PLC 梯形图改动」一节已删除：已由第二部分「一、PLC 侧：定版梯形图」替代，只保留定版。</p>
+<h3 id="c4">四、CX-Programmer 操作步骤</h3>
+
+<h4>4.1 改之前</h4>
+
+<ol>
+<li>台架停机，<strong>上位机退出</strong>，确认 COM2 未被占用。</li>
+<li>CX-Programmer 连 PLC（USB 方口），<strong>先上传备份</strong>：<code>PLC → 传送 → 从 PLC 读出</code>，勾「程序 / 设置 / 内存」，另存为 <code>新程序1_现场_YYYYMMDD.cxp</code>。</li>
+<li>记录当前 <code>D43</code> 的值：<code>PLC → 内存</code>，查看 D0043，应为 <code>0000</code>。若不为 0，换一个空地址做指令（同步改上位机 <code>cmd</code> 值）。</li>
+</ol>
+
+<h4>4.2 插入与录入</h4>
+
+<ol start="4">
+<li>光标定位到<strong>段 1 第 1 行</strong>，右键 → <code>插入行</code>，连续插入 <strong>32 行</strong>空白。</li>
+<li>视图切到<code>助记符</code>（<code>视图 → 助记符</code>），按 3.3 逐段录入，每段之间留一行空。</li>
+<li>录入顺序不能颠倒：清步 → INI → 记位置 → 清 D43 → 状态刷新。</li>
+</ol>
+
+<h4>4.3 检查（本版加了两条）</h4>
+
+<ol start="7">
+<li><code>编译 → 编译</code>（<code>Ctrl+F7</code>），必须 0 错误 0 警告。</li>
+<li><code>工具 → 交叉引用报表</code>，搜 <code>D43</code>：应只有本段两处（<code>LD=</code> 读取、<code>MOV &amp;0</code> 写入）。</li>
+<li>搜 <code>A276</code> / <code>A278</code> / <code>A322</code>：确认是 <code>MOV</code> 不是 <code>MOVL</code>。</li>
+<li>搜 <code>D80</code>：应只有本段两处 <code>MOV</code>。</li>
+<li><span class="tag t-ok">新增</span>搜 <code>W1.00</code>：应只有本段 <code>DIFU</code> 一处输出 + 后续各段触点引用，<strong>不能有别的程序在写它</strong>。</li>
+<li><span class="tag t-ok">新增</span>确认三段 <code>INI</code> 前面都带 <code>@</code>（显示为 <code>@INI(880)</code>），不是 <code>INI(880)</code>。</li>
+</ol>
+
+<h4>4.4 下载与监视</h4>
+
+<ol start="13">
+<li>PLC 切 <code>MONITOR</code>（不要 PROGRAM，会丢在线值）。</li>
+<li><code>PLC → 传送 → 到 PLC</code>，勾「程序」。</li>
+<li>在线监视，手动把 <code>D43</code> 强制为 <code>1</code>：应看到 <code>D43</code> 立刻回 <code>0000</code>、<code>D80</code> 变 <code>0001</code>。</li>
+<li>取消强制。</li>
+</ol>
+
+<blockquote><p>强制置位只是验证，不要留在监视里。验证完关掉强制。</p></blockquote>
+
+
+<h3 id="c5">五、上位机改动</h3>
+
+<h4>5.1 <code>cmd_table</code> 新增一条</h4>
+
+<pre><code>{ .valid = true,
+  .name  = "PULSE_STOP",
+  .kind  = Kind::Write,
+  .slot  = &lt;协议总册 §1.3 空槽&gt;,
+  .cmd   = 0x002B,
+  .words = 1,
+  .value = 0x0001,
+  .safety_ms   = 50,
+  .deadline_ms = 300 }</code></pre>
+
+<p><code>slot</code> 取空槽编号即可，<strong>不改 <code>cmd</code> 值</strong>。落地上线前对照协议总册确认 <code>002B</code> 未被占用；若占用了，换下一个空槽，只改 <code>cmd</code> 一个字段，PLC 侧同步改 <code>D43</code> 对应地址。</p>
+
+<h4>5.2 <code>intent_table</code> 改两行</h4>
+
+<table>
+<thead><tr><th>意图</th><th>原来</th><th>改成</th></tr></thead>
+<tbody>
+<tr><td><code>estop</code></td><td><code>HOME</code> / <code>001F</code></td><td><code>PULSE_STOP</code> / <code>002B</code></td></tr>
+<tr><td><code>stop_test</code></td><td><code>HOME</code> / <code>001F</code></td><td><code>PULSE_STOP</code> / <code>002B</code></td></tr>
+</tbody>
+</table>
+
+<p>这两个动作名是历史命名，<strong>语义就是脉冲停止</strong>，改名会牵动客户端，本次保留。客户端一行都不用改，<code>GET /v1/intents</code> 会自动吐出新的 <code>cmdHex = 002B</code>。</p>
+
+<h4>5.3 P0 停止通道</h4>
+
+<pre><code>// device.cpp —— 停止通道，不等应答、不进队列
+bool Device::sendPulseStop() {
+    std::vector&lt;uint16_t&gt; v{ 0x0001 };
+    auto frame = hostlink::buildWrite(unit_, 0x002B, v);
+    if (!port_.write(frame)) return false;
+    auto rx = port_.read(stopDeadlineMs_);          // 300
+    return hostlink::checkAck(rx, unit_, "00");     // 结束码 00 即成功
+}</code></pre>
+
+<p>调用点不改：还是 P0 插队、还是在途命令记 <code>ABORTED</code>。</p>
+
+<h4>5.4 状态回读（两级确认）</h4>
+
+<div class="mono">第一级（快速，停止后 1 次）：@00FA000000000010182002B0000010C*   应答 31 字符</div>
+<div class="mono">第二级（常态）：50 字块 0000 起，words[43] 就是 D43</div>
+
+<pre><code>bool stopped = (live.raw.words[43] == 0x0000)
+            &amp;&amp; (device.state == State::Stopped);</code></pre>
+
+<p>位置（停止后读 1 次）：</p>
+
+<div class="mono">@00FA00000000001018200500000077F*   读 D80~D86 共 7 字，应答 55 字符</div>
+
+<pre><code>struct StopResult { bool done; int32_t pos[3]; };
+
+bool Device::readStopResult(StopResult&amp; r) {
+    auto res = readDM(unit_, 0x0050, 7);            // D80~D86
+    if (!res.ok || res.words.size() &lt; 7) return false;
+    r.done = (res.words[0] == 0x0001);
+    r.pos[0] = (int32_t)((uint32_t)res.words[2] &lt;&lt; 16 | res.words[1]);
+    r.pos[1] = (int32_t)((uint32_t)res.words[4] &lt;&lt; 16 | res.words[3]);
+    r.pos[2] = (int32_t)((uint32_t)res.words[6] &lt;&lt; 16 | res.words[5]);
+    return true;
+}</code></pre>
+
+<p><code>pos</code> 是当时的真实脉冲数，也就是机械实际位置。按 0.1 位置单位/脉冲折算，除以 10 即得位置单位。</p>
+
+<blockquote class="warn">
+<p><strong><code>r.done</code> 不能单独作为「被停止」的判据。</strong>它取的是 <code>D80</code>，而 <code>D80</code> 的物理含义是「三个端口当前都不在输出中」——<strong>正常定位走到位之后，它同样会变成 1</strong>。</p>
+<p>上位机要区分「正常到位」和「被停止」，判据应是：<strong>收到 <code>002B</code> 写帧的结束码 <code>00</code> + <code>D43</code> 回读到 <code>0000</code> + 本次会话里确实发过停止请求</strong>。<code>D80</code> 只用来看「现在有没有在走」。</p>
+</blockquote>
+
+<h4>5.5 WPF 界面</h4>
+
+<ol>
+<li>停止按钮 → <code>POST /v1/stop</code>，不自己开串口、不直接组帧。</li>
+<li>按钮点下后置「停止中」，收到 <code>state=stopped</code> 且 <code>words[43]==0</code> 再置「已停止」。</li>
+<li>显示三个位置（<code>pos[0..2]</code>），单位脉冲。</li>
+<li>超时：300 ms 内没收到应答，提示「停止指令无应答」，<strong>不要自动重发</strong>——<code>tx</code> 已发出即禁止重发是现有铁律，重发会造成重复触发。</li>
+<li>停止后「开始试验」保持可用，但点了之后要重新下发定位坐标，PLC 不会自己恢复动作。</li>
+<li>按钮文案用「停止」，<strong>不要用「急停」或红色蘑菇头</strong>。</li>
+</ol>
+
+
+<p class="note">原「六、报文清单（本版逐条复算）」一节已删除：已由第二部分「二、上位机侧：定版报文」替代。</p>
+<p class="note">原「七、时序」一节已删除：已由第二部分「三、上位机时序」替代。</p>
+<h3 id="c8">八、测试用例</h3>
+
+<table>
+<thead><tr><th style="width:5%">#</th><th style="width:22%">前置</th><th style="width:26%">操作</th><th>预期</th></tr></thead>
+<tbody>
+<tr><td>T1</td><td>静止</td><td>写 <code>D43=0001</code></td><td><code>D43</code> 回 <code>0000</code>，<code>D80=0001</code>，无动作</td></tr>
+<tr><td>T2</td><td>端口 1 定位中</td><td>写 <code>D43=0001</code></td><td>脉冲立即停；<code>D80=0001</code>；<code>D83/D84</code> ≠ 目标值</td></tr>
+<tr><td>T3</td><td>已回原点 + 端口 1 定位中</td><td>停止后再发同一坐标</td><td>从停止点继续走完，不回到起点</td></tr>
+<tr><td>T4</td><td>手动点动 <code>D27=1</code> + <code>0.00</code> 按住</td><td>写 <code>D43=0001</code></td><td>停住且<strong>不再重新起动</strong>（验证清 <code>D27</code> 生效）</td></tr>
+<tr><td>T5</td><td>端口 2 定位中</td><td>写 <code>D43=0001</code></td><td>同 T2，且 <code>D85/D86</code> 有值（验证读 <code>A322</code> 不是 <code>A326</code>）</td></tr>
+<tr><td>T6</td><td>静止</td><td>连写 3 次 <code>D43=0001</code></td><td>不报错，不误动作</td></tr>
+<tr><td>T7</td><td>定位中</td><td>拔掉 COM2 线</td><td>不停——本功能依赖串口，断了就失效，<strong>这是它与安全回路的根本区别</strong>，需在操作手册写明</td></tr>
+<tr><td>T8</td><td>停止后</td><td>写 <code>001F=0001</code> 回原点</td><td>正常回原点，与脉冲停止互不影响</td></tr>
+<tr><td>T9</td><td>上电后未回原点</td><td>直接写 <code>0096</code></td><td><span class="tag t-ok">新增</span>验证前提：只转不走（绝对定位 ER 不执行）；回原点后同一指令走完三段</td></tr>
+<tr><td>T10</td><td>连续停止 5 次后</td><td>正常发 <code>0096</code></td><td><span class="tag t-ok">新增</span>轴能正常起动（验证 <code>@INI</code> 没有把 <code>A280.02</code> 长期清掉）</td></tr>
+</tbody>
+</table>
+
+<p>T4、T5、T9、T10 是本方案最容易做错的地方，必须实测。</p>
+
+
+<p class="note">原「九、回滚」一节已删除：已并入第三部分「8 回滚」。</p>
+<h3 id="c10">十、与安全功能的关系</h3>
+
+<p><code>INI(880)</code> 停脉冲是<strong>工艺停止</strong>，不是安全停止。</p>
+
+<table>
+<thead><tr><th>维度</th><th>本方案（脉冲停止）</th><th>安全回路（急停）</th></tr></thead>
+<tbody>
+<tr><td>执行者</td><td>PLC 程序</td><td>PLC <strong>外部</strong>的控制电路（接触器、安全继电器）</td></tr>
+<tr><td>串口断开</td><td>失效</td><td>不受影响</td></tr>
+<tr><td>CPU 异常</td><td>程序不执行，失效</td><td>不受影响</td></tr>
+<tr><td>输出回路损坏</td><td>手册明说可能一直 ON</td><td>由外部电路切断</td></tr>
+<tr><td>认证</td><td>无</td><td>EN ISO 13849 / IEC 61508 等</td></tr>
+</tbody>
+</table>
+
+<p>操作手册 p132 原文：「CP1H CPU 单元异常、或外部电源异常时，为了避免系统整体处于危险状态，<strong>请在 PLC 的外部设置安全电路</strong>。」手册 p627 免责条款还把「燃烧设备」列在不作任何保证的用途（a）项——这台设备是燃油燃烧 + 尾气检测，正好落在该条，安全设计责任在集成方。</p>
+
+<p>操作面板上如果要装真正的急停，必须独立于本方案、走硬件回路。</p>
+
+
+<h3 id="c11">十一、复核中查到的两个旧地址问题</h3>
+
+<h4>11.1 官方脉冲输出 A 区地址总表（附-18 / 附-19 原文）</h4>
+
+<table>
+<thead><tr><th>项目</th><th>输出 0</th><th>输出 1</th><th>输出 2</th><th>输出 3</th></tr></thead>
+<tbody>
+<tr><td>当前值 高 4 位</td><td>A277</td><td>A279</td><td><strong>A323</strong></td><td>A325</td></tr>
+<tr><td>当前值 低 4 位</td><td>A276</td><td>A278</td><td><strong>A322</strong></td><td>A324</td></tr>
+<tr><td>脉冲输出状态标志</td><td>A280</td><td>A281</td><td><strong>A326</strong></td><td>A327</td></tr>
+<tr><td>当前值上溢 / 下溢</td><td>A280.01</td><td>A281.01</td><td>A326.01</td><td>A327.01</td></tr>
+<tr><td>脉冲输出量设定标志</td><td>A280.02</td><td>A281.02</td><td>A326.02</td><td>A327.02</td></tr>
+<tr><td><strong>脉冲输出完成标志</strong></td><td>A280.03</td><td>A281.03</td><td>A326.03</td><td>A327.03</td></tr>
+<tr><td><strong>脉冲输出中标志</strong></td><td>A280.04</td><td>A281.04</td><td>A326.04</td><td>A327.04</td></tr>
+<tr><td><strong>无原点标志</strong></td><td>A280.05</td><td>A281.05</td><td>A326.05</td><td>A327.05</td></tr>
+<tr><td>原点停止标志</td><td>A280.06</td><td>A281.06</td><td>A326.06</td><td>A327.06</td></tr>
+<tr><td><strong>脉冲输出停止异常标志</strong></td><td>A280.07</td><td>A281.07</td><td>A326.07</td><td>A327.07</td></tr>
+<tr><td>PWM 输出中标志</td><td>A283.00</td><td>A283.08</td><td>A326.08</td><td>A327.08</td></tr>
+<tr><td><strong>停止异常代码</strong></td><td>A444</td><td>A445</td><td><strong>A438</strong></td><td>A439</td></tr>
+<tr><td>脉冲输出复位标志</td><td>A540.00</td><td>A541.00</td><td>A542.00</td><td>A543.00</td></tr>
+<tr><td>CW 临界输入信号</td><td>A540.08</td><td>A541.08</td><td>A542.08</td><td>A543.08</td></tr>
+<tr><td>CCW 临界输入信号</td><td>A540.09</td><td>A541.09</td><td>A542.09</td><td>A543.09</td></tr>
+<tr><td>定位完成信号</td><td>A540.10</td><td>A541.10</td><td>A542.10</td><td>A543.10</td></tr>
+</tbody>
+</table>
+
+<p>注意这张表的跳跃：输出 0/1 在 <code>A276~A283</code>，输出 2/3 在 <code>A322~A327</code>，<strong>不是连号的</strong>。凡按「A276 + 2 × 端口号」推算的都会错。</p>
+
+<h4>11.2 问题一：1919 行把状态字当位置</h4>
+
+<pre><code>1919: MOVL(498) A326 D608</code></pre>
+
+<p><code>A326</code> 是<strong>端口 2 的状态标志字</strong>（bit3 完成、bit4 输出中、bit5 无原点…），不是位置。位置是 <code>A322/A323</code>。</p>
+
+<p>如果要的是「距离轴当前位置」，这一行应改成：</p>
+
+<pre><code>MOVL(498) A322 D608</code></pre>
+
+<p>如果原意就是读状态字，那上位机侧的解析要按状态位来写，别再把它当位置换算成脉冲数。目前 <code>D608</code> 在 <code>live</code> 里是判位用的，那就保持不动，只把变量命名和注释改对。</p>
+
+<h4>11.3 问题二：1934 行 <code>A330</code> 对不上表</h4>
+
+<pre><code>1934: MOVL(498) A330 D612</code></pre>
+
+<p>逐条比对附-18 后：<code>A330</code> <strong>不在脉冲输出的任何一栏里</strong>（输出 3 的位置是 <code>A324/A325</code>，状态是 <code>A327</code>）。所以 <code>D612</code> 里到底是什么，<strong>目前不能确认</strong>，需要现场在线监视 <code>A330</code> 的实际值再判断。</p>
+
+<p>三种可能，按可能性排：</p>
+
+<ol>
+<li>原作者想读输出 3 的位置，应该写 <code>A324</code>（<code>MOVL A324 D612</code>）；</li>
+<li>想读输出 3 的状态，应该写 <code>A327</code>；</li>
+<li><code>A330</code> 属于别的功能（高速计数器或模拟量），<code>D612</code> 的用途与位置无关。</li>
+</ol>
+
+<p>处理建议：<strong>本次改动先不碰这一行</strong>（与停止功能无关），但要记一条待办——在线读一次 <code>A330</code>，看数值特征（跟着某个轴变 → 位置；只有 0/1/小整数 → 标志字）。</p>
+
+<h4>11.4 端口 3 未使用</h4>
+
+<p><code>INI</code> 的 C1 支持 <code>#0000~#0003</code>（<code>#0003</code> 仅 CP1H）。本机 CP1H-XA40DT-D 有 4 轴能力，但程序里 <code>SPED</code> 只用了端口 0/1/2，<code>PLS2</code> 只用 1/2，<strong>端口 3 从未起动过</strong>。所以停止段停 3 个口就够，不必加第四条 <code>INI #0003</code>。</p>
+
+<hr>
+
+
+<h3 id="c12">十二、可行性判定，和你那三个现场现象</h3>
+
+<h4>12.1 结论：可行，但要守住三个前提</h4>
+
+<div class="lead">技术上能落地。命令语义、地址占用、报文 FCS 三样都核到底了。<strong>可行性的关键不在「能不能停」，而在「停完之后状态干不干净」</strong>——这一点你已经用 001F 反复验证过了。</div>
+
+<table>
+<thead><tr><th>前提</th><th>不满足会怎样</th><th>怎么确认</th></tr></thead>
+<tbody>
+<tr><td>① 清步序要清全（九个地址）</td><td>停住又重新起动</td><td>在线监视 <code>D28/D32/D33/D34/D27/D150~D152</code> 全为 0</td></tr>
+<tr><td>② <code>INI</code> 必须是 <code>@INI</code></td><td><code>A280.02</code> 被持续清，轴起不来</td><td>搜助记符，三段都带 <code>@</code></td></tr>
+<tr><td>③ 停止后再动作，原点必须已确定</td><td>绝对定位 ER 不执行，或从 0 重算</td><td><code>A280.05/A281.05/A326.05</code> 应为 0</td></tr>
+</tbody>
+</table>
+
+<h4>12.2 现象一：定位到位后自己停住</h4>
+
+<p>这是正常行为，也是本方案的基准参照。</p>
+
+<p><code>PLS2</code> 走完设定脉冲量后：完成标志 <code>A326.03</code> 置 1，输出中标志 <code>A326.04</code> 清 0，脉冲停止。放在 <code>D80</code> 上就是——<strong>三个端口都无输出 → <code>D80 = 0001</code></strong>。</p>
+
+<blockquote class="warn">
+<p><strong>这条现象恰恰暴露了 <code>D80</code> 的语义陷阱。</strong>正常到位后它也是 1，和「被停止」长得一模一样。所以本版把 <code>D80</code> 改名为 <strong>PULSE_IDLE（无输出）</strong>，上位机判「被停止」必须叠加「收到过 <code>002B</code> 应答 + <code>D43</code> 回 <code>0000</code>」，不能只看 <code>D80</code>。</p>
+</blockquote>
+
+<h4>12.3 现象二：连按两次回原点，设备停了</h4>
+
+<p>这条能解释清楚，而且<strong>正好证明「清步序」这条路子在现场是有效的</strong>——但同时也说明 001F 不能拿来当停止按钮。</p>
+
+<p><strong>001F 落地的第一件事就是清步序。</strong>看 cxt 行 1215~1225：</p>
+
+<pre><code>1215: LD P_On
+1216: AND=(300) D31 &amp;1        ← 上位机写 001F←0001，D31=1
+1217: MOV(021) &amp;1 D28         ← 主步序强制置 1（进回原点流程）
+1218: AND=(300) D28 &amp;1
+1219: MOV(021) &amp;0 D150
+1220: MOV(021) &amp;0 D151
+1221: MOV(021) &amp;0 D152
+1222: MOV(021) &amp;0 D32
+1223: MOV(021) &amp;0 D33
+1224: MOV(021) &amp;0 D34
+1225: MOV(021) &amp;0 D31         ← 清 D31 形成握手</code></pre>
+
+<p>这六条 <code>MOV &amp;0</code>（<code>D150~D152</code> + <code>D32~D34</code>）<strong>和本方案第二段要做的清步动作是同一批地址</strong>。也就是说：这套清法在现场已经跑了很多次，可靠性有实证。</p>
+
+<p><strong>但回原点流程本身一条停脉冲指令都没有。</strong>完整步序（<code>D28</code> 1→9，全部依赖外部输入信号）：</p>
+
+<table>
+<thead><tr><th>步</th><th>动作</th><th>行号</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>等 <code>1.00</code> 有信号，<code>TIM 0040 #10</code> 延时 → 步 2</td><td>1241~1247</td></tr>
+<tr><td>2</td><td>等 <code>1.01</code> 有信号 → 步 3</td><td>1249~1251</td></tr>
+<tr><td>3</td><td><code>TIM 0001 #10</code> 延时 → 步 4</td><td>1265~1268</td></tr>
+<tr><td>4</td><td><code>@INI #2 #2 D400</code>（端口 2 清当前值）+ 延时 → 步 5</td><td>1282~1300</td></tr>
+<tr><td>5</td><td>等 <code>0.05</code> 有信号，<code>TIM 0041 #10</code> → 步 6</td><td>1316~1322</td></tr>
+<tr><td>6</td><td>等 <code>0.04</code> 有信号 → 步 7；<strong>同时 <code>D27←1</code>（进手动步）、清 <code>D140~D142</code></strong></td><td>1324~1330</td></tr>
+<tr><td>7</td><td><code>TIM 0003 #10</code> → 步 8</td><td>1344~1347</td></tr>
+<tr><td>8</td><td><code>@INI #1 #2 D400</code>（端口 1 清当前值）+ 延时 → 步 9</td><td>1361~1379</td></tr>
+<tr><td>9</td><td>等 <code>0.00</code> → 步 0（回空闲）</td><td>1393~1395</td></tr>
+</tbody>
+</table>
+
+<p><strong>所以「停」不是回原点停的。</strong>真实过程是：第一次按 001F，触发段把 <code>D32/D150</code> 这批起动条件清掉了，轴不再被重新触发；流程接着卡在步 1 等 <code>1.00</code>。第二次按的时候，现场正好满足了某个输入条件（<code>1.00</code> 或 <code>0.04/0.05</code>），流程继续往下走，落到步 6 时又把 <code>D27</code> 置 1、清 <code>D140~D142</code>——叠加上去，轴才最终不动。</p>
+
+<blockquote class="warn">
+<p><strong>这条路的致命问题是不可复现。</strong>第二次按能不能停，取决于当时 <code>D28</code> 停在第几步、<code>1.00/1.01/0.04/0.05/0.00</code> 五个输入各是什么状态。汇总结论：</p>
+<p>· <strong>能停的原因</strong>：清掉了起动条件，不是停了脉冲；<br>
+· <strong>停不下来的原因</strong>：<code>SPED</code> 连续输出一旦发出去，只有限位或 <code>SPED 0</code> 能停它，清 <code>D32</code> 管不到已经发出去的那一段；<br>
+· <strong>不能当停止按钮</strong>：它会启动一整套回原点流程，还要求五个输入配合，最坏情况是轴一边转一边等条件，流程挂在那里。</p>
+</blockquote>
+
+<p>这正是要新增独立 <code>002B</code> 的核心理由：<strong>要的是「只清步 + 只停脉冲」，不要顺带启动回原点。</strong></p>
+
+<h4>12.4 现象三：关电再开，机械还停在原处</h4>
+
+<p>这件事要分两层看，别混。</p>
+
+<table>
+<thead><tr><th>层</th><th>观察</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>机械</td><td>停在断电前的位置，不会自己回弹</td><td>正常。电机断电不会自己归位，这是物理事实</td></tr>
+<tr><td>PLC 数值</td><td>脉冲输出当前值 <code>A276/A277</code> 等，手册写的是「<strong>电源 ON 时清除</strong>」</td><td>上电后 PLC 认为位置是 0</td></tr>
+</tbody>
+</table>
+
+<div class="lead">两层一叠加就是最危险的状态：<strong>机械在 90° 的位置，PLC 认为自己在 0</strong>。坐标系和实物脱节了。</div>
+
+<p>这解释了你的两个现场现象，是同一件事的两面：</p>
+
+<ol>
+<li>为什么上电后第一次发 <code>0096</code> 只转不走——绝对定位在原点未确定时不执行（编程手册 3-499：<strong>ER 置位</strong>）；</li>
+<li>为什么回一次原点之后同一个 <code>0096</code> 就正常——回原点过程中 <code>INI #2 #2</code> 清了端口 2 当前值，同时绝对定位的前提建立起来了。</li>
+</ol>
+
+<blockquote class="warn">
+<p><strong>现场必须守住的一条：每次上电、每一轮试验开始前，先 <code>001F</code> 回原点，再看 <code>A280.05/A281.05/A326.05</code> 三个「无原点标志」是否都为 0。</strong>不要靠「屏幕上显示的位置」判断，那个数在断电重启后和机械对不上。</p>
+</blockquote>
+
+
+<h3 id="c13">十三、风险清单与现场补救</h3>
+
+<p>按「出现概率 × 后果严重度」排。每条给了当场能做的动作，不用回办公室查代码。</p>
+
+<table>
+<thead><tr><th style="width:4%">#</th><th style="width:20%">风险</th><th style="width:20%">怎么发现</th><th style="width:34%">现场补救</th><th style="width:22%">预防</th></tr></thead>
+<tbody>
+<tr>
+  <td>R1</td>
+  <td>清步漏项，停住后又自己动</td>
+  <td>停完 1~2 秒内机械重新启动</td>
+  <td><strong>先按物理急停或断电。</strong>再在线看 <code>D28/D32/D33/D34/D27/D150/D151/D152</code>——哪个不为 0 就是漏了哪个，补一条 <code>MOV &amp;0</code></td>
+  <td>按第 3.3 第二段九条逐条录，交叉引用报表核对</td>
+</tr>
+<tr>
+  <td>R2</td>
+  <td><code>INI</code> 忘加 <code>@</code></td>
+  <td>停止后轴再也起不来；<code>A280.02</code> 一直是 0</td>
+  <td>CX-Programmer 监视 <code>A280.02</code>，若恒 0：把三段 <code>INI</code> 改成 <code>@INI</code>，重新下载</td>
+  <td>第 4.3 第 12 条专门核对 <code>@</code></td>
+</tr>
+<tr>
+  <td>R3</td>
+  <td>停在加速段，机械冲击、丢步</td>
+  <td>停止位置与目标差很多；复位后位置对不上</td>
+  <td><strong>属正常物理现象</strong>，不是故障。记录本次停止位置差写进操作手册；重跑前先 <code>001F</code> 回原点</td>
+  <td>试车时先把速度降到 30% 验证</td>
+</tr>
+<tr>
+  <td>R4</td>
+  <td>停止后立刻发新坐标，动作打架</td>
+  <td>轴抖动、方向错乱、<code>D80</code> 反复跳</td>
+  <td>停手别发新指令。等 <code>D43 = 0000</code> 且 <code>D80 = 0001</code>（约 200 ms）后再发</td>
+  <td>上位机加 300 ms 冷却</td>
+</tr>
+<tr>
+  <td>R5</td>
+  <td>原点未确定时「续走」，其实从 0 重算</td>
+  <td>重新下发同一坐标，轴往回走或撞限位</td>
+  <td><strong>立即断电。</strong>重新 <code>001F</code> 回原点，确认 <code>A280.05/281.05/326.05</code> 全 0 后再试</td>
+  <td>把「三轴无原点标志全 0」做成上位机前置检查</td>
+</tr>
+<tr>
+  <td>R6</td>
+  <td>把「正常到位」误判成「被停止」</td>
+  <td>界面显示「已停止」但流程其实正常走完</td>
+  <td>不影响设备，只影响状态显示。改上位机判据：必须叠加「收到过 <code>002B</code> 应答」</td>
+  <td><code>D80</code> 改名 PULSE_IDLE，代码里加注释</td>
+</tr>
+<tr>
+  <td>R7</td>
+  <td>串口断了，停止指令发不出去</td>
+  <td>点停止没反应，<code>D43</code> 一直 <code>0001</code></td>
+  <td><strong>这是本功能的固有边界。</strong>现场只能靠物理急停/断电。不要在现场反复点停止</td>
+  <td>操作手册写明；真正的急停必须走硬件回路</td>
+</tr>
+<tr>
+  <td>R8</td>
+  <td>同时停三个口，把别的正在走的轴也停了</td>
+  <td>某个不该停的轴停了</td>
+  <td>属预期行为（本方案就是全停）。若要单轴停，把 <code>INI</code> 的 C1 只留目标端口</td>
+  <td>确认现场是否有多轴同时运动的工况</td>
+</tr>
+<tr>
+  <td>R9</td>
+  <td>停止位置记的是旧值</td>
+  <td><code>D81~D86</code> 和实际停止点差一截</td>
+  <td>用 A 区直读 <code>A276/A277</code> 等对照；差在几十个脉冲内属正常（记录在 <code>MOV</code> 之后有极短延迟）</td>
+  <td>如需精确值，停止后单独读一次 A 区</td>
+</tr>
+<tr>
+  <td>R10</td>
+  <td>回原点流程被 <code>002B</code> 打断，卡在中间步</td>
+  <td><code>D28</code> 停在 1~9 之间不动</td>
+  <td><strong>再发一次 <code>001F</code></strong>，流程会从步 1 重来；若仍卡，检查 <code>1.00/1.01/0.04/0.05/0.00</code> 五个输入信号</td>
+  <td>回原点进行中不要点停止（见下）</td>
+</tr>
+</tbody>
+</table>
+
+<h4>13.1 出问题时的三步处置</h4>
+
+<ol>
+<li><strong>先断。</strong>按物理急停或断动力电。不要指望软件停——软件停依赖串口和 Windows，这两个都可能在你最需要它的时候不好使。</li>
+<li><strong>再看六个值。</strong>CX-Programmer 内存窗口：<code>D28</code>（主步序）、<code>D32</code>、<code>D33</code>、<code>D34</code>（三个定位步）、<code>D27</code>（手动步）、<code>D43</code>（停止指令）。正常静止时应<strong>全部为 <code>0000</code></strong>。</li>
+<li><strong>后归位。</strong>六个值全 0 之后，发一次 <code>001F</code> 回原点，等流程走完 <code>D28</code> 回 0，再重新开始试验。不要跳过回原点直接发 <code>0096</code>。</li>
+</ol>
+
+<h4>13.2 一条必须写进操作手册的话</h4>
+
+<blockquote class="warn">
+<p><strong>回原点流程进行中（<code>D28</code> = 1~9），不要按停止。</strong>停止段会把 <code>D28</code> 清 0，回原点流程就断在半路，<code>INI #2 #2</code> 可能只清了端口 2、没清端口 1，坐标系处于半归位状态——这种状态下发定位指令，位置会算错。</p>
+<p>正确顺序：<strong>先等回原点走完（<code>D28</code> = 0），再允许试验；试验中要停，用停止。</strong></p>
+</blockquote>
+
+<hr>
+
+
+<h3 id="appA">附录 A 官方依据</h3>
+
+<table>
+<thead><tr><th style="width:34%">文件</th><th style="width:20%">引用位置</th><th>支持哪条结论</th></tr></thead>
+<tbody>
+<tr><td>《CP1H/CP1L 编程手册》W451（916 页，PDF 页 = 手册页 + 119~120）</td><td>3-480 / 3-481</td><td><code>INI</code> 的 C1/C2/S 定义、合法组合表、<strong>停止时清除脉冲量设定</strong>、S 在 C2≠#0002 时不使用、官方示例</td></tr>
+<tr><td>同上</td><td>3-491</td><td><code>SPED</code> 停止方式（即刻停止）</td></tr>
+<tr><td>同上</td><td>3-497 / 3-498</td><td><code>PLS2</code> 停止方式：<code>INI</code> 即刻停、<code>ACC</code> 减速停</td></tr>
+<tr><td>同上</td><td>3-499</td><td><strong>未确定原点 + 绝对脉冲指定 → ER 置位，指令不执行</strong></td></tr>
+<tr><td>《CP1H CPU 单元 操作手册》W450（PDF 页 = 手册页 + 212；附录 = PDF 506 + N）</td><td>附-18</td><td>脉冲输出 A 区地址总表、<strong>原点未确定时起动清 PV 0</strong></td></tr>
+<tr><td>同上</td><td>附-19</td><td>各标志位含义与反映时间（<strong>完成标志「运行开始/停止时清除」</strong>）、PV 清除条件只有 <code>C2=#0002</code></td></tr>
+<tr><td>同上</td><td>p10 / p132 / p627</td><td>安全注意事项、故障安全电路、燃烧设备免责</td></tr>
+<tr><td>《CS/CJ/CP 系列 Host Link 通信协议》</td><td>p9 / p10 / <strong>p13</strong></td><td>帧格式、错误应答格式、<strong>FCS 计算范围含 <code>@</code></strong></td></tr>
+</tbody>
+</table>
+
+<p><strong>为什么以编程手册为准：</strong>操作手册讲硬件与整体用法，指令级细节（停止方式、标志位更新时机、操作数合法范围）只在编程手册里逐条列出。两者冲突时，指令行为以编程手册为准。</p>
+
+
+<h3 id="appB">附录 B 本版复核记录</h3>
+
+<h4>B.1 地址占用检索</h4>
+
+<p>对象：<code>D:\esstesting\燃油检测\plc表\plc程序信息.cxp.cxt</code>（GBK，3029 行）。</p>
+
+<p>本文用正则逐行匹配，<code>D43</code> 用 <code>(^|[^0-9A-Za-z])D43([^0-9]|$)</code> 排除 <code>D430</code> 这类前缀误命中。</p>
+
+<p>结果：<code>D43</code>、<code>D8[0-9]</code>、<code>D90</code>、<code>D99</code>、<code>W1.0[0-9]</code> <strong>全部 0 命中</strong>。作为对照，同法检索 <code>INI</code> 得 2 处（1283、1362 行）、<code>PLS2</code> 得 2 处（1548、1640 行）、<code>A276</code> 得 1 处（1889 行）——说明检索口径有效，不是正则写错导致的假阴性。</p>
+
+<h4>B.2 FCS 复算</h4>
+
+<p>算法：取整帧，去掉结尾 <code>*</code> 与最后 2 位（给定 FCS），对剩余部分<strong>含开头 <code>@</code></strong> 逐字符取 ASCII 异或，结果两位大写十六进制。</p>
+
+<table>
+<thead><tr><th>帧</th><th style="width:12%">给定</th><th style="width:12%">复算</th><th style="width:12%">结果</th></tr></thead>
+<tbody>
+<tr><td>写 002B←0001</td><td>0E</td><td>0E</td><td>通过</td></tr>
+<tr><td>写 002B←0000</td><td>0F</td><td>0F</td><td>通过</td></tr>
+<tr><td>读 002B 1 字</td><td>0C</td><td>0C</td><td>通过</td></tr>
+<tr><td>读 002B~002C 2 字</td><td>0F</td><td>0F</td><td>通过</td></tr>
+<tr><td>读 D80~D86 7 字</td><td>7F</td><td>7F</td><td>通过</td></tr>
+<tr><td>读 D0~D49 50 字</td><td>7C</td><td>7C</td><td>通过</td></tr>
+<tr><td>写 0096←0001（现场帧）</td><td>71</td><td>71</td><td>通过</td></tr>
+<tr><td>写 001F←0001（现场帧）</td><td>09</td><td>09</td><td>通过</td></tr>
+</tbody>
+</table>
+
+<p>反证：同一批帧若按「不含 <code>@</code>」计算，结果恰好全部相差 <code>0x40</code>（<code>@</code> 的 ASCII），与现场帧对不上。故确认含 <code>@</code> 为正确口径。</p>
+
+<h4>B.3 本版未改动的部分</h4>
+
+<p>六段助记符的逻辑结构、清步清单、测试用例的原始 8 条、上位机改动方式、时序估算，均与 v1 一致，未发现需要修改之处。<strong>本次只改了 <code>INI</code> 的 S 操作数写法、补充了原点前提、增加了 T9/T10 两条用例、记录了两个旧地址问题。</strong></p>
+
+<hr>
+
+<p style="color:#8a929b;font-size:12.5px">v2 编制于 2026-12-16。本文为唯一维护版本；同名 <code>.md</code> 为 v1 历史源，内容已过时，不要再照着改。</p>
+
+
+<h2 id="p14">第二部分 · 定版抄录（原 12 号文）</h2>
+
+<div class="sub">CP1H-XA40DT-D（COM2 / HostLink FINS）&nbsp;|&nbsp; 定版 v3&nbsp;|&nbsp; 2026-12-16&nbsp;|&nbsp; 照本文抄即可，不需要再翻其他文档</div>
+
+<div class="lead">
+<p><span class="big">本文只有两样东西：PLC 侧面抄什么，上位机侧发什么。</span></p>
+<p>① PLC 梯形图 <b>六段共 48 行</b>，插在<b>段 1 第 1 行之前</b>。<br>
+② 上位机 <b>1 条写 + 2 条读</b>，报文 FCS 已逐字符复算，直接抄。<br>
+③ 全部新增占用：<code>D43</code>（指令）、<code>D80</code>（完成标志）、<code>D81~D86</code>（停止瞬间位置）、<code>W1.00</code>（内部触发）。</p>
+</div>
+
+
+<h3 id="c1">一、PLC 侧：定版梯形图</h3>
+
+<h4>1.1 三条硬性要求</h4>
+
+<table>
+<thead><tr><th style="width:26%">项目</th><th>定版要求</th><th style="width:30%">错了会怎样</th></tr></thead>
+<tbody>
+<tr><td>插入位置</td><td><b>段 1 第 1 行之前</b>，六段连续</td><td>放段末 → 晚一个扫描周期，出现"停了又走"</td></tr>
+<tr><td>行数</td><td><b>48 行</b>正文 + 段间空行，共留 53 行空白</td><td>按旧文档写的 32 行插 → 后面的程序被顶掉</td></tr>
+<tr><td><code>@</code> 前缀</td><td>三个 <code>@INI</code> 的 <code>@</code> <b>不能省</b></td><td>常 ON 执行 → <code>A280.02</code> 被持续清 → 轴再也起不来</td></tr>
+</tbody>
+</table>
+
+<div class="warn">
+<p><b>段序不能调。</b>必须 1 触发 → 2 清步 → 3 停脉冲 → 4 记位置 → 5 清指令 → 6 完成标志。<br>
+把第 2 段挪到第 3 段后面，就是这个后果：<code>INI</code> 先停了脉冲，同一周期内 <code>D32</code> 还留着，行 1505 立刻重新装载坐标并把 <code>2020.07</code> 拉起来 → 表现为"停了不到 2 毫秒又接着走"。</p>
+</div>
+
+<h4>1.2 第一段：触发（单周期）</h4>
+<pre><code>LD= D43 &amp;1
+DIFU(013) W1.00</code></pre>
+<p><code>LD=</code> 是比较等于触点，<code>D43</code> 等于十进制 1 时通；<code>DIFU</code> 取上升沿，保证后面五段只执行一个扫描周期。</p>
+
+<h4>1.3 第二段：清步序（必须先做，18 行）</h4>
+<pre><code>LD W1.00
+MOV &amp;0 D32
+LD W1.00
+MOV &amp;0 D33
+LD W1.00
+MOV &amp;0 D34
+LD W1.00
+MOV &amp;0 D150
+LD W1.00
+MOV &amp;0 D151
+LD W1.00
+MOV &amp;0 D152
+LD W1.00
+MOV &amp;0 D27
+LD W1.00
+MOV &amp;0 D31
+LD W1.00
+MOV &amp;0 D28</code></pre>
+
+<table>
+<thead><tr><th>地址</th><th>符号表名称</th><th>不清的后果</th></tr></thead>
+<tbody>
+<tr><td><code>D32</code></td><td>执行温度位置</td><td>行 1505 立刻重新装载坐标并起动 <code>PLS2</code></td></tr>
+<tr><td><code>D33</code></td><td>执行热流位置</td><td>同上，热流轴</td></tr>
+<tr><td><code>D34</code></td><td>执行样品位置</td><td>同上，样品轴</td></tr>
+<tr><td><code>D150</code></td><td>温度位置点击</td><td>起动条件残留，下次按下即走</td></tr>
+<tr><td><code>D151</code></td><td>（未命名）</td><td>同上</td></tr>
+<tr><td><code>D152</code></td><td>样品位子点</td><td>同上</td></tr>
+<tr><td><code>D27</code></td><td>（手动步）</td><td>手动分支残留</td></tr>
+<tr><td><code>D31</code></td><td>硬件原点</td><td>回原点流程挂住，不进不退</td></tr>
+<tr><td><code>D28</code></td><td>（主步序）</td><td>行 835 条件一直成立，状态机不进空闲</td></tr>
+</tbody>
+</table>
+
+<p><b>为什么九个地址要逐条写、不能指望行 835 自动清：</b>行 835 的自动清零条件是 <code>D28 &lt;&gt; 0</code>。本段插在最前面，若先执行 <code>MOV &amp;0 D28</code>，等扫描到行 835 时条件已变成 <code>D28 = 0</code>，这段<b>不会执行</b>，<code>D32</code> 就留着。所以 <code>D28</code> 排最后，其余八个逐个手动清。</p>
+
+<h4>1.4 第三段：停脉冲（6 行，本版操作数已定）</h4>
+<pre><code>LD W1.00
+@INI(880) #0000 #0003 #0000
+LD W1.00
+@INI(880) #0001 #0003 #0000
+LD W1.00
+@INI(880) #0002 #0003 #0000</code></pre>
+
+<table>
+<thead><tr><th style="width:12%">操作数</th><th style="width:32%">值</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td>C1</td><td><code>#0000</code> / <code>#0001</code> / <code>#0002</code></td><td>脉冲输出端口 0 / 1 / 2（<code>#0003</code> 为端口 3，本机从未起动，不加）</td></tr>
+<tr><td>C2</td><td><code>#0003</code></td><td><b>脉冲输出停止</b>（不是"端口 3"，别写反）</td></tr>
+<tr><td>S</td><td><code>#0000</code></td><td><b>不使用。</b>手册 3-480：指定变更当前值以外的值时，不使用此操作数的值</td></tr>
+</tbody>
+</table>
+
+<p><span class="tag t-fix">v3 定版</span>第三操作数写常数 <code>#0000</code>，与编程手册 3-481 官方示例一致，<b>不再占 <code>D99</code></b>。若 CX-Programmer 录入时对常数报错，退回 <code>D99</code>，只改这三行。</p>
+
+<div class="danger">
+<p><b><code>@</code> 必须加。</b>手册 3-481 原文：「停止指定端口的脉冲输出（立即停止）。此外，<b>在脉冲输出停止状态下执行本指令时，清除脉冲量设定</b>。」</p>
+<p>若写成常 ON 的 <code>INI</code>，每个扫描周期都清一次 <code>A280.02</code>（脉冲量设定标志），后面 <code>PLS2</code> 的脉冲量立不住，<b>轴从此起不来</b>。这是本功能唯一能让设备彻底干不了的写法错误。</p>
+</div>
+
+<h4>1.5 第四段：记录停止瞬间位置（12 行）</h4>
+<pre><code>LD W1.00
+MOV A276 D81
+LD W1.00
+MOV A277 D82
+LD W1.00
+MOV A278 D83
+LD W1.00
+MOV A279 D84
+LD W1.00
+MOV A322 D85
+LD W1.00
+MOV A323 D86</code></pre>
+
+<table>
+<thead><tr><th>轴</th><th>低 16 位</th><th>高 16 位</th><th>存入</th></tr></thead>
+<tbody>
+<tr><td>端口 0（旋转）</td><td><code>A276</code></td><td><code>A277</code></td><td><code>D81</code> / <code>D82</code></td></tr>
+<tr><td>端口 1（高度）</td><td><code>A278</code></td><td><code>A279</code></td><td><code>D83</code> / <code>D84</code></td></tr>
+<tr><td>端口 2（距离）</td><td><code>A322</code></td><td><code>A323</code></td><td><code>D85</code> / <code>D86</code></td></tr>
+</tbody>
+</table>
+
+<p>用两条 <code>MOV</code> 拆 16 位，<b>不用 <code>MOVL</code></b>；上位机把高地位拼成 int32（低在前）。<br>
+<span class="tag t-no">注意</span><code>A322/A323</code> 才是端口 2 的位置，<code>A326</code> 是端口 2 的<b>状态标志字</b>。现有程序 1919 行 <code>MOVL A326 D608</code> 搬的是状态字，本次不动它，但不要照那个写法抄。</p>
+
+<h4>1.6 第五段：清指令，形成握手（2 行）</h4>
+<pre><code>LD W1.00
+MOV &amp;0 D43</code></pre>
+<p>上位机写 <code>1</code>，PLC 执行完写回 <code>0</code>。上位机读到 <code>0</code> 即代表"PLC 收到了、并且已经执行完"。整个握手只有这一个变量，不需要额外的应答位。</p>
+
+<h4>1.7 第六段：完成标志（8 行，常时执行）</h4>
+<pre><code>LD NOT A280.04
+AND NOT A281.04
+AND NOT A326.04
+MOV &amp;1 D80
+
+LD A280.04
+OR A281.04
+OR A326.04
+MOV &amp;0 D80</code></pre>
+
+<p><code>A280.04 / A281.04 / A326.04</code> 是端口 0/1/2 的"脉冲输出中"标志，<code>0</code> = 停止中。<b>三个都为 0 才是真停了</b>，此时 <code>D80 = 1</code>。</p>
+
+<div class="warn">
+<p><b><code>D80</code> 的含义要读准：它只表示"三个端口都不在输出"，不等于"被停止"。</b></p>
+<p>正常定位到位后它同样是 <code>1</code>。所以上位机判断"这刀是真的被停止"，必须<b>两个条件同时成立</b>：收到 <code>D43</code> 回 <code>0000</code>（握手完成）+ <code>D80 = 1</code>（已停稳）。单看 <code>D80</code> 分不清是停的还是走完的。</p>
+</div>
+
+
+<h3 id="c2">二、上位机侧：定版报文</h3>
+
+<div class="lead">
+<p>串口参数：<b>COM2 / 38400 / 7 数据位 / 偶校验 / 2 停止位</b>，帧尾 <code>*</code>，帧内不含 CR/LF。<br>
+以下六条 FCS 已按"<b>从帧首 <code>@</code> 起逐字符异或</b>"口径全部复算通过。</p>
+</div>
+
+<h4>2.1 上位机实际要用的三条</h4>
+
+<table>
+<thead><tr><th style="width:6%">#</th><th style="width:24%">动作</th><th style="width:44%">发送帧</th><th>正常应答</th></tr></thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><b>发停止</b><br><span style="color:#5b6878;font-size:12.5px">写 D43 ← 1</span></td>
+<td class="mono">@00FA000000000010282002B0000010001<span style="color:#0f6b2f;font-weight:bold">0E</span>*</td>
+<td>27 字符，末尾结束码 <code>00</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><b>确认已执行</b><br><span style="color:#5b6878;font-size:12.5px">读 D43（1 字）</span></td>
+<td class="mono">@00FA000000000010182002B000001<span style="color:#0f6b2f;font-weight:bold">0C</span>*</td>
+<td>31 字符，数据段为 <code>0000</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><b>读状态与位置</b><br><span style="color:#5b6878;font-size:12.5px">读 D80~D86（7 字）</span></td>
+<td class="mono">@00FA00000000001018200500000<span style="color:#0f6b2f;font-weight:bold">07</span>7F*</td>
+<td>55 字符，<code>D80=0001</code> 表示已停稳</td>
+</tr>
+</tbody>
+</table>
+
+<p><span class="tag t-fix">定版纠错</span>第 3 条的历史版本漏写了一个 <code>0</code>（长度字段应为 <code>000007</code> 六位），按旧版发送会得到 FCS 不符。请以本表为准。</p>
+
+<h4>2.2 备用帧</h4>
+
+<table>
+<thead><tr><th style="width:26%">用途</th><th style="width:44%">发送帧</th><th>应答长度</th></tr></thead>
+<tbody>
+<tr><td>只读 <code>D80</code>（1 字）</td><td class="mono">@00FA0000000000101820050000001<span style="color:#0f6b2f;font-weight:bold">79</span>*</td><td>31 字符</td></tr>
+<tr><td>读 <code>D0~D49</code>（50 字，全量看状态）</td><td class="mono">@00FA00000000001018200000000<span style="color:#0f6b2f;font-weight:bold">32</span>7C*</td><td>227 字符</td></tr>
+<tr><td>手动清 <code>D43</code>（复位用，正常不需要）</td><td class="mono">@00FA000000000010282002B0000010000<span style="color:#0f6b2f;font-weight:bold">0F</span>*</td><td>27 字符</td></tr>
+</tbody>
+</table>
+
+<h4>2.3 应答格式与判读</h4>
+
+<pre><code>写命令应答（27 字符）
+@00FA0000000000102 <span class="hi">00</span> xx*
+                    └─ 结束码：00 = 正常
+
+读命令应答（读 N 字 = 27 + 4N 字符）
+@00FA0000000000101 <span class="hi">00</span> 0000 0000 0001 0000 0000 0000 0000 xx*
+                    └─ 结束码             └─ D80  └─ D81~D86 停止瞬间位置
+                                            已停=0001</code></pre>
+
+<table>
+<thead><tr><th style="width:14%">结束码</th><th>含义</th><th>处置</th></tr></thead>
+<tbody>
+<tr><td><code>00</code></td><td>正常</td><td>—</td></tr>
+<tr><td><code>14</code></td><td>FCS 错误</td><td>帧字串被改过，回 2.1 逐字符对</td></tr>
+<tr><td><code>13</code></td><td>FINS 命令不支持 / 长度错</td><td>长度字段位数不对</td></tr>
+<tr><td><code>21</code></td><td>地址越界</td><td>确认 <code>0050</code> 是 D80 的 FINS 写法</td></tr>
+<tr><td><code>23</code></td><td>PLC 在 PROGRAM 模式 / 写保护</td><td>切 MONITOR 再发</td></tr>
+</tbody>
+</table>
+
+
+<h3 id="c3">三、上位机时序（照这四步写）</h3>
+
+<pre><code>① 写 002B ← 0001          <span class="cm">// 发起停止</span>
+      ↓ 等应答 00，超时 300 ms 判失败
+② 读 002B，期望 0000       <span class="cm">// 握手：PLC 已清 D43 = 已执行完</span>
+      ↓ 未回 0000 → 每 100 ms 重读，最多 5 次（共 500 ms）
+③ 读 D80，期望 0001        <span class="cm">// 已停稳</span>
+      ↓ 仍为 0000 → 轴仍在输出，等 50 ms 再读，最多 10 次
+④ 读 D80~D86               <span class="cm">// 拿停止瞬间三轴位置（int32，高地位拼接）</span></code></pre>
+
+<div class="danger">
+<p><b>停止后必须清上位机侧的"定位完成"期待。</b><code>INI</code> 停脉冲时，<code>PLS2</code> 的完成标志是被<b>清除</b>而不是置位（手册附-19）。原程序里有等 <code>A3xx.03</code> 置位的地方，如果不清流程，会一直等下去、表现为"卡死在定位中"。</p>
+<p>停止后要做的事：把本次定位任务标记为"被用户中止"，不要走完成分支，直接回空闲态。</p>
+</div>
+
+
+<h3 id="c4">四、下载与首检（5 步，顺序不能换）</h3>
+
+<ol>
+<li><b>备份</b>：CX-Programmer 里"另存为"一个副本，比如 <code>plc程序信息_before_stop.cxp</code>，不覆盖原文件。</li>
+<li><b>插行</b>：光标定位到<b>段 1 第 1 行</b>，右键 → 插入行，<b>连续插 53 行</b>空白（48 行正文 + 5 行段间隔）。</li>
+<li><b>录入</b>：视图 → 助记符，按 1.2~1.7 <b>逐段</b>录入。<b>每录完一段按一次程序检查（Ctrl+F7）</b>，不要一次粘 48 行——助记符逐行校验，粘错一行会整段错位，报错位置难看。</li>
+<li><b>下载</b>：PLC 切 <code>PROGRAM</code> → 下载 → 回 <code>MONITOR</code>。</li>
+<li><b>首检（不发任何指令）</b>：在线监视这四个值。<br>
+&nbsp;&nbsp;· <code>D43</code> = <code>0000</code><br>
+&nbsp;&nbsp;· <code>D80</code> = <code>0001</code>（三轴都没输出时应当是 1）<br>
+&nbsp;&nbsp;· <code>W1.00</code> = <code>0</code>（不发指令时不该有任何脉冲）<br>
+&nbsp;&nbsp;· <code>D28</code> = <code>0000</code>（空闲态）<br>
+四个都对，再进第 8 章的用例测试。</li>
+</ol>
+
+<div class="warn">
+<p><b>上电后有 1 分钟通信不可用。</b>实测：串口 10:39:23 打开，到 10:40:22 才收到第一个正常应答，中间约 59 秒、21 次固定 34 字节乱码。</p>
+<p>所以下载回来或断电重开后，<b>不要用固定延时判断就绪</b>，用一次探测读（读 <code>D43</code>）成功才算通了。乱码帧 PLC 侧 FCS 不过会丢弃，不会影响 PLC 状态。</p>
+</div>
+
+
+<h3 id="c5">五、现象对照表（现场直接查）</h3>
+
+<table>
+<thead><tr><th style="width:30%">现象</th><th style="width:32%">原因</th><th>处置</th></tr></thead>
+<tbody>
+<tr>
+<td>发 <code>002B</code> 后 <code>D43</code> 一直是 <code>0001</code> 不回 <code>0</code></td>
+<td>六段没插在段 1 最前 / 程序没下载 / <code>W1.00</code> 被别处占用</td>
+<td>在线监视 <code>W1.00</code>，正常应有<b>一个扫描周期的 1</b>。恒 0 → 段没生效；恒 1 → <code>DIFU</code> 被绕过</td>
+</tr>
+<tr>
+<td><code>D43</code> 回 <code>0</code> 但设备还在转</td>
+<td>C1/C2 写反（把 <code>#0003</code> 当端口号）</td>
+<td>核对三行都是 <code>@INI #端口 #0003 #0000</code></td>
+</tr>
+<tr>
+<td>停了一下，立刻又接着走</td>
+<td><code>D32</code> 没清干净，行 1505 重新装载</td>
+<td>确认第二段 9 条 <code>MOV</code> 都在，且排在 <code>INI</code> 之前</td>
+</tr>
+<tr>
+<td>停止后发 <code>0096</code> 起动不了</td>
+<td><code>A280.02</code> 被清（<code>@</code> 漏了）/ 原点未确定</td>
+<td>先查三个 <code>@INI</code> 的 <code>@</code>；再发 <code>001F</code> 回原点</td>
+</tr>
+<tr>
+<td>停止后位置显示跳变</td>
+<td><code>INI #3</code> 不清当前值（手册附-19），跳变来自机械回弹被编码器读到</td>
+<td>属正常；以 <code>D81~D86</code> 记录的停止瞬间值为准</td>
+</tr>
+<tr>
+<td>连续停 5 次后轴起不来</td>
+<td><code>@INI</code> 写成了 <code>INI</code></td>
+<td>这是致命错误，改回 <code>@INI</code> 重新下载</td>
+</tr>
+<tr>
+<td>应答 FCS 不符</td>
+<td>帧被改过 / 长度字段少一位</td>
+<td>只从本文复制，不要手工敲</td>
+</tr>
+</tbody>
+</table>
+
+
+<p class="note">原「六、地址与占用速查」一节已删除：与第一部分「二、指令与地址分配」重复。</p>
+<p class="note">原「七、本文与 11 号文档的差异」一节已删除：两文已合并为一册，此节无意义。</p>
+<h2 id="p20">第三部分 · 上线前验证（原 13 号文）</h2>
+
+<p>配套文件：<code>Doc\11_脉冲停止实施.md</code>（改动方案）、<code>probe_demo\probes\pulse_stop_verify.cpp</code>（验证程序）</p>
+<hr>
+
+<h3>0 结论先行</h3>
+<p>上线前必须过 <strong>6 项</strong>，其中 4 项现在就能做（只读，不改 PLC），2 项必须等梯形图改完并下载后才能做。另 1 项（B3）已由官方手册答复，降级为顺带确认，不阻塞上线。</p>
+<p>任何一项（B3 除外）不过，都停在那一步，不要往下走。</p>
+<div class="tw"><table><thead><tr><th>层</th><th>项目</th><th>何时做</th><th>风险</th></tr></thead><tbody><tr><td>L1 只读</td><td>A1~A4</td><td>现在</td><td>零风险，只发读帧</td></tr><tr><td>L2 写入</td><td>B1~B2</td><td>下载后</td><td>会真的触发停止逻辑，机械必须在停</td></tr><tr><td>L2 顺带</td><td>B3</td><td>下载后</td><td>官方已答复不会置位，不阻塞</td></tr><tr><td>L3 现场</td><td>C1~C3</td><td>全部通过后</td><td>带机械、带燃烧</td></tr></tbody></table></div>
+<hr>
+
+<h3>1 A 层：只读验证（现在就做）</h3>
+<h4>A1 <code>D43</code> 有没有外部写入源</h4>
+<p><strong>为什么必须先做这项</strong>：程序里 <code>D43</code> 一处都没出现，但 <code>D45~D48</code> 就是反例——程序没写，现场却有 <code>0032/0032/2EE0/07D0</code>。说明有程序外的东西在写 D 区。如果那个东西也扫到 <code>D43</code>，指令字会被莫名置位，试验跑到一半机器突然停。</p>
+<p><strong>方法</strong>（程序 V1，已挂菜单 15）：</p>
+<pre><code>menu 15 → 选 1 → 端口 COM2 → 波特率 38400 → 监视分钟数 30</code></pre>
+<p>一次读 <code>D43~D90</code> 共 48 字，一帧搞定 A1 和 A2。每秒一次，共 1800 次，任何变化都当场打星号并指出是哪个地址。</p>
+<p>手工方法（不上工具时）：串口助手每 10 秒发一次</p>
+<pre><code>@00FA000000000010182002B0000010C*</code></pre>
+<p><strong>判据</strong>：1800 次全部回 <code>0000</code>，且无一次通信失败。</p>
+<p><strong>不过怎么办</strong>：换地址。<code>D87</code>~<code>D90</code> 同样空闲，且离 <code>D45~D48</code> 更远。换地址后 第一部分里所有 <code>002B</code> 要同步改。</p>
+<hr>
+<h4>A2 <code>D80</code>~<code>D90</code> 是否恒 0</h4>
+<p>同 A1 同一次运行，V1 已经把这段一起读回来了，不用单独再跑。手工方法才需要单独发帧：</p>
+<pre><code>@00FA00000000001018200500000077F*</code></pre>
+<p>读 <code>D80</code> 起 7 字。</p>
+<p><strong>判据</strong>：全部 <code>0000</code>，且 30 分钟不变。只要有一个非 0 或中途变化，说明这一段被别的东西用了，要重新分配。</p>
+<hr>
+<h4>A3 A 区脉冲状态的基线</h4>
+<p><strong>目的</strong>：把&quot;改之前的样子&quot;拍个照，改完才有对比。</p>
+<p>程序 V3 会读两组（A 区字区码 B3，不是 30——30 是 CIO 位区，写错会读到别的东西）：</p>
+<pre><code>@00FA0000000000101B3011400000604*     A276~A281（6 字）
+@00FA0000000000101B3014200000607*     A322~A327（6 字）</code></pre>
+<p>对应关系（操作手册附-19/附-20 页）：</p>
+<div class="tw"><table><thead><tr><th>地址</th><th>含义</th></tr></thead><tbody><tr><td><code>A276</code>/<code>A277</code></td><td>端口 0 当前值 低/高</td></tr><tr><td><code>A278</code>/<code>A279</code></td><td>端口 1 当前值 低/高</td></tr><tr><td><code>A280</code></td><td>端口 0 状态字</td></tr><tr><td><code>A281</code></td><td>端口 1 状态字</td></tr><tr><td><code>A322</code>/<code>A323</code></td><td>端口 2 当前值 低/高</td></tr><tr><td><code>A324</code>/<code>A325</code></td><td>端口 3 当前值 低/高</td></tr><tr><td><code>A326</code></td><td>端口 2 状态字</td></tr><tr><td><code>A327</code></td><td>端口 3 状态字</td></tr></tbody></table></div>
+<p>状态字按位：</p>
+<div class="tw"><table><thead><tr><th>位</th><th>含义</th></tr></thead><tbody><tr><td><code>.03</code></td><td>输出结束</td></tr><tr><td><code>.04</code></td><td>输出中（0 = 停止中）</td></tr><tr><td><code>.07</code></td><td>停止异常</td></tr></tbody></table></div>
+<p><strong>判据</strong>：静止时 <code>A280</code>/<code>A281</code>/<code>A326</code> 的 <code>.04</code> 都是 0，<code>.07</code> 都是 0。</p>
+<p><strong>注意 A 区地址写法</strong>：<code>A276</code> 十进制 = 十六进制 <code>0114</code>，帧里按 HEX 写。如果读回来数据明显不合理（比如全是 <code>0000</code> 但轴在动），换成 BCD 写法 <code>0276</code> 再试一次，两种表示在 CP1H 上只有一种对。</p>
+<hr>
+<h4>A4 通信基线</h4>
+<p>跑一次现有菜单 14（DM 全量读取），确认 50 字块能正常读到，应答 227 字符。</p>
+<pre><code>@00FA00000000001018200000000327C*</code></pre>
+<p><strong>判据</strong>：<code>D0</code>~<code>D11</code> 温度值合理（室温 20 多度，<code>00EF</code> 之类），<code>7FFF</code> 表示断偶。</p>
+<p><strong>不过怎么办</strong>：链路本身有问题，后面所有验证都没意义，先修串口。</p>
+<hr>
+
+<h3>2 B 层：下载后验证</h3>
+<p>前提：第二部分「一、PLC 侧：定版梯形图」 的梯形图已录入、编译 0 错误、已下载、PLC 已回 <code>MONITOR</code>。</p>
+<h4>B1 写握手（最关键的一项）</h4>
+<p><strong>方法</strong>（程序 V2）：</p>
+<pre><code>menu 15 → 选 2 → COM2 → 38400 → 输入 YES</code></pre>
+<p>程序做三件事：</p>
+<ol>
+<li>读 <code>D43</code>，必须为 <code>0000</code></li>
+<li>写 <code>D43 = 0001</code>：<code>@00FA000000000010282002B00000100010E*</code></li>
+<li>每 20 ms 读一次 <code>D43</code>，最多 2 秒，看它什么时候回到 <code>0000</code></li>
+</ol>
+<p><strong>判据</strong>：</p>
+<div class="tw"><table><thead><tr><th>现象</th><th>结论</th></tr></thead><tbody><tr><td>写帧有应答，<code>D43</code> 在 100 ms 内回 <code>0000</code></td><td>✓ 程序段被执行了</td></tr><tr><td>写帧有应答，<code>D43</code> 一直是 <code>0001</code></td><td>✗ 这段没执行：检查 <code>LD= D43 &amp;1</code> 录入、检查这段是否插在段 1 最前</td></tr><tr><td>写帧无应答或结束码非 <code>00</code></td><td>✗ 通信问题，回到 A4</td></tr><tr><td><code>D43</code> 回 <code>0000</code> 但 <code>D80</code> 不是 <code>0001</code></td><td>✗ 握手通但状态段没跑，检查 <code>D80</code> 那段</td></tr></tbody></table></div>
+<p><strong>注意</strong>：<code>D80</code> 在静止时也是 <code>0001</code>（三端口都不在输出中），所以<strong>不能单独用 <code>D80</code> 判断&quot;刚才那次停了&quot;</strong>。判断依据是 <code>D43</code> 被清回 0。</p>
+<hr>
+<h4>B2 停止位置有没有记下来</h4>
+<p>写 <code>D43=0001</code> 之后立刻读：</p>
+<pre><code>@00FA00000000001018200500000077F*</code></pre>
+<p><strong>判据</strong>：<code>D81</code>~<code>D86</code> 有值，且与当前实际位置一致（静止不动时，这六个数应该等于各端口当前值）。</p>
+<p>如果全是 <code>0000</code> 而 <code>A276</code>/<code>A278</code>/<code>A322</code> 有值，说明 <code>MOV</code> 那六条没执行或搬错了地址。</p>
+<hr>
+<h4>B3 <code>INI</code> 对空端口执行会不会置异常位：官方已答复，不必实测</h4>
+<p><strong>结论</strong>：不会置位，本项降级为「顺带确认」，不阻塞上线。</p>
+<p><strong>依据</strong>：操作手册附-19 页，<code>A280.07</code> 脉冲输出停止异常标志的定义是「用原点搜索功能在脉冲输出中发生异常时为 1」，更新时机只列了「电源 ON 时清除 / 原点搜索开始时 / 脉冲输出停止异常发生时」。</p>
+<p>只有 <code>ORG</code> 原点搜索出错会置这一位。<code>INI</code> 主动停不在触发条件里。</p>
+<p><strong>仍可顺手做</strong>（不作为判据，不阻塞）：</p>
+<ol>
+<li>先跑 A3，记录 <code>A280</code>/<code>A281</code>/<code>A326</code></li>
+<li>跑 B1（写一次 <code>D43=0001</code>，此时三个端口本来都静止）</li>
+<li>再跑 A3 对比</li>
+</ol>
+<p><strong>判据</strong>：<code>.07</code> 位无变化。若有变化，说明现场 PLC 固件与手册版本不一致，届时再查，不预先改程序。</p>
+<hr>
+
+<h3>3 C 层：现场带机械验证</h3>
+<p>这三项必须人在现场，手放在急停上。</p>
+<h4>C1 定位中途停</h4>
+<ol>
+<li>用现有菜单 12 发一个长距离坐标（比如 <code>D116 = 2000</code>，对应 20000 脉冲）</li>
+<li>轴开始走之后，立刻跑 V2 写 <code>D43=0001</code></li>
+<li>看轴是否立即停下</li>
+</ol>
+<p><strong>判据</strong>：停下，且 <code>A281.04</code> 变 0。</p>
+<p><strong>记录</strong>：从写指令到实际停下的时间差。这是&quot;响应延迟&quot;，要写进操作手册。</p>
+<hr>
+<h4>C2 停完重发同一坐标能不能续走</h4>
+<p><strong>目的</strong>：确认从停止点续走。官方两条规则推出来是「续走」，但没有一句直接写，所以现场复核一次。</p>
+<p><strong>官方依据</strong>：</p>
+<div class="tw"><table><thead><tr><th>出处</th><th>原文要点</th></tr></thead><tbody><tr><td>编程手册 3-498 页</td><td><code>PLS2 → INI</code> 是「脉冲输出量不保持」，当前脉冲输出量被清除</td></tr><tr><td>操作手册附-19 页</td><td>脉冲输出当前值只在 <code>INI</code> <strong>当前值变更</strong>（<code>C2=#0002</code>）时清除，<code>#0003</code> 停止不在清除条件内</td></tr></tbody></table></div>
+<p>两个说法不冲突：被清的是「还剩多少脉冲没发」这个中间量，PV（现在在哪）保留。<code>PLS2</code> 绝对定位按「目标 − 当前 PV」重算脉冲量，所以重发会走剩余那段。</p>
+<p><strong>步骤</strong>：</p>
+<ol>
+<li>C1 之后，不动机械</li>
+<li>先读一次 <code>A276</code>/<code>A278</code>/<code>A322</code>，记下停止点 PV</li>
+<li>重新下发同一个 <code>D116</code> 坐标</li>
+<li>观察轴的动作，走完后再读一次 PV</li>
+</ol>
+<p><strong>判据</strong>（两种都算合格，但要记录是哪一种）：</p>
+<div class="tw"><table><thead><tr><th>现象</th><th>含义</th><th>上位机要做的</th></tr></thead><tbody><tr><td>从停止点继续走完剩余距离，结束 PV = 目标值</td><td>当前值保留（预期结果）</td><td>直接重发同坐标即可</td></tr><tr><td>退回起点重新走完整个距离</td><td>当前值被清</td><td>重发前先读 <code>A278</code>/<code>A322</code>，按剩余量算新坐标</td></tr></tbody></table></div>
+<p><strong>这一项直接决定上位机停止后怎么恢复，必须测。</strong></p>
+<hr>
+<h4>C3 原有功能不受影响</h4>
+<p>跑一遍完整试验流程，确认：</p>
+<ul>
+<li>12 路温度正常读</li>
+<li>三个轴都能正常定位</li>
+<li>回原点 <code>001F</code> 正常</li>
+<li>段 2 的加权字（<code>D12</code>/<code>D14</code>/<code>D16</code>/<code>D18</code>）正常</li>
+</ul>
+<p><strong>判据</strong>：与改之前完全一致。</p>
+<hr>
+
+<h3>4 验证程序怎么用</h3>
+<h4>4.1 编译（不改动现有工程也能跑）</h4>
+<p><code>probes\pulse_stop_verify.cpp</code> 只依赖 <code>common\serial_port.cpp</code>、<code>common\logger.cpp</code>，可以单独编一个临时 exe：</p>
+<pre><code class="language-bat">cl /nologo /std:c++17 /utf-8 /EHsc /Od /MDd ^
+   /Fe:psverify.exe /Fo:build\ ^
+   probes\pulse_stop_verify.cpp common\serial_port.cpp common\logger.cpp ^
+   setupapi.lib</code></pre>
+<p>但这样没有 <code>main</code>，链接会失败。所以要么挂菜单，要么临时加一个 main。</p>
+<h4>4.2 挂到主菜单（要改三个文件，等你确认再动）</h4>
+<p><code>main.cpp</code>：</p>
+<pre><code class="language-cpp">#include &quot;probes/pulse_stop_verify.h&quot;          // 加在其它 include 之后</code></pre>
+<p>菜单打印里加一行：</p>
+<pre><code class="language-cpp">Logger::console(&quot;  15 脉冲停止上线前验证&quot;);</code></pre>
+<p>分支里加：</p>
+<pre><code class="language-cpp">if (c == &quot;15&quot;) { psv::runMenu(); continue; }</code></pre>
+<p><code>build.bat</code> 和 <code>build_nopause.bat</code> 各加一行源文件：</p>
+<pre><code class="language-bat">   probes\pulse_stop_verify.cpp ^</code></pre>
+<h4>4.3 子菜单说明</h4>
+<div class="tw"><table><thead><tr><th>选项</th><th>作用</th><th>是否写 PLC</th></tr></thead><tbody><tr><td>1</td><td>V1 静置监视 <code>D43</code>~<code>D90</code>（一帧 48 字，覆盖 A1 + A2）</td><td>否</td></tr><tr><td>2</td><td>V2 写握手</td><td>是，只写 <code>D43</code> 一个字</td></tr><tr><td>3</td><td>V3 读 A 区状态</td><td>否</td></tr><tr><td>4</td><td>V4 读 <code>D80</code>~<code>D90</code></td><td>否</td></tr><tr><td>5</td><td>V5 全流程</td><td>是</td></tr></tbody></table></div>
+<p>选项 2 和 5 都要人工输入 <code>YES</code> 才会发写帧。</p>
+<h4>4.4 落盘</h4>
+<p><code>log\psverify_verify_时间戳.csv</code>、<code>log\psverify_full_时间戳.csv</code>，字段：</p>
+<pre><code>time,wrote,cleared,clear_ms,d43_after,d80,d81,d82,d83,d84,d85,d86</code></pre>
+<p><code>clear_ms</code> 是从写帧发出到读到 <code>D43=0000</code> 的毫秒数，这个数是响应延迟的实测值。</p>
+<hr>
+
+<h3>5 一页速查：每项的帧</h3>
+<div class="tw"><table><thead><tr><th>用途</th><th>完整帧</th></tr></thead><tbody><tr><td>读 <code>D43</code> 1 字</td><td><code>@00FA000000000010182002B0000010C*</code></td></tr><tr><td>写 <code>D43 = 0001</code></td><td><code>@00FA000000000010282002B00000100010E*</code></td></tr><tr><td>写 <code>D43 = 0000</code></td><td><code>@00FA000000000010282002B00000100000F*</code></td></tr><tr><td>读 <code>D80</code>~<code>D86</code> 7 字</td><td><code>@00FA00000000001018200500000077F*</code></td></tr><tr><td>读 <code>D0</code>~<code>D49</code> 50 字</td><td><code>@00FA00000000001018200000000327C*</code></td></tr><tr><td>读 <code>A276</code>~<code>A281</code> 6 字</td><td><code>@00FA0000000000101B3011400000604*</code></td></tr><tr><td>读 <code>A280</code>~<code>A281</code> 2 字</td><td><code>@00FA0000000000101B301180000020C*</code></td></tr><tr><td>读 <code>A322</code>~<code>A327</code> 6 字</td><td><code>@00FA0000000000101B3014200000607*</code></td></tr><tr><td>读 <code>A326</code>~<code>A327</code> 2 字</td><td><code>@00FA0000000000101B3014600000207*</code></td></tr><tr><td>读 <code>W1</code> 1 字</td><td><code>@00FA0000000000101B1000100000104*</code></td></tr></tbody></table></div>
+<p>FCS 全部按 <code>@</code> 到 FCS 前逐字符异或算出，可直接抄进串口助手，末尾带 <code>\r</code>。</p>
+<p>区码对照：DM 字 82、A（AR）字 B3、CIO 字 B0、W（WR）字 B1。</p>
+<hr>
+
+<h3>6 判定汇总</h3>
+<p>上线前必须满足才算通过（B3 为顺带确认，不打勾不影响上线）：</p>
+<ul>
+<li>[ ] A1 <code>D43</code> 静置 30 分钟无变化</li>
+<li>[ ] A2 <code>D80</code>~<code>D90</code> 静置 30 分钟无变化</li>
+<li>[ ] A3 三个端口 <code>.04</code> 位静止时为 0</li>
+<li>[ ] A4 50 字块读正常，温度值合理</li>
+<li>[ ] B1 写 <code>0001</code> 后 <code>D43</code> 在 100 ms 内回 <code>0000</code></li>
+<li>[ ] B2 <code>D81</code>~<code>D86</code> 有值且与实际位置一致</li>
+<li>[ ] B3（顺带）写 <code>0001</code> 前后 <code>.07</code> 位无变化</li>
+<li>[ ] C1 定位中途能停</li>
+<li>[ ] C2 停止后行为已记录（预期续走，重走则改上位机）</li>
+<li>[ ] C3 原有功能无变化</li>
+</ul>
+<hr>
+
+<h3>7 不过怎么办</h3>
+<div class="tw"><table><thead><tr><th>项</th><th>不过的表现</th><th>处理</th></tr></thead><tbody><tr><td>A1</td><td><code>D43</code> 自己变</td><td>换 <code>D87</code>，全文档同步改地址</td></tr><tr><td>A2</td><td><code>D80</code> 被占</td><td>往后顺延到 <code>D91~D97</code></td></tr><tr><td>A4</td><td>通信不稳</td><td>先修串口，不谈功能</td></tr><tr><td>B1</td><td>写了不回 <code>0000</code></td><td>这段没执行：查 <code>LD=</code> 录入、查插入位置是否在段 1 最前</td></tr><tr><td>B1</td><td>写了无应答</td><td>通信问题</td></tr><tr><td>B2</td><td>位置全 0</td><td><code>MOV</code> 六条没执行，查端口 2 是否写成了 <code>A326</code>（错）而不是 <code>A322</code>（对）</td></tr><tr><td>B3</td><td><code>.07</code> 被置 1</td><td>不改程序。官方说不会置位，真出现了说明固件与手册不一致，记录下来单独查</td></tr><tr><td>C1</td><td>不停</td><td>回到 B1，说明程序没真执行</td></tr><tr><td>C2</td><td>退回起点重走</td><td>上位机改逻辑：停后先读位置，算剩余量</td></tr><tr><td>C3</td><td>原有功能坏</td><td>立刻回滚，见 第三部分「8 回滚」</td></tr></tbody></table></div>
+<hr>
+
+<h3>8 回滚</h3>
+<ol>
+<li>CX-Programmer 打开 <code>新程序1_现场_YYYYMMDD.cxp</code> 备份，整段下载</li>
+<li>上位机 <code>intent_table</code> 两行改回 <code>HOME/001F</code>，<code>cmd_table</code> 删掉 <code>PULSE_STOP</code></li>
+<li><code>D43</code>、<code>D80</code>~<code>D90</code> 不用恢复，程序删了它们就没人碰</li>
+</ol>
+<p>回滚只需要下程序，不碰设置、不碰数据区。</p>
+
+</main></body></html>

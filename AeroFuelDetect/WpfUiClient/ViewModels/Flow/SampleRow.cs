@@ -28,7 +28,7 @@ namespace WpfAppUI.ViewModels
         // 表列“水流量 L/min”：现场没有水流量计，取 IniSetting.ini 的 SCANSHUC29
         // 水流速率设定值（旧 Form1D 第 11 列同样是 TextBox9 设定值），不是实测。
         public double WaterRate { get; set; }          // 水流量 L/min（设定值）
-        public double HeatRate { get; set; }           // 热流速率 W = 热容 × (出水 − 进水)
+        public double HeatRate { get; set; }           // 热流速率 W = ρ·C·V̇·(出水 − 进水)，见 Interop\HeatCalc.cs
         public double HeatFlux { get; set; }           // 热通量 kW/m2
         public double Pressure { get; set; }           // 流体压力 bar
         public double PressureKpa => Pressure * 100.0; // 表格按 kPa 显示（旧 Form1D 列名）

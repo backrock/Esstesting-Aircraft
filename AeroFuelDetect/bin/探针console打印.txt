@@ -1,0 +1,707 @@
+E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin>.\现场探针.cmd
+==== AeroFuelDetect on-site probe 20261201_123536 ====
+log file: logs\onsite_20261201_123536.txt
+==============================================
+==== AeroFuelDetect on-site probe 20261201_123536 ====
+==============================================
+[1/7] COM ports
+COM ports: COM1;COM2;COM3;COM4;COM5;COM6;COM7;COM8
+[2/7] PLC HostLink read DM0000 50 words (read only)
+count clamped to 50 (one FA response carries 50 words)
+# PLC DM read probe
+# config   : E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+# port     : COM2 38400,7E2 tmo=600ms
+2F*\rme    : @00FA00000000001018200000000327C*
+# request  : D0000 count=000032
+2026-12-01 12:35:36.705 [INFO] serial open ok: COM2 38400,7E2 tmo=600ms
+2026-12-01 12:35:36.706 [INFO] HostLink open: unit=0 addrEncoding=hex
+TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D] ascii=[@00FA00000000001018200000000327C*.]
+RX len=227 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 45 36 30 30 45 36 30 30 45 36 30 30 45 36 30 30 45 38 30 30 45 38 30 30 45 38 30 30 45 33 30 30 45 32 37 46 46 46 37 46 46 46 37 46 46 46 30 38 41 44 30 30 30 30 30 38 41 34 30 30 30 30 30 38 41 45 30 30 30 30 30 38 41 34 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 38 41 45 30 30 31 36 30 38 41 45 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 33 32 30 30 33 32 32 45 45 30 30 37 44 30 30 30 30 30 33 39 2A 0D] ascii=[@00FA00400000000101000000E600E600E600E600E800E800E800E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000039*.]
+result   : ok=1 timeout=0 endcode=0000 rxLen=227
+message  : ok (50 words)
+
+idx  DM       HEX     DEC    meaning
+0    D0000   00E6    230    T1 (thermocouple, x0.1 C)
+1    D0001   00E6    230    T2 (thermocouple, x0.1 C)
+2    D0002   00E6    230    T3 (thermocouple, x0.1 C)
+3    D0003   00E6    230    T4 (thermocouple, x0.1 C)
+4    D0004   00E8    232    T5 (thermocouple, x0.1 C)
+5    D0005   00E8    232    T6 (thermocouple, x0.1 C)
+6    D0006   00E8    232    T7 (thermocouple, x0.1 C)
+7    D0007   00E3    227    T8 (thermocouple, x0.1 C)
+8    D0008   00E2    226    T9 (thermocouple, x0.1 C)
+9    D0009   7FFF    32767  T10 (thermocouple, x0.1 C)
+10   D000A   7FFF    32767  unused by the old software
+11   D000B   7FFF    32767  unused by the old software
+12   D000C   08AD    2221   water-in temperature (x0.1 C)
+13   D000D   0000    0      unused by the old software
+14   D000E   08A4    2212   water-out temperature (x0.1 C)
+15   D000F   0000    0      unused by the old software
+16   D0010   08AE    2222   liquid temperature (x0.1 C)
+17   D0011   0000    0      unused by the old software
+18   D0012   08A4    2212   unused by the old software
+19   D0013   0000    0      unused by the old software
+20   D0014   0000    0      unused by the old software
+21   D0015   0000    0      unused by the old software
+22   D0016   0000    0      unused by the old software
+23   D0017   0000    0      unused by the old software
+24   D0018   08AE    2222   limit bits D0024 (bit0..2), written by SUB_C
+25   D0019   0016    22     unused by the old software
+26   D001A   08AE    2222   output readback D0026 (bit0=OUT1,bit1=OUT2,bit2=OUT3)
+27   D001B   0000    0      unused by the old software
+28   D001C   0000    0      unused by the old software
+29   D001D   0000    0      unused by the old software
+30   D001E   0000    0      unused by the old software
+31   D001F   0000    0      unused by the old software
+32   D0020   0000    0      unused by the old software
+33   D0021   0000    0      unused by the old software
+34   D0022   0000    0      unused by the old software
+35   D0023   0000    0      unused by the old software
+36   D0024   0000    0      unused by the old software
+37   D0025   0000    0      unused by the old software
+38   D0026   0000    0      unused by the old software
+39   D0027   0000    0      unused by the old software
+40   D0028   0000    0      unused by the old software
+41   D0029   0000    0      unused by the old software
+42   D002A   0000    0      unused by the old software
+43   D002B   0000    0      unused by the old software
+44   D002C   0000    0      unused by the old software
+45   D002D   0032    50     unused by the old software
+46   D002E   0032    50     unused by the old software
+47   D002F   2EE0    12000  unused by the old software
+48   D0030   07D0    2000   unused by the old software
+49   D0031   0000    0      unused by the old software
+
+# log saved: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\logs\probe_plc_20261201_123536.log
+[3/7] PLC HostLink read DM0100 8 words (read only)
+# PLC DM read probe
+# config   : E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+# port     : COM2 38400,7E2 tmo=800ms
+50*\rme    : @00FA000000000010182010000000874*
+# request  : D0100 count=000008
+2026-12-01 12:35:36.928 [INFO] serial open ok: COM2 38400,7E2 tmo=800ms
+2026-12-01 12:35:36.928 [INFO] HostLink open: unit=0 addrEncoding=hex
+TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 31 30 30 30 30 30 30 30 38 37 34 2A 0D] ascii=[@00FA000000000010182010000000874*.]
+RX len=59 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 34 33 2A 0D] ascii=[@00FA0040000000010100000000000000000000000000000000000043*.]
+result   : ok=1 timeout=0 endcode=0000 rxLen=59
+message  : ok (8 words)
+
+idx  DM       HEX     DEC    meaning
+0    D0100   0000    0      T1 (thermocouple, x0.1 C)
+1    D0101   0000    0      T2 (thermocouple, x0.1 C)
+2    D0102   0000    0      T3 (thermocouple, x0.1 C)
+3    D0103   0000    0      T4 (thermocouple, x0.1 C)
+4    D0104   0000    0      T5 (thermocouple, x0.1 C)
+5    D0105   0000    0      T6 (thermocouple, x0.1 C)
+6    D0106   0000    0      T7 (thermocouple, x0.1 C)
+7    D0107   0000    0      T8 (thermocouple, x0.1 C)
+
+# log saved: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\logs\probe_plc_20261201_123536.log
+[4/7] Modbus RTU COM1 slaves 1-16 (read only)
+# Modbus RTU read probe (read only, fc03/fc04 only)
+# config   : E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+# port     : COM1 9600,8N1 tmo=500ms
+# slaves   : 1..16
+# note     : fc03 = holding registers, fc04 = input registers; ADAM-4117/4118 reject 04
+2026-12-01 12:35:37.053 [INFO] serial open ok: COM1 9600,8N1 tmo=500ms
+2026-12-01 12:35:37.053 [INFO] ModbusRTU port open: COM1 9600,8N1 tmo=500ms
+
+# slaves answering anything: 0 attempt(s)
+# an all-silent log means: wrong port, wrong baud/parity, no converter power, or
+# the unit really speaks a private protocol (FIDAMAT 6 / native U23 / O61 = ELAN/CSM).
+# log saved: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\logs\probe_rtu_20261201_123537.log
+[5/7] Modbus RTU COM3 slaves 1-8 (read only)
+# Modbus RTU read probe (read only, fc03/fc04 only)
+# config   : E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+# port     : COM3 9600,8N1 tmo=500ms
+# slaves   : 1..8
+# note     : fc03 = holding registers, fc04 = input registers; ADAM-4117/4118 reject 04
+2026-12-01 12:38:33.014 [INFO] serial open ok: COM3 9600,8N1 tmo=500ms
+2026-12-01 12:38:33.014 [INFO] ModbusRTU port open: COM3 9600,8N1 tmo=500ms
+
+# slaves answering anything: 0 attempt(s)
+# an all-silent log means: wrong port, wrong baud/parity, no converter power, or
+# the unit really speaks a private protocol (FIDAMAT 6 / native U23 / O61 = ELAN/CSM).
+# log saved: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\logs\probe_rtu_20261201_123832.log
+[6/7] Modbus TCP modules, raw registers + eng values
+2026-12-01 12:40:00.411 [INFO] modbus tcp: devices=2 poll=400ms enabled=true
+config: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+MBAP tid=1 proto=0 unit=1 fc=0x04 start=0 count=8 adu_len=12 reply_len=25  pt100 192.168.1.12:502
+MBAP tid=1 proto=0 unit=1 fc=0x04 start=0 count=16 adu_len=12 reply_len=41  analog 192.168.1.11:502
+2026-12-01 12:40:00.859 [INFO] modbus pt100 online (192.168.1.12:502, 8 regs)
+{"devices":[{"count":8,"enabled":true,"eng":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68},"err_count":0,"error":"","function":4,"ip":"192.168.1.12","key":"pt100","name":"PT100\u6e29\u5ea6\u6a21\u5757","ok_count":1,"online":true,"port":502,"raw":[32768,32768,32768,32768,32768,32768,32768,32768],"role":"pt100","start":0,"unit":1,"updated_ms":1796100000859},{"count":16,"enabled":true,"eng":{},"err_count":1,"error":"response timeout (800 ms)","function":4,"ip":"192.168.1.11","key":"analog","name":"\u6a21\u62df\u91cf\u6a21\u5757","ok_count":0,"online":false,"port":502,"raw":[],"role":"analog","start":0,"unit":1,"updated_ms":0}],"enabled":true,"mock":false,"ok":true,"poll_ms":400,"values":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68}}
+[7/7] one snapshot (pressure/flow engineering values)
+2026-12-01 12:40:01.764 [INFO] ================ core start (in-process) ================
+2026-12-01 12:40:01.764 [INFO] config: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+2026-12-01 12:40:01.764 [INFO] module dir: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin
+2026-12-01 12:40:02.013 [INFO] COM ports visible: COM1;COM2;COM3;COM4;COM5;COM6;COM7;COM8
+2026-12-01 12:40:02.017 [INFO] serial open ok: COM2 38400,7E2 tmo=600ms
+2026-12-01 12:40:02.017 [INFO] HostLink open: unit=0 addrEncoding=hex
+2026-12-01 12:40:02.017 [INFO] Analog bus skipped: every RS485 module is enabled:false
+2026-12-01 12:40:02.051 [INFO] continuous CSV: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\data\acq_20261201.csv
+2026-12-01 12:40:02.051 [INFO] DetectFlow init: interval=500ms alarm=on
+2026-12-01 12:40:02.055 [INFO] IniSetting loaded: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\IniSetting.ini keys=120
+2026-12-01 12:40:02.055 [INFO] test length from IniSetting SCANSHUC10: 5 min
+2026-12-01 12:40:02.057 [INFO] modbus tcp: devices=2 poll=400ms enabled=true
+2026-12-01 12:40:02.057 [INFO] acquisition started (simulate=false, write_enabled=true)
+2026-12-01 12:40:02.068 [FRAME] [PLC] TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D] ascii=[@00FA00000000001018200000000327C*.]
+2026-12-01 12:40:02.186 [FRAME] [PLC] RX len=227 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 39 30 30 45 38 30 30 45 39 30 30 45 33 30 30 45 32 37 46 46 46 37 46 46 46 37 46 46 46 30 38 41 44 30 30 30 30 30 38 41 34 30 30 30 30 30 38 41 45 30 30 30 30 30 38 41 34 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 38 41 45 30 30 31 36 30 38 41 45 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 33 32 30 30 33 32 32 45 45 30 30 37 44 30 30 30 30 30 33 39 2A 0D] ascii=[@00FA00400000000101000000E700E700E700E700E900E800E900E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000039*.]
+2026-12-01 12:40:02.703 [INFO] modbus pt100 online (192.168.1.12:502, 8 regs)
+2026-12-01 12:40:02.707 [FRAME] [PLC] TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D] ascii=[@00FA00000000001018200000000327C*.]
+2026-12-01 12:40:02.833 [FRAME] [PLC] RX len=227 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 39 30 30 45 39 30 30 45 39 30 30 45 33 30 30 45 32 37 46 46 46 37 46 46 46 37 46 46 46 30 38 41 44 30 30 30 30 30 38 41 34 30 30 30 30 30 38 41 45 30 30 30 30 30 38 41 34 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 38 41 45 30 30 31 36 30 38 41 45 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 33 32 30 30 33 32 32 45 45 30 30 37 44 30 30 30 30 30 33 38 2A 0D] ascii=[@00FA00400000000101000000E700E700E700E700E900E900E900E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000038*.]
+2026-12-01 12:40:02.860 [INFO] modbus analog online (192.168.1.11:502, 16 regs)
+{"data":{"alarm":false,"alarmInfo":"","alarm_text":"","channels":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68,"t1":23.1,"t10":3276.7,"t2":23.1,"t3":23.1,"t4":23.1,"t5":23.3,"t6":23.3,"t7":23.3,"t8":22.7,"t9":22.6,"t_liquid":222.2,"t_water_in":222.1,"t_water_out":221.2},"elapsed_ms":0,"flow":0,"isAlarm":false,"modbus":{"devices":[{"count":8,"enabled":true,"eng":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68},"err_count":0,"error":"","function":4,"ip":"192.168.1.12","key":"pt100","name":"PT100\u6e29\u5ea6\u6a21\u5757","ok_count":1,"online":true,"port":502,"raw":[32768,32768,32768,32768,32768,32768,32768,32768],"role":"pt100","start":0,"unit":1,"updated_ms":1796100002703},{"count":16,"enabled":true,"eng":{},"err_count":0,"error":"","function":4,"ip":"192.168.1.11","key":"analog","name":"\u6a21\u62df\u91cf\u6a21\u5757","ok_count":0,"online":false,"port":502,"raw":[],"role":"analog","start":0,"unit":1,"updated_ms":0}],"enabled":true,"mock":false,"ok":true,"poll_ms":400,"values":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68}},"modbus_ok":true,"plc_end_code":"0000","plc_ok":true,"pressure":0,"raw_frame":"@00FA00400000000101000000E700E700E700E700E900E900E900E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000038*\r","reg_text":"D0000=00E7 D0001=00E7 D0002=00E7 D0003=00E7 D0004=00E9 D0005=00E9 D0006=00E9 D0007=00E3 D0008=00E2 D0009=7FFF D000A=7FFF D000B=7FFF D000C=08AD D000D=0000 D000E=08A4 D000F=0000 D0010=08AE D0011=0000 D0012=08A4 D0013=0000 D0014=0000 D0015=0000 D0016=0000 D0017=0000 D0018=08AE D0019=0016 D001A=08AE D001B=0000 D001C=0000 D001D=0000 D001E=0000 D001F=0000 D0020=0000 D0021=0000 D0022=0000 D0023=0000 D0024=0000 D0025=0000 D0026=0000 D0027=0000 D0028=0000 D0029=0000 D002A=0000 D002B=0000 D002C=0000 D002D=0032 D002E=0032 D002F=2EE0 D0030=07D0 D0031=0000","remaining_ms":0,"run":false,"running":false,"seq":"","seq_text":"","t1":-327.68,"t2":23.1,"temperature":-327.68,"test_minutes":5,"timestamp":1796100002698,"ts":1796100002698},"ok":true}
+2026-12-01 12:40:03.265 [INFO] core stop requested
+2026-12-01 12:40:03.349 [FRAME] [PLC] TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D] ascii=[@00FA00000000001018200000000327C*.]
+2026-12-01 12:40:03.471 [FRAME] [PLC] RX len=227 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 38 30 30 45 39 30 30 45 39 30 30 45 39 30 30 45 33 30 30 45 32 37 46 46 46 37 46 46 46 37 46 46 46 30 38 41 44 30 30 30 30 30 38 41 34 30 30 30 30 30 38 41 45 30 30 30 30 30 38 41 34 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 38 41 45 30 30 31 36 30 38 41 45 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 33 32 30 30 33 32 32 45 45 30 30 37 44 30 30 30 30 30 33 37 2A 0D] ascii=[@00FA00400000000101000000E700E700E700E800E900E900E900E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000037*.]
+2026-12-01 12:40:03.471 [INFO] ALARM: pressure high (40.16>40)
+2026-12-01 12:40:03.471 [INFO] ALARM: pressure high (40.16>40)
+2026-12-01 12:40:03.999 [INFO] ================ core stop ================
+==============================================
+done.
+
+---------- finished ----------
+Send back the whole "logs" folder, plus this file:
+  logs\onsite_20261201_123536.txt
+Press any key to continue . . .
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin>.\现场探针.cmd
+==== AeroFuelDetect on-site probe 20261201_123536 ====
+log file: logs\onsite_20261201_123536.txt
+==============================================
+==== AeroFuelDetect on-site probe 20261201_123536 ====
+==============================================
+[1/7] COM ports
+COM ports: COM1;COM2;COM3;COM4;COM5;COM6;COM7;COM8
+[2/7] PLC HostLink read DM0000 50 words (read only)
+count clamped to 50 (one FA response carries 50 words)
+# PLC DM read probe
+# config   : E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+# port     : COM2 38400,7E2 tmo=600ms
+2F*\rme    : @00FA00000000001018200000000327C*
+# request  : D0000 count=000032
+2026-12-01 12:35:36.705 [INFO] serial open ok: COM2 38400,7E2 tmo=600ms
+2026-12-01 12:35:36.706 [INFO] HostLink open: unit=0 addrEncoding=hex
+TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D] ascii=[@00FA00000000001018200000000327C*.]
+RX len=227 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 45 36 30 30 45 36 30 30 45 36 30 30 45 36 30 30 45 38 30 30 45 38 30 30 45 38 30 30 45 33 30 30 45 32 37 46 46 46 37 46 46 46 37 46 46 46 30 38 41 44 30 30 30 30 30 38 41 34 30 30 30 30 30 38 41 45 30 30 30 30 30 38 41 34 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 38 41 45 30 30 31 36 30 38 41 45 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 33 32 30 30 33 32 32 45 45 30 30 37 44 30 30 30 30 30 33 39 2A 0D] ascii=[@00FA00400000000101000000E600E600E600E600E800E800E800E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000039*.]
+result   : ok=1 timeout=0 endcode=0000 rxLen=227
+message  : ok (50 words)
+
+idx  DM       HEX     DEC    meaning
+0    D0000   00E6    230    T1 (thermocouple, x0.1 C)
+1    D0001   00E6    230    T2 (thermocouple, x0.1 C)
+2    D0002   00E6    230    T3 (thermocouple, x0.1 C)
+3    D0003   00E6    230    T4 (thermocouple, x0.1 C)
+4    D0004   00E8    232    T5 (thermocouple, x0.1 C)
+5    D0005   00E8    232    T6 (thermocouple, x0.1 C)
+6    D0006   00E8    232    T7 (thermocouple, x0.1 C)
+7    D0007   00E3    227    T8 (thermocouple, x0.1 C)
+8    D0008   00E2    226    T9 (thermocouple, x0.1 C)
+9    D0009   7FFF    32767  T10 (thermocouple, x0.1 C)
+10   D000A   7FFF    32767  unused by the old software
+11   D000B   7FFF    32767  unused by the old software
+12   D000C   08AD    2221   water-in temperature (x0.1 C)
+13   D000D   0000    0      unused by the old software
+14   D000E   08A4    2212   water-out temperature (x0.1 C)
+15   D000F   0000    0      unused by the old software
+16   D0010   08AE    2222   liquid temperature (x0.1 C)
+17   D0011   0000    0      unused by the old software
+18   D0012   08A4    2212   unused by the old software
+19   D0013   0000    0      unused by the old software
+20   D0014   0000    0      unused by the old software
+21   D0015   0000    0      unused by the old software
+22   D0016   0000    0      unused by the old software
+23   D0017   0000    0      unused by the old software
+24   D0018   08AE    2222   limit bits D0024 (bit0..2), written by SUB_C
+25   D0019   0016    22     unused by the old software
+26   D001A   08AE    2222   output readback D0026 (bit0=OUT1,bit1=OUT2,bit2=OUT3)
+27   D001B   0000    0      unused by the old software
+28   D001C   0000    0      unused by the old software
+29   D001D   0000    0      unused by the old software
+30   D001E   0000    0      unused by the old software
+31   D001F   0000    0      unused by the old software
+32   D0020   0000    0      unused by the old software
+33   D0021   0000    0      unused by the old software
+34   D0022   0000    0      unused by the old software
+35   D0023   0000    0      unused by the old software
+36   D0024   0000    0      unused by the old software
+37   D0025   0000    0      unused by the old software
+38   D0026   0000    0      unused by the old software
+39   D0027   0000    0      unused by the old software
+40   D0028   0000    0      unused by the old software
+41   D0029   0000    0      unused by the old software
+42   D002A   0000    0      unused by the old software
+43   D002B   0000    0      unused by the old software
+44   D002C   0000    0      unused by the old software
+45   D002D   0032    50     unused by the old software
+46   D002E   0032    50     unused by the old software
+47   D002F   2EE0    12000  unused by the old software
+48   D0030   07D0    2000   unused by the old software
+49   D0031   0000    0      unused by the old software
+
+# log saved: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\logs\probe_plc_20261201_123536.log
+[3/7] PLC HostLink read DM0100 8 words (read only)
+# PLC DM read probe
+# config   : E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+# port     : COM2 38400,7E2 tmo=800ms
+50*\rme    : @00FA000000000010182010000000874*
+# request  : D0100 count=000008
+2026-12-01 12:35:36.928 [INFO] serial open ok: COM2 38400,7E2 tmo=800ms
+2026-12-01 12:35:36.928 [INFO] HostLink open: unit=0 addrEncoding=hex
+TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 31 30 30 30 30 30 30 30 38 37 34 2A 0D] ascii=[@00FA000000000010182010000000874*.]
+RX len=59 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 34 33 2A 0D] ascii=[@00FA0040000000010100000000000000000000000000000000000043*.]
+result   : ok=1 timeout=0 endcode=0000 rxLen=59
+message  : ok (8 words)
+
+idx  DM       HEX     DEC    meaning
+0    D0100   0000    0      T1 (thermocouple, x0.1 C)
+1    D0101   0000    0      T2 (thermocouple, x0.1 C)
+2    D0102   0000    0      T3 (thermocouple, x0.1 C)
+3    D0103   0000    0      T4 (thermocouple, x0.1 C)
+4    D0104   0000    0      T5 (thermocouple, x0.1 C)
+5    D0105   0000    0      T6 (thermocouple, x0.1 C)
+6    D0106   0000    0      T7 (thermocouple, x0.1 C)
+7    D0107   0000    0      T8 (thermocouple, x0.1 C)
+
+# log saved: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\logs\probe_plc_20261201_123536.log
+[4/7] Modbus RTU COM1 slaves 1-16 (read only)
+# Modbus RTU read probe (read only, fc03/fc04 only)
+# config   : E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+# port     : COM1 9600,8N1 tmo=500ms
+# slaves   : 1..16
+# note     : fc03 = holding registers, fc04 = input registers; ADAM-4117/4118 reject 04
+2026-12-01 12:35:37.053 [INFO] serial open ok: COM1 9600,8N1 tmo=500ms
+2026-12-01 12:35:37.053 [INFO] ModbusRTU port open: COM1 9600,8N1 tmo=500ms
+
+# slaves answering anything: 0 attempt(s)
+# an all-silent log means: wrong port, wrong baud/parity, no converter power, or
+# the unit really speaks a private protocol (FIDAMAT 6 / native U23 / O61 = ELAN/CSM).
+# log saved: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\logs\probe_rtu_20261201_123537.log
+[5/7] Modbus RTU COM3 slaves 1-8 (read only)
+# Modbus RTU read probe (read only, fc03/fc04 only)
+# config   : E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+# port     : COM3 9600,8N1 tmo=500ms
+# slaves   : 1..8
+# note     : fc03 = holding registers, fc04 = input registers; ADAM-4117/4118 reject 04
+2026-12-01 12:38:33.014 [INFO] serial open ok: COM3 9600,8N1 tmo=500ms
+2026-12-01 12:38:33.014 [INFO] ModbusRTU port open: COM3 9600,8N1 tmo=500ms
+
+# slaves answering anything: 0 attempt(s)
+# an all-silent log means: wrong port, wrong baud/parity, no converter power, or
+# the unit really speaks a private protocol (FIDAMAT 6 / native U23 / O61 = ELAN/CSM).
+# log saved: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\logs\probe_rtu_20261201_123832.log
+[6/7] Modbus TCP modules, raw registers + eng values
+2026-12-01 12:40:00.411 [INFO] modbus tcp: devices=2 poll=400ms enabled=true
+config: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+MBAP tid=1 proto=0 unit=1 fc=0x04 start=0 count=8 adu_len=12 reply_len=25  pt100 192.168.1.12:502
+MBAP tid=1 proto=0 unit=1 fc=0x04 start=0 count=16 adu_len=12 reply_len=41  analog 192.168.1.11:502
+2026-12-01 12:40:00.859 [INFO] modbus pt100 online (192.168.1.12:502, 8 regs)
+{"devices":[{"count":8,"enabled":true,"eng":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68},"err_count":0,"error":"","function":4,"ip":"192.168.1.12","key":"pt100","name":"PT100\u6e29\u5ea6\u6a21\u5757","ok_count":1,"online":true,"port":502,"raw":[32768,32768,32768,32768,32768,32768,32768,32768],"role":"pt100","start":0,"unit":1,"updated_ms":1796100000859},{"count":16,"enabled":true,"eng":{},"err_count":1,"error":"response timeout (800 ms)","function":4,"ip":"192.168.1.11","key":"analog","name":"\u6a21\u62df\u91cf\u6a21\u5757","ok_count":0,"online":false,"port":502,"raw":[],"role":"analog","start":0,"unit":1,"updated_ms":0}],"enabled":true,"mock":false,"ok":true,"poll_ms":400,"values":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68}}
+[7/7] one snapshot (pressure/flow engineering values)
+2026-12-01 12:40:01.764 [INFO] ================ core start (in-process) ================
+2026-12-01 12:40:01.764 [INFO] config: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+2026-12-01 12:40:01.764 [INFO] module dir: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin
+2026-12-01 12:40:02.013 [INFO] COM ports visible: COM1;COM2;COM3;COM4;COM5;COM6;COM7;COM8
+2026-12-01 12:40:02.017 [INFO] serial open ok: COM2 38400,7E2 tmo=600ms
+2026-12-01 12:40:02.017 [INFO] HostLink open: unit=0 addrEncoding=hex
+2026-12-01 12:40:02.017 [INFO] Analog bus skipped: every RS485 module is enabled:false
+2026-12-01 12:40:02.051 [INFO] continuous CSV: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\data\acq_20261201.csv
+2026-12-01 12:40:02.051 [INFO] DetectFlow init: interval=500ms alarm=on
+2026-12-01 12:40:02.055 [INFO] IniSetting loaded: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\IniSetting.ini keys=120
+2026-12-01 12:40:02.055 [INFO] test length from IniSetting SCANSHUC10: 5 min
+2026-12-01 12:40:02.057 [INFO] modbus tcp: devices=2 poll=400ms enabled=true
+2026-12-01 12:40:02.057 [INFO] acquisition started (simulate=false, write_enabled=true)
+2026-12-01 12:40:02.068 [FRAME] [PLC] TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D] ascii=[@00FA00000000001018200000000327C*.]
+2026-12-01 12:40:02.186 [FRAME] [PLC] RX len=227 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 39 30 30 45 38 30 30 45 39 30 30 45 33 30 30 45 32 37 46 46 46 37 46 46 46 37 46 46 46 30 38 41 44 30 30 30 30 30 38 41 34 30 30 30 30 30 38 41 45 30 30 30 30 30 38 41 34 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 38 41 45 30 30 31 36 30 38 41 45 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 33 32 30 30 33 32 32 45 45 30 30 37 44 30 30 30 30 30 33 39 2A 0D] ascii=[@00FA00400000000101000000E700E700E700E700E900E800E900E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000039*.]
+2026-12-01 12:40:02.703 [INFO] modbus pt100 online (192.168.1.12:502, 8 regs)
+2026-12-01 12:40:02.707 [FRAME] [PLC] TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D] ascii=[@00FA00000000001018200000000327C*.]
+2026-12-01 12:40:02.833 [FRAME] [PLC] RX len=227 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 39 30 30 45 39 30 30 45 39 30 30 45 33 30 30 45 32 37 46 46 46 37 46 46 46 37 46 46 46 30 38 41 44 30 30 30 30 30 38 41 34 30 30 30 30 30 38 41 45 30 30 30 30 30 38 41 34 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 38 41 45 30 30 31 36 30 38 41 45 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 33 32 30 30 33 32 32 45 45 30 30 37 44 30 30 30 30 30 33 38 2A 0D] ascii=[@00FA00400000000101000000E700E700E700E700E900E900E900E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000038*.]
+2026-12-01 12:40:02.860 [INFO] modbus analog online (192.168.1.11:502, 16 regs)
+{"data":{"alarm":false,"alarmInfo":"","alarm_text":"","channels":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68,"t1":23.1,"t10":3276.7,"t2":23.1,"t3":23.1,"t4":23.1,"t5":23.3,"t6":23.3,"t7":23.3,"t8":22.7,"t9":22.6,"t_liquid":222.2,"t_water_in":222.1,"t_water_out":221.2},"elapsed_ms":0,"flow":0,"isAlarm":false,"modbus":{"devices":[{"count":8,"enabled":true,"eng":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68},"err_count":0,"error":"","function":4,"ip":"192.168.1.12","key":"pt100","name":"PT100\u6e29\u5ea6\u6a21\u5757","ok_count":1,"online":true,"port":502,"raw":[32768,32768,32768,32768,32768,32768,32768,32768],"role":"pt100","start":0,"unit":1,"updated_ms":1796100002703},{"count":16,"enabled":true,"eng":{},"err_count":0,"error":"","function":4,"ip":"192.168.1.11","key":"analog","name":"\u6a21\u62df\u91cf\u6a21\u5757","ok_count":0,"online":false,"port":502,"raw":[],"role":"analog","start":0,"unit":1,"updated_ms":0}],"enabled":true,"mock":false,"ok":true,"poll_ms":400,"values":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68}},"modbus_ok":true,"plc_end_code":"0000","plc_ok":true,"pressure":0,"raw_frame":"@00FA00400000000101000000E700E700E700E700E900E900E900E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000038*\r","reg_text":"D0000=00E7 D0001=00E7 D0002=00E7 D0003=00E7 D0004=00E9 D0005=00E9 D0006=00E9 D0007=00E3 D0008=00E2 D0009=7FFF D000A=7FFF D000B=7FFF D000C=08AD D000D=0000 D000E=08A4 D000F=0000 D0010=08AE D0011=0000 D0012=08A4 D0013=0000 D0014=0000 D0015=0000 D0016=0000 D0017=0000 D0018=08AE D0019=0016 D001A=08AE D001B=0000 D001C=0000 D001D=0000 D001E=0000 D001F=0000 D0020=0000 D0021=0000 D0022=0000 D0023=0000 D0024=0000 D0025=0000 D0026=0000 D0027=0000 D0028=0000 D0029=0000 D002A=0000 D002B=0000 D002C=0000 D002D=0032 D002E=0032 D002F=2EE0 D0030=07D0 D0031=0000","remaining_ms":0,"run":false,"running":false,"seq":"","seq_text":"","t1":-327.68,"t2":23.1,"temperature":-327.68,"test_minutes":5,"timestamp":1796100002698,"ts":1796100002698},"ok":true}
+2026-12-01 12:40:03.265 [INFO] core stop requested
+2026-12-01 12:40:03.349 [FRAME] [PLC] TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D] ascii=[@00FA00000000001018200000000327C*.]
+2026-12-01 12:40:03.471 [FRAME] [PLC] RX len=227 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 38 30 30 45 39 30 30 45 39 30 30 45 39 30 30 45 33 30 30 45 32 37 46 46 46 37 46 46 46 37 46 46 46 30 38 41 44 30 30 30 30 30 38 41 34 30 30 30 30 30 38 41 45 30 30 30 30 30 38 41 34 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 38 41 45 30 30 31 36 30 38 41 45 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 33 32 30 30 33 32 32 45 45 30 30 37 44 30 30 30 30 30 33 37 2A 0D] ascii=[@00FA00400000000101000000E700E700E700E800E900E900E900E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000037*.]
+2026-12-01 12:40:03.471 [INFO] ALARM: pressure high (40.16>40)
+2026-12-01 12:40:03.471 [INFO] ALARM: pressure high (40.16>40)
+2026-12-01 12:40:03.999 [INFO] ================ core stop ================
+==============================================
+done.
+
+---------- finished ----------
+Send back the whole "logs" folder, plus this file:
+  logs\onsite_20261201_123536.txt
+Press any key to continue . . .
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin>.\现场探针.cmd
+==== AeroFuelDetect on-site probe 20261201_123536 ====
+log file: logs\onsite_20261201_123536.txt
+==============================================
+==== AeroFuelDetect on-site probe 20261201_123536 ====
+==============================================
+[1/7] COM ports
+COM ports: COM1;COM2;COM3;COM4;COM5;COM6;COM7;COM8
+[2/7] PLC HostLink read DM0000 50 words (read only)
+count clamped to 50 (one FA response carries 50 words)
+# PLC DM read probe
+# config   : E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+# port     : COM2 38400,7E2 tmo=600ms
+2F*\rme    : @00FA00000000001018200000000327C*
+# request  : D0000 count=000032
+2026-12-01 12:35:36.705 [INFO] serial open ok: COM2 38400,7E2 tmo=600ms
+2026-12-01 12:35:36.706 [INFO] HostLink open: unit=0 addrEncoding=hex
+TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D] ascii=[@00FA00000000001018200000000327C*.]
+RX len=227 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 45 36 30 30 45 36 30 30 45 36 30 30 45 36 30 30 45 38 30 30 45 38 30 30 45 38 30 30 45 33 30 30 45 32 37 46 46 46 37 46 46 46 37 46 46 46 30 38 41 44 30 30 30 30 30 38 41 34 30 30 30 30 30 38 41 45 30 30 30 30 30 38 41 34 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 38 41 45 30 30 31 36 30 38 41 45 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 33 32 30 30 33 32 32 45 45 30 30 37 44 30 30 30 30 30 33 39 2A 0D] ascii=[@00FA00400000000101000000E600E600E600E600E800E800E800E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000039*.]
+result   : ok=1 timeout=0 endcode=0000 rxLen=227
+message  : ok (50 words)
+
+idx  DM       HEX     DEC    meaning
+0    D0000   00E6    230    T1 (thermocouple, x0.1 C)
+1    D0001   00E6    230    T2 (thermocouple, x0.1 C)
+2    D0002   00E6    230    T3 (thermocouple, x0.1 C)
+3    D0003   00E6    230    T4 (thermocouple, x0.1 C)
+4    D0004   00E8    232    T5 (thermocouple, x0.1 C)
+5    D0005   00E8    232    T6 (thermocouple, x0.1 C)
+6    D0006   00E8    232    T7 (thermocouple, x0.1 C)
+7    D0007   00E3    227    T8 (thermocouple, x0.1 C)
+8    D0008   00E2    226    T9 (thermocouple, x0.1 C)
+9    D0009   7FFF    32767  T10 (thermocouple, x0.1 C)
+10   D000A   7FFF    32767  unused by the old software
+11   D000B   7FFF    32767  unused by the old software
+12   D000C   08AD    2221   water-in temperature (x0.1 C)
+13   D000D   0000    0      unused by the old software
+14   D000E   08A4    2212   water-out temperature (x0.1 C)
+15   D000F   0000    0      unused by the old software
+16   D0010   08AE    2222   liquid temperature (x0.1 C)
+17   D0011   0000    0      unused by the old software
+18   D0012   08A4    2212   unused by the old software
+19   D0013   0000    0      unused by the old software
+20   D0014   0000    0      unused by the old software
+21   D0015   0000    0      unused by the old software
+22   D0016   0000    0      unused by the old software
+23   D0017   0000    0      unused by the old software
+24   D0018   08AE    2222   limit bits D0024 (bit0..2), written by SUB_C
+25   D0019   0016    22     unused by the old software
+26   D001A   08AE    2222   output readback D0026 (bit0=OUT1,bit1=OUT2,bit2=OUT3)
+27   D001B   0000    0      unused by the old software
+28   D001C   0000    0      unused by the old software
+29   D001D   0000    0      unused by the old software
+30   D001E   0000    0      unused by the old software
+31   D001F   0000    0      unused by the old software
+32   D0020   0000    0      unused by the old software
+33   D0021   0000    0      unused by the old software
+34   D0022   0000    0      unused by the old software
+35   D0023   0000    0      unused by the old software
+36   D0024   0000    0      unused by the old software
+37   D0025   0000    0      unused by the old software
+38   D0026   0000    0      unused by the old software
+39   D0027   0000    0      unused by the old software
+40   D0028   0000    0      unused by the old software
+41   D0029   0000    0      unused by the old software
+42   D002A   0000    0      unused by the old software
+43   D002B   0000    0      unused by the old software
+44   D002C   0000    0      unused by the old software
+45   D002D   0032    50     unused by the old software
+46   D002E   0032    50     unused by the old software
+47   D002F   2EE0    12000  unused by the old software
+48   D0030   07D0    2000   unused by the old software
+49   D0031   0000    0      unused by the old software
+
+# log saved: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\logs\probe_plc_20261201_123536.log
+[3/7] PLC HostLink read DM0100 8 words (read only)
+# PLC DM read probe
+# config   : E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+# port     : COM2 38400,7E2 tmo=800ms
+50*\rme    : @00FA000000000010182010000000874*
+# request  : D0100 count=000008
+2026-12-01 12:35:36.928 [INFO] serial open ok: COM2 38400,7E2 tmo=800ms
+2026-12-01 12:35:36.928 [INFO] HostLink open: unit=0 addrEncoding=hex
+TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 31 30 30 30 30 30 30 30 38 37 34 2A 0D] ascii=[@00FA000000000010182010000000874*.]
+RX len=59 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 34 33 2A 0D] ascii=[@00FA0040000000010100000000000000000000000000000000000043*.]
+result   : ok=1 timeout=0 endcode=0000 rxLen=59
+message  : ok (8 words)
+
+idx  DM       HEX     DEC    meaning
+0    D0100   0000    0      T1 (thermocouple, x0.1 C)
+1    D0101   0000    0      T2 (thermocouple, x0.1 C)
+2    D0102   0000    0      T3 (thermocouple, x0.1 C)
+3    D0103   0000    0      T4 (thermocouple, x0.1 C)
+4    D0104   0000    0      T5 (thermocouple, x0.1 C)
+5    D0105   0000    0      T6 (thermocouple, x0.1 C)
+6    D0106   0000    0      T7 (thermocouple, x0.1 C)
+7    D0107   0000    0      T8 (thermocouple, x0.1 C)
+
+# log saved: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\logs\probe_plc_20261201_123536.log
+[4/7] Modbus RTU COM1 slaves 1-16 (read only)
+# Modbus RTU read probe (read only, fc03/fc04 only)
+# config   : E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+# port     : COM1 9600,8N1 tmo=500ms
+# slaves   : 1..16
+# note     : fc03 = holding registers, fc04 = input registers; ADAM-4117/4118 reject 04
+2026-12-01 12:35:37.053 [INFO] serial open ok: COM1 9600,8N1 tmo=500ms
+2026-12-01 12:35:37.053 [INFO] ModbusRTU port open: COM1 9600,8N1 tmo=500ms
+
+# slaves answering anything: 0 attempt(s)
+# an all-silent log means: wrong port, wrong baud/parity, no converter power, or
+# the unit really speaks a private protocol (FIDAMAT 6 / native U23 / O61 = ELAN/CSM).
+# log saved: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\logs\probe_rtu_20261201_123537.log
+[5/7] Modbus RTU COM3 slaves 1-8 (read only)
+# Modbus RTU read probe (read only, fc03/fc04 only)
+# config   : E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+# port     : COM3 9600,8N1 tmo=500ms
+# slaves   : 1..8
+# note     : fc03 = holding registers, fc04 = input registers; ADAM-4117/4118 reject 04
+2026-12-01 12:38:33.014 [INFO] serial open ok: COM3 9600,8N1 tmo=500ms
+2026-12-01 12:38:33.014 [INFO] ModbusRTU port open: COM3 9600,8N1 tmo=500ms
+
+# slaves answering anything: 0 attempt(s)
+# an all-silent log means: wrong port, wrong baud/parity, no converter power, or
+# the unit really speaks a private protocol (FIDAMAT 6 / native U23 / O61 = ELAN/CSM).
+# log saved: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\logs\probe_rtu_20261201_123832.log
+[6/7] Modbus TCP modules, raw registers + eng values
+2026-12-01 12:40:00.411 [INFO] modbus tcp: devices=2 poll=400ms enabled=true
+config: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+MBAP tid=1 proto=0 unit=1 fc=0x04 start=0 count=8 adu_len=12 reply_len=25  pt100 192.168.1.12:502
+MBAP tid=1 proto=0 unit=1 fc=0x04 start=0 count=16 adu_len=12 reply_len=41  analog 192.168.1.11:502
+2026-12-01 12:40:00.859 [INFO] modbus pt100 online (192.168.1.12:502, 8 regs)
+{"devices":[{"count":8,"enabled":true,"eng":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68},"err_count":0,"error":"","function":4,"ip":"192.168.1.12","key":"pt100","name":"PT100\u6e29\u5ea6\u6a21\u5757","ok_count":1,"online":true,"port":502,"raw":[32768,32768,32768,32768,32768,32768,32768,32768],"role":"pt100","start":0,"unit":1,"updated_ms":1796100000859},{"count":16,"enabled":true,"eng":{},"err_count":1,"error":"response timeout (800 ms)","function":4,"ip":"192.168.1.11","key":"analog","name":"\u6a21\u62df\u91cf\u6a21\u5757","ok_count":0,"online":false,"port":502,"raw":[],"role":"analog","start":0,"unit":1,"updated_ms":0}],"enabled":true,"mock":false,"ok":true,"poll_ms":400,"values":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68}}
+[7/7] one snapshot (pressure/flow engineering values)
+2026-12-01 12:40:01.764 [INFO] ================ core start (in-process) ================
+2026-12-01 12:40:01.764 [INFO] config: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\service.json
+2026-12-01 12:40:01.764 [INFO] module dir: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin
+2026-12-01 12:40:02.013 [INFO] COM ports visible: COM1;COM2;COM3;COM4;COM5;COM6;COM7;COM8
+2026-12-01 12:40:02.017 [INFO] serial open ok: COM2 38400,7E2 tmo=600ms
+2026-12-01 12:40:02.017 [INFO] HostLink open: unit=0 addrEncoding=hex
+2026-12-01 12:40:02.017 [INFO] Analog bus skipped: every RS485 module is enabled:false
+2026-12-01 12:40:02.051 [INFO] continuous CSV: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\data\acq_20261201.csv
+2026-12-01 12:40:02.051 [INFO] DetectFlow init: interval=500ms alarm=on
+2026-12-01 12:40:02.055 [INFO] IniSetting loaded: E:\backup\esstesting\燃油检测\AeroFuelDetect\CppService\bin\config\IniSetting.ini keys=120
+2026-12-01 12:40:02.055 [INFO] test length from IniSetting SCANSHUC10: 5 min
+2026-12-01 12:40:02.057 [INFO] modbus tcp: devices=2 poll=400ms enabled=true
+2026-12-01 12:40:02.057 [INFO] acquisition started (simulate=false, write_enabled=true)
+2026-12-01 12:40:02.068 [FRAME] [PLC] TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D] ascii=[@00FA00000000001018200000000327C*.]
+2026-12-01 12:40:02.186 [FRAME] [PLC] RX len=227 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 39 30 30 45 38 30 30 45 39 30 30 45 33 30 30 45 32 37 46 46 46 37 46 46 46 37 46 46 46 30 38 41 44 30 30 30 30 30 38 41 34 30 30 30 30 30 38 41 45 30 30 30 30 30 38 41 34 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 38 41 45 30 30 31 36 30 38 41 45 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 33 32 30 30 33 32 32 45 45 30 30 37 44 30 30 30 30 30 33 39 2A 0D] ascii=[@00FA00400000000101000000E700E700E700E700E900E800E900E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000039*.]
+2026-12-01 12:40:02.703 [INFO] modbus pt100 online (192.168.1.12:502, 8 regs)
+2026-12-01 12:40:02.707 [FRAME] [PLC] TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D] ascii=[@00FA00000000001018200000000327C*.]
+2026-12-01 12:40:02.833 [FRAME] [PLC] RX len=227 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 39 30 30 45 39 30 30 45 39 30 30 45 33 30 30 45 32 37 46 46 46 37 46 46 46 37 46 46 46 30 38 41 44 30 30 30 30 30 38 41 34 30 30 30 30 30 38 41 45 30 30 30 30 30 38 41 34 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 38 41 45 30 30 31 36 30 38 41 45 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 33 32 30 30 33 32 32 45 45 30 30 37 44 30 30 30 30 30 33 38 2A 0D] ascii=[@00FA00400000000101000000E700E700E700E700E900E900E900E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000038*.]
+2026-12-01 12:40:02.860 [INFO] modbus analog online (192.168.1.11:502, 16 regs)
+{"data":{"alarm":false,"alarmInfo":"","alarm_text":"","channels":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68,"t1":23.1,"t10":3276.7,"t2":23.1,"t3":23.1,"t4":23.1,"t5":23.3,"t6":23.3,"t7":23.3,"t8":22.7,"t9":22.6,"t_liquid":222.2,"t_water_in":222.1,"t_water_out":221.2},"elapsed_ms":0,"flow":0,"isAlarm":false,"modbus":{"devices":[{"count":8,"enabled":true,"eng":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68},"err_count":0,"error":"","function":4,"ip":"192.168.1.12","key":"pt100","name":"PT100\u6e29\u5ea6\u6a21\u5757","ok_count":1,"online":true,"port":502,"raw":[32768,32768,32768,32768,32768,32768,32768,32768],"role":"pt100","start":0,"unit":1,"updated_ms":1796100002703},{"count":16,"enabled":true,"eng":{},"err_count":0,"error":"","function":4,"ip":"192.168.1.11","key":"analog","name":"\u6a21\u62df\u91cf\u6a21\u5757","ok_count":0,"online":false,"port":502,"raw":[],"role":"analog","start":0,"unit":1,"updated_ms":0}],"enabled":true,"mock":false,"ok":true,"poll_ms":400,"values":{"pt1":-327.68,"pt2":-327.68,"pt3":-327.68,"pt4":-327.68,"pt5":-327.68,"pt6":-327.68,"pt7":-327.68,"pt8":-327.68}},"modbus_ok":true,"plc_end_code":"0000","plc_ok":true,"pressure":0,"raw_frame":"@00FA00400000000101000000E700E700E700E700E900E900E900E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000038*\r","reg_text":"D0000=00E7 D0001=00E7 D0002=00E7 D0003=00E7 D0004=00E9 D0005=00E9 D0006=00E9 D0007=00E3 D0008=00E2 D0009=7FFF D000A=7FFF D000B=7FFF D000C=08AD D000D=0000 D000E=08A4 D000F=0000 D0010=08AE D0011=0000 D0012=08A4 D0013=0000 D0014=0000 D0015=0000 D0016=0000 D0017=0000 D0018=08AE D0019=0016 D001A=08AE D001B=0000 D001C=0000 D001D=0000 D001E=0000 D001F=0000 D0020=0000 D0021=0000 D0022=0000 D0023=0000 D0024=0000 D0025=0000 D0026=0000 D0027=0000 D0028=0000 D0029=0000 D002A=0000 D002B=0000 D002C=0000 D002D=0032 D002E=0032 D002F=2EE0 D0030=07D0 D0031=0000","remaining_ms":0,"run":false,"running":false,"seq":"","seq_text":"","t1":-327.68,"t2":23.1,"temperature":-327.68,"test_minutes":5,"timestamp":1796100002698,"ts":1796100002698},"ok":true}
+2026-12-01 12:40:03.265 [INFO] core stop requested
+2026-12-01 12:40:03.349 [FRAME] [PLC] TX len=34 hex=[40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D] ascii=[@00FA00000000001018200000000327C*.]
+2026-12-01 12:40:03.471 [FRAME] [PLC] RX len=227 hex=[40 30 30 46 41 30 30 34 30 30 30 30 30 30 30 30 31 30 31 30 30 30 30 30 30 45 37 30 30 45 37 30 30 45 37 30 30 45 38 30 30 45 39 30 30 45 39 30 30 45 39 30 30 45 33 30 30 45 32 37 46 46 46 37 46 46 46 37 46 46 46 30 38 41 44 30 30 30 30 30 38 41 34 30 30 30 30 30 38 41 45 30 30 30 30 30 38 41 34 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 38 41 45 30 30 31 36 30 38 41 45 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 33 32 30 30 33 32 32 45 45 30 30 37 44 30 30 30 30 30 33 37 2A 0D] ascii=[@00FA00400000000101000000E700E700E700E800E900E900E900E300E27FFF7FFF7FFF08AD000008A4000008AE000008A40000000000000000000008AE001608AE000000000000000000000000000000000000000000000000000000000000000000000000003200322EE007D0000037*.]
+2026-12-01 12:40:03.471 [INFO] ALARM: pressure high (40.16>40)
+2026-12-01 12:40:03.471 [INFO] ALARM: pressure high (40.16>40)
+2026-12-01 12:40:03.999 [INFO] ================ core stop ================
+==============================================
+done.
+
+---------- finished ----------
+Send back the whole "logs" folder, plus this file:
+  logs\onsite_20261201_123536.txt
+Press any key to continue . . .
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

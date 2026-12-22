@@ -48,10 +48,6 @@ namespace WpfAppUI.Services
         private bool _out2Prev;
 
         private int _enteredStep = 0;
-        private TaskCompletionSource<bool>? _choiceTcs;
-
-        /// <summary>走到“等待选择”步时触发（本流程线程上），页面订阅后弹窗问。</summary>
-        internal event Action? ChoiceRequested;
 
         protected PageWorkBase(CoreApi core, CoreBridge bridge, ConditionsViewModel cond,
                                FlowRowsViewModel flows, StatusBarViewModel status,
@@ -64,13 +60,16 @@ namespace WpfAppUI.Services
             Status = status;
             Watch = watch;
             State = state;
-            _sink = new SegmentSink(() => bridge.HeatCapacity);
+            _sink = new SegmentSink();
         }
 
         protected abstract string FlowId { get; }
 
         /// <summary>本流程的步号上限：由各自的循环自己给（与 FlowDefinitions 的显示表对齐）。</summary>
         protected abstract int PerStepLimit { get; }
+
+        /// <summary>给引擎做“步数护栏”用（显示表步数必须与循环步数一致）。</summary>
+        internal int StepCountOf => PerStepLimit;
 
         /// <summary>跑一条流程（后台线程入口）：顺序在各自的 while 里，收口共用 Execute。</summary>
         internal abstract void Run(TestFlowDefinition def, CancellationToken token);
@@ -91,7 +90,6 @@ namespace WpfAppUI.Services
             // 2026-12-17：收尾必须结算本段数据。“停止”按钮不下发 001F，PLC 的 RUN1 一直是 1，
             // 原来只靠 run 位触发导出，手动停止时一条数据都不落 Excel。
             string finishReason = "流程完成";
-            bool onlyDataExcel = false;
 
             try
             {
@@ -107,15 +105,14 @@ namespace WpfAppUI.Services
                 State.SetPhase(TestFlowPhase.Stopping);
                 UiLog($"流程已停止：{def.Title}");
                 // 旧工程“停止”按钮只终止流程、不碰设备；回原点按钮才发 STOP_TEST。
-                // 样品测试的中途停止只存数据 Excel、不出检测报告；校准流程无论选停止还是
-                // 回原点都出报告（现场要求：校准数据要留报告）。
+                // 2026-12-18 起手停也出检测报告，规则只剩一条：报告表格里有数据就出，没有就不出
+                // （判定在 ReportAutoSaver，全过程数据 RYDATA 无论有没有报告都落盘）。
                 bool silent;
                 lock (State.Mu) silent = State.SilentStop;
                 if (silent)
                 {
                     UiLog("未下发停止指令：设备保持当前状态（火/供油如仍开着，请现场手动关）");
                     finishReason = "中途停止";
-                    onlyDataExcel = string.Equals(FlowId, "MAIN", StringComparison.OrdinalIgnoreCase);
                 }
                 else
                 {
@@ -138,18 +135,15 @@ namespace WpfAppUI.Services
                 {
                     State.GateActive = false;
                     State.ManualArrival = false;
-                    State.ChoiceActive = false;
-                    State.ChoiceTcs = null;
                     State.ActiveSegment = null;
                     State.SilentStop = false;
                 }
-                _choiceTcs = null;
                 CancelArTail();       // 流程收口：续读尾巴一并掐掉
                 Bridge.SetCapture(false);
                 State.FreezeElapsed();
                 ClearWatch();
                 // 主触发点：正常完成 / 停止 / 回原点 / 异常，这里的每一段数据都要落 Excel。
-                Bridge.RequestExport(finishReason, withReport: !onlyDataExcel);
+                Bridge.RequestExport(finishReason, withReport: true);
             }
         }
 
@@ -295,42 +289,6 @@ namespace WpfAppUI.Services
             }
         }
 
-        /// <summary>进入“等待选择”步：挂握手对象，再让页面弹窗。</summary>
-        protected void StartChoice()
-        {
-            var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            lock (State.Mu)
-            {
-                State.ChoiceTcs = tcs;
-                State.ChoiceActive = true;
-                State.ChoiceOrigin = false;
-                State.ChoiceStop = false;
-            }
-            _choiceTcs = tcs;
-            try { ChoiceRequested?.Invoke(); }
-            catch { /* 弹窗失败不影响流程 */ }
-        }
-
-        /// <summary>这一拍操作员点了没有；choice 给出选的是哪一路，由调用方决定往哪走。</summary>
-        protected bool ChoiceUp(out CalChoice choice)
-        {
-            choice = CalChoice.ContinueHeat;
-            var tcs = _choiceTcs;
-            if (tcs is null || !tcs.Task.IsCompleted) return false;
-            lock (State.Mu)
-            {
-                choice = State.ChoiceStop ? CalChoice.Stop
-                       : State.ChoiceOrigin ? CalChoice.Origin
-                       : CalChoice.ContinueHeat;
-                State.ChoiceOrigin = false;
-                State.ChoiceStop = false;
-                State.ChoiceActive = false;
-                State.ChoiceTcs = null;
-            }
-            _choiceTcs = null;
-            return true;
-        }
-
         // =====================================================================
         // 段（试验数据）的开与关：全部在后台线程里，UI 只收结果
         // =====================================================================
@@ -344,8 +302,9 @@ namespace WpfAppUI.Services
             _noteBuf.Clear(); _avgBuf.Clear(); _rowBuf.Clear();
             _noteBuf.Add(new FlowNotePacket("—— " + Localization.Lang.Translate(segment) + " ——", true));
             _noteBuf.Add(new FlowNotePacket(
-                $"{FlowDefinitions.StepNameAt(Def, _enteredStep)}：开始按秒记录试验数据。"
-                + (thermoAverage ? "本段算热电偶平均值（满 120 秒才结算，不足 120 秒不出值）。" : "本段只记数据，不算热电偶平均值。"), false));
+                $"{FlowDefinitions.StepNameAt(Def, _enteredStep)}：开始按秒记录试验数据（全程进 RYDATA）。"
+                + "燃烧满 120 秒后才进报告表格。"
+                + (thermoAverage ? "本段算热电偶平均值，燃烧结束或手停时结算一次。" : "本段只记数据，不算热电偶平均值。"), false));
             Publish();
         }
 
@@ -358,7 +317,7 @@ namespace WpfAppUI.Services
         {
             if (!_sink.Active) return;
             _rowBuf.Clear(); _avgBuf.Clear(); _noteBuf.Clear();
-            _sink.EndSegment(_rowBuf);
+            _sink.EndSegment(_avgBuf, _noteBuf);
             if (!string.IsNullOrEmpty(log)) _noteBuf.Add(new FlowNotePacket(log!, false));
             Publish();
             Bridge.SetCapture(false);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using WpfAppUI.ViewModels;
 
@@ -33,6 +34,22 @@ namespace WpfAppUI.Services
         public string? ExportTitle { get; }
 
         public ObservableCollection<SampleRow> Rows => _rows;
+
+        /// <summary>
+        /// 全过程实时数据（RYDATA）：从到位那刻起，每个燃烧段每秒一条，**不显示在界面表格上**。
+        /// 界面表格（Rows）只收报告数据段（燃烧满 120 秒之后的行）。
+        /// </summary>
+        public List<SampleRow> RawRows { get; } = new();
+
+        /// <summary>全过程行上限，防止超长流程把内存吃满（5 段 × 5 分钟 ≈ 1500 行，够用）。</summary>
+        public const int RawCapacity = 20000;
+
+        /// <summary>追加一行全过程数据（不进界面表格）。</summary>
+        public void AppendRaw(SampleRow row)
+        {
+            RawRows.Add(row);
+            while (RawRows.Count > RawCapacity) RawRows.RemoveAt(0);
+        }
 
         /// 下一行的序号（表里已有多少行 + 1）。
         public int NextNo => _rows.Count + 1;

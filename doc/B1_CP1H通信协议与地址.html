@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B1 CP1H 通信协议与地址</title><style>
+:root{--ink:#1f2328;--sub:#57606a;--line:#d8dee4;--brand:#12395c;--brand2:#1f5c8b;--soft:#f6f8fa}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f4;color:var(--ink);
+ font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,-apple-system,sans-serif;
+ font-size:15px;line-height:1.78}
+main.doc{max-width:1000px;margin:32px auto;padding:44px 52px 64px;background:#fff;border-radius:6px;
+ box-shadow:0 1px 3px rgba(0,0,0,.10),0 8px 24px rgba(0,0,0,.06)}
+h1,h2,h3,h4,h5{color:var(--brand);line-height:1.35;font-weight:700}
+h1{font-size:26px;margin:0 0 8px;padding-bottom:14px;border-bottom:3px solid var(--brand)}
+h2{font-size:21px;margin:42px 0 14px;padding:10px 14px;background:#eaf1f8;border-left:6px solid var(--brand2);border-radius:0 4px 4px 0}
+h3{font-size:17px;margin:28px 0 10px;padding-left:10px;border-left:4px solid #b9cbdc;color:var(--brand2)}
+h4{font-size:15.5px;margin:20px 0 8px}
+h5{font-size:14.5px;margin:16px 0 6px;color:var(--brand2)}
+p{margin:10px 0}
+a{color:var(--brand2)}
+strong{color:#0b2d4a}
+hr{border:0;border-top:1px solid var(--line);margin:30px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+blockquote{margin:16px 0;padding:10px 16px;color:var(--sub);background:var(--soft);
+ border-left:4px solid #b6c2cd;border-radius:0 4px 4px 0}
+blockquote p{margin:4px 0}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:var(--brand);color:#fff;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#f7f9fb}
+tbody tr:hover{background:#eef4fa}
+code{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:13px;background:#eaeff4;
+ color:#0b3d64;padding:1px 5px;border-radius:3px;word-break:break-word}
+pre{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--brand2);
+ border-radius:4px;padding:14px 16px;overflow-x:auto;margin:16px 0;line-height:1.62}
+pre code{background:none;color:var(--ink);padding:0;font-size:12.8px;border-radius:0}
+.meta{color:var(--sub);font-size:13px;margin:0 0 22px}
+.note{margin:14px 0;padding:9px 14px;font-size:13.5px;color:#7a5a1e;background:#fdf6e3;
+ border-left:4px solid #d9b25a;border-radius:0 4px 4px 0}
+.toc{background:#f7f9fb;border:1px solid var(--line);border-radius:5px;padding:14px 20px;margin:0 0 30px;font-size:14px}
+.toc b{display:block;margin-bottom:6px;color:var(--brand)}
+.toc a{display:block;padding:2px 0;text-decoration:none;color:#2c5d86}
+.toc a:hover{text-decoration:underline}
+.toc .sub{padding-left:20px;color:#57606a;font-size:13.5px}
+.back{display:inline-block;margin-bottom:18px;font-size:13px;color:var(--sub);text-decoration:none}
+.back:hover{color:var(--brand2)}
+@media print{body{background:#fff}main.doc{box-shadow:none;margin:0;padding:0;max-width:none}
+ h2{page-break-after:avoid}table,pre,blockquote{page-break-inside:avoid}.back,.toc{display:none}}
+@media(max-width:720px){main.doc{margin:0;padding:22px 18px 40px;border-radius:0}th{white-space:normal}}
+</style></head><body><main class="doc">
+<a class="back" href="index.html">&larr; 返回目录</a>
+<h1>B1 CP1H 通信协议与地址</h1>
+<p class="meta">第二类：PLC ↔ 上位机（一）｜HostLink-FA 报文、DM 地址实测值、A 区地址、脉冲指令用量、PLS2 参数块</p>
+<div class="toc"><b>目录</b>
+<div class="sub">一、串口探测结论总表</div>
+<div class="sub">二、COM2 链路参数（已实测确定）</div>
+<div class="sub">三、报文格式</div>
+<div class="sub">四、DM 地址表与本次实测值</div>
+<div class="sub">五、待确认项</div>
+<div class="sub">六、探测耗时（优化依据）</div>
+<div class="sub">七、COM 端口枚举与物理接口对应（2026-12-15 工控机实测）</div>
+<div class="sub">八、A 区读取报文（地址进制 + FCS 已核对）</div>
+<div class="sub">九、脉冲输出状态位：官方 A 区地址（2026-12-16 依据手册补）</div>
+<div class="sub">十、三轴坐标地址更正（重要）</div>
+<div class="sub">十一、脉冲指令实际用量（逐行取自 plc程序信息.cxp.cxt）</div>
+<div class="sub">十二、PLC 能力全集 vs 本项目已用</div>
+<div class="sub">十三、由上表得出的三条确定结论</div>
+<div class="sub">十四、上电后多久能通信：现场实测与判定方法（2026-12-16）</div>
+<div class="sub">十五、PLS2 参数块与八个定位字（2026-12-16 逐行核对）</div>
+</div>
+
+<blockquote>
+<p>依据：2026-12-01 现场只读探测日志 <code>probe_20261201_110947.txt</code>（8 个串口 × 四协议全组合，共 3715 行）
+结论：8 个串口中仅 COM2 有设备应答，协议确定为欧姆龙 <strong>HostLink-FA(FINS)</strong></p>
+</blockquote>
+<hr />
+
+<h2 id="_1">一、串口探测结论总表</h2>
+<table>
+<thead>
+<tr>
+<th>串口</th>
+<th>设备管理器名称</th>
+<th>收到字节</th>
+<th>判定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>COM2</strong></td>
+<td>通信端口 (COM2)</td>
+<td>227 字符，FCS 校验通过</td>
+<td><strong>欧姆龙 CP1H，HostLink-FA(FINS)</strong></td>
+</tr>
+<tr>
+<td>COM1</td>
+<td>通信端口 (COM1)</td>
+<td>0</td>
+<td>无应答（152 次收发全超时）</td>
+</tr>
+<tr>
+<td>COM3</td>
+<td>通信端口 (COM3)</td>
+<td>0</td>
+<td>无应答</td>
+</tr>
+<tr>
+<td>COM4</td>
+<td>通信端口 (COM4)</td>
+<td>0</td>
+<td>无应答</td>
+</tr>
+<tr>
+<td>COM5</td>
+<td>通信端口 (COM5)</td>
+<td>0</td>
+<td>无应答</td>
+</tr>
+<tr>
+<td>COM6</td>
+<td>通信端口 (COM6)</td>
+<td>0</td>
+<td>无应答</td>
+</tr>
+<tr>
+<td>COM7</td>
+<td>WCH PCI Express-SERIAL (COM7)</td>
+<td>0</td>
+<td>扩展卡端口，无接线</td>
+</tr>
+<tr>
+<td>COM8</td>
+<td>WCH PCI Express-SERIAL (COM8)</td>
+<td>0</td>
+<td>扩展卡端口，无接线</td>
+</tr>
+</tbody>
+</table>
+<p>COM3～COM6 每个口都跑满了 152 次收发（四协议 × 全参数），一个字节都没回来，可判定为<strong>未接线/未上电</strong>，不是参数没试对。</p>
+<hr />
+
+<h2 id="com2">二、COM2 链路参数（已实测确定）</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>串口</td>
+<td>COM2</td>
+</tr>
+<tr>
+<td>协议</td>
+<td>HostLink-FA（FINS 帧）</td>
+</tr>
+<tr>
+<td>波特率</td>
+<td>38400</td>
+</tr>
+<tr>
+<td>数据位</td>
+<td>7</td>
+</tr>
+<tr>
+<td>校验</td>
+<td>Even（偶）</td>
+</tr>
+<tr>
+<td>停止位</td>
+<td>2</td>
+</tr>
+<tr>
+<td>单元号（站号）</td>
+<td>00</td>
+</tr>
+<tr>
+<td>读区</td>
+<td>DM0000～DM0049（50 字，100 个 HEX 字符）</td>
+</tr>
+<tr>
+<td>应答长度</td>
+<td>固定 227 字符</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>佐证：C 模式（<code>@00RD</code>）在 11:10:12 曾收到过 <code>@00RD1552*</code>，其中 <code>15</code> 为错误码 —— PLC 认得这个帧格式但拒绝 RD 命令，说明它工作在 FINS 模式而非 C 模式。</p>
+</blockquote>
+<hr />
+
+<h2 id="_2">三、报文格式</h2>
+<h3 id="dm">读 DM 区（本次唯一实测通过的指令）</h3>
+<pre><code>@00FA0000000000101820000000032 7C * CR
+</code></pre>
+<p>拆解：</p>
+<table>
+<thead>
+<tr>
+<th>段</th>
+<th>内容</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@00</code></td>
+<td>@ + 单元号 00</td>
+<td>帧头</td>
+</tr>
+<tr>
+<td><code>FA</code></td>
+<td>FA</td>
+<td>FINS 帧标识</td>
+</tr>
+<tr>
+<td><code>0000000000</code></td>
+<td>FINS 头</td>
+<td>固定</td>
+</tr>
+<tr>
+<td><code>0101</code></td>
+<td>01 01</td>
+<td>主/从节点号</td>
+</tr>
+<tr>
+<td><code>82</code></td>
+<td>82</td>
+<td>读 DM 区</td>
+</tr>
+<tr>
+<td><code>0000</code></td>
+<td>起始地址</td>
+<td>DM0000</td>
+</tr>
+<tr>
+<td><code>000032</code></td>
+<td>长度</td>
+<td>50 字</td>
+</tr>
+<tr>
+<td><code>7C</code></td>
+<td>FCS</td>
+<td>从 <code>@</code> 到 FCS 前逐字节异或</td>
+</tr>
+<tr>
+<td><code>*CR</code></td>
+<td>结束符</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="227">应答结构（227 字符）</h3>
+<pre><code>@ 00 FA 00 40 0000 0001 01 00 &lt;50 字 × 4 HEX&gt; FCS(2) * CR
+└─ 22 字符头 ─┘└──── 200 字符数据 ────┘
+</code></pre>
+<ul>
+<li>数据从第 <strong>23</strong> 位开始，每 <strong>4 字符</strong>一个字（与旧工程 <code>Mid(rx, 24, 4)</code> 完全对应）</li>
+<li>实测应答首部：<code>@00FA00400000000101000000E200E100E000E1…</code></li>
+</ul>
+<h3 id="dm_1">写 DM 区（模板，本次未下发）</h3>
+<pre><code>@00FA000000000010282 &lt;addr:4位HEX&gt; &lt;count:6位HEX&gt; &lt;data:4位HEX×N&gt; FCS * CR
+</code></pre>
+<p>已核对过的实例：</p>
+<table>
+<thead>
+<tr>
+<th>动作</th>
+<th>DM 地址</th>
+<th>帧尾（含 FCS）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OUT1_ON</td>
+<td>D0014</td>
+<td><code>…82001400000100017B</code></td>
+</tr>
+<tr>
+<td>OUT2_ON</td>
+<td>D0015</td>
+<td><code>…8200150000010001 7A</code></td>
+</tr>
+<tr>
+<td>BURNER_ON</td>
+<td>D001E</td>
+<td><code>…0A</code></td>
+</tr>
+<tr>
+<td>STOP_TEST</td>
+<td>D001F</td>
+<td><code>…09</code></td>
+</tr>
+<tr>
+<td>位置 8 字下发</td>
+<td>D006E～D0075</td>
+<td><code>…0D</code></td>
+</tr>
+<tr>
+<td>位置 4 字下发</td>
+<td>D002D～D0030</td>
+<td><code>…08</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+
+<h2 id="dm_2">四、DM 地址表与本次实测值</h2>
+<table>
+<thead>
+<tr>
+<th>地址</th>
+<th>原始值</th>
+<th>换算值</th>
+<th>含义</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DM0000</td>
+<td>00E2</td>
+<td>22.6 ℃</td>
+<td>T1 热电偶</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>DM0001</td>
+<td>00E1</td>
+<td>22.5 ℃</td>
+<td>T2 热电偶</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>DM0002</td>
+<td>00E0</td>
+<td>22.4 ℃</td>
+<td>T3 热电偶</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>DM0003</td>
+<td>00E1</td>
+<td>22.5 ℃</td>
+<td>T4 热电偶</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>DM0004</td>
+<td>00E1</td>
+<td>22.5 ℃</td>
+<td>T5 热电偶</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>DM0005</td>
+<td>00E0</td>
+<td>22.4 ℃</td>
+<td>T6 热电偶</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>DM0006</td>
+<td>00E1</td>
+<td>22.5 ℃</td>
+<td>T7 热电偶</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>DM0007</td>
+<td>00DC</td>
+<td>22.0 ℃</td>
+<td>T8 热电偶</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>DM0008</td>
+<td>00DB</td>
+<td>21.9 ℃</td>
+<td>T9 热电偶</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>DM0009</td>
+<td>7FFF</td>
+<td>—</td>
+<td>T10 热电偶</td>
+<td><strong>断偶/未接</strong></td>
+</tr>
+<tr>
+<td>DM000A</td>
+<td>7FFF</td>
+<td>—</td>
+<td>保留</td>
+<td><strong>断偶/未接</strong></td>
+</tr>
+<tr>
+<td>DM000B</td>
+<td>7FFF</td>
+<td>—</td>
+<td>保留</td>
+<td><strong>断偶/未接</strong></td>
+</tr>
+<tr>
+<td>DM000C</td>
+<td>08AD</td>
+<td>222.1 ℃</td>
+<td>D0012 进口水温</td>
+<td>有值（见待确认）</td>
+</tr>
+<tr>
+<td>DM000E</td>
+<td>08A4</td>
+<td>221.2 ℃</td>
+<td>D0014 出口水温 / OUT1 目标</td>
+<td>有值</td>
+</tr>
+<tr>
+<td>DM0010</td>
+<td>08AE</td>
+<td>222.2 ℃</td>
+<td>D0016 出口水温 / OUT3 目标</td>
+<td>有值</td>
+</tr>
+<tr>
+<td>DM0012</td>
+<td>08A4</td>
+<td>221.2 ℃</td>
+<td>出口侧温度</td>
+<td>有值</td>
+</tr>
+<tr>
+<td>DM0018</td>
+<td>08AE</td>
+<td>222.2 ℃</td>
+<td>温度通道</td>
+<td>有值</td>
+</tr>
+<tr>
+<td>DM001A</td>
+<td>08AE</td>
+<td>222.2 ℃</td>
+<td>温度通道</td>
+<td>有值</td>
+</tr>
+<tr>
+<td>DM0024</td>
+<td>0000</td>
+<td>bit0/1/2 = 0/0/0</td>
+<td>限位 1/2/3</td>
+<td>均未到位</td>
+</tr>
+<tr>
+<td>DM0026</td>
+<td>0000</td>
+<td>bit0/1/2 = 0/0/0</td>
+<td>OUT1/2/3 回读</td>
+<td>均未输出</td>
+</tr>
+<tr>
+<td>DM0042</td>
+<td>0032</td>
+<td>50</td>
+<td>设定值区</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DM0043</td>
+<td>0032</td>
+<td>50</td>
+<td>设定值区</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DM0044</td>
+<td>2EE0</td>
+<td>12000</td>
+<td>设定值区</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DM0045</td>
+<td>07D0</td>
+<td>2000</td>
+<td>设定值区</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>换算规则：温度类字 ×0.1 ℃（旧工程 T1~T10、进口/出口水温一致）。</p>
+<hr />
+
+<h2 id="_3">五、待确认项</h2>
+<ol>
+<li><strong>DM000C 进口水温 222.1 ℃</strong>：台架未点火却有 220 ℃ 量级读数，需确认是炉体余温、测点实际位置，还是该通道标定系数与热电偶不同（当前按 ×0.1 换算）。</li>
+<li><strong>DM0009～DM000B 三个 7FFF</strong>：判定为断偶或未接线，需现场确认这几路是否本就空置。</li>
+<li><strong>COM1</strong>：原版上位用 COM1 做“字节流转十六进制”暂存，本次实测 COM1 无任何应答。需确认它是接 ADAM 模块还是称重仪表，以及该设备当前是否上电。</li>
+<li><strong>COM3</strong>：原版上位另一路设备，本次同样零应答，身份仍未知。</li>
+</ol>
+<hr />
+
+<h2 id="_4">六、探测耗时（优化依据）</h2>
+<p>单口约 <strong>3 分 50 秒</strong>，8 个口合计近 <strong>30 分钟</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>串口</th>
+<th>开始时间</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>COM2</td>
+<td>11:09:59（第 48 秒即命中）</td>
+</tr>
+<tr>
+<td>COM1</td>
+<td>11:13:30</td>
+</tr>
+<tr>
+<td>COM3</td>
+<td>11:17:19</td>
+</tr>
+<tr>
+<td>COM4</td>
+<td>11:21:08</td>
+</tr>
+<tr>
+<td>COM5</td>
+<td>11:24:57</td>
+</tr>
+<tr>
+<td>COM6</td>
+<td>11:28:46</td>
+</tr>
+<tr>
+<td>COM7</td>
+<td>11:32:35</td>
+</tr>
+<tr>
+<td>COM8</td>
+<td>11:36:33</td>
+</tr>
+</tbody>
+</table>
+<p>真正有用的结果在 COM2 的第 48 秒就出来了，其余时间都花在穷举上。后续可把 FA 的 38400-7E2-单元号00 单点试探提到最前，命中即结束该口。</p>
+<hr />
+
+<h2 id="com-2026-12-15">七、COM 端口枚举与物理接口对应（2026-12-15 工控机实测）</h2>
+<h3 id="71">7.1 枚举结果</h3>
+<p>在工控机（Windows）上执行：</p>
+<pre><code class="language-powershell">Get-CimInstance Win32_SerialPort | Select-Object DeviceID,PNPDeviceID,Description | Format-List
+</code></pre>
+<p>得到的完整列表：</p>
+<table>
+<thead>
+<tr>
+<th>串口</th>
+<th>PNPDeviceID</th>
+<th>描述</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>COM2</td>
+<td><code>ACPI\PNP0501\1</code></td>
+<td>通信端口</td>
+</tr>
+<tr>
+<td>COM1</td>
+<td><code>ACPI\PNP0501\3</code></td>
+<td>通信端口</td>
+</tr>
+<tr>
+<td>COM3</td>
+<td><code>ACPI\PNP0501\3</code></td>
+<td>通信端口</td>
+</tr>
+<tr>
+<td>COM4</td>
+<td><code>ACPI\PNP0501\4</code></td>
+<td>通信端口</td>
+</tr>
+<tr>
+<td>COM5</td>
+<td><code>ACPI\PNP0501\5</code></td>
+<td>通信端口</td>
+</tr>
+<tr>
+<td>COM6</td>
+<td><code>ACPI\PNP0501\6</code></td>
+<td>通信端口</td>
+</tr>
+</tbody>
+</table>
+<h3 id="72">7.2 三条结论</h3>
+<ol>
+<li>
+<p><strong>全部是板载串口，没有虚拟口。</strong> <code>ACPI\PNP0501</code> 是主板 SuperIO 串口的标准 PnP ID，<code>\1</code>～<code>\6</code> 是设备实例序号。此前推测的蓝牙串口、USB 转接、com0com 等虚拟端口，在本机均不成立。</p>
+</li>
+<li>
+<p><strong>COM1 与 COM3 共用 <code>\3</code></strong>，属于同一设备节点被重复分配了两个端口号，会额外多出一个“可打开但无物理接口”的端口。其余四个（<code>\1</code>、<code>\4</code>、<code>\5</code>、<code>\6</code>）一一对应。</p>
+</li>
+<li>
+<p><strong>与 12-01 探测结果的差异</strong>：12-01 那次枚举到 COM7/COM8 为 <code>WCH PCI Express-SERIAL</code>（扩展卡），本次 <code>Win32_SerialPort</code> 只返回 6 个，未见 WCH 条目。说明扩展卡当前未枚举（卡被拆除、卡槽变动或驱动未加载）。<strong>对 PLC 通信无影响</strong>，因为主用口 COM2 是板载 <code>\1</code>，不属于扩展卡。</p>
+</li>
+</ol>
+<h3 id="73">7.3 物理接口对应</h3>
+<p>机箱背板实际可见的串口：</p>
+<table>
+<thead>
+<tr>
+<th>物理位置</th>
+<th>端口号</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>I/O 挡板内绿色 DB9 公头（PS/2 圆口旁）</td>
+<td>COM1（<code>\3</code>）</td>
+<td>空置，未接线</td>
+</tr>
+<tr>
+<td>扩展挡板位银色 DB9（接黑色线）</td>
+<td><strong>COM2（<code>\1</code>）</strong></td>
+<td><strong>接 CP1H，HostLink</strong></td>
+</tr>
+<tr>
+<td>右侧蓝色 DB9 ×2</td>
+<td>COM4 / COM5 / COM6 中的某两个</td>
+<td>空置，未接线</td>
+</tr>
+</tbody>
+</table>
+<p><code>\1</code> 是板载第一路，编号最原始、最不易变动，因此 <strong>PLC 固定在 COM2</strong> 是稳定选择。</p>
+<h3 id="74">7.4 端口号不等于连接状态</h3>
+<p>这是现场最容易误判的一点：<strong>拔掉 DB9 线后，COM2 仍可正常 <code>Open()</code>，不报错，发送也不报错，只是收不到任何应答。</strong></p>
+<p>原因：</p>
+<ul>
+<li><code>SerialPort.Open()</code> 本质是 <code>CreateFile("\\\\.\\COM2")</code>，只检查两件事：端口设备存在、未被其他进程占用。</li>
+<li>它<strong>不探测对端</strong>，不检测 TXD/RXD 通断，不检测 DSR/DCD。</li>
+<li>RS-232 在三线制（2 RXD / 3 TXD / 5 GND）且无硬件流控时，<strong>没有断线事件</strong>，线断了系统无从感知。</li>
+</ul>
+<p>因此：</p>
+<blockquote>
+<p>判定“是否连上 PLC”的唯一硬标准，是<strong>收到格式正确、FCS 校验通过的应答帧</strong>，而不是“端口能打开”。</p>
+</blockquote>
+<p>实际判据（读 DM0000 1 字）：</p>
+<pre><code>发送：@00FA0000000000101820000000001 79 * CR
+期望：@00FA0040000000010100 00E2 xx * CR
+</code></pre>
+<p>收到 <code>@00FA00...</code> 前缀即为连通；超时或返回错误码 <code>15</code>/<code>16</code>/<code>18</code> 等则未连通。</p>
+<h3 id="75">7.5 排查命令（现场直接用）</h3>
+<pre><code class="language-powershell"># 1) 注册表枚举：会包含虚拟口和幽灵口
+[System.IO.Ports.SerialPort]::GetPortNames()
+
+# 2) PnP 枚举：只列真实存在的硬件
+Get-CimInstance Win32_SerialPort | Select DeviceID,PNPDeviceID,Description | Format-List
+</code></pre>
+<p>两者的<strong>差集</strong>就是虚拟口／幽灵口（曾经装过、现在设备不在，但注册表仍保留端口号）。</p>
+<p>设备管理器中勾选「查看 → 显示隐藏的设备」，灰色条目即为幽灵口。</p>
+<p>清理原则：</p>
+<ul>
+<li>板载多串口（<code>ACPI\PNP0501\*</code>）<strong>删不掉也不需要删</strong>，机箱没开孔的口保持空置即可。</li>
+<li>重复注册的 <code>\3</code>（COM1 与 COM3）如需清理，在设备管理器卸载其中一个再扫描，或直接禁用多余的那个。<strong>不建议在工控机上折腾驱动</strong>，避免 COM2 意外改号。</li>
+<li>幽灵口、不用的虚拟口可以删除，不影响 PLC 链路。</li>
+</ul>
+<h3 id="76-parity-even">7.6 串口参数陷阱：Parity 必须是 Even</h3>
+<p>现场用串口助手抓包时，曾出现 <code>COM2 / 38400 / 数据位 7 / 停止位 2 / **Parity=None**</code> 的配置。<strong>这是错的</strong>，正确参数为 <strong>7-E-2（偶校验）</strong>。</p>
+<p>校验位错配的典型现象是：能发出、能收到字节流，但全部是乱码或全部超时，看起来像“线没接好”，实际是帧解析失败。</p>
+<p>完整链路参数见本文第二节，四项缺一不可：<code>38400 / 7 数据位 / Even 偶校验 / 2 停止位</code>，且帧尾必须带 <code>CR</code>（<code>0D</code>）。</p>
+<hr />
+
+<h2 id="a-fcs">八、A 区读取报文（地址进制 + FCS 已核对）</h2>
+<h3 id="81">8.1 地址必须转十六进制</h3>
+<p><strong>CX-Programmer 里显示的是十进制编号，FINS 报文的地址字段必须写成十六进制字地址。</strong> 这是现场"读 A 区恒为 0"的根因。</p>
+<table>
+<thead>
+<tr>
+<th>CX 显示</th>
+<th>十进制</th>
+<th>FINS 地址</th>
+<th>写错时的落点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>A276</code>（旋转当前值）</td>
+<td>276</td>
+<td><code>0114</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>A278</code>（高度当前值）</td>
+<td>278</td>
+<td><code>0116</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>A322</code>（距离当前值）</td>
+<td>322</td>
+<td><code>0142</code></td>
+<td>写成 <code>0322</code> 会落到 <strong>A802</strong>，那里恒 0</td>
+</tr>
+<tr>
+<td><code>A323</code>（距离高位）</td>
+<td>323</td>
+<td><code>0143</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>A326</code>（距离轴状态）</td>
+<td>326</td>
+<td><code>0146</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>2026-12-16 更正</strong>：本表早期版本写的是 <code>A275</code>=旋转、<code>A277</code>=高度，该映射错位了一个字。官方附录 附-18 明确旋转当前值在 <code>A276</code>、高度在 <code>A278</code>，PLC 程序 1889 行 <code>MOVL A276 D600</code> 也印证了这一点。详细论证见本文<strong>第十节</strong>。</p>
+</blockquote>
+<p>D 区同理：<code>D43</code>=<code>002B</code>、<code>D110</code>=<code>006E</code>、<code>D600</code>=<code>0258</code>、<code>D608</code>=<code>0260</code>。旧工程 <code>D_Channel="006E"</code> 就是十进制 110 转十六进制的现成证据。</p>
+<h3 id="82-fcs">8.2 已核对可用报文（FCS 逐条实算通过）</h3>
+<table>
+<thead>
+<tr>
+<th>用途</th>
+<th>帧</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>读旋转当前值 <code>A276</code>（1 字）</td>
+<td><code>@00FA0000000000101B3011400000103*</code></td>
+</tr>
+<tr>
+<td>读旋转 <code>A276</code>/<code>A277</code>（2 字）</td>
+<td><code>@00FA0000000000101B3011400000200*</code></td>
+</tr>
+<tr>
+<td>读高度当前值 <code>A278</code>（1 字）</td>
+<td><code>@00FA0000000000101B3011600000101*</code></td>
+</tr>
+<tr>
+<td>读距离当前值 <code>A322</code>（1 字）</td>
+<td><code>@00FA0000000000101B3014200000100*</code></td>
+</tr>
+<tr>
+<td>读距离 <code>A322</code>/<code>A323</code>（2 字）</td>
+<td><code>@00FA0000000000101B3014200000203*</code></td>
+</tr>
+<tr>
+<td>读 <code>A322</code>～<code>A327</code>（6 字，距离 PV + 标志）</td>
+<td><code>@00FA0000000000101B3014200000607*</code></td>
+</tr>
+<tr>
+<td>读 <code>A326</code>（1 字，完成/无原点/异常标志）</td>
+<td><code>@00FA0000000000101B3014600000104*</code></td>
+</tr>
+<tr>
+<td>读 <code>A326</code>/<code>A327</code>（2 字）</td>
+<td><code>@00FA0000000000101B3014600000207*</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="83-fcs">8.3 FCS 计算规则（必须自己验，不要手抄）</h3>
+<p>FCS = 从 <code>@</code> 开始到 FCS 前一位，<strong>所有字符的 ASCII 逐字节异或</strong>，结果取两位大写十六进制。</p>
+<pre><code class="language-powershell">function New-HostLink([string]$body) {   # $body = 帧头到数据末位，不含 FCS 和 *
+  [int]$x = 0
+  foreach ($c in $body.ToCharArray()) { $x = $x -bxor [int][char]$c }
+  '{0}{1}*' -f $body, ($x.ToString('X2'))
+}
+New-HostLink '@00FA0000000000101B30142000002'   # → @00FA0000000000101B3014200000203*
+</code></pre>
+<blockquote>
+<p><strong>教训</strong>：报文串手写时极易多写或少写两位（尤其把长度段和 FCS 粘连）。凡是要下发到现场的报文，一律用上面的函数现算一遍，不要复制粘贴历史字符串。</p>
+</blockquote>
+<hr />
+
+<h2 id="a-2026-12-16">九、脉冲输出状态位：官方 A 区地址（2026-12-16 依据手册补）</h2>
+<p>依据：CP1H 手册 W450-CN5-03 <strong>附录 附-18「脉冲输出 0~3 占有地址」</strong>、<strong>附-19「各位说明」</strong>、<strong>5-62 页「原点搜索／原点复位功能」</strong>。</p>
+<p>这台 PLC 的三个轴，实际对应关系（见第十节论证）：</p>
+<table>
+<thead>
+<tr>
+<th>轴</th>
+<th>脉冲端口</th>
+<th>当前值 低位</th>
+<th>当前值 高位</th>
+<th>状态字</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>旋转</td>
+<td>输出 0</td>
+<td><strong>A276</strong></td>
+<td>A277</td>
+<td><strong>A280</strong></td>
+</tr>
+<tr>
+<td>高度</td>
+<td>输出 1</td>
+<td><strong>A278</strong></td>
+<td>A279</td>
+<td><strong>A281</strong></td>
+</tr>
+<tr>
+<td>距离</td>
+<td>输出 2</td>
+<td><strong>A322</strong></td>
+<td>A323</td>
+<td><strong>A326</strong></td>
+</tr>
+<tr>
+<td>（未接）</td>
+<td>输出 3</td>
+<td>A324</td>
+<td>A325</td>
+<td>A327</td>
+</tr>
+</tbody>
+</table>
+<h3 id="91-a280-a281-a326">9.1 状态字逐位定义（三个轴通用，把 A280 换成 A281 / A326）</h3>
+<table>
+<thead>
+<tr>
+<th>位</th>
+<th>名称</th>
+<th>含义</th>
+<th>反映时间</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bit0</td>
+<td>脉冲输出状态标志</td>
+<td>0 恒速中／1 加减速中</td>
+<td>每个周期</td>
+</tr>
+<tr>
+<td>bit1</td>
+<td>当前值上溢／下溢标志</td>
+<td>0 正常／1 发生中</td>
+<td>电源 ON、运行开始、INI 执行时清除</td>
+</tr>
+<tr>
+<td>bit2</td>
+<td>脉冲输出量设定标志</td>
+<td>0 未设定／1 已设定（PULS 执行）</td>
+<td>电源 ON、运行开始、PULS 执行、输出停止时清除</td>
+</tr>
+<tr>
+<td><strong>bit3</strong></td>
+<td><strong>脉冲输出完成标志</strong></td>
+<td><strong>0 未完成／1 完成</strong>（PULS/PLS2 指定的量输出完毕）</td>
+<td>电源 ON、运行开始时清除</td>
+</tr>
+<tr>
+<td><strong>bit4</strong></td>
+<td><strong>脉冲输出中标志</strong></td>
+<td><strong>0 停止中／1 输出中</strong></td>
+<td>输出停止／开始时清除</td>
+</tr>
+<tr>
+<td><strong>bit5</strong></td>
+<td><strong>无原点标志</strong></td>
+<td><strong>0 原点确定／1 原点未确定</strong></td>
+<td><strong>电源 ON 时为 1；运行开始时为 1</strong>；每周期刷新</td>
+</tr>
+<tr>
+<td>bit6</td>
+<td>原点停止标志</td>
+<td>0 未停止在原点／1 停止在原点（当前值与原点一致为 1）</td>
+<td>每周期</td>
+</tr>
+<tr>
+<td><strong>bit7</strong></td>
+<td><strong>脉冲输出停止异常标志</strong></td>
+<td><strong>0 无异常／1 停止异常中</strong></td>
+<td>电源 ON、原点搜索开始时清除</td>
+</tr>
+<tr>
+<td>bit8</td>
+<td>PWM 输出中标志</td>
+<td>0 停止中／1 输出中</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="92">9.2 停止异常代码（查"卡死原因"用这个）</h3>
+<table>
+<thead>
+<tr>
+<th>轴</th>
+<th>代码地址</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>旋转（输出0）</td>
+<td><strong>A444</strong></td>
+<td>脉冲输出停止异常代码</td>
+</tr>
+<tr>
+<td>高度（输出1）</td>
+<td><strong>A445</strong></td>
+<td>同上</td>
+</tr>
+<tr>
+<td>距离（输出2）</td>
+<td><strong>A438</strong></td>
+<td>同上</td>
+</tr>
+</tbody>
+</table>
+<p>代码由原点搜索中的异常置位，例如手册 5-66 页给出的 <strong>0202 = 原点输入信号异常（减速中检测到原点信号）</strong>。</p>
+<blockquote>
+<p><strong>现场用法</strong>：设备卡死时，先读 <code>A326.07</code>；若为 1，再读 <code>A438</code>，直接得到异常代码，不需要猜。</p>
+</blockquote>
+<h3 id="93">9.3 一条官方铁证：上电必然是"原点未确定"</h3>
+<p>附-19 页对 bit5 的反映时间写得很死：</p>
+<blockquote>
+<p><strong>电源 ON 时 1（ON）／运行开始时 1（ON）／每个周期（共通处理）</strong></p>
+</blockquote>
+<p>配合 5-62 页原文：</p>
+<blockquote>
+<p>即使原点未确定，也可使电动机动作，但会出现如下动作。
+· 原点复位：<strong>不可使用</strong>
+· <strong>通过绝对脉冲指定的定位：不可使用</strong>
+· 通过相对脉冲指定的定位：在脉冲输出前，将当前位置设为 0，之后输出指定的脉冲数</p>
+</blockquote>
+<p>程序里的 <code>@PLS2(887) #2 #111</code>、<code>#1 #111</code>，<code>#111</code> 的位 0~3 = 1 = <strong>绝对脉冲指定</strong>（5-85 页）。</p>
+<p><strong>两句话合起来就是"第一次启动只转不走"的完整官方依据</strong>：上电 bit5=1 → 绝对定位不可用 → 高度／距离不推进 → <code>D32</code> 卡在第一步。执行过 <code>INI</code> 变更当前值后，5-62 页明确"进入原点确定状态"，同一个 <code>0096</code> 就能走完三段。</p>
+<h3 id="94">9.4 上位机怎么取</h3>
+<p><strong>路径一（不改 PLC，推荐）</strong>：程序 <code>1919 MOVL A326 D608</code> 已经每扫描把距离轴状态字搬进 <code>D608</code>（0x0260）。把 <code>D608</code> 纳入现有的 50 字读块或另发一帧即可，按 bit3/4/5/6/7 取值。</p>
+<p><strong>路径二（直接读 A 区）</strong>：<code>A326</code> 十进制 326 → FINS 地址 <code>0146</code>，区码 <code>B3</code>。</p>
+<pre><code>@00FA0000000000101B3014600000207*     读 A326~A327（2 字）
+</code></pre>
+<p><strong>路径三</strong>：PLC 里用 <code>@PRV #2 #1 Dxxx</code> 主动搬（C2=#0001 状态读取），A 区本身已在刷新，一般不必。</p>
+<blockquote>
+<p><strong>前置警告</strong>：现场记录的 A326 值是 <code>0x0200</code>（静止）、<code>0x0100</code>（输出中）、<code>0x0400</code>（完成），按上表全部落在 bit8~bit10，<strong>与官方位定义对不上</strong>。说明回帧解析存在字符偏移或字节交换。这条不先修掉，读 <code>D608</code> 一样是错的。验证方法：让距离轴正在输出时读一次，bit4 必须为 1。</p>
+</blockquote>
+<hr />
+
+<h2 id="_5">十、三轴坐标地址更正（重要）</h2>
+<p>官方表（附-18）与本项目此前使用的地址对照：</p>
+<table>
+<thead>
+<tr>
+<th>轴</th>
+<th>官方地址（低位／高位）</th>
+<th>此前使用</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>旋转</td>
+<td><strong>A276 / A277</strong></td>
+<td>A275 / A276</td>
+<td><strong>错位一个字</strong></td>
+</tr>
+<tr>
+<td>高度</td>
+<td><strong>A278 / A279</strong></td>
+<td>A277 / A278</td>
+<td><strong>错位一个字</strong></td>
+</tr>
+<tr>
+<td>距离</td>
+<td><strong>A322 / A323</strong></td>
+<td>A322 / A323</td>
+<td>正确</td>
+</tr>
+</tbody>
+</table>
+<h3 id="101-plc">10.1 硬证据来自 PLC 程序本身</h3>
+<p><code>plc程序信息.cxp.cxt</code> 第 1889 行：</p>
+<pre><code>MOVL A276 D600
+</code></pre>
+<p>程序把 <strong>A276 单字</strong> 搬进 <code>D600</code> 当旋转当前位置。官方表说 A276 就是脉冲输出 0（旋转）的当前值低位，完全吻合。</p>
+<h3 id="102">10.2 为什么错位一直没暴露</h3>
+<ul>
+<li><code>A275</code> 是<strong>高速计数器 0 的范围比较一致标志</strong>（A275.00~A275.07，见附-16），本机 <code>PULS/ACC/ORG/PRV</code> 全为 0、高速计数器未启用，该字<strong>恒为 0</strong>；</li>
+<li><code>A277</code> 是旋转的高位字，旋转量程 ±4348 远小于 65536，该字<strong>恒为 0</strong>。</li>
+</ul>
+<p>两个"高位"恰好恒 0，拼出来的值就等于低位本身，所以读数看起来是对的。<strong>但这是靠巧合，不是靠地址正确。</strong> 一旦高速计数器启用或标志抖动，旋转值会瞬间跳到天文数字。</p>
+<h3 id="103-0">10.3 同时解释了"开机读到 0"</h3>
+<p>上电时 A276 被清 0（附-18：脉冲输出当前值"电源 ON 时清除"）。设备没动过，读出来当然是 0。所谓"回原点后是 −90"的前提，是回零动作真的让轴转了 90° 且当前值有累积——见第十三节。</p>
+<h3 id="104">10.4 更正后的读帧</h3>
+<table>
+<thead>
+<tr>
+<th>用途</th>
+<th>帧</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>读旋转当前值 1 字（A276）</td>
+<td><code>@00FA0000000000101B3011400000103*</code></td>
+</tr>
+<tr>
+<td>读高度当前值 1 字（A278）</td>
+<td><code>@00FA0000000000101B3011600000101*</code></td>
+</tr>
+<tr>
+<td>读距离当前值 1 字（A322）</td>
+<td><code>@00FA0000000000101B3014200000100*</code></td>
+</tr>
+<tr>
+<td>读距离状态字 1 字（A326）</td>
+<td><code>@00FA0000000000101B3014600000104*</code></td>
+</tr>
+<tr>
+<td>三轴状态一次读（A280、A281、A326）</td>
+<td>分段读，地址不连续，建议走 <code>D608</code> 那条</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>本节所有帧的 FCS 必须按 8.3 的函数现算，不要手抄。</p>
+</blockquote>
+<hr />
+
+<h2 id="plccxpcxt">十一、脉冲指令实际用量（逐行取自 plc程序信息.cxp.cxt）</h2>
+<table>
+<thead>
+<tr>
+<th>指令</th>
+<th>次数</th>
+<th>端口</th>
+<th>所在行</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SPED(885)</strong></td>
+<td>12</td>
+<td>0/1/2</td>
+<td>903、918、969、984、1020、1035、1069、1084、1118、1133、1169、1184</td>
+<td><strong>速度控制（连续模式）</strong>，手动点动</td>
+</tr>
+<tr>
+<td><strong>PLS2(887)</strong></td>
+<td>2</td>
+<td>2、1</td>
+<td>1548、1640</td>
+<td><strong>绝对定位</strong>，距离轴与高度轴</td>
+</tr>
+<tr>
+<td><strong>INI(880)</strong></td>
+<td>2</td>
+<td>2、1</td>
+<td>1283、1362</td>
+<td><strong>当前值变更（C2=#2）</strong>，高度与距离清零</td>
+</tr>
+<tr>
+<td>PULS / ACC / ORG / PRV / PWM</td>
+<td>0</td>
+<td>—</td>
+<td>—</td>
+<td><strong>完全未使用</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="111-sped">11.1 SPED 明细</h3>
+<p><code>C2</code> 控制数据（5-83 页）：位 0~3 = 0 连续模式；位 4~7 = 0 CW / 1 CCW；位 8~11 = 1 脉冲+方向输出。</p>
+<table>
+<thead>
+<tr>
+<th>行</th>
+<th>指令</th>
+<th>端口</th>
+<th>C2</th>
+<th>频率</th>
+<th>判读</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>903</td>
+<td><code>SPED #0 #110 &amp;1000</code></td>
+<td>0 旋转</td>
+<td><code>#110</code></td>
+<td>1000 Hz</td>
+<td>CCW 连续</td>
+</tr>
+<tr>
+<td>918</td>
+<td><code>SPED #0 #110 &amp;0</code></td>
+<td>0 旋转</td>
+<td><code>#110</code></td>
+<td>0</td>
+<td>停</td>
+</tr>
+<tr>
+<td>969</td>
+<td><code>SPED #0 #100 &amp;1000</code></td>
+<td>0 旋转</td>
+<td><code>#100</code></td>
+<td>1000 Hz</td>
+<td>CW 连续</td>
+</tr>
+<tr>
+<td>984</td>
+<td><code>SPED #0 #100 &amp;0</code></td>
+<td>0 旋转</td>
+<td><code>#100</code></td>
+<td>0</td>
+<td>停</td>
+</tr>
+<tr>
+<td>1020</td>
+<td><code>SPED #1 #100 &amp;2000</code></td>
+<td>1 高度</td>
+<td><code>#100</code></td>
+<td>2000 Hz</td>
+<td>CW 连续</td>
+</tr>
+<tr>
+<td>1035</td>
+<td><code>SPED #1 #100 &amp;0</code></td>
+<td>1 高度</td>
+<td><code>#100</code></td>
+<td>0</td>
+<td>停</td>
+</tr>
+<tr>
+<td>1069</td>
+<td><code>SPED #1 #110 &amp;2000</code></td>
+<td>1 高度</td>
+<td><code>#110</code></td>
+<td>2000 Hz</td>
+<td>CCW 连续</td>
+</tr>
+<tr>
+<td>1084</td>
+<td><code>SPED #1 #110 &amp;0</code></td>
+<td>1 高度</td>
+<td><code>#110</code></td>
+<td>0</td>
+<td>停</td>
+</tr>
+<tr>
+<td>1118</td>
+<td><code>SPED #2 #110 &amp;2000</code></td>
+<td>2 距离</td>
+<td><code>#110</code></td>
+<td>2000 Hz</td>
+<td>CCW 连续</td>
+</tr>
+<tr>
+<td>1133</td>
+<td><code>SPED #2 #110 &amp;0</code></td>
+<td>2 距离</td>
+<td><code>#110</code></td>
+<td>0</td>
+<td>停</td>
+</tr>
+<tr>
+<td>1169</td>
+<td><code>SPED #2 #100 &amp;2000</code></td>
+<td>2 距离</td>
+<td><code>#100</code></td>
+<td>2000 Hz</td>
+<td>CW 连续</td>
+</tr>
+<tr>
+<td>1184</td>
+<td><code>SPED #2 #100 &amp;0</code></td>
+<td>2 距离</td>
+<td><code>#100</code></td>
+<td>0</td>
+<td>停</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键</strong>：旋转轴<strong>只有 SPED 连续速度控制</strong>，靠限位／原点开关停，<strong>没有绝对定位</strong>。所以旋转动不起来时，要去查 <code>CIO 0.00</code>（旋转左限位／原点，左限位与原点共用同一个开关）和 <code>CIO 0.01/0.02</code>，不是查 PLS2。</p>
+<h3 id="112-pls2">11.2 PLS2 明细</h3>
+<table>
+<thead>
+<tr>
+<th>行</th>
+<th>指令</th>
+<th>端口</th>
+<th>C2</th>
+<th>参数块</th>
+<th>判读</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1548</td>
+<td><code>@PLS2 #2 #111 D70 D76</code></td>
+<td>2 距离</td>
+<td><code>#111</code> 绝对</td>
+<td>S1=D70，S2=D76</td>
+<td>绝对定位</td>
+</tr>
+<tr>
+<td>1640</td>
+<td><code>@PLS2 #1 #111 D60 D66</code></td>
+<td>1 高度</td>
+<td><code>#111</code> 绝对</td>
+<td>S1=D60，S2=D66</td>
+<td>绝对定位</td>
+</tr>
+</tbody>
+</table>
+<p>参数块布局（5-85 页）：<code>S1+0</code> 加减速比率、<code>S1+1</code> 减速比率、<code>S1+2/+3</code> 目标频率、<code>S1+4/+5</code> 脉冲输出量；<code>S2</code> 起动频率。</p>
+<p>程序 1428~1431 行常 ON 每扫描重写：<code>MOV #1F4 D70</code>、<code>MOV #1F4 D71</code>、<code>MOVL #7D0 D72</code>、<code>MOVL #64 D76</code> → 加减速比率 500、减速比率 500、目标频率 2000 Hz、起动频率 100 Hz。</p>
+<h3 id="113-ini">11.3 INI 明细 —— 这里有一个必须知道的事实</h3>
+<table>
+<thead>
+<tr>
+<th>行</th>
+<th>指令</th>
+<th>端口</th>
+<th>动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1283</td>
+<td><code>@INI(880) #2 #2 D400</code></td>
+<td><strong>2 距离</strong></td>
+<td>当前值变更（D400=0）</td>
+</tr>
+<tr>
+<td>1362</td>
+<td><code>@INI(880) #1 #2 D400</code></td>
+<td><strong>1 高度</strong></td>
+<td>当前值变更（D400=0）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>没有 <code>#0</code>。</strong></p>
+<p>也就是说：<strong>回原点动作只把高度和距离的当前值清零，旋转轴的当前值从来没被清零过，旋转轴的"原点确定"状态也从来没被建立过。</strong></p>
+<p>推论：</p>
+<ol>
+<li><code>A280.05</code>（旋转轴无原点标志）<strong>恒为 1</strong>。如果上位机拿这一位去判断"能不能动作"，会永远被拦住；</li>
+<li>旋转轴本来也不用绝对定位（只有 SPED），所以功能上没坏，只是状态位永远是"未确定"；</li>
+<li>上位机看到的"回原点后旋转 −90°"，是 SPED 连续转动累积出来的<strong>残值</strong>，不是"回到某个标定位置"。每次上电清 0，每次回零转到 <code>0.00</code> 开关停，累积值取决于转了多少——<strong>所以它本来就不是一个可靠的坐标</strong>。</li>
+</ol>
+<p>这一条直接影响 <code>HomeGuard</code> 的判据设计：<strong>旋转轴不能拿坐标判回零位</strong>，只能用 <code>CIO 0.00</code> 这个开关，或者干脆不判旋转。</p>
+<hr />
+
+<h2 id="plc-vs">十二、PLC 能力全集 vs 本项目已用</h2>
+<p>分成八组。<strong>「已用」= 梯形图里真的有指令；「未用」= 芯片支持但程序里一条都没有。</strong></p>
+<h3 id="121-8-4-100-khz">12.1 脉冲输出（8 条指令，本机 4 轴 × 100 kHz）</h3>
+<table>
+<thead>
+<tr>
+<th>指令</th>
+<th>功能</th>
+<th>本项目</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PULS(886)</code></td>
+<td>设定脉冲输出量</td>
+<td><strong>未用</strong></td>
+<td>单独用可做定量脉冲</td>
+</tr>
+<tr>
+<td><code>SPED(885)</code></td>
+<td>定速连续输出</td>
+<td><strong>已用 12 处</strong></td>
+<td>三轴手动点动</td>
+</tr>
+<tr>
+<td><code>ACC(888)</code></td>
+<td>带加减速连续输出</td>
+<td><strong>未用</strong></td>
+<td>比 SPED 多了 S 曲线缓冲</td>
+</tr>
+<tr>
+<td><code>PLS2(887)</code></td>
+<td>定位（相对/绝对）</td>
+<td><strong>已用 2 处</strong></td>
+<td>高度、距离绝对定位</td>
+</tr>
+<tr>
+<td><code>ORG(889)</code></td>
+<td>原点搜索／原点复位</td>
+<td><strong>未用</strong></td>
+<td><strong>这是唯一能真正建立"原点确定"的指令</strong></td>
+</tr>
+<tr>
+<td><code>INI(880)</code></td>
+<td>当前值变更／脉冲停止</td>
+<td><strong>已用 2 处</strong></td>
+<td>只做了高度、距离清零</td>
+</tr>
+<tr>
+<td><code>PRV(881)</code></td>
+<td>读当前值／状态</td>
+<td><strong>未用</strong></td>
+<td>状态位 A 区已有，不必用</td>
+</tr>
+<tr>
+<td><code>PWM(891)</code></td>
+<td>占空比输出</td>
+<td><strong>未用</strong></td>
+<td>可做比例阀、加热控制</td>
+</tr>
+</tbody>
+</table>
+<p><strong>没用上但值得考虑的</strong>：</p>
+<ul>
+<li><code>ORG(889)</code>：如果用它对旋转轴做一次真正的原点搜索，<code>A280.05</code> 会变成 0，旋转轴就有了可靠坐标，后续想加"旋转到位判定"才有可能。代价是要在 PLC 系统设定里配原点搜索参数（原点输入信号、搜索速度、加减速比率、定位监视时间）。</li>
+<li><code>INI #3</code>（脉冲停止）：C1=端口、C2=#0003。<strong>这是停止脉冲输出的官方手段</strong>，比清模式字可靠，方案已写在 <code>11_脉冲停止实施.md</code>。</li>
+<li><code>PRV(881)</code> C2=#0001：一次读回全部状态位，适合做诊断快照。</li>
+</ul>
+<h3 id="122-4-100-khz">12.2 高速计数器（4 轴，单相 100 kHz）</h3>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>本项目</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>高速计数器 0~3</td>
+<td><strong>未用</strong></td>
+<td>程序里 PULS/ACC/ORG/PRV 全 0，未见 CNT 高速用法</td>
+</tr>
+<tr>
+<td>范围比较中断</td>
+<td>未用</td>
+<td>可做"到某位置自动触发"</td>
+</tr>
+<tr>
+<td>目标值一致中断</td>
+<td>未用</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>地址：计数器 0 当前值 A270（低）/A271（高），标志 A274/A275；计数器 2 当前值 A316/A317，标志 A320/A321（附-16）。</p>
+<p><strong>注意</strong>：<code>A275</code>、<code>A320</code> 被高速计数器占用，见第十节——这正是坐标错位没暴露的原因。</p>
+<h3 id="123">12.3 中断</h3>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>本项目</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>输入中断（8 点，直接模式／计数器模式）</td>
+<td><strong>未用</strong></td>
+<td>可用于急停、超限位硬件级响应</td>
+</tr>
+<tr>
+<td>定时中断</td>
+<td><strong>未用</strong></td>
+<td>可做固定周期采样</td>
+</tr>
+<tr>
+<td>高速计数器中断</td>
+<td><strong>未用</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td>外部中断</td>
+<td><strong>未用</strong></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>价值</strong>：现在限位保护完全靠上位机轮询 + 梯形图逻辑，响应受 50 字读周期限制。如果做输入中断，超限位可以在毫秒级停机。</p>
+<h3 id="124-xa">12.4 内置模拟量（仅 XA 型）</h3>
+<table>
+<thead>
+<tr>
+<th>通道</th>
+<th>地址</th>
+<th>配置</th>
+<th>本项目</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AI 0~3</td>
+<td>200~203</td>
+<td>0~10 V，未开平均</td>
+<td><strong>已用</strong>，原始值先搬 D100~D103，再过滤到 D13/D15/D17/D19</td>
+</tr>
+<tr>
+<td>AO 0~1</td>
+<td>210~211</td>
+<td>—</td>
+<td><strong>未用</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>未用但可做</strong>：AO 可输出 0~10 V／4~20 mA，用来驱动比例阀、变频器频率给定。现在变频器（柜内 T310）是独立控制的，没进 PLC。</p>
+<h3 id="125">12.5 串行通信</h3>
+<table>
+<thead>
+<tr>
+<th>方式</th>
+<th>本项目</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>上位Link（HostLink）</td>
+<td><strong>已用</strong></td>
+<td>COM2 内置 RS232C，站号 00，FINS 帧</td>
+</tr>
+<tr>
+<td>无协议通信（TXD/RXD）</td>
+<td>未用</td>
+<td>可直发 ASCII 给第三方仪表</td>
+</tr>
+<tr>
+<td>Modbus-RTU 简易主站</td>
+<td>未用</td>
+<td><strong>可做主站去读变频器、温控表</strong>，不需要额外网关</td>
+</tr>
+<tr>
+<td>串行 PLC 链接</td>
+<td>未用</td>
+<td>多台欧姆龙互联</td>
+</tr>
+<tr>
+<td>NT 链接</td>
+<td>未用</td>
+<td>触摸屏</td>
+</tr>
+<tr>
+<td>CompoBus/S、DeviceNet</td>
+<td>未用</td>
+<td>需选装单元，本机 IO 表为空</td>
+</tr>
+</tbody>
+</table>
+<p><strong>注意</strong>：COM1（RS232C 选件板）和 COM2（内置）是两个独立口，内置 RS485 未接、选件板未装。</p>
+<h3 id="126">12.6 定时器／计数器／数据运算</h3>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>本项目</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TIM</code> 定时器</td>
+<td><strong>已用 16 处</strong></td>
+</tr>
+<tr>
+<td><code>CNT</code> 计数器</td>
+<td><strong>已用 1 处</strong></td>
+</tr>
+<tr>
+<td>数据比较／传送／运算／移位／表处理</td>
+<td>已用（<code>MOV</code>/<code>MOVL</code>/<code>CMP</code>/<code>*</code>/<code>+</code> 等大量）</td>
+</tr>
+<tr>
+<td>BCD/BIN 转换</td>
+<td>已用</td>
+</tr>
+</tbody>
+</table>
+<p>这部分是梯形图的常规能力，不需要额外配置，也不影响上位机。</p>
+<h3 id="127">12.7 故障诊断与保护</h3>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>本项目</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FAL</code>／<code>FALS</code> 故障报警</td>
+<td><strong>未用</strong></td>
+<td>可让 PLC 自己报故障码到 A400</td>
+</tr>
+<tr>
+<td><code>FPD</code> 故障点检测</td>
+<td>未用</td>
+<td>定位异常指令</td>
+</tr>
+<tr>
+<td>输出禁止（A500.15 负载切断）</td>
+<td>未用</td>
+<td><strong>一键切断所有输出</strong>，急停场景可用</td>
+</tr>
+<tr>
+<td>异常履历（A100~A199，20 条）</td>
+<td><strong>可读</strong></td>
+<td>上位机可以直接读这段，拿到历史故障码+时间</td>
+</tr>
+<tr>
+<td>7 段 LED 显示</td>
+<td>未用</td>
+<td>可显示故障码，现场不用开电脑</td>
+</tr>
+</tbody>
+</table>
+<p><strong>建议</strong>：<code>A100~A199</code> 异常履历区是现成的"黑匣子"，20 条记录带故障码和时间戳。设备卡死后重启，这段记录还在，读一次就能知道上次为什么停。这比翻上位机日志快得多。</p>
+<h3 id="128">12.8 其他</h3>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>本项目</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>时钟功能（日历时钟）</td>
+<td>未用（未确认是否配电池）</td>
+</tr>
+<tr>
+<td>存储盒（CP1W-ME01M）</td>
+<td>未装</td>
+</tr>
+<tr>
+<td>模拟电位器 A642／外部模拟设定 A643</td>
+<td>未用</td>
+</tr>
+<tr>
+<td>程序保护（读／写保护）</td>
+<td>未用</td>
+</tr>
+<tr>
+<td>恒定扫描</td>
+<td>未用（当前 1.7 ms 自由扫描）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+
+<h2 id="_6">十三、由上表得出的三条确定结论</h2>
+<ol>
+<li>
+<p><strong>旋转轴没有坐标，只有开关。</strong> 它只有 SPED 连续输出，<code>INI</code> 从未作用于端口 0，<code>ORG</code> 从未执行，所以 <code>A280.05</code> 恒为 1、<code>A276</code> 是累积残值。任何"用旋转坐标判断位置"的逻辑都不成立。</p>
+</li>
+<li>
+<p><strong>高度／距离是绝对定位，前提是"原点确定"。</strong> 上电必然 bit5=1（官方规定），必须先执行过 <code>INI #1 #2</code>／<code>INI #2 #2</code> 才能用。这就是"第一次只转不走、回原点后再启动就正常"的机制。</p>
+</li>
+<li>
+<p><strong>出现卡死，第一时间读 <code>A326.07</code> 和 <code>A438</code>。</strong> 异常标志和异常代码是 PLC 自己写的，比任何日志推断都直接。</p>
+</li>
+</ol>
+<hr />
+<blockquote>
+<p>本文档 2026-12-16 增补，依据 CP1H 手册 W450-CN5-03 附-16、附-18、附-19、5-62、5-65、5-83、5-85、5-87 页，以及 <code>plc程序信息.cxp.cxt</code> 逐行核对。</p>
+</blockquote>
+<hr />
+
+<h2 id="2026-12-16">十四、上电后多久能通信：现场实测与判定方法（2026-12-16）</h2>
+<h3 id="141">14.1 现场现象</h3>
+<p><code>serial_20261215.log</code> 里一共 <strong>21 次</strong> 失败，全部集中在 <strong>10:39:25～10:40:21</strong>，即 PLC 刚上电那一分钟。全部是同一条：</p>
+<pre><code>RETRY 1 read after: malformed response (no leading '@' or too short: 34 chars)
+</code></pre>
+<p>原始帧对比（注意长度）：</p>
+<table>
+<thead>
+<tr>
+<th>方向</th>
+<th>长度</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TX</td>
+<td>34 字节</td>
+<td><code>40 30 30 46 41 ... 33 32 37 43 2A 0D</code>（<code>@00FA00000000001018200000000327C*</code>）</td>
+</tr>
+<tr>
+<td>RX</td>
+<td>34 字节</td>
+<td><code>7F 3F 3F 77 7D 3F 3F ... 3B 3B 37 7B 2B 6D</code>（<code>?w}???...;7{+m</code>）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>21 次的 RX 内容完全一致</strong>，而且长度和发送帧一模一样。这不是随机噪声，是固定的位型错误。</p>
+<h3 id="142-plc">14.2 发帧失败不会影响 PLC</h3>
+<p>HostLink 是从站协议，PLC 只应答、不主动发。收不到合法帧时：</p>
+<ul>
+<li><strong>FCS 校验不过 → 直接丢弃</strong>，不写任何存储器、不改任何标志；</li>
+<li>即使侥幸过 FCS，这几条也都是<strong>读命令</strong>，只读不写；</li>
+<li>PLC 侧不需要复位，也不需要重新上电。</li>
+</ul>
+<p><strong>结论：这 21 次失败是"上位机没听懂 PLC 的话"，不是"上位机把 PLC 弄坏了"。现场看到的动作异常与它们无关。</strong></p>
+<h3 id="143-59">14.3 实测：约 59 秒后自行恢复</h3>
+<table>
+<thead>
+<tr>
+<th>时间</th>
+<th>事件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10:39:23.914</td>
+<td><code>serial open ok: COM2 38400,7E2 tmo=1200ms</code>（<strong>全程只有这一次 open</strong>）</td>
+</tr>
+<tr>
+<td>10:39:25.166</td>
+<td>第 1 次收到 34 字节乱码</td>
+</tr>
+<tr>
+<td>…</td>
+<td>持续重试 21 次，期间<strong>没有 close、没有 reopen</strong></td>
+</tr>
+<tr>
+<td>10:40:21.099</td>
+<td>最后一次 34 字节乱码</td>
+</tr>
+<tr>
+<td>10:40:22.333</td>
+<td><code>RX &lt;empty&gt;</code>（超时，0 字节）</td>
+</tr>
+<tr>
+<td>10:40:22.775</td>
+<td><code>RX len=227</code>，<strong>首个正常应答</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>端口一次都没重开，是 PLC 自己从"回乱码"变成"回正常帧"。</strong> 说明 PLC 上电后有一段内部初始化期（手册 2-4-4：单元识别、I/O 存储器清除、强制置位解除、自诊断、用户程序恢复），这段时间 RS-232C 端口不可用。</p>
+<p>手册没有给出具体秒数，<strong>现场实测为 59 秒</strong>。建议按 <strong>60～90 秒</strong> 预留。</p>
+<h3 id="144">14.4 不要用固定延时，用握手判定</h3>
+<p>固定 <code>Sleep(60000)</code> 不可靠：PLC 冷启动、热启动、存储盒恢复的耗时都不一样。正确做法是<strong>探测到就绪才放行</strong>：</p>
+<ol>
+<li>发一条最短的读命令（读 <code>D0000</code> 1 字）：</li>
+</ol>
+<pre><code>@00FA0000000000101820000000001 + FCS + *
+</code></pre>
+<ol start="2">
+<li>
+<p>判定就绪的硬标准（三条同时满足）：
+   - 首字节是 <code>@</code>；
+   - 前缀为 <code>@00FA0040</code>（正常结束码 <code>0000</code>）；
+   - 长度正确、<strong>FCS 通过</strong>。</p>
+</li>
+<li>
+<p>失败时先 <code>DiscardInBuffer()</code> 清掉残留，间隔 200～500 ms 重发，<strong>设上限</strong>（如 90 秒或 60 次），超限才提示"PLC 未就绪"。</p>
+</li>
+<li>
+<p>这段期间界面显示"PLC 启动中"，不要弹故障、不要记成通信中断。</p>
+</li>
+</ol>
+<h3 id="145">14.5 怎么一眼认出"这是未就绪"</h3>
+<p>不用解析内容，看两个特征就够：</p>
+<ul>
+<li><strong>收到的字节数与发送帧字节数相同</strong>；</li>
+<li><strong>内容几乎全是 <code>0x3F</code>（<code>?</code>）、<code>0x7F</code>（DEL）这类高位为 1 的值</strong>。</li>
+</ul>
+<p>符合这两条 → 端口未就绪或位帧错配，直接重发，<strong>不要当成协议错误去改帧</strong>。</p>
+<blockquote>
+<p>顺带一句：<code>0x3F</code>、<code>0x7F</code> 这种形态，是"7 数据位 + 偶校验"被按 8 位无校验采集时的典型结果——校验位被当成了最高位数据。也正因为如此，串口参数必须严格是 <code>38400 / 7 / Even / 2</code>，任何一项错都会复现这种固定乱码。</p>
+</blockquote>
+<hr />
+
+<h2 id="pls2-2026-12-16">十五、PLS2 参数块与八个定位字（2026-12-16 逐行核对）</h2>
+<h3 id="151">15.1 参数块怎么摆</h3>
+<p><code>PLS2(887)</code> 的操作数（手册 5-85）：<code>C1</code> 端口、<code>C2</code> 控制数据、<code>S1</code> 参数块首地址、<code>S2</code> 起动频率首地址。</p>
+<table>
+<thead>
+<tr>
+<th>偏移</th>
+<th>距离轴（端口 2）</th>
+<th>高度轴（端口 1）</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>S1+0</code></td>
+<td>D70</td>
+<td>D60</td>
+<td>加减速比率</td>
+</tr>
+<tr>
+<td><code>S1+1</code></td>
+<td>D71</td>
+<td>D61</td>
+<td>减速比率</td>
+</tr>
+<tr>
+<td><code>S1+2/+3</code></td>
+<td>D72 / D73</td>
+<td>D62 / D63</td>
+<td>目标频率（32 位）</td>
+</tr>
+<tr>
+<td><strong><code>S1+4/+5</code></strong></td>
+<td><strong>D74 / D75</strong></td>
+<td><strong>D64 / D65</strong></td>
+<td><strong>脉冲输出量（32 位）</strong></td>
+</tr>
+<tr>
+<td><code>S2+0/+1</code></td>
+<td>D76 / D77</td>
+<td>D66 / D67</td>
+<td>起动频率（32 位）</td>
+</tr>
+</tbody>
+</table>
+<p>程序 1410～1413、1428～1431 行，条件 <code>P_On</code>（常 ON，每扫描重写）：</p>
+<table>
+<thead>
+<tr>
+<th>轴</th>
+<th>加减速比率</th>
+<th>减速比率</th>
+<th>目标频率</th>
+<th>起动频率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>距离（端口 2）</td>
+<td><code>D70=#1F4</code>（500）</td>
+<td><code>D71=#1F4</code>（500）</td>
+<td><code>D72=#7D0</code>（2000 Hz）</td>
+<td><code>D76=#64</code>（100 Hz）</td>
+</tr>
+<tr>
+<td>高度（端口 1）</td>
+<td><code>D60=#3C8</code>（968）</td>
+<td><code>D61=#3C8</code>（968）</td>
+<td><code>D62=#7D0</code>（2000 Hz）</td>
+<td><code>D66=#64</code>（100 Hz）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="152-d74">15.2 更正：D74 不是悬空计算</h3>
+<p>上一版曾判断"D74 计算了但没进 PLS2"，<strong>这个判断是错的</strong>。D74/D75 正是距离轴的脉冲输出量（<code>S1+4</code>），由 <code>R[59]</code> 每个扫描按执行标志写入：</p>
+<pre><code>R[59]   LD=  D32 &amp;1                  ← 执行标志 1：距离轴段
+        *(420) D116 &amp;10 D74          ← D116 × 10 → D74（脉冲输出量）
+        TIM 0021 #10
+        AND T0021
+        OUT 2040.00
+</code></pre>
+<p>高度轴同构，在 <code>R[63]</code>：</p>
+<pre><code>R[63]   LD=  D32 &amp;2                  ← 执行标志 2：高度轴段
+        *(420) D110 &amp;10 D64          ← D110 × 10 → D64（脉冲输出量）
+        TIM 0022 #10
+        AND T0022
+        OUT 2050.00
+</code></pre>
+<p><strong>脉冲当量 = 0.1 位置单位 / 脉冲</strong>（界面值 ×10 得到脉冲数）。</p>
+<h3 id="153">15.3 八个定位字的真实含义</h3>
+<p>上位机写 <code>D006E</code>～<code>D0075</code>（即 D110～D117）。现场实测值：</p>
+<table>
+<thead>
+<tr>
+<th>地址</th>
+<th>现场值</th>
+<th>十进制</th>
+<th>×10 = 脉冲</th>
+<th>用途</th>
+<th>程序行</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D110</td>
+<td><code>08B1</code></td>
+<td>2225</td>
+<td>22250</td>
+<td>高度·温度校准位</td>
+<td>1603</td>
+</tr>
+<tr>
+<td>D111</td>
+<td><code>0A55</code></td>
+<td>2645</td>
+<td>26450</td>
+<td>距离·温度校准位</td>
+<td>1680</td>
+</tr>
+<tr>
+<td>D112</td>
+<td><code>0431</code></td>
+<td>1073</td>
+<td>10730</td>
+<td>高度·热流校准位</td>
+<td>1757</td>
+</tr>
+<tr>
+<td>D113</td>
+<td><code>07DB</code></td>
+<td>2011</td>
+<td>20110</td>
+<td>距离·热流校准位</td>
+<td>1775</td>
+</tr>
+<tr>
+<td>D114</td>
+<td><code>0159</code></td>
+<td>345</td>
+<td>3450</td>
+<td>高度·样品位</td>
+<td>1853</td>
+</tr>
+<tr>
+<td>D115</td>
+<td><code>04D5</code></td>
+<td>1237</td>
+<td>12370</td>
+<td>距离·样品位</td>
+<td>1871</td>
+</tr>
+<tr>
+<td>D116</td>
+<td><code>0708</code></td>
+<td>1800</td>
+<td>18000</td>
+<td>距离·<strong>安全移动位</strong></td>
+<td>1508、1739、1835</td>
+</tr>
+<tr>
+<td>D117</td>
+<td><code>0000</code></td>
+<td>0</td>
+<td>0</td>
+<td>未用</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><code>D116</code> 出现在三处，说明<strong>每次绝对定位前先把距离退到安全位（1800.0），再进目标位</strong>。这是"先退后进"的保护动作，不是冗余。</p>
+<h3 id="154-12-15">15.4 与 12-15 上午日志逐值对得上</h3>
+<p>10:47:15 那次成功的 <code>0096</code>，三轴轨迹换算：</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>日志读数（Hex）</th>
+<th>十进制</th>
+<th>÷10</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>距离 第一段</td>
+<td><code>4650</code></td>
+<td>18000</td>
+<td>1800.0</td>
+<td><code>D116</code> × 10（安全移动位）</td>
+</tr>
+<tr>
+<td>高度</td>
+<td><code>56EA</code></td>
+<td>22250</td>
+<td>2225.0</td>
+<td><code>D110</code> × 10（温度校准位）</td>
+</tr>
+<tr>
+<td>距离 第二段</td>
+<td><code>6752</code></td>
+<td>26450</td>
+<td>2645.0</td>
+<td><code>D111</code> × 10（温度校准位）</td>
+</tr>
+</tbody>
+</table>
+<p>三个值全部命中，参数块解读成立。</p>
+<h3 id="155">15.5 由此得到一条实操规则</h3>
+<p>想改某个工位的定位点，<strong>只改 D110～D116 里对应的那一个字</strong>，不要动 D74/D64——那两个是 PLC 每扫描重算的中间量，写了也会被覆盖。</p>
+<hr />
+<blockquote>
+<p>第十四、十五章 2026-12-16 增补。依据：<code>serial_20261215.log</code> 原始帧、CP1H 手册 W450-CN5-03 第 2-4-4 页与 5-85 页、<code>plc程序信息.cxp.cxt</code> 第 1410～1431、1508、1548、1603、1640、1680 行。</p>
+</blockquote>
+
+</main></body></html>

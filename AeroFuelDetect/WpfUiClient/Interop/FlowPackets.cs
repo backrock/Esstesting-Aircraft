@@ -16,18 +16,17 @@ namespace WpfAppUI.Interop
         public readonly double T1, T2, T3, T4, T5, T6, T7;
         public readonly double WaterIn, WaterOut;   // 该秒瞬时 T8 / T9（表格列，不是顶部均值）
         public readonly double WaterRate;           // 水流速率
-        public readonly double HeatRate;            // 该秒瞬时热流速率（热容 × (T9−T8)）
+        public readonly double HeatRate;            // 该秒瞬时热流速率（ρ·C·V̇·(T9−T8)）
         public readonly double HeatFlux;
         public readonly double Pressure, FluidTemp, Flow;
-        public readonly int TestSeconds;
-        // 顶部三格：段内进/出水与平均热流速率（窗口没满时是 NaN，界面写 "--"）
-        public readonly double TopMeanIn, TopMeanOut, TopHeatRate;
+        public readonly int TestSeconds;            // 表格“测试秒数”：报告行从 1 起，全过程行按段内秒数
+        public readonly bool InReport;              // true = 进报告表格（燃烧满 120 秒之后的行）
 
         public FlowRowPacket(DateTime time,
             double t1, double t2, double t3, double t4, double t5, double t6, double t7,
             double waterIn, double waterOut, double waterRate,
             double heatRate, double heatFlux, double pressure, double fluidTemp, double flow,
-            int testSeconds, double topMeanIn, double topMeanOut, double topHeatRate)
+            int testSeconds, bool inReport)
         {
             Time = time;
             T1 = t1; T2 = t2; T3 = t3; T4 = t4; T5 = t5; T6 = t6; T7 = t7;
@@ -35,7 +34,7 @@ namespace WpfAppUI.Interop
             HeatRate = heatRate; HeatFlux = heatFlux;
             Pressure = pressure; FluidTemp = fluidTemp; Flow = flow;
             TestSeconds = testSeconds;
-            TopMeanIn = topMeanIn; TopMeanOut = topMeanOut; TopHeatRate = topHeatRate;
+            InReport = inReport;
         }
     }
 

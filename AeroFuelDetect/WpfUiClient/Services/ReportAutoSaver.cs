@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -20,22 +20,25 @@ namespace WpfAppUI.Services
     {
         private int _busy;
         private readonly LiveValuesViewModel _live;
-        // 两条流程各一份平均值，报告按“刚跑完的那条流程”取自己那份，互不串台。
+        // 三条流程各一份平均值，报告按“刚跑完的那条流程”取自己那份，互不串台。
         private readonly AverageViewModel _avgMain;
-        private readonly AverageViewModel _avgCal;
+        private readonly AverageViewModel _avgTemp;
+        private readonly AverageViewModel _avgHeat;
         private readonly EnvironmentViewModel _env;
         private readonly ConditionsViewModel _cond;
         private readonly FlowRowsViewModel _flows;
         private readonly StatusBarViewModel _status;
         private readonly TrendFeedViewModel _trend;
 
-        public ReportAutoSaver(LiveValuesViewModel live, AverageViewModel avgMain, AverageViewModel avgCal, EnvironmentViewModel env,
+        public ReportAutoSaver(LiveValuesViewModel live, AverageViewModel avgMain, AverageViewModel avgTemp,
+                               AverageViewModel avgHeat, EnvironmentViewModel env,
                                ConditionsViewModel cond, FlowRowsViewModel flows,
                                StatusBarViewModel status, TrendFeedViewModel trend)
         {
             _live = live;
             _avgMain = avgMain;
-            _avgCal = avgCal;
+            _avgTemp = avgTemp;
+            _avgHeat = avgHeat;
             _env = env;
             _cond = cond;
             _flows = flows;
@@ -97,35 +100,53 @@ namespace WpfAppUI.Services
                 // 不看当前停在哪一页。
                 var flowTable = AppHost.Current.Engine.CurrentTable ?? _flows.SampleFlow;
                 var mode = flowTable.ReportMode;
-                var rows = flowTable.Rows.ToList();
-                if (rows.Count == 0)
+                // 两条线分开：报告表格（燃烧满 120 秒之后的行）与全过程数据（从到位起每秒一条）。
+                var reportRows = flowTable.Rows.ToList();
+                var rawRows = flowTable.RawRows.Count > 0 ? flowTable.RawRows.ToList() : reportRows;
+                if (rawRows.Count == 0)
                 {
-                    _status.AppendLog("试验结束（" + why + "）：本段没有采到数据行，数据表和报告都不出。");
+                    _status.AppendLog("试验结束（" + why + "）：本次没有采到任何数据行，数据表和报告都不出。");
                     return;
                 }
 
-                _status.AppendLog($"试验结束（{why}）：本段 {rows.Count} 行，开始导出…");
+                _status.AppendLog($"试验结束（{why}）：全过程 {rawRows.Count} 行、报告表格 {reportRows.Count} 行，开始导出…");
 
-                // 1) 数据 Excel：两个页面都出（17 列纯数据，不含平均值列）
-                var table = await Task.Run(() => ReportService.ExportTable(rows, "data",
-                    flowTable.ExportTitle));
-                _status.AppendLog(table.Ok ? "Excel 已导出：" + table.Path : "Excel 导出失败：" + table.Error);
-
-                if (!withReport)
+                // 1) RYDATA：全过程实时数据（0~120 秒也在内，每个燃烧段都记）
+                // 简表口径跟流程走：样品测试 17 列全字段；热电偶校准只看热电偶；热流校准不含热电偶。
+                var rawMode = mode switch
                 {
-                    _status.AppendLog("中途停止：只保存数据 Excel，按要求不出检测报告。");
+                    "cal" => "thermo",      // 报告口径 cal（模板检测报告），实时简表仍是 thermo 七路热电偶
+                    "thermo" => "thermo",
+                    "heatreport" => "heat",
+                    _ => "data"
+                };
+                var table = await Task.Run(() => ReportService.ExportTable(rawRows, rawMode,
+                    (flowTable.ExportTitle is null ? "" : flowTable.ExportTitle) + "实时数据"));
+                _status.AppendLog(table.Ok ? "实时数据已导出：" + table.Path : "实时数据导出失败：" + table.Error);
+
+                // 2) 检测报告：只看报告表格有没有数据——有就出，没有就不出
+                if (!withReport || reportRows.Count == 0)
+                {
+                    _status.AppendLog(reportRows.Count == 0
+                        ? "报告表格无数据（燃烧不足 120 秒），按要求不出检测报告。"
+                        : "中途停止：只保存数据 Excel，按要求不出检测报告。");
                     return;
                 }
 
-                // 2) 检测报告：只要有数据就出，两个页面用同一个模板；
-                //    跑完 / 回原点 / 校准页选停止都出，不再看流程是否 Done。
-                //    平均值直接传界面冻结的 T1..T7（没结算过就传 null，脚本按行数据自算兜底）。
-                var liveAvg = string.Equals(flowTable.FlowId, "CAL", StringComparison.OrdinalIgnoreCase) ? _avgCal : _avgMain;
-                var tcAvg = liveAvg.AvgReady
+                // 检测报告吃报告表格的行（燃烧满 120 秒之后），不吃全过程数据。
+                // 热电偶均值只有热电偶校准那一条流程有；热流校准报告里不含热电偶。
+                AverageViewModel? liveAvg = mode switch
+                {
+                    "cal" => _avgTemp,
+                    "thermo" => _avgTemp,
+                    "heatreport" => null,
+                    _ => _avgMain
+                };
+                var tcAvg = liveAvg is { AvgReady: true }
                     ? new[] { liveAvg.AvgT1, liveAvg.AvgT2, liveAvg.AvgT3, liveAvg.AvgT4, liveAvg.AvgT5, liveAvg.AvgT6, liveAvg.AvgT7 }
                     : null;
                 var report = await Task.Run(() => ReportService.GenerateReport(
-                    rows, _env.BasicInfo, BuildTestInfo(), mode, tcAvg));
+                    reportRows, _env.BasicInfo, BuildTestInfo(), mode, tcAvg));
                 _status.AppendLog(report.Ok ? "检测报告已生成：" + report.Path : "检测报告生成失败：" + report.Error);
             }
             catch (Exception ex)

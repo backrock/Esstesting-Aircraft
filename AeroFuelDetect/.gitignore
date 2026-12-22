@@ -3,7 +3,6 @@ build/
 cmake-build-*/
 .vs/
 .vscode/
-bin/
 obj/
 *.user
 *.suo
@@ -13,3 +12,14 @@ obj/
 /*.exp
 /*.deps.json
 /WpfAppUI.runtimeconfig*.json
+
+# bin 本身入库（交付用），但里面的运行数据与日志不入库
+bin/Ui/data/
+bin/Ui/logs/
+bin/Ui/legacy/
+bin/Engine/logs/
+bin/**/logs/
+bin/**/*.log
+bin/**/*.csv
+bin/**/*.cfl
+

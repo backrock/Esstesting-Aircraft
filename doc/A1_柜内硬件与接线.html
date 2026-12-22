@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A1 柜内硬件与接线</title><style>
+:root{--ink:#1f2328;--sub:#57606a;--line:#d8dee4;--brand:#12395c;--brand2:#1f5c8b;--soft:#f6f8fa}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f4;color:var(--ink);
+ font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,-apple-system,sans-serif;
+ font-size:15px;line-height:1.78}
+main.doc{max-width:1000px;margin:32px auto;padding:44px 52px 64px;background:#fff;border-radius:6px;
+ box-shadow:0 1px 3px rgba(0,0,0,.10),0 8px 24px rgba(0,0,0,.06)}
+h1,h2,h3,h4,h5{color:var(--brand);line-height:1.35;font-weight:700}
+h1{font-size:26px;margin:0 0 8px;padding-bottom:14px;border-bottom:3px solid var(--brand)}
+h2{font-size:21px;margin:42px 0 14px;padding:10px 14px;background:#eaf1f8;border-left:6px solid var(--brand2);border-radius:0 4px 4px 0}
+h3{font-size:17px;margin:28px 0 10px;padding-left:10px;border-left:4px solid #b9cbdc;color:var(--brand2)}
+h4{font-size:15.5px;margin:20px 0 8px}
+h5{font-size:14.5px;margin:16px 0 6px;color:var(--brand2)}
+p{margin:10px 0}
+a{color:var(--brand2)}
+strong{color:#0b2d4a}
+hr{border:0;border-top:1px solid var(--line);margin:30px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+blockquote{margin:16px 0;padding:10px 16px;color:var(--sub);background:var(--soft);
+ border-left:4px solid #b6c2cd;border-radius:0 4px 4px 0}
+blockquote p{margin:4px 0}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:var(--brand);color:#fff;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#f7f9fb}
+tbody tr:hover{background:#eef4fa}
+code{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:13px;background:#eaeff4;
+ color:#0b3d64;padding:1px 5px;border-radius:3px;word-break:break-word}
+pre{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--brand2);
+ border-radius:4px;padding:14px 16px;overflow-x:auto;margin:16px 0;line-height:1.62}
+pre code{background:none;color:var(--ink);padding:0;font-size:12.8px;border-radius:0}
+.meta{color:var(--sub);font-size:13px;margin:0 0 22px}
+.note{margin:14px 0;padding:9px 14px;font-size:13.5px;color:#7a5a1e;background:#fdf6e3;
+ border-left:4px solid #d9b25a;border-radius:0 4px 4px 0}
+.toc{background:#f7f9fb;border:1px solid var(--line);border-radius:5px;padding:14px 20px;margin:0 0 30px;font-size:14px}
+.toc b{display:block;margin-bottom:6px;color:var(--brand)}
+.toc a{display:block;padding:2px 0;text-decoration:none;color:#2c5d86}
+.toc a:hover{text-decoration:underline}
+.toc .sub{padding-left:20px;color:#57606a;font-size:13.5px}
+.back{display:inline-block;margin-bottom:18px;font-size:13px;color:var(--sub);text-decoration:none}
+.back:hover{color:var(--brand2)}
+@media print{body{background:#fff}main.doc{box-shadow:none;margin:0;padding:0;max-width:none}
+ h2{page-break-after:avoid}table,pre,blockquote{page-break-inside:avoid}.back,.toc{display:none}}
+@media(max-width:720px){main.doc{margin:0;padding:22px 18px 40px;border-radius:0}th{white-space:normal}}
+</style></head><body><main class="doc">
+<a class="back" href="index.html">&larr; 返回目录</a>
+<h1>A1 柜内硬件与接线</h1>
+<p class="meta">第一类：PLC ↔ 下位硬件（一）｜柜内 CP1H、TS004、C-7520、ADAM-4118、电源、线号、三轴驱动链，附现场核对步骤</p>
+<div class="toc"><b>目录</b>
+<a href="#p1">一、柜内信号链路与接线（现状）</a>
+<div class="sub">一、柜内只有三条信号链路，一个出口</div>
+<div class="sub">二、主控链路：CP1H</div>
+<div class="sub">三、串口出口</div>
+<div class="sub">四、iCDAM 热电偶采集支路（现状：模块在位，闲置，未接线）</div>
+<div class="sub">五、两套系统的边界</div>
+<div class="sub">六、线号速查</div>
+<div class="sub">七、待确认项</div>
+<div class="sub">八、燃烧器控制另见一册</div>
+<a href="#p10">二、现场核对步骤与拍照清单（操作篇）</a>
+<div class="sub">0. 进柜前的安全动作（必做）</div>
+<div class="sub">1. 开箱看 PLC（不拆线，只看 + 拍）</div>
+<div class="sub">2. 485 总线到底有几条（本次最关键的确认）</div>
+<div class="sub">3. 变频器 T310（柜内下半层那两台）</div>
+<div class="sub">4. 工控机侧（不动线，只看配置）</div>
+<div class="sub">5. CX-Programmer 操作（全部只读，按顺序）</div>
+<div class="sub">6. 跑 probe_demo（设备侧验证）</div>
+<div class="sub">7. 必须带回的东西（缺一样就得再跑一趟）</div>
+<div class="sub">8. 本次要拿到的三个答案（其余都是副产品）</div>
+</div>
+<h2 id="p1">一、柜内信号链路与接线（现状）</h2>
+
+<blockquote>
+<p>依据：2026-12-15 现场照片（<code>D:\esstesting\燃油检测\文档\偶龙母\</code> 共 12 张）+ <strong>2026-12-18 补充照片（同目录 67~69、74~78、80~84、91~93 共 15 张，逐张读丝印、线号套管与铭牌）</strong>
+范围：柜内这条链路（<code>CP1H</code> + <code>CP1W-TS004</code> + <code>C-7520</code> + <code>ADAM-4118</code>）的全部设备、接线与运动驱动链。
+另一套新垂直燃烧器台架是<strong>独立设备</strong>，不在本册，见 <code>19_垂直燃烧器台架_设备与接线.html</code>。</p>
+</blockquote>
+<hr>
+
+<h3 id="_1">一、柜内只有三条信号链路，一个出口</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>链路</th>
+<th>起点</th>
+<th>终点</th>
+<th>当前状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>热电偶 12 路</td>
+<td><code>T1+</code>~<code>T12+</code></td>
+<td><code>CP1W-TS004</code> → <code>CP1H</code> 的 DM 区</td>
+<td>在用</td>
+</tr>
+<tr>
+<td>2</td>
+<td>开关量 IO</td>
+<td>按钮 / 限位 / 电磁阀</td>
+<td><code>CP1H</code> 的 X/Y 端子</td>
+<td>在用</td>
+</tr>
+<tr>
+<td>3</td>
+<td>模拟量支路</td>
+<td>传感器</td>
+<td><code>iCDAM-4118</code>（<code>DATA+</code>/<code>DATA-</code>）+ <code>iCDAM-7520</code></td>
+<td><strong>两台都在柜里，闲置，没接线</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>唯一出口</strong>：<code>CP1H</code> 上的 RS-232（DB9）→ 工控机 <code>COM2</code>。</p>
+<p>这就是"柜里几百根线、只接一根 DB9"的原因——链路 1、2 是柜内闭环，只有链路 3 和串口才对外。</p>
+<hr>
+
+<h3 id="cp1h">二、主控链路：CP1H</h3>
+<h4 id="21">2.1 硬件构成</h4>
+<table>
+<thead>
+<tr>
+<th>位置</th>
+<th>实物</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本体</td>
+<td><code>OMRON SYSMAC CP1H</code>，面板印 <code>DC24V</code>、<code>BATTERY</code>、<code>PERIPHERAL</code>、<code>88.8</code> 数码管</td>
+<td>运行时 <code>POWER</code> 绿、<code>RUN</code> 绿常亮</td>
+</tr>
+<tr>
+<td>本体型号</td>
+<td><strong><code>CP1H-XA40DT-D</code></strong></td>
+<td>XA = 内置 4 路模拟量输入 + 2 路模拟量输出；40 = 24 入 / 16 出；<strong>DT = 晶体管输出（漏型）</strong>；<code>-D</code> = DC24V 供电</td>
+</tr>
+<tr>
+<td>右侧扩展</td>
+<td>黑色长条，右下角丝印 <strong><code>TS004</code></strong></td>
+<td>热电偶输入单元，端子标注 <code>LOOP0</code>~<code>LOOPn</code></td>
+</tr>
+<tr>
+<td>扩展型号</td>
+<td><strong><code>CP1W-TS004</code></strong></td>
+<td><strong>12 路</strong>热电偶输入，占 <code>CIO 2000</code>~<code>2011</code></td>
+</tr>
+<tr>
+<td>左侧</td>
+<td>绿色端子排，丝印 <code>AD / DA</code></td>
+<td>本体内置 4 路 AI / 2 路 AO 的引出</td>
+</tr>
+<tr>
+<td>下方</td>
+<td><strong>DB9 插头</strong>，金属壳螺栓锁死，线束向下走</td>
+<td>接工控机 <code>COM2</code>，链路唯一出口</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><code>DT</code> = 晶体管漏型输出，<code>Y0</code>/<code>Y1</code>/<code>Y2</code> 是内置脉冲输出专用点，本身可以直接发脉冲（欧姆龙手动 1-7 页）。现场柜内也确实只有端子排，没有任何信号转换设备（详见 2.4）。</p>
+</blockquote>
+<h4 id="22">2.2 热电偶接线</h4>
+<ul>
+<li>套管编号 <code>T1+</code>、<code>T2+</code> … <code>T12+</code>，每路两根（白 + 红）</li>
+<li>全部接入 <code>CP1W-TS004</code> 的 <code>LOOP0</code>~ 系列端子</li>
+<li>对应数据：<code>DM0000</code>~<code>DM000B</code> 共 12 字，换算 ×0.1 ℃</li>
+<li>现场已知：<code>DM0009</code>~<code>DM000B</code> 读 <code>7FFF</code>（32767）= 断偶或未接</li>
+</ul>
+<h4 id="23">2.3 开关量接线</h4>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>端子</th>
+<th>线号</th>
+<th>去向</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>输入</td>
+<td><code>0CH</code> 段</td>
+<td><code>X00</code>~<code>X14</code></td>
+<td>柜门按钮、行程限位</td>
+</tr>
+<tr>
+<td>输出</td>
+<td><code>100CH</code> 段</td>
+<td><code>Y00</code>~<code>Y14</code></td>
+<td><code>KA</code> 中间继电器 → 接触器 → 负载；以及驱动器</td>
+</tr>
+<tr>
+<td>输出</td>
+<td><code>101CH</code> 段</td>
+<td><code>101.04</code>~<code>101.07</code></td>
+<td>命令段，见 2798~2832 行</td>
+</tr>
+</tbody>
+</table>
+<p><strong>输出侧实际接了 11 根线</strong>（2026-12-18 照片，端子丝印 <code>100CH: 00~07</code> + 4×<code>COM</code>、<code>101CH: 00~07</code>）：</p>
+<p><code>Y00</code>、<code>Y01</code>、<code>Y02</code>、<code>Y03</code>、<code>Y04</code>、<code>Y05</code>、<code>Y07</code>、<code>Y08</code>、<code>Y12</code>、<code>Y13</code>、<code>Y14</code>，线色蓝 / 紫 / 灰混用。</p>
+<p>其中 <strong><code>Y0</code> / <code>Y1</code> / <code>Y2</code> 是内置脉冲输出专用点</strong>（对应输出 0 / 1 / 2，即三轴），其余为普通晶体管输出，承担方向、使能、继电器驱动。</p>
+<blockquote>
+<p>本节此前写作"只用了 <code>Y0</code>、<code>Y01</code>、<code>Y02</code>"，与现场不符，现已按 2026-12-18 照片更正。输出点与继电器的对应关系、以及"供气 / 点火 / 喷油"三路动作，见 <code>11_脉冲停止实施.md</code>。</p>
+</blockquote>
+<h4 id="24">2.4 三轴运动驱动链</h4>
+<pre><code>CP1H 输出点（Y 点，24V 脉冲 / 电平）
+   ↓
+柜内 DIN 端子排（转接，不转换）
+   ↓
+驱动器（步进驱动器 / 伺服驱动器）  ← 电平与功率转换在这一层
+   ↓
+电机 + 减速机构 + 丝杆/齿条
+</code></pre>
+<p><strong>现场实况</strong>：从 PLC 输出端子到驱动器输入端子之间，柜内只有 DIN 端子排，<strong>没有安装任何信号转换/隔离设备</strong>。</p>
+<p><code>CP1H-XA40DT-D</code> 手册写明 <code>Y0</code>/<code>Y1</code>/<code>Y2</code> 为内置脉冲输出专用点，输出 24 V 晶体管（漏型）信号；驱动器侧按各自手册的输入规格接收。两本手册里关于电平匹配的要求（例如脉冲输入按 5 V 差分配线时串 <code>2 kΩ</code> 限流电阻）属于接线规范，现场实际怎么接的尚未逐线核对。</p>
+<p><strong>柜内驱动器</strong>（照片 75/76/77）：黑色外壳、底部散热片、中部端子排、红蓝粗线进电源；线束贴标签 <code>ED030</code>、<code>ET0702</code>；柜板红字「抬升」。<strong>铭牌未拍到，型号未知。</strong></p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>现场实拍</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>步进电机</td>
+<td><strong>雷赛智能（Leadshine）<code>86CM120</code></strong>：86 机座 NEMA34、两相、<strong>12 N·m</strong>、6 A、1.8°、轴径 14 mm、4 线、<code>A+黑 / A-绿 / B+红 / B-蓝</code></td>
+<td>【已确认】铭牌</td>
+</tr>
+<tr>
+<td>同批另一电机</td>
+<td>铭牌 <code>EN2601</code> / <code>步进86FX20</code> / <code>STEPPER MOTORS CO.,LTD</code></td>
+<td>【已确认】铭牌，型号归属未定</td>
+</tr>
+<tr>
+<td>驱动器（本体）</td>
+<td>只见外形，未见铭牌</td>
+<td><strong>型号未知，未拍</strong></td>
+</tr>
+<tr>
+<td>驱动器细分 / 电流设定</td>
+<td>未见拨码或面板读数</td>
+<td><strong>未知</strong></td>
+</tr>
+<tr>
+<td>减速比 / 丝杆导程</td>
+<td>无铭牌照片</td>
+<td><strong>未知</strong></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>厂家样本里，雷赛对 <code>86CM120</code> 列出的配套驱动器是 <code>EM882S</code>（8 A 级，18~80 VDC / 18~80 VAC）。这是<strong>样本信息，不是现场实物结论</strong>，柜里那台是不是它，需拍铭牌核对。</p>
+<p><code>86CM120</code> 属雷赛 CM 系列<strong>开环</strong>步进，无位置反馈。</p>
+</blockquote>
+<h4 id="25">2.5 柜内配电与保护件</h4>
+<table>
+<thead>
+<tr>
+<th>设备</th>
+<th>型号 / 特征</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>24V 电源</td>
+<td><strong>明纬 MEAN WELL 导轨式开关电源</strong>，黄色标签 <code>SMPS</code>，约 150 W</td>
+<td>蜂窝网孔为散热孔，<strong>不是信号接口</strong>；进线 <code>L1</code>/<code>N</code>（AC 220V），出线 <code>P24V</code>/<code>0V</code>（DC 24V）</td>
+</tr>
+<tr>
+<td>保护件</td>
+<td>Phoenix Contact 白色模块（保险丝座 / 端子底座）</td>
+<td>串在电源回路</td>
+</tr>
+<tr>
+<td>柜底穿板件</td>
+<td>黑色尼龙电缆防水接头 ×多个；<strong>M12 圆形连接器母座（4 芯）带防尘盖</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td>柜板手写标记</td>
+<td>红字 <code>C</code> / <code>A</code> / <code>1</code>；塑料袋红字「<strong>前进</strong>」「<strong>抬升</strong>」</td>
+<td>现场施工标记，对应两个运动轴</td>
+</tr>
+</tbody>
+</table>
+<hr>
+
+<h3 id="_2">三、串口出口</h3>
+<pre><code>CP1H（RS-232 选件板 DB9）─── DB9 串口线 ─── 工控机 COM2
+</code></pre>
+<ul>
+<li>参数：<code>38400 / 7 数据位 / Even 偶校验 / 2 停止位</code>，单元号 <code>00</code></li>
+<li>协议：HostLink FA 帧</li>
+<li>报文与 FCS：见 <code>COM2_欧姆龙CP1H_通信接口确认表.md</code> 第八节</li>
+</ul>
+<p><strong>这是整套设备对外唯一的数据出口。</strong></p>
+<hr>
+
+<h3 id="icdam">四、iCDAM 热电偶采集支路（现状：模块在位，闲置，未接线）</h3>
+<p>柜内 PLC 右侧并排两个蓝色模块，黄色标签写作 <code>7520</code>、<code>4118</code>。这两个是<strong>位号</strong>，不是型号；实际型号印在模块面板上：<strong><code>iCDAM</code></strong>（与 ADAM-4000 协议兼容的国产模块，所以工控机上那个 ADAM-4000-5000 Utility 能枚举到它）。</p>
+<table>
+<thead>
+<tr>
+<th>标签</th>
+<th>型号</th>
+<th>丝印关键信息</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>7520</code></td>
+<td><strong>iCDAM-7520</strong></td>
+<td><code>3000V Isolation on RS-232</code>、<code>Baud: 9600 - 115.2K</code>、上部 <code>(RS-232)</code> DB9 母座、下部 <code>(RS-485)</code> 端子 <code>+VS / GND / DATA+ / DATA-</code></td>
+<td>RS-232 ↔ RS-485 转换器</td>
+</tr>
+<tr>
+<td><code>4118</code></td>
+<td><strong>iCDAM-4118</strong></td>
+<td>面板印 <code>THERMOCOUPLE J,K,T,E,R,S,B TYPE</code> 与 <code>±15mV / ±50mV / … / 4~20mA</code> 量程表，顶部 10 孔 + 底部 10 孔，输出 <code>RS-485</code></td>
+<td><strong>8 路差分热电偶输入</strong>（ADAM-4118 兼容，非通用模拟量）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>这两个模块之间的接线方式（型号本身的接口）</strong></p>
+<pre><code>K 型热电偶 ──► iCDAM-4118 ──RS-485──► iCDAM-7520 ──RS-232──► DB9
+              (VIn0± ~ VIn7±)      (DATA+/DATA-)        (RS-232)
+</code></pre>
+<p><strong>当前状态（照片证据，2026-12-17 核对）</strong></p>
+<ol>
+<li><code>iCDAM-7520</code> 的 RS-232 侧 DB9 母座<strong>空置，没有插头</strong></li>
+<li><code>iCDAM-4118</code> 顶部 10 孔 <code>VIn0±~VIn4±</code> <strong>全部空着，一根线都没有</strong></li>
+<li><code>iCDAM-4118</code> 底部 10 孔里，<strong>只有最右两孔接了电源</strong>：<code>P24V</code> → <code>+Vs</code>、<code>0V</code> → <code>GND</code></li>
+<li><code>iCDAM-4118</code> 底部 <code>DATA+</code> / <code>DATA-</code>（第 7、8 位）<strong>也是空的</strong>——485 信号线一根没接</li>
+<li>两个模块的红色电源灯都亮，说明模块本身在工作，只是没有信号进出</li>
+</ol>
+<p><strong>结论</strong>：这两台现在<strong>只是装在柜里、通着电，没承担任何采集任务</strong>，不参与现有程序的任何数据。今后接不接、接哪几路，现场定了再改本册。</p>
+<p>这也解释了一件事：之前认为"4118 底部接了两根蓝线是 485"，是误判。放大照片看线号，那两根是 <code>P24V</code> / <code>0V</code> 电源线。</p>
+<h4 id="41">4.1 模块定位：它不是通用模拟量模块</h4>
+<p><code>iCDAM-4118</code> 与研华 <code>ADAM-4118</code> 协议兼容。研华官方手册（<code>ADAM-4100_（通讯及其操作手册）.pdf</code> 第 3.3 节、图 3.6）对它的定义：</p>
+<ul>
+<li>16-bit、8 路<strong>差分</strong>热电偶输入</li>
+<li>支持 J / K / T / E / R / S / B / N 型热电偶，每通道可单独设量程</li>
+<li>也支持 mV 与 mA 输入（靠通道跳线 SW1/SW2 切"电流模式"，出厂默认热电偶/电压模式）</li>
+<li>双协议：<strong>研华 ASCII 协议 + Modbus RTU</strong>，出厂默认 ASCII，<strong>必须用软件切到 Modbus 才认 Modbus 报文</strong></li>
+<li>3000 VDC 隔离、内置冷端补偿（CJC）、断线检测（Burnout）</li>
+</ul>
+<p><strong>注意</strong>：4118 面板上的 <code>±10V / ±5V / 4~20mA</code> 那串量程表是 <strong>4117/4118 共用外壳的丝印</strong>，不代表这台能接 4~20 mA 压力变送器。4118 的电流模式量程只有 <code>0~20mA</code>、<code>±20mA</code>、<code>4~20mA</code>，且要动跳线；它的主用途是热电偶。</p>
+<h4 id="42-10-10">4.2 端子定义（顶部 10 孔 + 底部 10 孔）</h4>
+<p><code>ADAM-4118-AE</code> 版共 20 个端子孔，8 路差分全部落在这 20 孔里。</p>
+<p><strong>顶部 10 孔（从右往左数）</strong></p>
+<table>
+<thead>
+<tr>
+<th>孔</th>
+<th>丝印</th>
+<th>通道</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1（最右）</td>
+<td><code>VIn0+</code></td>
+<td>CH0 +</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>VIn0-</code></td>
+<td>CH0 −</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>VIn1+</code></td>
+<td>CH1 +</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>VIn1-</code></td>
+<td>CH1 −</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>VIn2+</code></td>
+<td>CH2 +</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>VIn2-</code></td>
+<td>CH2 −</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>VIn3+</code></td>
+<td>CH3 +</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>VIn3-</code></td>
+<td>CH3 −</td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>VIn4+</code></td>
+<td>CH4 +</td>
+</tr>
+<tr>
+<td>10（最左）</td>
+<td><code>VIn4-</code></td>
+<td>CH4 −</td>
+</tr>
+</tbody>
+</table>
+<p><strong>底部 10 孔（从左往右数）</strong></p>
+<table>
+<thead>
+<tr>
+<th>孔</th>
+<th>丝印</th>
+<th>说明</th>
+<th>孔</th>
+<th>丝印</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>VIn5+</code></td>
+<td>CH5 +</td>
+<td>6</td>
+<td><code>VIn7-</code></td>
+<td>CH7 −</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>VIn5-</code></td>
+<td>CH5 −</td>
+<td>7</td>
+<td><code>DATA+</code> (Y)</td>
+<td>485 +</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>VIn6+</code></td>
+<td>CH6 +</td>
+<td>8</td>
+<td><code>DATA-</code> (G)</td>
+<td>485 −</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>VIn6-</code></td>
+<td>CH6 −</td>
+<td>9</td>
+<td><code>+Vs</code> (R)</td>
+<td>电源 +</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>VIn7+</code></td>
+<td>CH7 +</td>
+<td>10</td>
+<td><code>GND</code> (B)</td>
+<td>电源 −</td>
+</tr>
+</tbody>
+</table>
+<p><strong>接线时照端子排上的丝印接，不要背顺序</strong>：顶部是<strong>从右往左</strong> <code>VIn0</code> 开始，底部是<strong>从左往右</strong>，方向记反了正负会全错。</p>
+<p><code>AE</code> 版<strong>没有 <code>INIT*</code> 端子</strong>（<code>-B/C</code> 版才有），所以底部最后一个孔就是 <code>GND</code>。</p>
+<h4 id="43-8">4.3 8 路通道的端子位置</h4>
+<table>
+<thead>
+<tr>
+<th>通道</th>
+<th>端子位置</th>
+<th>通道</th>
+<th>端子位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CH0</td>
+<td>顶部第 1、2 孔</td>
+<td>CH4</td>
+<td>顶部第 9、10 孔</td>
+</tr>
+<tr>
+<td>CH1</td>
+<td>顶部第 3、4 孔</td>
+<td>CH5</td>
+<td>底部第 1、2 孔</td>
+</tr>
+<tr>
+<td>CH2</td>
+<td>顶部第 5、6 孔</td>
+<td>CH6</td>
+<td>底部第 3、4 孔</td>
+</tr>
+<tr>
+<td>CH3</td>
+<td>顶部第 7、8 孔</td>
+<td>CH7</td>
+<td>底部第 5、6 孔</td>
+</tr>
+</tbody>
+</table>
+<p>也就是说：<strong>前 5 支在顶部，后 3 支在底部左边 6 个孔</strong>，不是全部挤在顶部。</p>
+<p>现场那批热偶是黄色标准 K 型插头 + 蓝色补偿导线；4118 侧是螺钉端子。</p>
+<h4 id="44">4.4 配置（手册要求的四个参数）</h4>
+<p>用研华 <code>ADAM-4000-5000 Utility</code>（<code>Advantech_IO_module_Utility_V2.07.06.msi</code>）通过 485 连上模块：</p>
+<ol>
+<li><strong>协议切成 Modbus RTU</strong> —— 出厂默认研华 ASCII，不切读不到 Modbus 报文</li>
+<li><strong>从站地址</strong>（出厂 <code>01</code>，要避开总线上其他从站）</li>
+<li><strong>波特率 + 数据格式</strong>，必须与 <code>7520</code> 拨码一致（支持 <code>1200</code>~<code>115200</code>，8N1）</li>
+<li><strong>每通道类型选 K</strong>（现场热偶是 K 型）</li>
+</ol>
+<p>改波特率和校验位这两项，手册要求把 <code>INIT*</code> 端子接地进入初始化状态才能改（<code>-B/C</code> 版有此端子，<code>AE</code> 版靠 Utility 处理）。改完所有模拟量参数后，模块需要最多 7 秒自动校准，这期间不能寻址。</p>
+<p>如果不想开 Utility，也可以直接用 Modbus 写类型码（见 4.5 的 <code>40201~40208</code>），K 型写 <code>0F</code>。</p>
+<h4 id="45-modbus-adam-4118">4.5 Modbus 寄存器表（ADAM-4118）</h4>
+<p>来源：手册附录 B 表 B.2。</p>
+<table>
+<thead>
+<tr>
+<th>地址</th>
+<th>通道</th>
+<th>内容</th>
+<th>读/写</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>40001</code>~<code>40008</code></td>
+<td>CH0~CH7</td>
+<td>当前值</td>
+<td>R</td>
+<td><strong>直接是工程单位 ℃</strong>，不是 AD 码，不用换算</td>
+</tr>
+<tr>
+<td><code>00201</code>~<code>00208</code></td>
+<td>CH0~CH7</td>
+<td>Burnout</td>
+<td>R</td>
+<td>热偶断线标志，1 = 断线</td>
+</tr>
+<tr>
+<td><code>40201</code>~<code>40208</code></td>
+<td>CH0~CH7</td>
+<td>类型码</td>
+<td>R/W</td>
+<td>见 4.6，K 型 = <code>0F</code></td>
+</tr>
+<tr>
+<td><code>40211</code>~<code>40212</code></td>
+<td>—</td>
+<td>模块名</td>
+<td>R</td>
+<td><code>4118</code> 对应 <code>0x41</code> <code>0x18</code></td>
+</tr>
+<tr>
+<td><code>40213</code>~<code>40214</code></td>
+<td>—</td>
+<td>固件版本</td>
+<td>R</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>40221</code></td>
+<td>—</td>
+<td>通道使能</td>
+<td>R/W</td>
+<td><code>00</code> / <code>FF</code>，8 路全开写 <code>FF</code>（出厂已是 <code>FF</code>）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>这一条要更正资料里的错误</strong>：本地 <code>_txt\研华采集板卡ADAM.txt</code> 写的是"40001~40008 是热电偶 AD 码，需按分度表换算"，<strong>这是错的</strong>。手册 3.3 节原文 "provides data to the host computer in engineering units (e.g., °C)"，寄存器直接给摄氏度。</p>
+<p><strong><code>00201~00208</code> 的实用价值</strong>：热偶断线能单独报出来，不用在 PLC 里另做断线判断。上位机读这 8 个位就能区分"温度是 0℃"和"热偶断了"。</p>
+<h4 id="46-4020140208">4.6 热电偶类型码（<code>40201~40208</code> 写入值）</h4>
+<p>来源：手册表 4.4。</p>
+<table>
+<thead>
+<tr>
+<th>码</th>
+<th>类型</th>
+<th>量程</th>
+<th></th>
+<th>码</th>
+<th>类型</th>
+<th>量程</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0E</code></td>
+<td>J</td>
+<td><code>0</code>~<code>760℃</code></td>
+<td></td>
+<td><code>12</code></td>
+<td>R</td>
+<td><code>500</code>~<code>1750℃</code></td>
+</tr>
+<tr>
+<td><code>0F</code></td>
+<td><strong>K</strong></td>
+<td><code>0</code>~<code>1370℃</code></td>
+<td></td>
+<td><code>13</code></td>
+<td>S</td>
+<td><code>500</code>~<code>1750℃</code></td>
+</tr>
+<tr>
+<td><code>10</code></td>
+<td>T</td>
+<td><code>-100</code>~<code>400℃</code></td>
+<td></td>
+<td><code>14</code></td>
+<td>B</td>
+<td><code>500</code>~<code>1800℃</code></td>
+</tr>
+<tr>
+<td><code>11</code></td>
+<td>E</td>
+<td><code>0</code>~<code>1000℃</code></td>
+<td></td>
+<td><code>18</code></td>
+<td>N</td>
+<td><code>-200</code>~<code>1300℃</code></td>
+</tr>
+</tbody>
+</table>
+<p>毫伏 / 电流量程码：<code>00</code>=<code>±15mV</code>、<code>01</code>=<code>±50mV</code>、<code>02</code>=<code>±100mV</code>、<code>03</code>=<code>±500mV</code>、<code>04</code>=<code>±1V</code>、<code>05</code>=<code>±2.5V</code>、<code>06</code>=<code>±20mA</code>、<code>07</code>=<code>4~20mA</code>。</p>
+<h4 id="47">4.7 精度与冷端补偿</h4>
+<p>手册表 3.1，热电偶模式：</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>典型精度</th>
+<th>最大误差</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>K（<code>0</code>~<code>1370℃</code>）</td>
+<td><code>±1.0℃</code></td>
+<td><code>±1.5℃</code></td>
+</tr>
+<tr>
+<td>J / T / E</td>
+<td><code>±1.0℃</code></td>
+<td><code>±1.5℃</code></td>
+</tr>
+<tr>
+<td>R / S</td>
+<td><code>±1.2℃</code></td>
+<td><code>±2.5℃</code></td>
+</tr>
+<tr>
+<td>B</td>
+<td><code>±2.0℃</code></td>
+<td><code>±3.0℃</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>一个会影响比对结论的硬件特性</strong>：4118 的 CJC 传感器装在 CH0~CH4 一侧，所以 <strong>CH0~CH4 与 CH5~CH7 之间会有 ±1℃ 的固有差异</strong>（手册 3.3 节 Note 1）。做温度一致性比对或双支热偶互校时，这个差异来自模块结构，不是热偶本身的问题，不能当故障处理。</p>
+<h4 id="48-485">4.8 关于 485 挂多个从站</h4>
+<p>RS-485 是一对总线，<strong>所有从站并联在同一对 <code>DATA+</code>/<code>DATA-</code> 上</strong>，靠从站地址区分，不靠端子数量扩展。</p>
+<ul>
+<li>标准 485 驱动器 32 个单位负载；ADAM 模块一般按 1 单位负载计，<strong>理论可挂 32 个</strong></li>
+<li>实际工程一条线挂 8~16 个很常见</li>
+<li>前提：① 地址不冲突 ② 波特率/格式一致 ③ 总线<strong>两端</strong>各接 120Ω 终端电阻（<code>7520</code> 与最末端模块）</li>
+<li>接线方式：<strong>手拉手菊花链</strong>，不要从总线中间拉星形分支</li>
+</ul>
+<h4 id="49">4.9 现场待核项</h4>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>事项</th>
+<th>怎么核</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>7520</code> 底部那两根蓝线，另一头到底落在哪个端子</td>
+<td>顺线，确认是否落在 4118 的 <code>DATA+</code>/<code>DATA-</code>（第 7、8 位）</td>
+</tr>
+<tr>
+<td>2</td>
+<td>4118 的协议当前是 ASCII 还是 Modbus</td>
+<td>用 Utility 连上读一次配置，或直接发 Modbus 报文试探</td>
+</tr>
+<tr>
+<td>3</td>
+<td>4118 的从站地址与波特率现值</td>
+<td>同上，Utility 能看到</td>
+</tr>
+<tr>
+<td>4</td>
+<td>通道跳线 SW1/SW2 是热电偶模式还是电流模式</td>
+<td>手册要求热电偶模式为 OFF（出厂默认）</td>
+</tr>
+<tr>
+<td>5</td>
+<td>这套 4118 + 7520 今后接哪几路、接不接</td>
+<td>现状是闲置未接线，去向由后续现场安排决定，定了再改本册</td>
+</tr>
+</tbody>
+</table>
+<hr>
+
+<h3 id="_3">五、两套系统的边界</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>欧姆龙这套</th>
+<th>Modbus TCP 那套</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>采集对象</td>
+<td>12 路热电偶、限位、输出状态</td>
+<td>油压、液压、进出口温度、流量</td>
+</tr>
+<tr>
+<td>柜内模块</td>
+<td><code>CP1H</code> + <code>CP1W-TS004</code> + 继电器/变频器</td>
+<td>不在本柜</td>
+</tr>
+<tr>
+<td>出口</td>
+<td>一个 DB9 → 工控机 <code>COM2</code></td>
+<td>网口 → <code>192.168.1.11</code> / <code>192.168.1.12</code> 的 <code>502</code></td>
+</tr>
+<tr>
+<td>两套之间</td>
+<td><strong>无任何接线</strong>，电气完全隔离</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>共用部分</td>
+<td>同一个柜体、同一路 24V 电源、同一台工控机</td>
+<td>同上</td>
+</tr>
+</tbody>
+</table>
+<p>两套只在<strong>上位机软件层</strong>协同（各自跑各自的采集），不存在硬件互联。</p>
+<p><strong>柜内还有第三条支路</strong>：<code>iCDAM-4118</code> + <code>iCDAM-7520</code>（见第四节）。两台都在柜里通着电，但 <code>DATA+</code>/<code>DATA-</code> 没接、<code>7520</code> 的 DB9 也空着，<strong>没有承担任何采集任务</strong>，所以现在柜内实际只有两条活链路。</p>
+<hr>
+
+<h3 id="_4">六、线号速查</h3>
+<table>
+<thead>
+<tr>
+<th>线号</th>
+<th>含义</th>
+<th>归属</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>T1+</code>~<code>T12+</code></td>
+<td>热电偶 12 路</td>
+<td>CP1H / <code>TS004</code></td>
+</tr>
+<tr>
+<td><code>X00</code>~<code>X14</code></td>
+<td>PLC 输入点</td>
+<td>CP1H</td>
+</tr>
+<tr>
+<td><code>Y00</code>~<code>Y14</code>（实接 11 根：<code>Y00</code>/<code>Y01</code>/<code>Y02</code>/<code>Y03</code>/<code>Y04</code>/<code>Y05</code>/<code>Y07</code>/<code>Y08</code>/<code>Y12</code>/<code>Y13</code>/<code>Y14</code>）</td>
+<td>PLC 输出点</td>
+<td>CP1H</td>
+</tr>
+<tr>
+<td><code>P24V</code> / <code>0V</code></td>
+<td>直流 24V 电源</td>
+<td>公用（明纬 <code>SMPS</code>）</td>
+</tr>
+<tr>
+<td><code>L1</code> / <code>L2</code> / <code>L3</code> / <code>N</code></td>
+<td>三相 / 零线</td>
+<td>配电</td>
+</tr>
+<tr>
+<td><code>L10</code> / <code>L11</code> / <code>N110</code> / <code>NL10</code></td>
+<td>控制回路电源</td>
+<td>配电</td>
+</tr>
+<tr>
+<td><code>T4</code>~<code>T9</code>（红线）</td>
+<td>动力分路出线</td>
+<td>配电</td>
+</tr>
+<tr>
+<td><code>PE</code>（黄绿）</td>
+<td>保护接地</td>
+<td>配电</td>
+</tr>
+<tr>
+<td><code>ED030</code> / <code>ET0702</code></td>
+<td>驱动器线束标签（非型号）</td>
+<td>运动驱动</td>
+</tr>
+</tbody>
+</table>
+<p><strong>一处易混</strong>：<code>T1</code> 有两义——热电偶 <code>T1+</code> 与接触器出线端 <code>T1</code>。靠套管颜色和安装位置区分：热电偶是细白管 + 红/白芯线，接在 <code>TS004</code>；接触器侧是红线 + 粗端子。</p>
+<p><strong>一处易误判</strong>：<code>SMPS</code> 那台带蜂窝网孔的盒子是<strong>开关电源</strong>，不是信号转换器。它只把 AC 220V 变 DC 24V，信号不经过它。</p>
+<hr>
+
+<h3 id="_5">七、待确认项</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>事项</th>
+<th>为什么要</th>
+<th>怎么核</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>~~<code>iCDAM-7520</code> 的 RS-232 DB9 是否真的空置~~</td>
+<td>决定这条支路是否完全未启用</td>
+<td>现场正面看，或拔插确认</td>
+<td><strong>已确认（2026-12-17 照片）：DB9 母座空置，无插头</strong></td>
+</tr>
+<tr>
+<td>2</td>
+<td>~~<code>iCDAM-4118</code> 的 <code>Vin</code> 端子是否真的没接线~~</td>
+<td>同上；若接了，接的是哪几路</td>
+<td>看端子是否有线、追线到柜外</td>
+<td><strong>已确认（2026-12-17 照片）：顶部 10 孔全空，底部只接 <code>P24V</code>/<code>0V</code> 电源，<code>DATA+</code>/<code>DATA-</code> 也空</strong></td>
+</tr>
+<tr>
+<td>3</td>
+<td>12 路热电偶对应的完整 DM 地址</td>
+<td>现有程序只读 <code>DM0000</code>~<code>DM0009</code> 共 10 路，与 12 路差 2 路</td>
+<td>读一遍 <code>DM0000</code>~<code>DM0049</code> 比对</td>
+<td>待核</td>
+</tr>
+<tr>
+<td>4</td>
+<td>~~<code>CP1W-TS004</code> 的实际通道数~~</td>
+<td>~~手册标 4 通道，但现场端子已到 <code>LOOP5</code> 以上~~</td>
+<td>数扩展模块块数，看每块丝印</td>
+<td><strong>已确认：<code>CP1W-TS004</code> 为 12 路热电偶输入（欧姆龙官方型号表）；<code>004</code> 是型号编号，与通道数无关</strong></td>
+</tr>
+<tr>
+<td>5</td>
+<td>柜内驱动器铭牌型号</td>
+<td>决定细分与电流设定，目前只见外形未见铭牌</td>
+<td>拍驱动器正面铭牌 + 拨码位</td>
+<td>待核</td>
+</tr>
+<tr>
+<td>6</td>
+<td>三轴减速比与丝杆导程</td>
+<td>决定脉冲当量，现全部未知</td>
+<td>拍减速机铭牌、丝杆铭牌或量螺距</td>
+<td>待核</td>
+</tr>
+<tr>
+<td>7</td>
+<td>内置 4 路模拟量当前是电压量程还是电流量程</td>
+<td>决定 <code>0</code>~<code>12000</code>（十进制）对应的物理量换算</td>
+<td>读 PLC 设定（DIP / DM）</td>
+<td>待核</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>101.05</code> 输出送 70200 的 <code>T1-T2</code> 还是直驱点火变压器</td>
+<td>决定整套系统还有没有安全时序</td>
+<td>追线；见 <code>A2_PLC与燃烧器_控制关系与缺口.html</code></td>
+<td>待核，最高优先级</td>
+</tr>
+</tbody>
+</table>
+<hr>
+
+<h3 id="_6">八、燃烧器控制另见一册</h3>
+<p>柜内这套 PLC 只是"开关"，真正的燃烧控制在下位机的 Carlin Pro-X 70200 里。</p>
+<p>PLC 与燃烧器的控制关系、官方手册链接、70200 的标准时序、以及 PLC 目前没有实现的 14 项功能，见 <strong><code>A2_PLC与燃烧器_控制关系与缺口.html</code></strong>。</p>
+
+<h2 id="p10">二、现场核对步骤与拍照清单（操作篇）</h2>
+
+<blockquote>
+<p>用途：一次性把「这条 485 上到底挂了什么」「PLC 到底怎么接的」问清楚，回来就能把硬件拓扑图从"推断"改成"实测"。
+原则：<strong>断电才动手，带电只看不摸</strong>；全程只读，不改 PLC 程序、不下载、不强制置位。</p>
+</blockquote>
+<hr>
+
+<h3 id="0">0. 进柜前的安全动作（必做）</h3>
+<ul>
+<li>[ ] 台架停机，急停按下，控制柜总开关断开并挂牌（谁断的谁挂）</li>
+<li>[ ] 确认油路已泄压、无残油；燃烧器电源隔离</li>
+<li>[ ] 手机/相机就位；准备一支记号笔和标签纸（拍完顺手给线上贴标）</li>
+<li>[ ] 记下当时柜内温度/是否有异味（判断有没有过热痕迹，顺便）</li>
+</ul>
+<blockquote>
+<p>断电后再摸端子、再插拔任何 DB9 / 端子。RS485 带电插拔可能打坏收发器。</p>
+</blockquote>
+<hr>
+
+<h3 id="1-plc">1. 开箱看 PLC（不拆线，只看 + 拍）</h3>
+<h4 id="11">1.1 拍全景（最重要的一步）</h4>
+<ul>
+<li>[ ] 柜门打开，正面一张全景，能看清线槽走向和每根线的两端</li>
+<li>[ ] 分区域补拍：PLC 区、变频器区、端子排区、电源区</li>
+<li>[ ] 每个端子上贴的线号/标签，逐张特写（后期对图靠它）</li>
+</ul>
+<h4 id="12-cp1h">1.2 CP1H 本体</h4>
+<ul>
+<li>[ ] 铭牌特写：确认是 <code>CP1H-XA40DT-D-SC</code> 还是 <code>XA40DR-A</code>（图纸写 DR-A，需现场核对）</li>
+<li>[ ] 面板 USB 口（方口 Type-B）是否空着、有没有插线</li>
+<li>[ ] 运行开关位置（RUN / MONITOR / PROGRAM）——<strong>只看不动</strong></li>
+</ul>
+<h4 id="13">1.3 选件板（决定"哪条线从哪出来"）</h4>
+<ul>
+<li>[ ] 右侧选件槽插了几块板：0 / 1 / 2</li>
+<li>[ ] 每块板丝印型号：<code>CP1W-CIF01</code>（RS232 DB9）/ <code>CP1W-CIF11</code>（RS485 端子）/ <code>CP1W-CIF41</code>（以太网）</li>
+<li>[ ] 每块板对应的端口号（Port1 / Port2），板上或手册有标注</li>
+<li>[ ] <strong>顺线</strong>：从 CIF01 的 DB9 开始，手摸到工控机哪个物理口（CH1 / CH2 / CH3），中间有没有 ADAM-4520</li>
+</ul>
+<h4 id="14-12-10">1.4 温度扩展单元（回答"12 路还是 10 路"）</h4>
+<ul>
+<li>[ ] 扩展单元块数：______ 块</li>
+<li>[ ] 每块型号：<code>CP1W-TS001/TS002/TS101/TS102</code>（丝印在侧面）</li>
+<li>[ ] 每块通道数（TS001/TS101 = 2 路，TS002/TS102 = 4 路）</li>
+<li>[ ] 合计通道数：______ 路 → 与上位机读的 10 路 / 12 路对上没有</li>
+<li>[ ] 扩展单元的单元号（0~7），记下来对上位机的 DM 映射</li>
+</ul>
+<h4 id="15">1.5 串口接线端子</h4>
+<ul>
+<li>[ ] Port1 接的是什么（CIF01 的 DB9 / CIF11 的 A-B 端子）</li>
+<li>[ ] Port2 是否使用（CP1H-XA 本体没有 232，若用了必定是第二块选件板）</li>
+<li>[ ] 端子上的线号，抄下来（如 <code>W-101</code>、<code>485+</code>）</li>
+</ul>
+<hr>
+
+<h3 id="2-485">2. 485 总线到底有几条（本次最关键的确认）</h3>
+<p>这一步的目的：搞清楚 ELAN/CSM（西门子三台）与 Modbus RTU（DTME08 / ADAM）是<strong>同一条线</strong>还是<strong>分开的</strong>。协议不同不能混跑，答案只能现场数。</p>
+<ul>
+<li>[ ] <strong>ADAM-4520 一共几台？</strong> ______ 台（1 台 = 只有一条 485；≥2 台 = 多条）</li>
+<li>[ ] 每台 4520 的拨码位置（波特率 / 数据格式 / 校验），逐台拍照</li>
+<li>[ ] 每台 4520 的 A/B 端子接了几根线，线去了哪</li>
+<li>[ ] 从 4520 出来的 A/B 是"一根主干 + 分支"，还是"每台设备各回一根"</li>
+<li>[ ] 总线上挂的设备逐个列（型号 + 位置 + 线号）：</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>序号</th>
+<th>设备</th>
+<th>型号</th>
+<th>接到哪台 4520</th>
+<th>线号</th>
+<th>站号/地址</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>台达温控</td>
+<td>DTME08</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>烟气分析</td>
+<td>ULTRAMAT23</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td>氧分析</td>
+<td>OXYMAT61</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>总碳氢</td>
+<td>FIDAMAT6</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>5</td>
+<td>模拟量</td>
+<td>ADAM-4117</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>热电偶</td>
+<td>ADAM-4118</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>变频器</td>
+<td>TECO T310</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td>变频器</td>
+<td>TECO T310</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>[ ] 总线上有没有 120Ω 终端电阻（末端设备端子处）？</li>
+<li>[ ] 屏蔽层接在哪一端、是否单端接地？</li>
+<li>[ ] ADAM-4117/4118 的 INIT 开关/按钮位置（决定它是 ASCII 还是 Modbus 模式）</li>
+</ul>
+<blockquote>
+<p>拍照要点：每个设备的 485 端子 + 拨码盘 + 铭牌，一张不落。回来靠这三样还原接线。</p>
+</blockquote>
+<hr>
+
+<h3 id="3-t310">3. 变频器 T310（柜内下半层那两台）</h3>
+<ul>
+<li>[ ] 型号铭牌：<code>T310-4T___G</code>（功率段）</li>
+<li>[ ] 485 接口形式：RJ45 还是端子，接去哪</li>
+<li>[ ] 参数里读一下：通讯地址（Pr. 88 之类）、波特率、通讯格式</li>
+<li>[ ] 面板有没有报错码</li>
+</ul>
+<hr>
+
+<h3 id="4">4. 工控机侧（不动线，只看配置）</h3>
+<ul>
+<li>[ ] 设备管理器 → 端口：几个物理串口，编号与驱动（WCH / FTDI / 研华 / 其它）</li>
+<li>[ ] 拔插一次确认 COM 号与物理口对应（记下来，别猜）</li>
+<li>[ ] <code>ipconfig /all</code> 截图：几块网卡、各是什么网段、有没有 <code>192.168.0.x</code></li>
+<li>[ ] 关闭 Motis 上位机，确认串口已释放（任务管理器无残留进程）</li>
+<li>[ ] 看上位机安装目录有没有 <code>.ini</code> / 配置文件，里面串口号与 IP 抄一下</li>
+</ul>
+<hr>
+
+<h3 id="5-cx-programmer">5. CX-Programmer 操作（全部只读，按顺序）</h3>
+<h4 id="51">5.1 连接</h4>
+<ul>
+<li>[ ] 打开现场工程（<code>测试马达*.cxp</code>）</li>
+<li>[ ] PLC → 变更 PLC → 网络类型选 <strong>USB</strong>（CP1H 面板方口）</li>
+<li>[ ] 连接成功，状态栏显示 PLC 型号与运行模式</li>
+</ul>
+<h4 id="52">5.2 上传与备份（先备份，后分析）</h4>
+<ul>
+<li>[ ] PLC → 传送 → 从 PLC 读出 → 全选（程序 + 设置 + 内存）</li>
+<li>[ ] 另存为 <code>测试马达_现场_YYYYMMDD.cxp</code>，拷到 U 盘带走</li>
+<li>[ ] <strong>这一步是唯一能拿到"现场实际跑的程序"的办法</strong>，比图纸可信</li>
+</ul>
+<h4 id="53-d001e-dm">5.3 导出地址表（回答 D001E 与 DM 映射）</h4>
+<ul>
+<li>[ ] 工具 → 交叉引用报表 → 生成 → 另存（Excel / CSV）</li>
+<li>[ ] 在报表里搜 <code>D001E</code>：看它被谁写、写什么值、在哪个段</li>
+<li>[ ] 在报表里搜 <code>D30</code>~<code>D34</code>、<code>D140</code>~<code>D152</code>、<code>D500</code>~<code>D511</code>，核对与符号表是否一致</li>
+<li>[ ] 视图切到「助记符」，全选复制或打印（这是地址表的权威来源）</li>
+</ul>
+<h4 id="54">5.4 看硬件实配（回答扩展单元型号与端口参数）</h4>
+<ul>
+<li>[ ] IO 表 / 单元配置：确认扩展单元实际型号与单元号</li>
+<li>[ ] PLC 设置 → 内置 RS232C 端口：波特率、格式、模式（HostLink / 无协议 / Modbus Easy Master）</li>
+<li>[ ] PLC 设置 → 外围端口 / USB 设置</li>
+</ul>
+<h4 id="55">5.5 明确禁做</h4>
+<ul>
+<li>[ ] ❌ 下载到 PLC</li>
+<li>[ ] ❌ 清除内存</li>
+<li>[ ] ❌ 强制置位/复位（Force Set/Reset）</li>
+<li>[ ] ❌ 切换到 PROGRAM 模式（除非只为看设置、且已确认台架停机）</li>
+<li>[ ] ❌ 修改任何梯形图后保存回 PLC</li>
+</ul>
+<blockquote>
+<p>只读操作白名单：上传、监视、内存窗口查看、交叉引用报表、助记符视图、PLC 设置查看。</p>
+</blockquote>
+<hr>
+
+<h3 id="6-probe_demo">6. 跑 probe_demo（设备侧验证）</h3>
+<p>顺序固定，前一步没结论不进下一步：</p>
+<ul>
+<li>[ ] 菜单 <code>1</code> 看串口列表 → 记下 COM 号与描述（<strong>先确认不是 ELTIMA 虚拟口</strong>）</li>
+<li>[ ] 菜单 <code>8</code> COM1 485 总线扫描 → 看「命中 / 半命中」两行 + 底部判读 → 留 <code>log/bus_scan_*.csv</code></li>
+<li>[ ] 菜单 <code>9</code> 192.168.0.1 → 看哪些口开放、是不是管理页 → 留 <code>log/tcp_probe_*.csv</code></li>
+<li>[ ] 菜单 <code>6</code> MT3A 网段扫描（若 MT3A 在线）→ 留 <code>log/mt3a_probe_*.csv</code></li>
+<li>[ ] 菜单 <code>4 → 1</code> COM2 FA 只读（可选，PLC 已通就不用重复）</li>
+</ul>
+<p>判读口径：</p>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>含义</th>
+<th>下一步</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>有命中</td>
+<td>参数与站号都对</td>
+<td>把 CSV 的 params/slave/parsed 抄进地址表</td>
+</tr>
+<tr>
+<td>只有半命中</td>
+<td>线在、帧或地址不对</td>
+<td>核对该从站站号与寄存器区，确认是否 ASCII/私有协议</td>
+</tr>
+<tr>
+<td>全空</td>
+<td>三种可能：只跑 ELAN / 4520 没接 / 本口不是那条总线</td>
+<td>回到第 2 节数线</td>
+</tr>
+<tr>
+<td>整组无效回显</td>
+<td>端口回环或被抢</td>
+<td>关上位机/虚拟串口，重扫</td>
+</tr>
+</tbody>
+</table>
+<hr>
+
+<h3 id="7">7. 必须带回的东西（缺一样就得再跑一趟）</h3>
+<ul>
+<li>[ ] 柜内照片：全景 + PLC 区 + 端子排 + 每台设备的 485 端子/拨码/铭牌</li>
+<li>[ ] <code>测试马达_现场_YYYYMMDD.cxp</code>（PLC 实际程序）</li>
+<li>[ ] 交叉引用报表 + 助记符视图全文</li>
+<li>[ ] <code>log/bus_scan_*.csv</code>、<code>log/tcp_probe_*.csv</code>、<code>log/mt3a_probe_*.csv</code></li>
+<li>[ ] <code>ipconfig /all</code> 截图、设备管理器串口截图</li>
+<li>[ ] 上位机配置文件（.ini）截图</li>
+</ul>
+<hr>
+
+<h3 id="8">8. 本次要拿到的三个答案（其余都是副产品）</h3>
+<ol>
+<li><strong>ADAM-4520 是 1 台还是 2 台</strong>，A/B 上挂了哪些设备 → 决定 ELAN 与 Modbus 是否混挂</li>
+<li><strong>CP1H 温度扩展是 12 路还是 10 路</strong>，单元号是多少 → 决定上位机 DM 映射</li>
+<li><strong>TECO T310 的 485 接在哪</strong>、站号多少 → 决定 COM3 那 8 个站号是谁</li>
+</ol>
+<p>顺带能定的：<code>D001E</code> 到底被谁写、写几次（交叉引用报表里一眼就看到）。</p>
+
+</main></body></html>

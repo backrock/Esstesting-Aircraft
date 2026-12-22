@@ -1,0 +1,3448 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A2 PLC 与 Carlin 燃烧器：控制关系与功能缺口</title><style>
+:root{--ink:#1f2328;--sub:#57606a;--line:#d8dee4;--brand:#12395c;--brand2:#1f5c8b;--soft:#f6f8fa}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f4;color:var(--ink);
+ font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,-apple-system,sans-serif;
+ font-size:15px;line-height:1.78}
+main.doc{max-width:1000px;margin:32px auto;padding:44px 52px 64px;background:#fff;border-radius:6px;
+ box-shadow:0 1px 3px rgba(0,0,0,.10),0 8px 24px rgba(0,0,0,.06)}
+h1,h2,h3,h4,h5{color:var(--brand);line-height:1.35;font-weight:700}
+h1{font-size:26px;margin:0 0 8px;padding-bottom:14px;border-bottom:3px solid var(--brand)}
+h2{font-size:21px;margin:42px 0 14px;padding:10px 14px;background:#eaf1f8;border-left:6px solid var(--brand2);border-radius:0 4px 4px 0}
+h3{font-size:17px;margin:28px 0 10px;padding-left:10px;border-left:4px solid #b9cbdc;color:var(--brand2)}
+h4{font-size:15.5px;margin:20px 0 8px}
+h5{font-size:14.5px;margin:16px 0 6px;color:var(--brand2)}
+p{margin:10px 0}
+a{color:var(--brand2)}
+strong{color:#0b2d4a}
+hr{border:0;border-top:1px solid var(--line);margin:30px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+blockquote{margin:16px 0;padding:10px 16px;color:var(--sub);background:var(--soft);
+ border-left:4px solid #b6c2cd;border-radius:0 4px 4px 0}
+blockquote p{margin:4px 0}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:var(--brand);color:#fff;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#f7f9fb}
+tbody tr:hover{background:#eef4fa}
+code{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:13px;background:#eaeff4;
+ color:#0b3d64;padding:1px 5px;border-radius:3px;word-break:break-word}
+pre{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--brand2);
+ border-radius:4px;padding:14px 16px;overflow-x:auto;margin:16px 0;line-height:1.62}
+pre code{background:none;color:var(--ink);padding:0;font-size:12.8px;border-radius:0}
+.meta{color:var(--sub);font-size:13px;margin:0 0 22px}
+.note{margin:14px 0;padding:9px 14px;font-size:13.5px;color:#7a5a1e;background:#fdf6e3;
+ border-left:4px solid #d9b25a;border-radius:0 4px 4px 0}
+.toc{background:#f7f9fb;border:1px solid var(--line);border-radius:5px;padding:14px 20px;margin:0 0 30px;font-size:14px}
+.toc b{display:block;margin-bottom:6px;color:var(--brand)}
+.toc a{display:block;padding:2px 0;text-decoration:none;color:#2c5d86}
+.toc a:hover{text-decoration:underline}
+.toc .sub{padding-left:20px;color:#57606a;font-size:13.5px}
+.back{display:inline-block;margin-bottom:18px;font-size:13px;color:var(--sub);text-decoration:none}
+.back:hover{color:var(--brand2)}
+@media print{body{background:#fff}main.doc{box-shadow:none;margin:0;padding:0;max-width:none}
+ h2{page-break-after:avoid}table,pre,blockquote{page-break-inside:avoid}.back,.toc{display:none}}
+@media(max-width:720px){main.doc{margin:0;padding:22px 18px 40px;border-radius:0}th{white-space:normal}}
+</style></head><body><main class="doc">
+<a class="back" href="index.html">&larr; 返回目录</a>
+<h1>A2 PLC 与 Carlin 燃烧器：控制关系与功能缺口</h1>
+<p class="meta">第一类：PLC ↔ 下位硬件（二）｜70200 的角色、PLC 点位、控制流程、标准时序、功能缺口、方案选型、三轴配合</p>
+<div class="toc"><b>目录</b>
+<div class="sub">现行结论（2026-12-17，后续各节以此为准）</div>
+<div class="sub">一、先厘清角色：PLC 管电气，70200 管燃烧</div>
+<div class="sub">二、官方资料（可直接查证）</div>
+<div class="sub">三、PLC 侧：命令、输出、状态回写，三段齐全</div>
+<div class="sub">四、实际控制流程</div>
+<div class="sub">五、70200 本来该走的时序（对照标准）</div>
+<div class="sub">六、功能缺口：70200 有、这套系统没用上的</div>
+<div class="sub">七、四个要确认的风险</div>
+<div class="sub">八、改造顺序（按投入产出比）</div>
+<div class="sub">九、待现场确认</div>
+<div class="sub">十、燃烧器用在什么场景、谁买、一般怎么用</div>
+<div class="sub">十一、控制方案选型：能不能不写 PLC 程序</div>
+<div class="sub">十二、三轴运动机构与燃烧器的配合</div>
+<div class="sub">十三、燃烧器状态的三条获取路径：本机面板 / 手机 App / 干接点进 PLC</div>
+<div class="sub">十四、从零接线（傻瓜版）：70200 接燃烧器、PLC 只给启动指令、升降前进单独一套</div>
+</div>
+
+<blockquote>
+<p>依据：2026-12-15 现场照片（<code>文档\偶龙母\</code>）、<code>plc表\plc程序信息.cxp.cxt</code> 程序原文、Carlin 官方手册
+目的：把 PLC 与燃烧器的真实控制关系、完整控制回路、官方可查资料、以及仍未实现的功能一次讲清</p>
+</blockquote>
+
+<h2 id="2026-12-17">现行结论（2026-12-17，后续各节以此为准）</h2>
+<p>柜内采集链路的排查已经完成，结论收敛为以下几点：</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>结论</th>
+<th>依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>温度 12 路</td>
+<td>已由 <code>CP1W-TS004</code> 采集，<strong>12 路满配</strong>，不需要任何补充</td>
+<td>暂定型号核对：<code>CP1W-TS004</code> 为 12 路热电偶单元</td>
+</tr>
+<tr>
+<td>油站压力 / 流量 / 温度</td>
+<td>已由 <strong>Modbus TCP</strong> 采集</td>
+<td>用户确认</td>
+</tr>
+<tr>
+<td>CP1H-XA 内置 4 路模拟量</td>
+<td><strong>端子全空，没有任何 4-20mA 对象可接</strong>，不接</td>
+<td>柜内照片 + 程序第 728 行读取 <code>CIO 200~203</code></td>
+</tr>
+<tr>
+<td><code>iCDAM 4118</code></td>
+<td><strong>20 孔端子全空</strong>，8 路热电偶输入；老台架温度已由 TS004 覆盖、本无采集对象。<strong>但新垂直台架的热偶正好用它</strong>（见 《A1 柜内硬件与接线》第一部分第四节）</td>
+<td>柜内照片</td>
+</tr>
+<tr>
+<td><code>iCDAM C-7520</code></td>
+<td>RS-232 转 485 转换器，DB9 端空置；485 方案已不需要，<strong>无用途</strong></td>
+<td>柜内照片 + 说明书</td>
+</tr>
+<tr>
+<td><code>ADAM-6052</code> / <code>AD041</code> / <code>4117</code></td>
+<td><strong>均不需要采购</strong></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>燃烧器侧现在唯一还能做的增量，就是把两个干接点接进 PLC 的数字量输入（X 点）：</strong></p>
+<table>
+<thead>
+<tr>
+<th>干接点</th>
+<th>含义</th>
+<th>接到</th>
+<th>成本</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>A-A</code></td>
+<td>燃烧器报警</td>
+<td>一个空闲 X 点 + COM</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>BV-BV</code></td>
+<td>烟道堵塞</td>
+<td>一个空闲 X 点 + COM</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>输入侧 <code>X0~X14</code> 已占用（<code>0.00~0.11</code> 十二点加 <code>1.00~1.02</code> 三点：后退限位、后退原点、前进限位），<code>X15</code>（即 <code>1.03</code>）起完全空闲，接两个点绰绰有余。详见第十一节 11.4、第十三节与第十四节。</p>
+<hr>
+
+<h2 id="plc-70200">一、先厘清角色：PLC 管电气，70200 管燃烧</h2>
+<p>旧认识：<code>工控机 → PLC → 设备</code>，PLC 是下位机。</p>
+<p>实际是两个并列的执行体：</p>
+<pre><code>工控机 ──HostLink 串口──► CP1H ──► KA 继电器 ──► 风机 / 点火 / 循环油门
+                                └─► 运动轴（旋转 / 高度 / 距离）
+
+Carlin Pro-X 70200 ──► 燃烧器本体（自带完整点火时序与火焰检测）
+</code></pre>
+<p><strong>Carlin Pro-X 70200 本身是带微处理器的主控制器</strong>，内置预吹扫、点火时序、火焰检测、故障锁定。它不需要 PLC 参与就能把火烧起来。</p>
+<p><strong>分工是清楚的</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>负责</th>
+<th>实现者</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>燃烧安全链（吹扫 / 火焰检测 / 锁定）</td>
+<td>怎么把火安全点着</td>
+<td><strong>Carlin 70200</strong></td>
+</tr>
+<tr>
+<td>操作层（按下"点火"、灯亮不亮）</td>
+<td>什么时候发命令、状态显不显示</td>
+<td><strong>CP1H + 上位机</strong></td>
+</tr>
+<tr>
+<td>运动控制</td>
+<td>三个轴的脉冲输出</td>
+<td>CP1H</td>
+</tr>
+<tr>
+<td>采集</td>
+<td>12 路热电偶</td>
+<td>CP1H + TS004</td>
+</tr>
+</tbody>
+</table>
+<p>所以两者不是上下级，是<strong>分工</strong>：70200 管"烧得对不对"，PLC 管"通不通电、灯亮不亮"。</p>
+<hr>
+
+<h2 id="_1">二、官方资料（可直接查证）</h2>
+<h3 id="21-carlin-201crd">2.1 Carlin 201CRD 燃烧器</h3>
+<table>
+<thead>
+<tr>
+<th>资料</th>
+<th>链接</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>产品页（规格一览）</td>
+<td>https://carlincombustion.com/products/201crd-commercial-oil-burner/</td>
+</tr>
+<tr>
+<td>201CRD / 301CRD 安装手册 PDF</td>
+<td>https://carlincombustion.com/wp-content/uploads/MN2301-010225.pdf</td>
+</tr>
+<tr>
+<td>201/301CRD 规格汇总页</td>
+<td>https://carlincombustion.com/201-301crd/</td>
+</tr>
+</tbody>
+</table>
+<p>官方规格（与现场铭牌一致）：</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>出力范围</td>
+<td>2.50 ~ 5.00 GPH</td>
+</tr>
+<tr>
+<td>燃料</td>
+<td>1 号或 2 号燃油，支持最高 B20 生物柴油混合</td>
+</tr>
+<tr>
+<td>电源</td>
+<td>120V / 60Hz / 单相</td>
+</tr>
+<tr>
+<td>电机</td>
+<td>Carlin PSC，1/4 HP，3450 RPM</td>
+</tr>
+<tr>
+<td>整机电流</td>
+<td>约 3.2 A</td>
+</tr>
+<tr>
+<td>油泵</td>
+<td>Suntec A2YA-7916 或 B2YA-8916，出厂设定 150 PSIG</td>
+</tr>
+<tr>
+<td>点火</td>
+<td>Carlin Pro-X 45000，19000 V</td>
+</tr>
+<tr>
+<td>控制</td>
+<td>Carlin Pro-X 70200</td>
+</tr>
+<tr>
+<td>认证</td>
+<td>UL Listed（美国 &amp; 加拿大）</td>
+</tr>
+<tr>
+<td>标准时序</td>
+<td><strong>30 秒预吹扫 / 30 秒后吹扫</strong></td>
+</tr>
+<tr>
+<td>火焰检测</td>
+<td>硫化镉（CAD cell）光敏元件</td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-carlin-pro-x-70200">2.2 Carlin Pro-X 70200 主控制器</h3>
+<table>
+<thead>
+<tr>
+<th>资料</th>
+<th>链接</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>产品页</td>
+<td>https://carlincombustion.com/gas-oil-burner-products/controllers/primary-controllers-oil/70200-universal-oil-primary-control/</td>
+</tr>
+<tr>
+<td>安装与操作手册 PDF</td>
+<td>https://carlincombustion.com/wp-content/uploads/MN70200B-072021-Instructions-web.pdf</td>
+</tr>
+</tbody>
+</table>
+<p>手册标注的能力：</p>
+<ul>
+<li>板载 LCD，无需专用工具</li>
+<li>完全可编程设置</li>
+<li><strong>32 次循环故障历史</strong></li>
+<li><strong>报警干接点</strong>（24V AC/DC，2A）</li>
+<li>通讯端口</li>
+<li>维修员复位保护</li>
+<li>烟道堵塞保护（Blocked Vent Protection）</li>
+<li>内置油泵预充</li>
+<li>可直接读出 CAD cell 电阻值（Ω）</li>
+<li>点火器负载 120V / 60Hz / 500VA</li>
+<li>油阀负载 120V / 60Hz / 2A</li>
+<li>电机负载 10 FLA / 60 LRA</li>
+</ul>
+<p><strong>端子含义</strong>（现场实物丝印与手册对照）：</p>
+<table>
+<thead>
+<tr>
+<th>端子</th>
+<th>含义</th>
+<th>电气性质</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>T1</code> <code>T2</code>（手册写 <code>T-T</code>）</td>
+<td>恒温器 / 启动指令输入</td>
+<td><strong>自身提供电流源，严禁外接电源</strong></td>
+</tr>
+<tr>
+<td><code>F1</code> <code>F2</code></td>
+<td>火焰探测器（CAD cell）输入</td>
+<td>光敏元件接线</td>
+</tr>
+<tr>
+<td><code>A</code> <code>A</code></td>
+<td>报警干接点输出</td>
+<td>无源干接点，24V AC/DC 2A</td>
+</tr>
+<tr>
+<td><code>BV</code> <code>BV</code></td>
+<td>烟道堵塞保护接点</td>
+<td>低电压干接点</td>
+</tr>
+</tbody>
+</table>
+<h3 id="23-carlin-pro-x-45000">2.3 Carlin Pro-X 45000 点火变压器</h3>
+<ul>
+<li>固态电子点火，峰值 <strong>19000 V</strong>，35 mA</li>
+<li>输入 120V / 60Hz / 40VA</li>
+<li>挂在 70200 的 ignitor 回路下（70200 给它 120V，上限 500VA）</li>
+</ul>
+<hr>
+
+<h2 id="plc">三、PLC 侧：命令、输出、状态回写，三段齐全</h2>
+<h3 id="31">3.1 点位表</h3>
+<table>
+<thead>
+<tr>
+<th>地址</th>
+<th>符号名</th>
+<th>有 OUT</th>
+<th>实际用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>101.03</code></td>
+<td>点火针</td>
+<td>❌ 无</td>
+<td>符号表占位，没有驱动力</td>
+</tr>
+<tr>
+<td><code>101.04</code></td>
+<td>风机</td>
+<td>✅</td>
+<td>供气 / 风机回路</td>
+</tr>
+<tr>
+<td><code>101.05</code></td>
+<td>点火</td>
+<td>✅</td>
+<td>点火回路</td>
+</tr>
+<tr>
+<td><code>101.06</code></td>
+<td>循环油门</td>
+<td>✅</td>
+<td>循环油路电磁阀</td>
+</tr>
+<tr>
+<td><code>101.07</code></td>
+<td><code>zdxfcsz</code></td>
+<td>❌ 无</td>
+<td>只被读取做状态回写</td>
+</tr>
+</tbody>
+</table>
+<p>另有 <code>100.06</code>、<code>100.07</code>、<code>101.00</code> 三个点由 <code>LD P_On</code> 常通输出（第 1198~1201 行），是<strong>常置使能信号</strong>，与燃烧器动作无关。</p>
+<p><strong>Y 编号对照</strong>（现场口头叫法，Omron 本身不用 Y 编号）：PLC 本体铭牌已由现场照片确认——<code>OMRON SYSMAC CP1H</code>，成色为 <code>CP1H-XA40DR-A</code>（本体带 <code>AD</code>/<code>DA</code> 模拟量端子块，继电器输出）。16 个内置输出按端子顺序排列，丝印分 <code>100CH</code>/<code>101CH</code> 两段：<code>Y0~Y7</code> = <code>100.00~100.07</code>，<code>Y8~Y15</code> = <code>101.00~101.07</code>。Y0~Y14 逐点对照：</p>
+<table>
+<thead>
+<tr>
+<th>俗称</th>
+<th>CIO 地址</th>
+<th>符号名</th>
+<th>程序里的指令</th>
+<th>动作</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>Y0</code></td><td><code>100.00</code></td><td>无</td><td>无</td><td>未使用</td></tr>
+<tr><td><code>Y1</code></td><td><code>100.01</code></td><td>无</td><td>无</td><td>未使用</td></tr>
+<tr><td><code>Y2</code></td><td><code>100.02</code></td><td>无</td><td>无</td><td>未使用</td></tr>
+<tr><td><code>Y3</code></td><td><code>100.03</code></td><td>无</td><td>无</td><td>未使用</td></tr>
+<tr><td><code>Y4</code></td><td><code>100.04</code></td><td>无</td><td>无</td><td>未使用</td></tr>
+<tr><td><code>Y5</code></td><td><code>100.05</code></td><td>无</td><td>无</td><td>未使用</td></tr>
+<tr><td><code>Y6</code></td><td><code>100.06</code></td><td>无</td><td><code>LD P_On</code> + <code>OUT 100.06</code></td><td>上电常通（常置使能）</td></tr>
+<tr><td><code>Y7</code></td><td><code>100.07</code></td><td>无</td><td><code>LD P_On</code> + <code>OUT 100.07</code></td><td>上电常通</td></tr>
+<tr><td><code>Y8</code></td><td><code>101.00</code></td><td>无</td><td><code>LD P_On</code> + <code>OUT 101.00</code></td><td>上电常通</td></tr>
+<tr><td><code>Y9</code></td><td><code>101.01</code></td><td>无</td><td>无</td><td>未使用</td></tr>
+<tr><td><code>Y10</code></td><td><code>101.02</code></td><td><code>1</code></td><td>无</td><td>符号占位，无驱动力</td></tr>
+<tr><td><code>Y11</code></td><td><code>101.03</code></td><td>点火针</td><td>无 OUT，只被读取</td><td>符号占位，程序从不输出</td></tr>
+<tr><td><code>Y12</code></td><td><code>101.04</code></td><td>风机</td><td><code>LD P_On</code> + <code>AND= D0014 &amp;1</code> + <code>OUT 101.04</code></td><td>风机 / 供气回路</td></tr>
+<tr><td><code>Y13</code></td><td><code>101.05</code></td><td>点火</td><td><code>LD P_On</code> + <code>AND= D0015 &amp;1</code> + <code>OUT 101.05</code></td><td>点火回路</td></tr>
+<tr><td><code>Y14</code></td><td><code>101.06</code></td><td>循环油门</td><td><code>LD P_On</code> + <code>AND= D0016 &amp;1</code> + <code>OUT 101.06</code></td><td>循环油路电磁阀</td></tr>
+</tbody>
+</table>
+<p>结论：<strong>Y0~Y14 里真正被程序驱动的只有 Y6/Y7/Y8（常通）和 Y12/Y13/Y14（风机、点火、循环油门）六个点</strong>，其余八个点程序里一条指令都没有。现场照片证实：输出端子排上 <code>Y00</code>~<code>Y08</code>、<code>Y11</code>~<code>Y14</code> 都已经压了线，只有 <code>Y09</code>、<code>Y10</code> 两个位置空着——也就是说"线接好了但程序从来不管"的点确实存在。</p>
+<h3 id="32-d-plc">3.2 命令段：上位机写 D 通道，PLC 做与门</h3>
+<p>第 2798~2832 行，三条 rung 结构完全相同：</p>
+<pre><code>LD P_On
+AND= (300) D0014 &amp;1
+OUT 101.04          ← 风机
+
+LD P_On
+AND= (300) D0015 &amp;1
+OUT 101.05          ← 点火
+
+LD P_On
+AND= (300) D0016 &amp;1
+OUT 101.06          ← 循环油门
+</code></pre>
+<p>翻译成人话：</p>
+<blockquote>
+<p><strong>上位机往 <code>D0014</code>（十进制 D20）/ <code>D0015</code>（D21）/ <code>D0016</code>（D22）的最低位写 1，对应输出点在下一个扫描周期导通；写 0 就断开。</strong></p>
+</blockquote>
+<p>这三个通道在 PLC 程序里<strong>只有三处 <code>MOV(021) &amp;0</code> 清零</strong>（第 711~713 行，初始化用），PLC 自己从不置 1，唯一的置位途径是上位机 HostLink 写 DM 区。</p>
+<h3 id="33">3.3 状态回写：七个点一组，累加成七个汇总字</h3>
+<p>这是整套程序里最容易被忽略的一段，位置在第 1971~2970 行。</p>
+<p>PLC 把 <strong>28 个点位按 4 个一组</strong>编码，每组用 <code>+(400)</code> 相加，汇总成一个四位十进制数：</p>
+<table>
+<thead>
+<tr>
+<th>组</th>
+<th>四个点位</th>
+<th>中间字（不直接读）</th>
+<th><strong>汇总字</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>0.00</code> / <code>0.01</code> / <code>0.02</code> / <code>0.03</code></td>
+<td>D500~D503</td>
+<td><strong><code>D12</code></strong>（<code>000C</code>）</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>0.04</code> / <code>0.05</code> / <code>0.06</code> / <code>0.07</code></td>
+<td>D510~D513</td>
+<td><strong><code>D14</code></strong>（<code>000E</code>）</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>0.08</code> / <code>0.09</code> / <code>0.10</code> / <code>0.11</code></td>
+<td>D520~D523</td>
+<td><strong><code>D16</code></strong>（<code>0010</code>）</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>1.00</code> / <code>1.01</code> / <code>1.02</code> / <code>1.03</code></td>
+<td>D530~D533</td>
+<td><strong><code>D18</code></strong>（<code>0012</code>）</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>1.04</code> / <code>1.05</code> / <code>1.06</code> / <code>1.07</code></td>
+<td>D540~D543</td>
+<td><strong><code>D24</code></strong>（<code>0018</code>）</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>1.08</code> / <code>1.09</code> / <code>1.10</code> / <code>1.11</code></td>
+<td>D550~D553</td>
+<td><strong><code>D25</code></strong>（<code>0019</code>）</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>101.04</code> / <code>101.05</code> / <code>101.06</code> / <code>101.07</code></td>
+<td>D560~D563</td>
+<td><strong><code>D26</code></strong>（<code>001A</code>）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>编码规则</strong>：每组第 1、2、3、4 个点分别写 <code>1/2</code>、<code>10/20</code>、<code>100/200</code>、<code>1000/2000</code>（斜杠前是 ON、斜杠后是 OFF），四个字相加，得到一个<strong>四位十进制数</strong>。</p>
+<p>以第 7 组（燃烧器）为例：</p>
+<table>
+<thead>
+<tr>
+<th>点位</th>
+<th>含义</th>
+<th>ON 写</th>
+<th>OFF 写</th>
+<th>落在 D26 的</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>101.04</code></td>
+<td>风机</td>
+<td><code>&amp;1</code> = <code>0001</code></td>
+<td><code>&amp;2</code> = <code>0002</code></td>
+<td>个位</td>
+</tr>
+<tr>
+<td><code>101.05</code></td>
+<td>点火</td>
+<td><code>&amp;10</code> = <code>000A</code></td>
+<td><code>&amp;20</code> = <code>0014</code></td>
+<td>十位</td>
+</tr>
+<tr>
+<td><code>101.06</code></td>
+<td>循环油门</td>
+<td><code>&amp;100</code> = <code>0064</code></td>
+<td><code>&amp;200</code> = <code>00C8</code></td>
+<td>百位</td>
+</tr>
+<tr>
+<td><code>101.07</code></td>
+<td><code>zdxfcsz</code></td>
+<td><code>&amp;1000</code> = <code>03E8</code></td>
+<td><code>&amp;2000</code> = <code>07D0</code></td>
+<td>千位</td>
+</tr>
+</tbody>
+</table>
+<p>（<code>&amp;</code> 是十进制前缀，等号后是对应十六进制）</p>
+<p><strong>读法</strong>：上位机读 <code>D26</code>（FINS <code>001A</code>）一个字，拆十进制位：</p>
+<table>
+<thead>
+<tr>
+<th><code>D26</code> 值</th>
+<th>解读</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0001</code></td>
+<td>风机开，点火停，油门关，<code>101.07</code> 断</td>
+</tr>
+<tr>
+<td><code>1111</code></td>
+<td>四个全开</td>
+</tr>
+<tr>
+<td><code>2222</code></td>
+<td>四个全关</td>
+</tr>
+<tr>
+<td><code>1211</code></td>
+<td>风机开、点火停、油门开、<code>101.07</code> 开</td>
+</tr>
+</tbody>
+</table>
+<p><strong>这就是"状态标志位在 50 字里面"的机制</strong>：状态字全部落在 <code>D500</code>~<code>D563</code> 这一片，最终汇总成 <code>D12</code> / <code>D14</code> / <code>D16</code> / <code>D18</code> / <code>D24</code> / <code>D25</code> / <code>D26</code> 七个字，上位机读这七个字就拿到全部 28 个点的状态，不用逐点轮询。</p>
+<p>每组内部用一对 <code>LD</code> / <code>LDNOT</code> 互斥，同一扫描周期只有一个执行，所以每个中间字每周期都被覆盖成确定值，不会残留上一次的状态。</p>
+<p><strong>关于 <code>101.07</code></strong>：它就是第 7 组的第 4 个点，状态拼在 <code>D26</code> 的千位。程序里没有它的 <code>OUT</code>，说明它不是由这段程序驱动的——要么是外部输入点，要么由别的程序段写。不影响上位机读 <code>D26</code>。</p>
+<h3 id="34">3.4 状态位反映到什么程度</h3>
+<p>这是最容易误解的一点，必须说清：</p>
+<pre><code>LD 101.04
+MOV &amp;1 D560
+</code></pre>
+<p><code>LD 101.04</code> 读的是 <strong>PLC 输出线圈自己的状态</strong>，不是外部反馈信号。所以：</p>
+<p><strong>灯亮 = PLC 输出端子确实带电</strong>（不是"我发过命令"的软件记忆，是输出级真实导通）。这比纯软件记账强，能发现"写了命令但输出没动作"的故障。</p>
+<p><strong>但灯亮 ≠ 火点着了</strong>。火焰信号 <code>F1-F2</code> 没有接进 PLC，70200 的 <code>A-A</code> 报警接点也没接。所以燃烧层面的结果，PLC 一无所知。</p>
+<p>反馈分级：</p>
+<table>
+<thead>
+<tr>
+<th>层级</th>
+<th>有反馈吗</th>
+<th>依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>上位机命令已发出</td>
+<td>✅</td>
+<td>上位机自己的记录</td>
+</tr>
+<tr>
+<td>PLC 输出端子已导通</td>
+<td>✅</td>
+<td>读 <code>D26</code>（<code>001A</code>），个位 <code>1</code> = 风机通、<code>2</code> = 断</td>
+</tr>
+<tr>
+<td>继电器 KA 触点已吸合</td>
+<td>❌</td>
+<td>无辅助触点进 PLC</td>
+</tr>
+<tr>
+<td>燃烧器已点火成功</td>
+<td>❌</td>
+<td>—</td>
+</tr>
+<tr>
+<td>火焰已建立并稳定</td>
+<td>❌</td>
+<td><code>F1-F2</code> 未接</td>
+</tr>
+</tbody>
+</table>
+<p><strong>结论</strong>：电气闭环完整，燃烧闭环缺失。这是两件不同的事，不能混。</p>
+<hr>
+
+<h2 id="_2">四、实际控制流程</h2>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>谁做</th>
+<th>动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>操作员</td>
+<td>界面上按"供气"</td>
+</tr>
+<tr>
+<td>2</td>
+<td>上位机</td>
+<td>HostLink 写 <code>D0014</code> = <code>0001</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>PLC</td>
+<td><code>AND= D0014 &amp;1</code> 成立 → <code>OUT 101.04</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>电气</td>
+<td>晶体管导通 → KA 线圈得电 → KM 吸合 → 风机运行</td>
+</tr>
+<tr>
+<td>5</td>
+<td>PLC</td>
+<td><code>LD 101.04</code> 成立 → <code>D560</code> 写 <code>1</code>，<code>D563</code>/<code>D562</code> 写 <code>2</code> → 累加成 <code>D26</code> = <code>0001</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>上位机</td>
+<td>读 <code>D26</code> = <code>0001</code> → <strong>供气灯亮</strong></td>
+</tr>
+<tr>
+<td>7</td>
+<td>重复 1~6</td>
+<td>点火、循环油门同理</td>
+</tr>
+</tbody>
+</table>
+<p>这条链是通的，现场能跑起来，符合实际观察。</p>
+<p><strong>唯一没走的一步</strong>：风机真的在转、火真的点着了——这两件事 PLC 是靠"输出通电"间接推断的，没有直接确认。</p>
+
+<h3 id="41">4.1 供气链：从界面按钮到风机转起来（逐段走一遍）</h3>
+<pre><code>操作员按【供气】
+   ↓
+上位机 → HostLink 报文写 D0014（十进制 D20）= 0001
+   ↓
+PLC 扫描执行：LD P_On → AND= D0014 &amp;1 成立 → OUT 101.04
+   ↓
+CPU 内置输出继电器 CIO 101.04 吸合（现场俗称 Y12，输出端子排第 12 位）
+   ↓
+输出端子 → 柜内接线 → 现场长线
+   ↓
+中间继电器 KA 线圈得电
+   ↓
+接触器 KM 吸合
+   ↓
+风机电机 M 通电旋转 → 炉膛进风、开始吹扫
+</code></pre>
+
+<h3 id="42">4.2 点火链：从界面按钮到点火针打火</h3>
+<pre><code>操作员按【点火】
+   ↓
+上位机写 D0015（十进制 D21）= 0001
+   ↓
+PLC：LD P_On → AND= D0015 &amp;1 成立 → OUT 101.05
+   ↓
+CIO 101.05 吸合（俗称 Y13）
+   ↓
+输出端子 → 现场长线 → 点火回路
+   ↓
+Carlin Pro-X 45000 点火变压器的 120V 输入端得电
+   （注意：这根线原本是 70200 的【蓝线】带出去的）
+   ↓
+45000 内部升压到峰值 19kV
+   ↓
+点火针（电极）对炉膛打火
+</code></pre>
+
+<h3 id="43">4.3 循环油链：从界面按钮到油阀打开</h3>
+<pre><code>操作员按【循环油门】
+   ↓
+上位机写 D0016（十进制 D22）= 0001
+   ↓
+PLC：LD P_On → AND= D0016 &amp;1 成立 → OUT 101.06
+   ↓
+CIO 101.06 吸合（俗称 Y14）
+   ↓
+输出端子 → 现场长线 → 电磁阀线圈
+   ↓
+循环油路电磁阀打开 → 燃油进喷嘴 → 遇火点燃
+   （这根线原本是 70200 的【紫线】带出去的）
+</code></pre>
+
+<h3 id="44">4.4 这三条链里，70200 到底在哪</h3>
+<p>这是整份文档最关键的一处，之前没写清楚：</p>
+<table>
+<thead>
+<tr>
+<th>回路</th>
+<th>70200 出厂设计</th>
+<th>现场实际</th>
+<th>后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>风机</td>
+<td>70200 <strong>橙线</strong>输出 120V 给电机</td>
+<td>橙线被断/改接，风机改由 <code>101.04</code> 经 KA+KM 驱动</td>
+<td>风机转不转由上位机说了算，70200 的 30 秒预吹扫不再执行</td>
+</tr>
+<tr>
+<td>点火</td>
+<td>70200 <strong>蓝线</strong>输出 120V 给 45000</td>
+<td>蓝线被断/改接，45000 改由 <code>101.05</code> 直接驱动</td>
+<td>点火时机由上位机决定，70200 的 TFI 点火窗口、失败锁定失效</td>
+</tr>
+<tr>
+<td>油阀</td>
+<td>70200 <strong>紫线</strong>输出 120V 给电磁阀</td>
+<td>紫线被断/改接，油阀改由 <code>101.06</code> 直接驱动</td>
+<td>油阀开度时机不受控，没有"点火确认后才开阀"的联锁</td>
+</tr>
+</tbody>
+</table>
+<pre><code>70200 出厂设计：
+  T1/T2 收到启动指令 ──► 70200 内部时序 ──► 橙(风机) ─► 蓝(点火) ─► 紫(油阀)
+                                              ↑ 预吹扫30s / TFI / 火焰确认
+现场实际：
+  上位机 ──► PLC 101.04/101.05/101.06 ──► 风机/点火器/油阀   （直连，绕过 70200）
+  70200  ──► 只剩供电，T1/T2 没人接，时序完全不参与
+</code></pre>
+<p><strong>这就是"现场点得着、但没保护"的物理原因</strong>：点火、供气、供油三个动作都能做，但谁先谁后、吹扫够不够 30 秒、点不着要不要锁定，全靠人和上位机控制，70200 内置的安全时序被完全旁路。功能上"能用"，安全上不合规。</p>
+<hr>
+
+<h2 id="70200">五、70200 本来该走的时序（对照标准）</h2>
+<p>Carlin 201CRD + 70200 的启动序列（依据官方安装手册）：</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>时长</th>
+<th>动作</th>
+<th>谁保证</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. 启动指令</td>
+<td>—</td>
+<td><code>T1-T2</code> 闭合</td>
+<td>外部接点</td>
+</tr>
+<tr>
+<td>2. 预吹扫</td>
+<td><strong>30 秒</strong></td>
+<td>风机运行、炉膛换气</td>
+<td>70200 内部定时</td>
+</tr>
+<tr>
+<td>3. 点火</td>
+<td>TFI 期间</td>
+<td>45000 输出 19kV，同时开油阀</td>
+<td>70200 内部定时</td>
+</tr>
+<tr>
+<td>4. 火焰确认</td>
+<td>数秒</td>
+<td>CAD cell 电阻下降，判定成功</td>
+<td>70200 内部判断</td>
+</tr>
+<tr>
+<td>5. 运行</td>
+<td>持续</td>
+<td>LCD 显示火焰电阻值</td>
+<td>70200 监控</td>
+</tr>
+<tr>
+<td>6. 停火</td>
+<td>—</td>
+<td>断油阀、停点火</td>
+<td>70200</td>
+</tr>
+<tr>
+<td>7. 后吹扫</td>
+<td><strong>30 秒</strong></td>
+<td>风机继续运行排残油</td>
+<td>70200 内部定时</td>
+</tr>
+<tr>
+<td>8. 异常</td>
+<td>—</td>
+<td>锁定，<code>A-A</code> 闭合，LCD 报故障码</td>
+<td>70200</td>
+</tr>
+</tbody>
+</table>
+<p><strong>这条时序完全在 70200 内部，只要 <code>T1-T2</code> 闭合就自动走完。</strong></p>
+<p>问题在于：如果 PLC 的 <code>101.05</code> 直接驱点火变压器而不经过 70200，这条时序就被绕过了。</p>
+<hr>
+
+<h2 id="70200_1">六、功能缺口：70200 有、这套系统没用上的</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>功能</th>
+<th>70200 内建</th>
+<th>当前是否用上</th>
+<th>缺口后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>预吹扫（30s，可调）</td>
+<td>✅</td>
+<td>❌ 无延时</td>
+<td>炉膛残油未排净就点火</td>
+</tr>
+<tr>
+<td>2</td>
+<td>后吹扫（30s，可调）</td>
+<td>✅</td>
+<td>❌ 无</td>
+<td>停火后残油积在炉膛</td>
+</tr>
+<tr>
+<td>3</td>
+<td>点火时序 TFI（可调）</td>
+<td>✅</td>
+<td>❌ 靠上位机写值</td>
+<td>点火时间不受控</td>
+</tr>
+<tr>
+<td>4</td>
+<td>火焰检测（CAD cell）</td>
+<td>✅</td>
+<td>❌ <strong><code>F1-F2</code> 未接进 PLC</strong></td>
+<td>PLC 不知是否点着</td>
+</tr>
+<tr>
+<td>5</td>
+<td>点火失败锁定</td>
+<td>✅</td>
+<td>❌</td>
+<td>点不着会反复重试</td>
+</tr>
+<tr>
+<td>6</td>
+<td>允许再循环次数</td>
+<td>✅</td>
+<td>❌</td>
+<td>无重试上限</td>
+</tr>
+<tr>
+<td>7</td>
+<td>报警干接点 <code>A-A</code></td>
+<td>✅</td>
+<td>❌ <strong>未接任何地方</strong>，可接空闲 X 点（零成本，见 11.4）</td>
+<td>上位机看不到燃烧器报警</td>
+</tr>
+<tr>
+<td>8</td>
+<td>烟道堵塞保护 <code>BV-BV</code></td>
+<td>✅</td>
+<td>❌ 未接，可接空闲 X 点（零成本，见 11.4）</td>
+<td>烟道堵了不知道</td>
+</tr>
+<tr>
+<td>9</td>
+<td>32 次故障历史</td>
+<td>✅</td>
+<td>❌ 未读取</td>
+<td>故障无法追溯</td>
+</tr>
+<tr>
+<td>10</td>
+<td>通讯端口</td>
+<td>✅</td>
+<td>❌ 未使用</td>
+<td>本可直读状态</td>
+</tr>
+<tr>
+<td>11</td>
+<td>低火保持开关</td>
+<td>✅</td>
+<td>❌ 未接</td>
+<td>无法保证低火启动</td>
+</tr>
+<tr>
+<td>12</td>
+<td>燃烧头 / 风门两位置</td>
+<td>✅</td>
+<td>❌ 未接</td>
+<td>只能单点出力</td>
+</tr>
+<tr>
+<td>13</td>
+<td>油泵预充</td>
+<td>✅</td>
+<td>❌ 未用</td>
+<td>首启可能吸不上油</td>
+</tr>
+<tr>
+<td>14</td>
+<td>维修员复位保护</td>
+<td>✅</td>
+<td>❌</td>
+<td>任何人可按复位</td>
+</tr>
+</tbody>
+</table>
+<p><strong>一句话</strong>：操作层（发命令、看灯）是完整的；安全层（火焰确认、报警回传、吹扫时序）一条都没接进 PLC。</p>
+<hr>
+
+<h2 id="_3">七、四个要确认的风险</h2>
+<h3 id="71-10105">7.1 <code>101.05</code> 的输出到底送到哪</h3>
+<p>两种可能，性质完全不同：</p>
+<table>
+<thead>
+<tr>
+<th>接法</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>送 70200 的 <code>T1-T2</code>（启动输入）</td>
+<td>✅ 正确，PLC 只发启动命令，时序交给 70200</td>
+</tr>
+<tr>
+<td>直接送点火变压器</td>
+<td>⚠️ 绕过了 70200 的时序与火焰判定</td>
+</tr>
+</tbody>
+</table>
+<p>现场能正常点火，说明大概率是第一种或者 70200 的时序另有触发路径。<strong>但这条必须现场追线确认</strong>，因为它决定了整套系统还有没有安全时序。</p>
+<h3 id="72">7.2 状态灯亮不代表火烧着</h3>
+<p><code>D26</code> 个位 = <code>1</code> 只证明"风机输出通电"，不证明"风机在转"、更不证明"火点着了"。</p>
+<p>出故障时会出现这种局面：<strong>上位机显示一切正常，实际炉膛没火或风机没转</strong>。</p>
+<p>最小改造：把 <code>A-A</code> 报警干接点接到 <code>X13</code>（<code>COM</code> 接另一端），程序里 <code>LD X13</code> + <code>OUT W0.00</code>，再把 <code>W0.00</code> 并进状态汇总字。<strong>一根屏蔽线 + 两条指令，零采购。</strong> 同一批把 <code>BV-BV</code> 接到 <code>X14</code>。</p>
+<h3 id="73">7.3 三个输出之间没有互锁</h3>
+<p>程序里 <code>101.04</code> / <code>101.05</code> / <code>101.06</code> 各自独立，没有任何前置条件判断。理论上可以出现"油阀开、风机停"的组合。</p>
+<p>最小改造：给 <code>101.06</code>（循环油门）加 <code>AND 101.04</code>（风机运行）前置。</p>
+<h3 id="74-6">7.4 第 6 组状态回写的地址写错了三处</h3>
+<p>第 2661~2783 行本该写 <code>D550</code>~<code>D553</code>，实际有四处目标地址不对：</p>
+<table>
+<thead>
+<tr>
+<th>行号</th>
+<th>原文</th>
+<th>应该是</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2721</td>
+<td><code>MOV(021) &amp;100 D552</code></td>
+<td>正确</td>
+</tr>
+<tr>
+<td>2736</td>
+<td><code>MOV(021) &amp;200 **D522**</code></td>
+<td><code>D552</code></td>
+</tr>
+<tr>
+<td>2751</td>
+<td><code>MOV(021) &amp;1000 **D523**</code></td>
+<td><code>D553</code></td>
+</tr>
+<tr>
+<td>2766</td>
+<td><code>MOV(021) &amp;2000 **D523**</code></td>
+<td><code>D553</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>后果</strong>：</p>
+<ol>
+<li><code>D553</code> <strong>从来没被写过</strong>，<code>D25</code> 的千位永远是上电初值，不会跟 <code>1.11</code> 变化</li>
+<li><code>D552</code> 只写了 ON 值 <code>0064</code>，OFF 值 <code>00C8</code> 写到了 <code>D522</code>，所以 <code>1.10</code> 一旦通过一次，<code>D552</code> 就永久停在 <code>0064</code>，显示"一直开着"</li>
+<li><code>D522</code> / <code>D523</code> 被这段重复输出（第 3 组本来就在写），是编译里那些"重复输出"警告的来源之一</li>
+</ol>
+<p><strong>影响面</strong>：<code>D25</code> 对应 <code>1.08</code>~<code>1.11</code> 四个点。如果上位机只是显示灯，<code>1.10</code>、<code>1.11</code> 两个灯会一直亮；如果拿 <code>D25</code> 做逻辑判断，判断依据是错的。</p>
+<p><strong>改法</strong>：把 2736 的目标改回 <code>D552</code>，2751 和 2766 的目标改回 <code>D553</code>，三个字就是三处编辑。</p>
+<hr>
+
+<h2 id="_4">八、改造顺序（按投入产出比）</h2>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>改造</th>
+<th>工作量</th>
+<th>成本</th>
+<th>收益</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>A-A</code> 报警接点接 <code>X13</code>，<code>BV-BV</code> 接 <code>X14</code></td>
+<td>两根线 + 四条指令</td>
+<td><strong>0</strong></td>
+<td>上位机能看燃烧器报警与烟道堵塞</td>
+</tr>
+<tr>
+<td>2</td>
+<td>追线确认 <code>101.05</code> 去向</td>
+<td>现场核对</td>
+<td>0</td>
+<td>确认安全时序是否还在</td>
+</tr>
+<tr>
+<td>3</td>
+<td>油阀输出加风机互锁</td>
+<td>改一条 rung</td>
+<td>0</td>
+<td>防止干烧</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>F1-F2</code> 火焰信号接入 PLC</td>
+<td>中等（需隔离）</td>
+<td>隔离器</td>
+<td>PLC 能判断着火</td>
+</tr>
+<tr>
+<td>5</td>
+<td>用 70200 通讯端口读状态</td>
+<td>较大</td>
+<td>蓝牙模块</td>
+<td>完整状态可见、故障码可读</td>
+</tr>
+</tbody>
+</table>
+<p>第 1 项是<strong>当前唯一剩下的、零成本的采集增量</strong>，半天之内可完成，能消掉"上位机不知道燃烧器报警"这一项。第 2、3 项也都是零成本，但涉及改程序，需要先确认再动。</p>
+<hr>
+
+<h2 id="_5">九、待现场确认</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>事项</th>
+<th>怎么核</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>101.04/05/06</code> 各驱动哪个继电器、继电器触点接到燃烧器哪个端子</td>
+<td>顺线号追线</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>101.05</code> 是否接到了 70200 的 <code>T1-T2</code></td>
+<td>看 70200 端子排有无外部进线</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>A-A</code> 报警接点两端是否真的悬空</td>
+<td>看端子有无线</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>F1-F2</code> 是否接了 CAD cell</td>
+<td>看火焰探测器到 70200 的线</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>BV-BV</code> 是否短接</td>
+<td>看端子有无短接线</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>101.07</code> 由谁驱动（程序无 OUT，状态只进 <code>D26</code> 千位）</td>
+<td>查外部输入点或另一段程序</td>
+</tr>
+<tr>
+<td>7</td>
+<td>上位机有没有读 <code>D25</code> 做逻辑判断（第 6 组地址有误，读数不可信）</td>
+<td>查上位机读 <code>0019</code> 的代码</td>
+</tr>
+<tr>
+<td>8</td>
+<td>三轴电机 / 驱动器型号、丝杆导程、脉冲当量（现有资料里完全没有）</td>
+<td>现场拍驱动器铭牌照，见 12.5</td>
+</tr>
+<tr>
+<td>9</td>
+<td>~~网络侧是否有交换机、位置在哪、有几个空余端口~~</td>
+<td><strong>已不需要</strong>：不再加网口模块</td>
+</tr>
+<tr>
+<td>10</td>
+<td>~~工控机两个网口的实际用途，是否还有空口可用~~</td>
+<td><strong>已不需要</strong>：同上</td>
+</tr>
+</tbody>
+</table>
+<p>第 3、5 条是接干接点前必须看的：<strong><code>A-A</code> 要确认两端真的悬空</strong>；<strong><code>BV-BV</code> 如果短接着，改接 <code>X14</code> 之前必须先拆短接线</strong>，否则永远读到"正常"。</p>
+<hr>
+
+<h2 id="_6">十、燃烧器用在什么场景、谁买、一般怎么用</h2>
+<h3 id="101">10.1 官方定位与客户</h3>
+<p>201CRD 的官方定位是 <strong>commercial oil-burning applications（商用燃油燃烧）</strong>，原文表述 "Proven for years in the field and in extensive boiler and furnace testing"、"Simple and easy installation on <strong>OEM boilers</strong>"。</p>
+<p>按官方资料能确认的客户类型：</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>说明</th>
+<th>依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OEM 锅炉厂</td>
+<td>整机配套，燃烧器装在自己锅炉前面板上出厂</td>
+<td>OEM Setup Guide 里列了 <code>541E</code>、<code>150-400</code>、<code>200-450</code>、<code>200E-1150</code> 等机型</td>
+</tr>
+<tr>
+<td>暖通工程商 / 安装公司</td>
+<td>商业楼、学校、医院的锅炉房安装与调试</td>
+<td>安装手册面向持证技师</td>
+</tr>
+<tr>
+<td>经销商 / 备件商</td>
+<td>卖整机与易损件</td>
+<td>2025 零件表</td>
+</tr>
+<tr>
+<td>改造替换市场</td>
+<td>70200 定位 "universal replacement"，可直接替 Beckett 7505A/7505P、Honeywell 等旧控制器</td>
+<td>70200 产品页</td>
+</tr>
+</tbody>
+</table>
+<p>认证：City of New York MEA No. 389-92-E、Massachusetts CAR-88-05 / CAR-88-06、UL Listed。</p>
+<h3 id="102">10.2 一般安装与运行方式</h3>
+<pre><code>油箱 ──► 油泵（Suntec A2YA，150 PSIG）──► 喷嘴 ──► 炉膛
+                                    │
+70200 ◄── T1-T2 闭合（温控器/上位机）──┘
+  └─► 预吹扫 30s ──► 点火 19kV + 开油阀 ──► CAD cell 确认火焰 ──► 运行
+</code></pre>
+<p>出力靠<strong>换喷嘴</strong>（GPH 选型）和<strong>调风门</strong>，运行中不调节。三种火焰模式：</p>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>On-Off</td>
+<td>单段，只有全火</td>
+</tr>
+<tr>
+<td>Low-Hi-Off</td>
+<td>两段，风门两位，靠 70200 切换</td>
+</tr>
+<tr>
+<td>Low-Hi-Low</td>
+<td>两段带低火保持，需外加 SPST 控制器</td>
+</tr>
+</tbody>
+</table>
+<h3 id="103">10.3 本台架用法的差异</h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>常规用法</th>
+<th>本台架</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>安装位置</td>
+<td>锅炉前面板</td>
+<td>试验台运动机构末端</td>
+</tr>
+<tr>
+<td>热用途</td>
+<td>烧锅炉水</td>
+<td>产生火焰/热流，烧被试件</td>
+</tr>
+<tr>
+<td>电源</td>
+<td>120V / 60Hz 直供</td>
+<td>220V 经两台控制变压器降到 120V</td>
+</tr>
+<tr>
+<td>控制</td>
+<td>温控器闭合 <code>T1-T2</code></td>
+<td>上位机 → PLC → 继电器</td>
+</tr>
+<tr>
+<td>复位</td>
+<td>现场按面板</td>
+<td>上位机远程</td>
+</tr>
+</tbody>
+</table>
+<p>所以这台燃烧器在台架上是<strong>当热源用</strong>，不是当锅炉燃烧器用——它的安全链本该完整保留，但当前接法把三个部件拆开单独驱动了（见第七节 7.1）。</p>
+<hr>
+
+<h2 id="plc_1">十一、控制方案选型：能不能不写 PLC 程序</h2>
+<h3 id="111">11.1 先分清哪部分绕不开</h3>
+<table>
+<thead>
+<tr>
+<th>部分</th>
+<th>技术要求</th>
+<th>能不能去掉 PLC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>三轴运动</td>
+<td><code>PLS2</code> 脉冲输出，目标频率 2000 Hz</td>
+<td>❌ 不能。继电器、普通 IO 模块产生不了 2000 Hz 脉冲</td>
+</tr>
+<tr>
+<td>热电偶采集</td>
+<td>12 路，<code>CP1W-TS004</code></td>
+<td>❌ 不能。需要专用模块</td>
+</tr>
+<tr>
+<td>燃烧器开关量</td>
+<td>纯开关，24V/120V</td>
+<td>✅ 能。这是唯一可以换主人的部分</td>
+</tr>
+</tbody>
+</table>
+<p><strong>结论：运动侧必须保留 PLC 或换专用运动控制卡；燃烧器侧可以完全脱离 PLC 编程。</strong></p>
+<h3 id="112-70200">11.2 70200 有没有开放接口</h3>
+<p>查证结果：<strong>没有</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>事实</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>手册写的"通讯端口"</td>
+<td>对应 <strong>Carlin Connect</strong>，不是 Modbus / RS-485</td>
+</tr>
+<tr>
+<td>Carlin Connect 是什么</td>
+<td>一个插在 70200 上的<strong>蓝牙模块</strong> + <strong>手机 App</strong></td>
+</tr>
+<tr>
+<td>模块性质</td>
+<td><strong>单独购买的配件</strong>，不是内置；2025 零件表标注 "COMING 2025"</td>
+</tr>
+<tr>
+<td>App 平台</td>
+<td>iOS（App Store，"Only for iPhone"），免费</td>
+</tr>
+<tr>
+<td>能看到什么</td>
+<td>实时读数（含火焰电阻）、详细故障历史、燃烧循环日志、参数编程、OEM 设置表、培训视频</td>
+</tr>
+<tr>
+<td>能不能接上位机</td>
+<td>❌ 私有蓝牙协议，只对 App 开放，无 SDK、无 Modbus 映射</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>所以：<strong>人可以用手机看，软件不能直接读</strong>。想让上位机拿到燃烧器状态，唯一路径是干接点（<code>A-A</code> 报警、<code>BV</code> 烟道堵塞）。</p>
+</blockquote>
+<p>手机这条路和 Modbus 这条路的完整能力对比、各自能得到哪些数据、以及为什么不能互相替代，见<strong>第十三节</strong>。</p>
+<h3 id="113">11.3 三个方案对比</h3>
+<table>
+<thead>
+<tr>
+<th>方案</th>
+<th>燃烧器侧</th>
+<th>运动侧</th>
+<th>改造量</th>
+<th>安全性</th>
+<th>判断</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A 现状</strong></td>
+<td>PLC 直驱三个部件</td>
+<td>PLC</td>
+<td>0</td>
+<td>⚠️ 绕过 70200 时序</td>
+<td>不动</td>
+</tr>
+<tr>
+<td><strong>B 干接点进 PLC 的 X 点</strong>（现行方案）</td>
+<td>PLC 读 <code>A-A</code> / <code>BV-BV</code> 两个干接点</td>
+<td>保留 PLC</td>
+<td>接线 2 根 + 程序加 2 条</td>
+<td>状态可见，时序仍需另议</td>
+<td><strong>执行</strong></td>
+</tr>
+<tr>
+<td><strong>B′ 加 Modbus 远程 IO 模块</strong>（已作废）</td>
+<td>ADAM-6052 接干接点</td>
+<td>保留 PLC</td>
+<td>大</td>
+<td>✅ 时序可回到 70200</td>
+<td><strong>不再采购</strong></td>
+</tr>
+<tr>
+<td><strong>C 全去 PLC，上运动控制卡</strong></td>
+<td>卡的数字 IO</td>
+<td>运动控制卡</td>
+<td>大</td>
+<td>取决于自己写的代码</td>
+<td>不建议</td>
+</tr>
+</tbody>
+</table>
+<p>方案 B′ 作废的原因：采集侧不需要它（油站参数已由 Modbus TCP 覆盖，温度已由 TS004 覆盖），而<strong>干接点接 PLC 自己的 X 点就能完成，零采购</strong>。原 B′ 的技术细节保留在 11.4 供参考，不再作为推荐。</p>
+<h3 id="114-b-plc-x">11.4 方案 B 详细实施：两个干接点进 PLC 的 X 点（零采购）</h3>
+<h4 id="_7">现行做法（推荐执行）</h4>
+<p><strong>接线</strong></p>
+<pre><code>70200 A  ──►  X13
+70200 A  ──►  COM（与 X13 同组公共端）
+70200 BV ──►  X14
+70200 BV ──►  COM（同上）
+</code></pre>
+<p><code>A-A</code>、<code>BV-BV</code> 都是<strong>无源干接点</strong>，两端都必须引出来：一端进 X 点，一端进 COM。<strong>不要串任何外部电源。</strong></p>
+<p>PLC 直流输入的公共端 <code>COM</code> 接 <code>0V</code>（漏型输入）。<code>X0</code>~<code>X14</code> 已被占用，<code>X15</code>（<code>1.03</code>）起空闲，取两个即可。</p>
+<p><strong>程序</strong></p>
+<p>每个点两条指令，读进内部继电器或直接进状态字：</p>
+<pre><code>LD   X13          ← 报警输入
+OUT  W0.00        ← 或任意工作位
+
+LD   X14          ← 烟道堵塞
+OUT  W0.01
+</code></pre>
+<p>如果要给上位机，再把 <code>W0.00</code>/<code>W0.01</code> 按第三节的编码规则并进状态汇总字，或者新开一个 <code>D</code> 字给 HostLink 读。</p>
+<p><strong>上位机</strong></p>
+<p>读新增的状态字即可，与原有的七组汇总字并列。</p>
+<h4 id="_8">三个必须注意的点</h4>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>注意</th>
+<th>后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>A-A</code> 是无源干接点，<strong>严禁串入外部电源</strong></td>
+<td>串电会打坏输入电路</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>BV-BV</code> 如果出厂时短接着（不接烟道开关必须短接），<strong>改接之前先拆短接线</strong></td>
+<td>不拆的话 X14 永远读到"正常"</td>
+</tr>
+<tr>
+<td>3</td>
+<td>输入响应时间可用 PLC 系统设定的输入常数调整</td>
+<td>默认 8ms，继电器抖动可能误触发</td>
+</tr>
+</tbody>
+</table>
+<h4 id="70200_2">零采购也能做的另一件事：让 70200 当主人</h4>
+<p><code>A-A</code>/<code>BV-BV</code> 只解决"看得见"。要让 70200 拿回时序控制权（预吹扫、点火失败锁定、后吹扫），需要把 PLC 的 <code>101.04</code>/<code>101.05</code>/<code>101.06</code> 三个输出<strong>改接到 70200 的 <code>T1-T2</code></strong>，由 70200 自己驱动风机、点火变压器、油阀。</p>
+<p>这一步<strong>不花钱，但要改柜内接线</strong>，且必须先确认 <code>101.05</code> 现在到底驱动的是什么（见 7.1）。在没确认之前不要动。</p>
+<hr>
+<h4 id="modbus-io">以下为原 Modbus 远程 IO 方案（已作废，仅作技术参考）</h4>
+<blockquote>
+<p>保留原因：如果将来要脱离 PLC 独立控制燃烧器，这一套接法与报文可以直接复用。当前<strong>不采购、不实施</strong>。</p>
+</blockquote>
+<h4 id="_9">为什么必须这样接（关键）</h4>
+<p>如果 IO 模块直接驱动风机、点火、油阀三个部件，等于<strong>把现在的问题复制一遍，还多了一个总线故障点</strong>——比现状更危险。</p>
+<p>正确分工是<strong>让 70200 重新当主人</strong>：</p>
+<pre><code>上位机 ──Modbus TCP──► ADAM-6052 ──DO1──► 70200 T1-T2（仅发启动/停止）
+                                ──DI1◄── 70200 A-A（报警）
+                                ──DI2◄── 70200 BV（烟道堵塞）
+                                ──DI3◄── 70200 运行指示（如有）
+
+70200 自己驱动：风机、点火变压器、油阀  ← 预吹扫/点火/后吹扫全在它内部
+</code></pre>
+<p>这样 IO 模块只做<strong>一件事：告诉 70200 开还是关</strong>，其余交给 70200。上位机顺带拿到两个真实状态。</p>
+<h4 id="_10">选型</h4>
+<p><strong>首选：研华 ADAM-6052（以太网 / Modbus TCP）</strong></p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>规格</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>数字输入</td>
+<td>8 路（干接点 / 湿接点可配）</td>
+</tr>
+<tr>
+<td>数字输出</td>
+<td>8 路继电器（Form A）</td>
+</tr>
+<tr>
+<td>网络</td>
+<td>10/100 Mbps 以太网，<strong>Modbus TCP</strong></td>
+</tr>
+<tr>
+<td>供电</td>
+<td>24V DC</td>
+</tr>
+<tr>
+<td>参考价</td>
+<td>约 2000~2500 元</td>
+</tr>
+</tbody>
+</table>
+<p><strong>为什么首选以太网型</strong>（依据 2026-12-15 柜内实拍 <code>偶龙母\微信图片_20261215133424_35_293.jpg</code>）：</p>
+<p>柜里现有两条独立通道：</p>
+<table>
+<thead>
+<tr>
+<th>通道</th>
+<th>现状</th>
+<th>实拍依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>RS-485 总线</strong></td>
+<td><code>iCDAM C-7520</code>（RS-232 转 485）→ 485 侧 <code>DATA+</code>/<code>DATA-</code> → <code>iCDAM 4118</code>。<strong>7520 上方的 DB9 端空着，未接工控机，且 4118 的 <code>DATA+</code>/<code>DATA-</code> 也空着，链路两端都没通</strong></td>
+<td>7520 下方有蓝线但 DB9 无插头；4118 底部 10 孔只接了 <code>P24V</code>/<code>0V</code> 电源（2026-12-17 放大照片确认线号）</td>
+</tr>
+<tr>
+<td><strong>以太网</strong></td>
+<td>柜内可见一根蓝色线缆穿出；<strong>交换机在哪、有几个空口，现场尚未核实</strong></td>
+<td>现场照片（仅见线缆，未见交换机实物）</td>
+</tr>
+</tbody>
+</table>
+<p>加一台模块的两种接法对比：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>并入现有 485 总线</th>
+<th>走网线</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>要动现有总线吗</td>
+<td><strong>要</strong>，得停总线、并两根线</td>
+<td>不用，插上即可</td>
+</tr>
+<tr>
+<td>影响现有采集吗</td>
+<td><strong>有风险</strong>，总线一处故障会连带 4117/4118</td>
+<td><strong>零影响</strong>，物理隔离</td>
+</tr>
+<tr>
+<td>地址规划</td>
+<td>要避开 4117/4118/DT320VA，先扫码</td>
+<td>不涉及</td>
+</tr>
+<tr>
+<td>需要新装软件吗</td>
+<td>不用，现成 IO Module Utility</td>
+<td>要，ADAM.NET Utility（免费）</td>
+</tr>
+<tr>
+<td>对应型号</td>
+<td>ADAM-4055</td>
+<td><strong>ADAM-6052</strong></td>
+</tr>
+<tr>
+<td>价格</td>
+<td>1500~2000</td>
+<td>2000~2500</td>
+</tr>
+</tbody>
+</table>
+<p><strong>结论：现有 485 链路的 DB9 端是空着的，这条线本身就不通；柜内虽有线缆穿出，但网络侧的交换机与空口尚未核实。因此走网线是唯一方向，但落地前必须先确认空口。</strong></p>
+<p><strong>备选路径：并入现有 485 —— 现场核查后判定走不通</strong></p>
+<p><strong>早期判断错误更正（2026-12-17）</strong>：之前认为"4118 下方的 <code>DATA+</code>/<code>DATA-</code> 上接着蓝线"。放大端子排照片看线号，那两根是 <code>P24V</code> 和 <code>0V</code>——<strong>是电源，不是 485</strong>。4118 的 <code>DATA+</code>/<code>DATA-</code> 一直是空的。</p>
+<p>所以这条链的状态是：<strong>两头都没接</strong>。7520 的 DB9 端空着，4118 的 485 端也空着。<code>7520 + 4118</code> 属于早期 485 采集方案，<code>设备通讯资料\系统构成图.pdf</code>（2018 年）画的就是这套老方案，不代表当前接线。</p>
+<p><strong>结论（2026-12-17 更新）：本段讨论的 ADAM 远程 IO 采购方案已作废。</strong> 现场复核确认：<code>4118</code> 的 8 路输入端子<strong>全部空着</strong>，<code>7520</code> 的 DB9 端未接工控机，这套 485 采集链从未投入使用；而油站参数已由 Modbus TCP 覆盖、老台架温度已由 <code>CP1W-TS004</code> 覆盖，老台架新增采集没有对象。</p>
+<p><strong>一处例外（2026-12-17 新增）</strong>：正在架设的<strong>新垂直燃烧器台架</strong>单独铺了 8~10 支 K 型热电偶 + 一个热电偶汇接箱，<code>CP1W-TS004</code> 的 12 路已被老台架占满，装不下。这个场景下柜里的 <code>4118</code>（8 路热偶）+ <code>7520</code>（485 转 232）是现成可用的，<strong>不需要采购</strong>。端子定义、寄存器、配置步骤见 <strong><code>A1_柜内硬件与接线.html</code> 第四节</strong>。</p>
+<p><strong>预算替代</strong>：国产 8 进 8 出模块，以太网型约 300~800 元、485 型约 300~500 元，功能等价，代价是文档与技术支持弱。</p>
+<p>需求量：<strong>1 台 8 进 8 出足够</strong>，实际只用到 1 出 2 进。</p>
+<h4 id="rs-232">为什么这类设备不直接用 RS-232 接工控机</h4>
+<p>7520 的 DB9 端在设计中就是用来接工控机 COM 的，但<strong>现场照片显示它现在是空着的</strong>——这条 485 链并没有工作。</p>
+<p>即使把它接上，也不能省掉转换器让 <code>4117</code>/<code>4118</code> 直插 COM 口，原因是物理层不通：</p>
+<table>
+<thead>
+<tr>
+<th>原因</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>电平不同</strong></td>
+<td>工控机 COM 是 <strong>RS-232</strong>（±12V，单端对地）；<code>iCDAM 4117</code>/<code>4118</code> 通信口是 <strong>RS-485</strong>（差分 <code>DATA+</code>/<code>DATA-</code>）。两者物理层不同，不转换无法通信，硬接可能打坏串口</td>
+</tr>
+<tr>
+<td><strong>一对一 vs 总线</strong></td>
+<td>RS-232 一个口物理上<strong>只能连一台</strong>设备；现场有 4117、4118、DT320VA 三台，必须走 485 总线</td>
+</tr>
+<tr>
+<td><strong>距离</strong></td>
+<td>RS-232 可靠通信距离 15 m 以内；RS-485 可到 1200 m。设备分布在柜内与台架上</td>
+</tr>
+<tr>
+<td><strong>串口数量不够</strong></td>
+<td>工控机只有 3 个 COM，已分别给 PLC、电子秤、485 总线，没有余量再分出三路</td>
+</tr>
+<tr>
+<td><strong>隔离保护</strong></td>
+<td>7520 面板丝印 <code>3000V Isolation on RS-232</code>。长距离 485 布线容易引入共模电压，隔离层能防止打坏工控机主板上的串口芯片</td>
+</tr>
+</tbody>
+</table>
+<p>这也是为什么后来的采集方案直接改用 <strong>RJ45 以太网</strong>——彻底绕开电平转换、距离和串口数量这三个约束，每台模块独占一个 IP，互不干扰。</p>
+<h4 id="7520-4118">7520 与 4118 是什么关系</h4>
+<p><strong>不是并行，是"通道"和"挂在通道上的设备"。</strong></p>
+<pre><code>工控机 COM ──RS-232(DB9)──► 7520 ──RS-485 两根蓝线──┬── 4117
+                                                    ├── 4118
+                                                    └── DT320VA
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>角色</th>
+<th>7520</th>
+<th>4118</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>干什么</td>
+<td>RS-232 ↔ RS-485 电平与协议转换</td>
+<td><strong>8 路热电偶输入</strong>（K/S/T/J/B/E/R，也可配 mV；现场接了哪几支、测什么未确认）</td>
+</tr>
+<tr>
+<td>自己的采集能力</td>
+<td><strong>无</strong></td>
+<td>8 路</td>
+</tr>
+<tr>
+<td>面板上印的参数</td>
+<td><code>Transmission Baud Rate 300~115.2K</code>、<code>Variable Data Format</code>、<code>3000V Isolation on RS-232</code></td>
+<td><code>VIn0+</code> ~ <code>VIn7+</code> 八路输入端子 + 量程表</td>
+</tr>
+<tr>
+<td>能不能独立工作</td>
+<td>不能，必须有主控</td>
+<td>不能，必须被主控"问"才应答</td>
+</tr>
+</tbody>
+</table>
+<p><strong>判断依据就是面板丝印</strong>：7520 上印的全是波特率、数据格式、隔离电压——这是转换器的参数；4118 上印的是通道端子和量程表——这是采集设备的参数。</p>
+<p>三条推论：</p>
+<ol>
+<li><strong>7520 是唯一入口</strong>，总线上的每一个字节都要经它转换，它本身不产生任何数据。</li>
+<li><strong>4117、4118、DT320VA 是并行的从站</strong>，彼此平级，谁先谁后无所谓。</li>
+<li><strong>485 是半双工</strong>，同一时刻只能有一台设备说话。所以工控机必须挨个轮询：问 4117 → 等应答 → 问 4118 → 等应答。这也是<strong>每台从站地址必须唯一</strong>的原因——两台同时应答会撞在总线上。</li>
+</ol>
+<p><strong>故障影响面也不同</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>部件坏了</th>
+<th>后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>7520</td>
+<td><strong>整条总线全哑</strong>，4117、4118、DT320VA 一起失联</td>
+</tr>
+<tr>
+<td>4118</td>
+<td>只丢它那 8 路热电偶，4117、DT320VA 照常</td>
+</tr>
+<tr>
+<td>某一台从站地址配错</td>
+<td>两台冲突时总线间歇性丢帧，现象是"时而读得到时而读不到"，最容易被误判成线路问题</td>
+</tr>
+</tbody>
+</table>
+<h4 id="_11">接线</h4>
+<pre><code>24V 电源 ──┬── ADAM-6052 V+ / V-
+           │
+           └── 70200（若 70200 需要 24V 辅助）
+
+ADAM DO1 常开触点 ──┬── 70200 T1
+                    └── 70200 T2       ← 干接点闭合即&quot;启动&quot;，70200 自带电流源，严禁串入外部电源
+
+70200 A ──► ADAM DI1（COM 接 70200 另一 A 端子，无源）
+70200 BV ──► ADAM DI2（同上，若已短接则先拆短接线）
+
+网线：ADAM-6052 ──► 交换机 ──► 工控机（IP 用 192.168.1.14）
+</code></pre>
+<p><strong>三条硬规定</strong>：</p>
+<ol>
+<li><code>T1-T2</code> 是 70200 <strong>自带电流源</strong>的输入端，只能接<strong>无源干接点</strong>。串任何外部电压都会烧控制板。</li>
+<li><code>A-A</code> 是 24V AC/DC 2A 无源干接点，进 ADAM 的 DI 时只能取无源接法。</li>
+<li><code>BV-BV</code> 如果原来短接着，改成接 ADAM 之前必须<strong>先拆短接线</strong>，否则 DI 永远是"正常"。</li>
+</ol>
+<h4 id="plc_2">与 PLC 怎么分工</h4>
+<table>
+<thead>
+<tr>
+<th>信号</th>
+<th>原主人</th>
+<th>新主人</th>
+<th>操作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>101.04</code> 风机</td>
+<td>PLC → KA1</td>
+<td>70200 内部</td>
+<td>PLC 侧这条 rung 保留但不接线；拆掉 KA1 到燃烧器的线</td>
+</tr>
+<tr>
+<td><code>101.05</code> 点火</td>
+<td>PLC → KA2</td>
+<td>70200 内部</td>
+<td>同上</td>
+</tr>
+<tr>
+<td><code>101.06</code> 循环油门</td>
+<td>PLC → KA3</td>
+<td>70200 内部</td>
+<td>同上</td>
+</tr>
+<tr>
+<td><code>T1-T2</code> 启动</td>
+<td>无</td>
+<td><strong>ADAM DO1</strong></td>
+<td>新接</td>
+</tr>
+<tr>
+<td><code>A-A</code> 报警</td>
+<td>无</td>
+<td><strong>ADAM DI1</strong></td>
+<td>新接</td>
+</tr>
+<tr>
+<td>三轴运动</td>
+<td>PLC</td>
+<td><strong>不变</strong></td>
+<td>不动</td>
+</tr>
+<tr>
+<td>热电偶</td>
+<td>PLC + TS004</td>
+<td><strong>不变</strong></td>
+<td>不动</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键：同一个继电器只能有一个主人。</strong> 拆线必须在端子上做好标记，拍照留档，方便回退。</p>
+<h4 id="_12">上位机要加的功能</h4>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>功能</th>
+<th>实现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>新增设备节点</td>
+<td>配置里加 <code>192.168.1.14:502</code>，协议 Modbus TCP，Unit ID <code>01</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>点火命令改写</td>
+<td>原来写 <code>D0014</code>=<code>0001</code> → 改成写 ADAM 线圈 <code>0001</code>（0x 区）</td>
+</tr>
+<tr>
+<td>3</td>
+<td>燃烧器状态读取</td>
+<td>原来读 <code>D26</code>（<code>001A</code>）→ 改成读 ADAM 离散输入 <code>10001</code>/<code>10002</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>状态灯重映射</td>
+<td>供气/点火/油门三个灯改为读 <code>A-A</code>、<code>BV</code>、70200 运行指示，或直接不显示（因为 70200 自己管）</td>
+</tr>
+<tr>
+<td>5</td>
+<td>报警弹窗</td>
+<td><code>A-A</code> 闭合 → 上位机弹"燃烧器报警"，并记时间戳</td>
+</tr>
+<tr>
+<td>6</td>
+<td>通信断线检测</td>
+<td>ADAM 连续 3 次超时 → 报警并<strong>无条件断开 <code>T1-T2</code></strong>（安全优先）</td>
+</tr>
+<tr>
+<td>7</td>
+<td>日志</td>
+<td>每次启动/停止记录时间、结果、70200 是否报警</td>
+</tr>
+</tbody>
+</table>
+<p>第 6 条是必须的：<strong>网络断了，<code>T1-T2</code> 必须自动断开</strong>，不能让燃烧器在没人管的状态下继续烧。</p>
+<h4 id="modbus-tcp">Modbus TCP 报文</h4>
+<p>ADAM-6052 默认 Unit ID = <code>01</code>，端口 <code>502</code>。</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>功能码</th>
+<th>PDU（十六进制）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>读 8 路 DI</td>
+<td><code>02</code></td>
+<td><code>01 02 00 00 00 08</code></td>
+</tr>
+<tr>
+<td>读 8 路 DO 状态</td>
+<td><code>01</code></td>
+<td><code>01 01 00 00 00 08</code></td>
+</tr>
+<tr>
+<td>写 DO1 导通（发启动）</td>
+<td><code>05</code></td>
+<td><code>01 05 00 00 FF 00</code></td>
+</tr>
+<tr>
+<td>写 DO1 断开（发停止）</td>
+<td><code>05</code></td>
+<td><code>01 05 00 00 00 00</code></td>
+</tr>
+</tbody>
+</table>
+<p>完整 ADU（写 DO1 导通）：</p>
+<pre><code>00 01 00 00 00 06 01 05 00 00 FF 00
+└ MBAP 头 ┘ └长┘ │  │  └地址┘ └值┘
+                  │  └ 功能码
+                  └ Unit ID
+</code></pre>
+<p><strong>绕组合令</strong>（功能码 <code>05</code> 的地址只能是 <code>0000</code> 或 <code>FF00</code>，不能写 <code>0001</code>）——这是 Modbus 规范，容易写错。</p>
+<p>若改用备选的 ADAM-4055，四个操作换成 RTU 帧（含 CRC，从站地址示例 <code>03</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>完整帧（十六进制）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>读 8 路 DI</td>
+<td><code>03 02 00 00 00 08 78 2E</code></td>
+</tr>
+<tr>
+<td>读 8 路 DO 状态</td>
+<td><code>03 01 00 00 00 08 3C 2E</code></td>
+</tr>
+<tr>
+<td>写 DO1 导通</td>
+<td><code>03 05 00 00 FF 00 8D D8</code></td>
+</tr>
+<tr>
+<td>写 DO1 断开</td>
+<td><code>03 05 00 00 00 00 CC 28</code></td>
+</tr>
+</tbody>
+</table>
+<p>CRC 为标准 CRC-16/MODBUS（初值 <code>FFFF</code>，多项式 <code>A001</code>，反射，低字节在前），已用标准样例校验：<code>01 03 00 00 00 0A</code> → <code>C5 CD</code>，一致。</p>
+<h4 id="_13">收益</h4>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>收益</th>
+<th>现在</th>
+<th>改后</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>燃烧安全时序</td>
+<td>可能被绕过</td>
+<td>✅ 回到 70200，预吹扫/后吹扫/点火失败锁定全部生效</td>
+</tr>
+<tr>
+<td>2</td>
+<td>状态真实性</td>
+<td>"输出通电"当"火着了"</td>
+<td>✅ 真实报警接点</td>
+</tr>
+<tr>
+<td>3</td>
+<td>改逻辑要不要碰 PLC</td>
+<td>要，还要重新下载</td>
+<td>❌ 不用，改软件即可</td>
+</tr>
+<tr>
+<td>4</td>
+<td>现有 48 条警告 / 地址 bug</td>
+<td>悬着</td>
+<td>与燃烧器侧解耦，互不影响</td>
+</tr>
+<tr>
+<td>5</td>
+<td>故障可追溯</td>
+<td>无</td>
+<td>✅ 报警时间、启动次数有记录</td>
+</tr>
+</tbody>
+</table>
+<h4 id="_14">给领导报批的理由（现行版，零采购）</h4>
+<blockquote>
+<p>现台架的燃烧器控制存在三处合规缺口：火焰检测信号未接入、控制器报警接点未接入、点火时序可能被绕过。这三项都属于"设备带病运行"，一旦验收或安全审计会被直接指出。</p>
+<p>其中前两项可以<strong>不花一分钱</strong>补上：把 Carlin 70200 主控制器的 <code>A-A</code>（报警，无源干接点输出）接到 PLC 空闲输入 <code>X15</code>（<code>1.03</code>），程序里加两条指令，上位机即可获得燃烧器的真实报警状态。<strong>注意：<code>BV-BV</code> 是 70200 的输入端子（接现场烟道堵塞开关），不是输出，不能接 PLC。</strong>改造后：</p>
+<ol>
+<li><strong>报警状态可上传</strong>，运维能第一时间知道燃烧器故障，不再靠人盯现场；</li>
+<li><strong>不新增任何硬件采购</strong>，只用柜内现有的 PLC 输入点；</li>
+<li><strong>不改动现有控制逻辑</strong>，只新增两个只读点，不碰原有的命令段与三轴逻辑；</li>
+<li><strong>可完整回退</strong>，拆除两根线即恢复原状；</li>
+<li><strong>投入产出比最高</strong>，10 分钟接线 + 10 分钟改程序，即可消除一项最高优先级风险。</li>
+</ol>
+<p>第三项（点火时序可能被绕过）需要先现场追线确认 <code>101.05</code> 的实际去向，属于改接线范畴，另行评估。</p>
+<p>已作废的原报批版（建议采购 ADAM-6052，约 2500 元）：因采集侧已由 Modbus TCP 与 <code>CP1W-TS004</code> 覆盖，且干接点接 PLC 输入即可完成同样功能，<strong>不再申请预算</strong>。</p>
+</blockquote>
+<h3 id="115-plc">11.5 运动控制卡能不能全替代 PLC</h3>
+<p>技术上有能力，但<strong>不建议</strong>在这台设备上做。</p>
+<table>
+<thead>
+<tr>
+<th>对比项</th>
+<th>CP1H（现状）</th>
+<th>运动控制卡</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>脉冲输出</td>
+<td>✅ <code>PLS2</code> 2000 Hz，三轴</td>
+<td>✅ 更强，可插补</td>
+</tr>
+<tr>
+<td>独立运行</td>
+<td>✅ 断电重启自动跑，PC 挂了不影响</td>
+<td>❌ <strong>插在 PC 里，PC 蓝屏 = 轴失控</strong></td>
+</tr>
+<tr>
+<td>数字 IO</td>
+<td>40 点板载</td>
+<td>一般 16~32 点，需另配端子板</td>
+</tr>
+<tr>
+<td>模拟量</td>
+<td><code>XA</code> 型自带 4 入 2 出</td>
+<td>❌ 需另配 AD 卡</td>
+</tr>
+<tr>
+<td>热电偶</td>
+<td><code>CP1W-TS004</code> 扩展</td>
+<td>❌ 需另配</td>
+</tr>
+<tr>
+<td>编程语言</td>
+<td>梯形图</td>
+<td>C / C++ / C#（厂商 DLL），国产卡如雷赛、固高、正运动都提供 C# SDK</td>
+</tr>
+<tr>
+<td>改一处逻辑</td>
+<td>CX 里改一条 rung，F7 编译</td>
+<td>改代码、重新编译、重新部署</td>
+</tr>
+<tr>
+<td>现有程序迁移</td>
+<td>—</td>
+<td>❌ 48 行停脉冲 + 三轴状态机 + 28 点状态回写全部要用 C# 重写</td>
+</tr>
+<tr>
+<td>成本</td>
+<td>已有</td>
+<td>4 轴卡 1500~3000 + 端子板 500 + AD/DA 模块</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键判断</strong>：</p>
+<ol>
+<li><strong>运动控制卡能做的</strong>：发脉冲、读编码器、做插补、带一批数字 IO。用 C# 调厂商 DLL 完全可行。</li>
+<li><strong>它做不到的</strong>：独立于 PC 运行。工控机蓝屏、软件崩、Windows 更新重启，轴就没人管了。PLC 不会。</li>
+<li><strong>迁移成本</strong>：现在梯形图里的位置控制状态机（<code>D32</code>/<code>D33</code>/<code>D34</code>）、停脉冲 48 行、28 点状态回写，全部要在 C# 里重写一遍并且重新验证。<strong>这是几周的活，不是几天。</strong></li>
+</ol>
+<p><strong>结论</strong>：除非目的是做多轴轨迹插补（本台架不需要，三轴都是独立点位运动），否则换运动卡没有收益，只有风险。</p>
+<h3 id="116">11.6 资料查证结果（如实记录）</h3>
+<p>按要求查了 <code>D:\esstesting\燃油检测\文档</code> 与 <code>D:\esstesting\设备通讯资料</code> 两个目录，<strong>没有找到本台架三轴的运动控制资料</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>查到的东西</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>设备通讯资料\电气图纸.pdf</code>（9 页）</td>
+<td>是 <strong>2018 年"锥形测量仪"</strong> 的电气原理图（EPLAN，2018/12/13~15），<strong>不是本台架</strong>。里面有燃气电磁阀、点火器、以及 <code>R8</code>/<code>R9</code> 两路"<strong>旋转气缸</strong>"（<code>008</code>/<code>009</code>），说明那台老设备是气动旋转，与本台架的脉冲轴不同</td>
+</tr>
+<tr>
+<td><code>设备通讯资料\系统构成图.pdf</code></td>
+<td>只有通信层（PC、PLC、7520、4117、4118、DT320VA），<strong>无运动控制</strong></td>
+</tr>
+<tr>
+<td>现场照片 <code>28828d26…_origin(1).jpg</code></td>
+<td>橙色滑台横梁 + "运行方向"红色箭头 + 导轨 + 气管，<strong>只能看出是直线滑台，无电机/驱动器铭牌</strong></td>
+</tr>
+<tr>
+<td><code>文档\燃油检查设备列表.md</code></td>
+<td>是"<strong>应该配什么</strong>"的需求清单（含伺服直线作动器、EtherCAT/Profinet 等），<strong>不是实物清单</strong>，不能当依据</td>
+</tr>
+<tr>
+<td>其余照片</td>
+<td>柜内配电、CP1H、TS004、ADAM、燃烧器本体、点火变压器，<strong>无三轴驱动器</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>因此：三轴的电机型号、驱动器型号、丝杆导程、脉冲当量，全部属于"未知"，只能从 PLC 程序反推。</strong></p>
+<h3 id="117">11.7 报批要点汇总</h3>
+<table>
+<thead>
+<tr>
+<th>事项</th>
+<th>金额</th>
+<th>工期</th>
+<th>优先级</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>A-A</code>/<code>BV-BV</code> 两个干接点进 PLC 的 X 点</td>
+<td><strong>0</strong></td>
+<td>接线 10 分钟 + 改程序 10 分钟</td>
+<td><strong>高</strong>（唯一剩余可做的采集项）</td>
+</tr>
+<tr>
+<td>三轴驱动器铭牌拍照建档</td>
+<td>0</td>
+<td>现场 10 分钟</td>
+<td><strong>高</strong>（现在完全没有资料）</td>
+</tr>
+<tr>
+<td><code>101.05</code> 实际驱动对象现场追线</td>
+<td>0</td>
+<td>现场 20 分钟</td>
+<td><strong>高</strong>（决定要不要让 70200 接管时序）</td>
+</tr>
+<tr>
+<td>运动控制卡替换</td>
+<td>3000+</td>
+<td>数周</td>
+<td>低（不建议）</td>
+</tr>
+<tr>
+<td>~~ADAM-6052 远程 IO~~</td>
+<td>~~2500~~</td>
+<td>—</td>
+<td><strong>已作废，不采购</strong></td>
+</tr>
+</tbody>
+</table>
+<hr>
+
+<h2 id="_15">十二、三轴运动机构与燃烧器的配合</h2>
+<h3 id="121">12.1 程序里能确认的事实</h3>
+<table>
+<thead>
+<tr>
+<th>轴</th>
+<th>输出通道</th>
+<th>当前位置（A 区）</th>
+<th>状态字</th>
+<th>行程</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>旋转</td>
+<td>输出 0</td>
+<td><code>A276</code>/<code>A277</code>（<code>0114</code>/<code>0115</code>）</td>
+<td><code>A280</code>（<code>0118</code>）</td>
+<td>±90°</td>
+<td>实测回零位停 <code>-4348</code></td>
+</tr>
+<tr>
+<td>升高</td>
+<td>输出 1</td>
+<td><code>A278</code>/<code>A279</code>（<code>0116</code>/<code>0117</code>）</td>
+<td><code>A281</code>（<code>0119</code>）</td>
+<td>2295</td>
+<td>—</td>
+</tr>
+<tr>
+<td>距离</td>
+<td>输出 2</td>
+<td><code>A322</code>/<code>A323</code>（<code>0142</code>/<code>0143</code>）</td>
+<td><code>A326</code>（<code>0146</code>）</td>
+<td>2685</td>
+<td>实测在 26216 就报完成，差 634</td>
+</tr>
+</tbody>
+</table>
+<p>驱动器参数：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>目标频率</td>
+<td><code>#7D0</code> = 2000 Hz</td>
+<td><code>D72</code>/<code>D73</code></td>
+</tr>
+<tr>
+<td>启动频率</td>
+<td><code>#64</code> = 100 Hz</td>
+<td><code>D76</code>/<code>D77</code></td>
+</tr>
+<tr>
+<td>加减速率</td>
+<td><code>#1F4</code> = 500 Hz/ms</td>
+<td><code>D70</code>/<code>D71</code></td>
+</tr>
+<tr>
+<td>脉冲量</td>
+<td>18000 / 22950 / 26850</td>
+<td>对应三轴（×0.1 单位）</td>
+</tr>
+<tr>
+<td>输出模式</td>
+<td><code>C2</code> = <code>#111</code></td>
+<td>脉冲 + 方向</td>
+</tr>
+</tbody>
+</table>
+<p>状态字位含义（<code>A280</code>/<code>A281</code>/<code>A326</code> 共用）：<code>.03</code> 完成、<code>.04</code> 输出中、<code>.05</code> 无原点、<code>.06</code> 原点停止、<code>.07</code> 停止异常。</p>
+<h3 id="122">12.2 机械构型</h3>
+<p>从程序三个轴的命名与行程反推，是<strong>直角坐标 + 回转台</strong>结构：</p>
+<pre><code>燃烧器
+  └─► 回转台（旋转轴，绕水平轴 ±90°）
+        └─► 升降立柱（升高轴，垂直）
+              └─► 直线滑台（距离轴，水平推拉，把燃烧器送进/退出试验段）
+</code></pre>
+<p>现场照片里橙色横梁上的"运行方向"箭头与导轨，支持"直线滑台"这一层判断；其余两层没有可辨认的实物照片。</p>
+<p><strong>×0.1 单位</strong>：程序里的 2295 / 2685 按 ×0.1 解释是 229.5 / 268.5，符合毫米级行程的直觉，但<strong>脉冲当量（每毫米多少脉冲）从未标定过</strong>，属于未知。</p>
+<h3 id="123">12.3 与燃烧器的配合时序</h3>
+<p>设计意图应该是：</p>
+<table>
+<thead>
+<tr>
+<th>步</th>
+<th>动作</th>
+<th>完成判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>三轴走到设定位置</td>
+<td><code>A280.03</code> / <code>A281.03</code> / <code>A326.03</code> 全为 ON</td>
+</tr>
+<tr>
+<td>2</td>
+<td>到位后发点火命令</td>
+<td>上位机写 <code>D0014</code> 起</td>
+</tr>
+<tr>
+<td>3</td>
+<td>试验运行</td>
+<td>—</td>
+</tr>
+<tr>
+<td>4</td>
+<td>停火</td>
+<td>上位机写 0</td>
+</tr>
+<tr>
+<td>5</td>
+<td>三轴退回</td>
+<td>反向定位</td>
+</tr>
+</tbody>
+</table>
+<p><strong>当前程序缺的东西</strong>：</p>
+<ol>
+<li><strong>没有三轴到位才允许点火的互锁</strong>。三个轴的状态位和点火输出之间没有任何逻辑关联，理论上可以在轴运动中途点火。</li>
+<li><strong>没有"停火后才允许退出"的互锁</strong>。可以先退轴再停火，带着明火移出试验段。</li>
+</ol>
+<p><strong>补法（各一条 rung）</strong>：</p>
+<pre><code>LD P_On
+AND A280.03
+AND A281.03
+AND A326.03
+AND= (300) D0014 &amp;1
+OUT 101.04          ← 点火/风机前串三个到位位
+
+LD A280.04
+OR A281.04
+OR A326.04
+→ 禁止发后退命令
+</code></pre>
+<p>如果按第十一节 11.4 把点火命令改由 70200 接管（PLC 输出改接 <code>T1-T2</code>），这两条互锁要改在上位机软件或 70200 侧实现；如果维持现状（PLC 直驱三个部件），就在 PLC 里补，<code>101.04</code> 仍是点火主控点。</p>
+<h3 id="124">12.4 组装与接线关系</h3>
+<p>两套回路在同一个柜里，但电气上互相独立：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>运动轴</th>
+<th>燃烧器</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>动力</td>
+<td>驱动器直流母线（24V/48V，型号未知）</td>
+<td>120V 交流，经两台控制变压器（220→120V）</td>
+</tr>
+<tr>
+<td>信号</td>
+<td>PLC 脉冲 + 方向 → 驱动器</td>
+<td>PLC 继电器 → KA → 燃烧器部件</td>
+</tr>
+<tr>
+<td>反馈</td>
+<td>脉冲计数回读（<code>A28x</code>/<code>A32x</code>）</td>
+<td>无（<code>A-A</code> 可接 <code>X13</code>，目前未接）</td>
+</tr>
+<tr>
+<td>共用</td>
+<td>同一柜、同一路 24V、同一台工控机</td>
+<td>同</td>
+</tr>
+</tbody>
+</table>
+<p><strong>机械上的配合点</strong>：燃烧器刚性固定在回转台上，回转台随升降立柱上下、随滑台前后。所以燃烧器的喷口位置 = 三个轴的合成位姿。</p>
+<p><strong>这三个轴的定位精度直接决定火焰对试件的位置精度</strong>，因此：</p>
+<ul>
+<li>三轴必须各自回原点后再定位（现在旋转轴 <code>A280</code> 全程显示"无原点" <code>0020</code>，说明回零流程可能没走完整）</li>
+<li>燃烧器与回转台的安装面一旦拆卸，必须重新标定三轴基准</li>
+</ul>
+<h3 id="125">12.5 本节遗留的未知项</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>未知</th>
+<th>怎么补</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>三个轴的电机型号、驱动器型号</td>
+<td><strong>现场拍铭牌</strong>（优先级最高，10 分钟能补上）</td>
+</tr>
+<tr>
+<td>2</td>
+<td>丝杆导程 / 减速比 / 脉冲当量</td>
+<td>从驱动器铭牌 + 机械结构反算</td>
+</tr>
+<tr>
+<td>3</td>
+<td>旋转轴为什么 <code>A280</code> 一直是 <code>0020</code>（无原点）</td>
+<td>查回零程序段是否被跳过</td>
+</tr>
+<tr>
+<td>4</td>
+<td>距离轴 26216 与 26850 差 634 的原因</td>
+<td>在线读 <code>D74</code>/<code>D75</code>（FINS <code>004A</code>/<code>004B</code>）确认装载值</td>
+</tr>
+<tr>
+<td>5</td>
+<td>三轴驱动器装在哪（柜内哪个位置）</td>
+<td>柜内照片没拍全，现场补拍</td>
+</tr>
+</tbody>
+</table>
+<hr>
+
+<h2 id="app-plc">十三、燃烧器状态的三条获取路径：本机面板 / 手机 App / 干接点进 PLC</h2>
+<p>三条路都能拿到燃烧器信息，但<strong>拿到的层次、可靠性、自动化程度完全不同</strong>，是递进关系，不是替代关系。</p>
+<table>
+<thead>
+<tr>
+<th>节</th>
+<th>路径</th>
+<th>额外硬件</th>
+<th>成本</th>
+<th>定位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>13.1</td>
+<td>Carlin Connect 手机 App</td>
+<td>蓝牙模块</td>
+<td>模块 + iPhone</td>
+<td>便利</td>
+</tr>
+<tr>
+<td>13.2</td>
+<td><strong>干接点进 PLC 的 X 点</strong></td>
+<td><strong>无</strong></td>
+<td><strong>0</strong></td>
+<td><strong>自动化</strong></td>
+</tr>
+<tr>
+<td>13.3</td>
+<td>逐项对比</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>13.4</td>
+<td>结论</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>13.5</td>
+<td>手机数据能不能进上位机</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>13.6</td>
+<td><strong>70200 本机面板</strong></td>
+<td><strong>无</strong></td>
+<td><strong>0</strong></td>
+<td><strong>兜底</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="131-carlin-connect-app">13.1 路径一：Carlin Connect（手机 App + 蓝牙模块）</h3>
+<h4 id="_16">是什么</h4>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>事实</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>App</td>
+<td><strong>Carlin Connect</strong>，iOS（App Store，仅 iPhone），免费</td>
+</tr>
+<tr>
+<td>硬件</td>
+<td><strong>Bluetooth® Module</strong>，插在 70200 的通讯口上</td>
+</tr>
+<tr>
+<td>是否内置</td>
+<td>❌ <strong>不是内置，单独购买的配件</strong>；2025 零件表标注 "COMING 2025"</td>
+</tr>
+<tr>
+<td>通讯方式</td>
+<td>蓝牙，<strong>手机与模块近距离</strong>（十米级），不经网络</td>
+</tr>
+<tr>
+<td>官方定位</td>
+<td>"An accessory, not a necessity"（配件，不是必需品）</td>
+</tr>
+</tbody>
+</table>
+<h4 id="_17">能看到什么</h4>
+<p>官方列出的能力分两类：</p>
+<p><strong>A. 对 70200 原有功能的增强</strong></p>
+<table>
+<thead>
+<tr>
+<th>数据</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>实时控制读数</td>
+<td>当前状态、火焰检测电阻值（Ω）等，与 LCD 同源</td>
+</tr>
+<tr>
+<td>详细故障历史</td>
+<td>70200 可存 <strong>32 次</strong>循环的故障记录</td>
+</tr>
+<tr>
+<td>控制参数编程</td>
+<td>TFI 点火时间、预吹扫/后吹扫时长、再循环次数、低火保持等</td>
+</tr>
+</tbody>
+</table>
+<p><strong>B. App 新增的功能</strong></p>
+<table>
+<thead>
+<tr>
+<th>数据</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>详细燃烧循环日志</td>
+<td>每次点火的完整周期记录，<strong>这是 70200 本机 LCD 看不到的</strong></td>
+</tr>
+<tr>
+<td>"Last Fault" 描述 + 排查建议</td>
+<td>故障码翻译成人话，附处理步骤</td>
+</tr>
+<tr>
+<td>OEM 设置表 / 安装手册 / 培训视频</td>
+<td>内置资料库</td>
+</tr>
+<tr>
+<td>一键拨技术支援</td>
+<td>直拨 Carlin</td>
+</tr>
+</tbody>
+</table>
+<h4 id="_18">限制</h4>
+<table>
+<thead>
+<tr>
+<th>限制</th>
+<th>影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>私有蓝牙协议，无 SDK、无文档</td>
+<td><strong>数据出不了 App</strong>，无法进上位机、无法入库</td>
+</tr>
+<tr>
+<td>仅 iOS</td>
+<td>安卓手机用不了</td>
+</tr>
+<tr>
+<td>近距离</td>
+<td>必须人到设备旁，不能远程</td>
+</tr>
+<tr>
+<td>模块换机丢数据</td>
+<td>模块从 A 台 70200 移到 B 台，A 台的循环日志被删除（故障历史不受影响）</td>
+</tr>
+<tr>
+<td>无时间戳同步</td>
+<td>循环记录不能直接用于追溯，要人工整理</td>
+</tr>
+</tbody>
+</table>
+<h3 id="132-plc-x">13.2 路径二：干接点进 PLC 的 X 点（零成本）</h3>
+<p>见第十一节 11.4。不需要买任何模块，用 PLC 空闲输入点直接读。这条路径能拿到的信号是<strong>固定的两个开关位</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>信号</th>
+<th>类型</th>
+<th>来源</th>
+<th>能判断什么</th>
+<th>接法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>A-A</code> 报警</td>
+<td>1 bit</td>
+<td>70200 报警干接点（无源）</td>
+<td><strong>有故障 / 无故障</strong></td>
+<td>→ <code>X13</code> + <code>COM</code></td>
+</tr>
+<tr>
+<td><code>BV</code> 烟道堵塞</td>
+<td>1 bit</td>
+<td>70200 烟道堵塞接点（无源）</td>
+<td>烟道通 / 堵</td>
+<td>→ <code>X14</code> + <code>COM</code></td>
+</tr>
+<tr>
+<td>运行指示（可选）</td>
+<td>1 bit</td>
+<td>接触器辅助触点</td>
+<td>在运行 / 不在运行</td>
+<td>→ 任一空闲 X 点</td>
+</tr>
+<tr>
+<td>启动命令（输出，另议）</td>
+<td>1 bit</td>
+<td>PLC 输出 → <code>T1-T2</code></td>
+<td>开 / 关</td>
+<td>需改柜内接线，见 11.4 末</td>
+</tr>
+</tbody>
+</table>
+<p><strong>拿不到</strong>：故障码、火焰电阻值、循环日志、历史记录、任何参数。</p>
+<p><strong>能拿到但价值有限</strong>：两个开关位的通断，只能回答"有没有事"，回答不了"是什么事"。</p>
+<h3 id="133">13.3 逐项对比</h3>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>70200 本机面板</th>
+<th>手机 App（Carlin Connect）</th>
+<th>干接点进 PLC（X 点）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>额外硬件</td>
+<td><strong>无</strong></td>
+<td>蓝牙模块</td>
+<td><strong>无</strong>，用现有空闲 X 点</td>
+</tr>
+<tr>
+<td>成本</td>
+<td><strong>0</strong></td>
+<td>模块 + iPhone</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>数据项数量</td>
+<td>十几项，含模拟量（Ω）</td>
+<td>几十项，含模拟量（Ω）</td>
+<td><strong>2 个开关位</strong></td>
+</tr>
+<tr>
+<td>当前状态（吹扫/点火/运行）</td>
+<td>✅ LCD 文字</td>
+<td>✅</td>
+<td>✅ 但很粗</td>
+</tr>
+<tr>
+<td>火焰电阻值（Ω）</td>
+<td>✅</td>
+<td>✅</td>
+<td>❌</td>
+</tr>
+<tr>
+<td>故障码</td>
+<td>✅</td>
+<td>✅ + 人话描述 + 排查建议</td>
+<td>❌</td>
+</tr>
+<tr>
+<td>32 次故障历史</td>
+<td>✅ 左右键同按 2 秒进 Fault History</td>
+<td>✅ 列表形式</td>
+<td>❌</td>
+</tr>
+<tr>
+<td>燃烧循环日志</td>
+<td>❌</td>
+<td>✅（面板看不到）</td>
+<td>❌</td>
+</tr>
+<tr>
+<td>参数编程（TFI、吹扫时间）</td>
+<td>✅ 按键进入</td>
+<td>✅ 更方便</td>
+<td>❌</td>
+</tr>
+<tr>
+<td>远程</td>
+<td>❌</td>
+<td>❌ 蓝牙十米</td>
+<td>✅ 经 PLC 上传上位机</td>
+</tr>
+<tr>
+<td>7×24 自动监控</td>
+<td>❌</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>能不能触发软件动作</td>
+<td>❌</td>
+<td>❌</td>
+<td>✅ 报警、联锁、自动停机</td>
+</tr>
+<tr>
+<td>能不能进数据库</td>
+<td>❌</td>
+<td>❌ 私有协议</td>
+<td>✅ 经 PLC 状态字，带时间戳</td>
+</tr>
+<tr>
+<td>多人同时看</td>
+<td>❌</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>断电/断网/手机没电时</td>
+<td>✅ <strong>按键即亮，不依赖任何外设</strong></td>
+<td>❌</td>
+<td>❌</td>
+</tr>
+<tr>
+<td>出故障时谁先知道</td>
+<td>人（在现场才看得到）</td>
+<td>人</td>
+<td><strong>系统</strong></td>
+</tr>
+<tr>
+<td>出故障后谁查原因</td>
+<td>人（翻页）</td>
+<td><strong>人（App 最有用）</strong></td>
+<td>系统只知道"有事"，还要人到现场</td>
+</tr>
+<tr>
+<td>典型场景</td>
+<td>现场调试、应急兜底</td>
+<td>排查、参数设置</td>
+<td>运行监控、安全联锁、记录归档</td>
+</tr>
+</tbody>
+</table>
+<h3 id="134">13.4 结论：三层递进，不是替代</h3>
+<pre><code>系统层（7×24 自动）  ── 干接点进 PLC ──► &quot;燃烧器有故障了&quot; ──► 上位机报警 + 停机 + 入库
+                                            │
+                                            ▼
+人（到场排查）        ── 手机 App   ──► &quot;是 3 号故障，火焰未建立，先查 CAD cell&quot;
+                                            │
+                                            ▼
+兜底（工具都没有）    ── 本机面板   ──► 状态灯 + LCD，仍然能看、能复位、能改参数
+</code></pre>
+<p>三条路各自解决一个不同的问题：</p>
+<table>
+<thead>
+<tr>
+<th>路径</th>
+<th>解决的问题</th>
+<th>不可替代的原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>干接点进 PLC</strong></td>
+<td>系统知不知道该出事</td>
+<td>唯一能自动报警、联锁停机、进数据库的一条，且零成本</td>
+</tr>
+<tr>
+<td><strong>手机 App</strong></td>
+<td>人知不知道出什么事</td>
+<td>唯一能看<strong>燃烧循环日志</strong>、唯一给"人话版"故障说明</td>
+</tr>
+<tr>
+<td><strong>本机面板</strong></td>
+<td>其他工具都用不了时还能不能看</td>
+<td><strong>不依赖网络、不依赖手机、不依赖上位机</strong>，只要 70200 通电就能看</td>
+</tr>
+</tbody>
+</table>
+<p><strong>三种组合的后果</strong>：</p>
+<ul>
+<li>只接干接点：系统会报警，但每次都要人到 70200 面板前翻故障码，故障定性靠人。</li>
+<li>只上手机：人不到现场永远不知道出过故障，App 也不会主动通知。</li>
+<li>只有面板：现状。人不到现场就一无所知，且没有任何记录。</li>
+</ul>
+<p><strong>优先级</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>做什么</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>两个干接点进 PLC 的 X 点</strong></td>
+<td>零成本，安全与合规的基础（对应第六节缺口），且是唯一能自动化的</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>本机面板</strong>（已有，零成本）</td>
+<td>现在就能用，是最后的兜底手段，作业指导书里应写明怎么翻故障码</td>
+</tr>
+<tr>
+<td>3</td>
+<td>手机 App + 蓝牙模块</td>
+<td>效率问题，不是安全问题；预算宽松再上</td>
+</tr>
+</tbody>
+</table>
+<h3 id="135">13.5 手机数据能不能自动进上位机</h3>
+<p><strong>不能。</strong> 三条路都不通：</p>
+<table>
+<thead>
+<tr>
+<th>思路</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>找 SDK / API</td>
+<td>❌ Carlin 未公开，产品页与手册均无</td>
+</tr>
+<tr>
+<td>抓蓝牙包逆向</td>
+<td>⚠️ 无授权、固件升级即失效，且属于逆向工程，不建议</td>
+</tr>
+<tr>
+<td>人工抄录 / 截图</td>
+<td>❌ 无法自动化，不能作为数据源</td>
+</tr>
+</tbody>
+</table>
+<p><strong>变通方案（如果确实要归档 App 里的故障信息）</strong>：在作业指导书里加一条"每次故障处理后，用 App 截图存档并登记到故障台账"，靠流程补，不靠技术。</p>
+<h3 id="136-70200">13.6 路径三：70200 本机面板（零成本，最后的兜底）</h3>
+<p>以下全部依据 <strong>2026-12-15 现场实拍</strong>：<code>文档\偶龙母\b6aa7dd1c25e75a92bb2ccdd374bdc26_origin(1).jpg</code>（面板正面特写，型号、按键、端子全部清晰可读）。</p>
+<h4 id="_19">面板实际长什么样</h4>
+<table>
+<thead>
+<tr>
+<th>元素</th>
+<th>实际形态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>型号标签</td>
+<td><code>Carlin ProX / Model 70200 / Universal Oil Primary Control</code>；UL + cUL 认证；<code>Patent No. 10,529,191</code></td>
+</tr>
+<tr>
+<td><strong>红色大按钮</strong></td>
+<td>丝印 <code>PRESS</code>——<strong>按 1 秒复位（Reset），按 10 秒注油（Prime）</strong></td>
+</tr>
+<tr>
+<td>LCD</td>
+<td><strong>单行</strong>字符屏，绿色背光，<strong>平时熄灭</strong>；屏上方印 <code>Press any button to activate display</code></td>
+</tr>
+<tr>
+<td>按键（4 个）</td>
+<td><code>ESCAPE / PRIME</code>（←）、<code>▼</code>（↓）、<code>▲ / VIEW OHMS</code>（↑）、<code>ENTER</code>（→）</td>
+</tr>
+<tr>
+<td>快捷键 1</td>
+<td>左上角印 <code>Fault History</code> + <code>◄ + ► (2 Sec)</code> → <strong>左右键同时按 2 秒</strong>进故障历史</td>
+</tr>
+<tr>
+<td>快捷键 2</td>
+<td>右上角印 <code>Setup Menu</code> + <code>◄ + ► (2 Sec)</code> → <strong>左右键同时按 2 秒</strong>进参数菜单</td>
+</tr>
+<tr>
+<td>右上铭牌</td>
+<td><code>T1-T2 Thermostat 24VAC Open 0.1 Amp Anticipator</code>；<code>A-A Alarm N.O. Dry 24VAC - AC or DC 2 Amp</code></td>
+</tr>
+<tr>
+<td>端子排</td>
+<td><code>T1 T2 F1 F2 BV BV A A</code>，位于面板正下方，共 8 个螺钉端子</td>
+</tr>
+</tbody>
+</table>
+<p><strong>必须纠正一个误判</strong>：这款面板<strong>没有状态 LED 阵列</strong>。按产品宣传图容易误以为有 <code>Power</code>/<code>Motor</code>/<code>Flame</code>/<code>Valve</code> 等 8 个指示灯，实拍证明不存在——<strong>所有状态只能靠 LCD 文字读</strong>。</p>
+<h4 id="_20">能做什么</h4>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>怎么做</th>
+<th>得到什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>看火焰电阻值</td>
+<td>按 <code>▲ / VIEW OHMS</code></td>
+<td>直接显示 CAD cell 当前 Ω 值</td>
+</tr>
+<tr>
+<td>看当前状态</td>
+<td>按任意键唤醒</td>
+<td>待机 / 预吹扫 / 点火 / 运行 / 后吹扫 / 锁定</td>
+</tr>
+<tr>
+<td>看故障码</td>
+<td>锁定后屏幕自动显示</td>
+<td>故障码</td>
+</tr>
+<tr>
+<td>翻故障历史</td>
+<td><code>◄ + ►</code> 同时按 2 秒</td>
+<td>历史故障记录（上限 32 次循环）</td>
+</tr>
+<tr>
+<td>改参数</td>
+<td><code>◄ + ►</code> 同时按 2 秒进 <code>Setup Menu</code></td>
+<td>TFI 点火时间、吹扫时长、再循环次数</td>
+</tr>
+<tr>
+<td>复位</td>
+<td>红钮按 1 秒</td>
+<td>清除锁定</td>
+</tr>
+<tr>
+<td>注油 / 排气</td>
+<td>红钮按 10 秒，或 <code>ESCAPE / PRIME</code></td>
+<td>油泵预充</td>
+</tr>
+</tbody>
+</table>
+<h4 id="_21">不可替代的价值：兜底</h4>
+<pre><code>断网了     ──► Modbus 模块失联，上位机一片红
+上位机崩了 ──► 什么都看不到
+手机没电了 ──► App 打不开
+                     ↓
+              面板照样亮，照样能看、能复位、能改参数
+</code></pre>
+<p><strong>面板是唯一一个"不依赖任何外部设备"的观察窗口。</strong> 它只依赖 70200 本身有电。</p>
+<p>这也是为什么它必须写进作业指导书：上位机、网络、手机全部失效时，人还能靠面板把设备停下、把故障读出来。</p>
+<h4 id="_22">限制</h4>
+<table>
+<thead>
+<tr>
+<th>限制</th>
+<th>后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>只能一个人在现场看</td>
+<td>无法多人协同，无法远程</td>
+</tr>
+<tr>
+<td>2 行 16 字符</td>
+<td>一次只能显示一两条信息，要翻页</td>
+</tr>
+<tr>
+<td>无记录、无时间戳、不能导出</td>
+<td>故障发生后没法追溯，只能靠人抄</td>
+</tr>
+<tr>
+<td>没有任何主动通知</td>
+<td>人不在现场，出事也不知道</td>
+</tr>
+</tbody>
+</table>
+<h4 id="_23">三条路怎么配合用</h4>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>用哪个</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>日常试验运行</td>
+<td>上位机 + Modbus 自动监控</td>
+</tr>
+<tr>
+<td>系统报"燃烧器故障"</td>
+<td>人到现场，先用<strong>面板</strong>看故障码，再决定要不要开 App 看详细循环日志</td>
+</tr>
+<tr>
+<td>要改参数（点火时间、吹扫时长）</td>
+<td>面板或 App 都行，App 更直观</td>
+</tr>
+<tr>
+<td>断网、上位机崩</td>
+<td>只能靠<strong>面板</strong></td>
+</tr>
+<tr>
+<td>要查"这个月出了几次故障"</td>
+<td>只能靠 Modbus 入库的记录，面板和 App 都做不到</td>
+</tr>
+</tbody>
+</table>
+<h2 id="_24">十四、从零接线（傻瓜版）：70200 接燃烧器、PLC 只给启动指令、升降前进单独一套</h2>
+<p>一句话原则：<strong>70200 是燃烧器的主控，燃烧时序（吹扫、点火、开阀、火焰确认、后吹扫、故障锁定）全部由它负责；PLC 只干两件事——给它一个启动指令，收它的报警。</strong> PLC 不要去碰风机、点火器、油阀这三根负载线。</p>
+
+<h3 id="141">14.1 先认清 70200 上有两种接口，别混</h3>
+<table>
+<thead>
+<tr>
+<th>接口类型</th>
+<th>长什么样</th>
+<th>上面有什么</th>
+<th>谁来接</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>螺钉端子排（8 个）</td>
+<td>面板正下方一排可拧螺丝的端子，丝印清晰</td>
+<td><code>T1</code> <code>T2</code>（恒温器/启动指令，<strong>干接点输入</strong>）、<code>F1</code> <code>F2</code>（CAD cell 火焰探测器）、<code>BV</code> <code>BV</code>（排烟堵塞<strong>输入</strong>，N.O. 干接点）、<code>A</code> <code>A</code>（报警<strong>输出</strong>干接点）</td>
+<td>PLC 只用到 <code>T1</code>/<code>T2</code>（进）和 <code>A</code>/<code>A</code>（出）；<code>BV</code>/<code>BV</code> 接现场烟道开关，<strong>不进 PLC</strong></td>
+</tr>
+<tr>
+<td>彩色插片引线</td>
+<td>从控制器背后引出的成品线，末端是插片</td>
+<td><code>红+白</code>电源、<code>黑</code>Limit 输入、<code>橙</code>风机、<code>蓝</code>点火器、<code>紫</code>油阀、<code>白</code>L2</td>
+<td><strong>70200 自己带负载，PLC 不碰</strong></td>
+</tr>
+</tbody>
+</table>
+
+<h3 id="142">14.2 从零接线总表：70200 六根、面板八根、PLC 三根</h3>
+<p>新燃烧器到手、柜里一根线都还没接的情况下，按下面三张表依次接。顺序不要颠倒：<strong>先接 70200 的电源和负载（表一），再接面板信号端子（表二），最后接通 PLC（表三），全部接完才上电。</strong></p>
+
+<p><strong>表一：70200 电源与负载侧（背后彩色插片引线，官方 6 线接法）</strong></p>
+<table>
+<thead>
+<tr>
+<th>引线颜色</th>
+<th>接到哪里</th>
+<th>规格（官方手册）</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>红</strong></td>
+<td>120V 常电 <code>L1</code></td>
+<td>Power input，120VAC 60Hz 9VA</td>
+<td>这就是"常电"，70200 用它给自己供电</td>
+</tr>
+<tr>
+<td><strong>白</strong></td>
+<td><code>L2</code> 公共</td>
+<td>所有负载的回路线</td>
+<td>电机、点火器、油阀的回线全部回到这根</td>
+</tr>
+<tr>
+<td><strong>黑</strong></td>
+<td>Limit 回路输入（120VAC）</td>
+<td>Limit circuit input，120VAC 60Hz</td>
+<td>经常闭限位/温控；<strong>现场没有限位时，红线和黑线并接</strong>（官方 3 线替代法）</td>
+</tr>
+<tr>
+<td><strong>橙</strong></td>
+<td>燃烧器电机 <code>M</code>（Carlin J98630，1/4HP）</td>
+<td>10 FLA / 60 LRA</td>
+<td>风机，由 70200 内部电机继电器驱动</td>
+</tr>
+<tr>
+<td><strong>蓝</strong></td>
+<td>45000 点火变压器初级</td>
+<td>120VAC 500VA</td>
+<td>变压器再升到 19kV 峰值给点火针</td>
+</tr>
+<tr>
+<td><strong>紫</strong></td>
+<td>油阀电磁阀线圈</td>
+<td>120VAC 2A</td>
+<td><strong>只有装了电磁阀才接</strong>；不装时首次上电要回答 <code>NO</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>这三根（橙/蓝/紫）绝对不允许经过 PLC，也不允许和 PLC 输出并接在同一个负载上。</strong></p>
+
+<p><strong>表二：70200 面板螺钉端子（8 个，正下方一排）</strong></p>
+<table>
+<thead>
+<tr>
+<th>端子</th>
+<th>接什么</th>
+<th>方向</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>T1</code> <code>T2</code></td>
+<td>中间继电器 <code>KA</code> 的常开触点（11/14 两根）</td>
+<td>输入</td>
+<td><strong>启动指令</strong>：触点闭合 = 要热，断开 = 停火。<strong>手册明确禁止向 T1/T2 外接任何电压</strong></td>
+</tr>
+<tr>
+<td><code>F1</code> <code>F2</code></td>
+<td>CAD cell 火焰探测器两根线</td>
+<td>输入</td>
+<td>新燃烧器随机自带、原配插头直接插，<strong>不用改</strong></td>
+</tr>
+<tr>
+<td><code>BV</code> <code>BV</code></td>
+<td>烟道堵塞/风压开关的 N.O. 干接点</td>
+<td><strong>输入</strong></td>
+<td>没有这个开关时，在 Setup Menu 里把 Vent input 设为 <code>None</code>，<strong>不要接 PLC</strong></td>
+</tr>
+<tr>
+<td><code>A</code> <code>A</code></td>
+<td>PLC 输入 <code>X15</code>（<code>1.03</code>）+ 输入公共 <code>COM</code></td>
+<td>输出</td>
+<td>无源干接点，24V AC/DC 2A，<strong>闭合 = 燃烧器故障锁定</strong></td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>表三：PLC 侧，只动三个点</strong></p>
+<table>
+<thead>
+<tr>
+<th>PLC 点</th>
+<th>地址</th>
+<th>方向</th>
+<th>接到</th>
+<th>作用</th>
+<th>线材</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Y9</code></td>
+<td><code>101.01</code></td>
+<td>输出</td>
+<td>中间继电器 <code>KA</code> 线圈 <code>A1</code>/<code>A2</code>（<code>A2</code> 接 0V）</td>
+<td><strong>启动指令</strong>：驱动 KA，KA 触点再去闭合 <code>T1</code>/<code>T2</code></td>
+<td>18AWG 双芯</td>
+</tr>
+<tr>
+<td><code>X15</code></td>
+<td><code>1.03</code></td>
+<td>输入</td>
+<td>70200 的 <code>A</code>（另一个 <code>A</code> 接输入 <code>COM</code>）</td>
+<td><strong>报警</strong>：燃烧器故障锁定</td>
+<td>18AWG 双芯</td>
+</tr>
+<tr>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>70200 的 <code>BV</code>/<code>BV</code> 接现场烟道开关</td>
+<td>不进 PLC，由 70200 自己判</td>
+<td>18AWG 双芯</td>
+</tr>
+</tbody>
+</table>
+<p><strong>为什么启动点选 <code>Y9</code>（<code>101.01</code>）</strong>：现场照片显示输出端子排上 <code>Y00</code>~<code>Y08</code>、<code>Y11</code>~<code>Y14</code> 都已经压了线，只有 <code>Y09</code>、<code>Y10</code> 两个位置空着；程序里 <code>101.01</code> 也没有任何引用。选它不用拆原有线。</p>
+
+<h3 id="143">14.3 改造五步（照着做就行）</h3>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>动作</th>
+<th>做完检查什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 拆</td>
+<td>把现在 <code>101.04</code>（<code>Y12</code>）、<code>101.05</code>（<code>Y13</code>）、<code>101.06</code>（<code>Y14</code>）输出端子上那三根去负载的线<strong>全部拆下</strong></td>
+<td>端子排上 Y12/Y13/Y14 后面不再挂任何负载线</td>
+</tr>
+<tr>
+<td>2 复</td>
+<td>把风机、点火器、油阀三根线接回 70200 的<strong>橙 / 蓝 / 紫</strong>插片端子（原来怎么接的复原）</td>
+<td>70200 上橙蓝紫三根线各就各位，插片插到底</td>
+</tr>
+<tr>
+<td>3 接启动</td>
+<td>PLC 输出 <code>Y9</code>（<code>101.01</code>）两个端子 → 中间继电器 <code>KA</code> 线圈 <code>A1</code>/<code>A2</code>；<code>KA</code> 常开触点 <code>11</code>/<code>14</code> → 70200 的 <code>T1</code>、<code>T2</code>。<strong>严禁向 T1/T2 串任何电源</strong></td>
+<td>用万用表量 T1-T2 之间是"纯触点"：断开时无电压、强制 Y9 后导通</td>
+</tr>
+<tr>
+<td>4 接反馈</td>
+<td>70200 的 <code>A</code>-<code>A</code>：一根接 PLC 输入 <code>X15</code>（<code>1.03</code>），另一根接输入 <code>COM</code>。<code>BV</code>-<code>BV</code> <strong>不接 PLC</strong>，接现场烟道开关或设为 <code>None</code></td>
+<td>PLC 输入指示灯：无故障时 X15 灭，人为按 70200 红钮触发锁定后 X15 亮</td>
+</tr>
+<tr>
+<td>5 试</td>
+<td>不点油，先在 CX-Programmer 里强制 <code>101.01</code> ON，观察 70200 的 LCD 和 KA 动作</td>
+<td>LCD 应依次出现 <code>预吹扫</code>（约 30 秒，风机转）→ <code>点火</code> → 火焰稳定后 <code>Burner Running</code>；强制 OFF 后进入 30 秒后吹扫再停</td>
+</tr>
+</tbody>
+</table>
+
+<h3 id="144">14.4 要不要转接、用什么线</h3>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>答案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T1/T2 要不要中间继电器？</td>
+<td><strong>要，而且必须加。</strong> 这台 PLC 是 <code>CP1H-XA40DR-A</code>，输出为继电器型，触点本身是无源干接点，技术上直连 T1/T2 不违规；但本柜内装有 <code>VFD1</code>/<code>VFD2</code> 两台变频器、<code>KM0</code>~<code>KM3</code> 四个接触器，且 PLC 到燃烧器要走数米线，一旦 T1/T2 侧串入 120V 就会烧 PLC 触点、烧 70200 控制板。因此<strong>统一加一只 24VDC 中间继电器做隔离</strong></td>
+</tr>
+<tr>
+<td>加什么型号、怎么接？</td>
+<td>欧姆龙 <strong>MY2N-J（24VDC 线圈）+ PYF08A 底座</strong>，或 G2R-1-SN。接法：PLC <code>Y9</code> 两个端子 → KA 线圈 <code>A1</code>/<code>A2</code>（<code>A2</code> 接 0V）；KA 常开触点 <code>11</code>/<code>14</code> → 70200 的 <code>T1</code>、<code>T2</code>。这样 PLC 侧永远只有 24V，120V 完全隔离在 KA 触点后面</td>
+</tr>
+<tr>
+<td>负载线能不能经过 PLC？</td>
+<td><strong>绝对不能。</strong> 橙/蓝/紫是 120V、最高 10 FLA 的负载回路，必须由 70200 直出。PLC 输出触点额定 2A，挂上去会烧触点，而且会破坏 70200 的时序</td>
+</tr>
+<tr>
+<td>用什么线？</td>
+<td>T1/T2、A/A、BV/BV 用 18AWG（0.75mm²）双芯线；负载线需要延长时用 18AWG、耐温 105℃；所有信号线穿管或走线槽，与 380V 动力线间距 ≥200mm</td>
+</tr>
+</tbody>
+</table>
+
+<h3 id="145">14.5 改造前后对照</h3>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>现在（PLC 直控负载）</th>
+<th>改造后（70200 主控）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>谁驱动风机/点火/油阀</td>
+<td>PLC <code>101.04/101.05/101.06</code></td>
+<td>70200 橙/蓝/紫线</td>
+</tr>
+<tr>
+<td>预吹扫 30 秒</td>
+<td>❌ 没有，按下去就点火</td>
+<td>✅ 70200 自动执行</td>
+</tr>
+<tr>
+<td>点火失败锁定</td>
+<td>❌ 没有，可以一直点</td>
+<td>✅ TFI 结束无火焰即锁定</td>
+</tr>
+<tr>
+<td>火焰确认</td>
+<td>❌ 没有，靠人看</td>
+<td>✅ CAD cell 自动判断</td>
+</tr>
+<tr>
+<td>后吹扫 30 秒</td>
+<td>❌ 没有，直接全停</td>
+<td>✅ 自动执行</td>
+</tr>
+<tr>
+<td>故障代码</td>
+<td>❌ 无</td>
+<td>✅ LCD 显示 + A/A 进 PLC</td>
+</tr>
+<tr>
+<td>PLC 占用点数</td>
+<td>3 个输出</td>
+<td>1 个输出 + 1 个输入</td>
+</tr>
+</tbody>
+</table>
+
+<h3 id="146">14.6 硬件改了，程序必须同步改（否则会顶牛）</h3>
+<table>
+<thead>
+<tr>
+<th>要改的地方</th>
+<th>怎么改</th>
+<th>不改的后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>删掉三条直控输出</td>
+<td>删除 <code>AND= D0014 &amp;1 → OUT 101.04</code>、<code>D0015 → OUT 101.05</code>、<code>D0016 → OUT 101.06</code> 这三条 rung</td>
+<td>PLC 仍在驱动负载，和 70200 的输出顶在一起，轻则动作错乱，重则烧 70200 输出</td>
+</tr>
+<tr>
+<td>新增一条启动输出</td>
+<td>新增 <code>LD P_On</code> + <code>AND= D0014 &amp;1</code> + <code>OUT 101.01</code>（<code>Y9</code>，<code>D0014</code> 复用为"启动燃烧器"命令位，驱动 KA 线圈）</td>
+<td>没有启动指令，70200 不动</td>
+</tr>
+<tr>
+<td>新增一个状态读入</td>
+<td><code>LD 1.03</code>（<code>X15</code>，接 70200 的 <code>A</code>/<code>A</code>）→ 写进状态字报警位。<strong><code>BV</code> 不进 PLC，不加这条</strong></td>
+<td>上位机看不到燃烧器故障，报警失效</td>
+</tr>
+<tr>
+<td><code>101.07</code> 的死读</td>
+<td>顺手修掉：<code>101.07</code> 从来没被 OUT，读它永远是 0，导致 <code>D0233</code> 恒为 <code>2000</code></td>
+<td>状态字里那一组永远是固定值，会误导上位机判断</td>
+</tr>
+</tbody>
+</table>
+
+<h3 id="147">14.7 接错的三个典型后果</h3>
+<table>
+<thead>
+<tr>
+<th>错误接法</th>
+<th>会发生什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PLC 输出和 70200 输出同时挂在同一个负载上</td>
+<td>两个 120V 源并接，相位不一致时短路；即使同相，70200 检测到"负载电流异常"会报 <code>Valve Amps / Motor Amps</code> 故障并锁定</td>
+</tr>
+<tr>
+<td>把 120V 电源接到 T1/T2</td>
+<td><strong>直接烧毁 70200 控制板</strong>，手册明确警告"会造成危险运行状态"</td>
+</tr>
+<tr>
+<td>只拆负载线、不改程序</td>
+<td>PLC 输出点空载输出，状态回写仍然按"已通电"计算，上位机显示"风机运行"但风机根本不转——比不显示更糟</td>
+</tr>
+</tbody>
+</table>
+
+<h3 id="148">14.8 升降 / 前进：跟燃烧器完全分开的另一套</h3>
+<p>这几个动作<strong>不经过 70200，也不经过燃烧器</strong>，是独立的运动控制回路。但<strong>不是四个接触器正反转</strong>——现场照片已确认上升轴是伺服电动缸、前进轴是齿轮齿条滑台。</p>
+<table>
+<thead>
+<tr>
+<th>动作</th>
+<th>程序中间位</th>
+<th>限位 / 原点输入</th>
+<th>执行机构</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>上升</td>
+<td><code>W5.02</code></td>
+<td>上升限位 <code>X4</code>（<code>0.04</code>）、上升原点 <code>X5</code>（<code>0.05</code>）</td>
+<td><strong>已确认：伺服电动缸</strong> + 台达伺服电机</td>
+</tr>
+<tr>
+<td>下降</td>
+<td><code>W5.03</code></td>
+<td>下降限位 <code>X6</code>（<code>0.06</code>）</td>
+<td>同一套伺服电动缸反向</td>
+</tr>
+<tr>
+<td>前进</td>
+<td><code>W5.05</code></td>
+<td>前进限位 <code>X11</code>（<code>0.11</code>）</td>
+<td><strong>已确认：滑台 + 齿轮齿条 + 三相减速电机</strong></td>
+</tr>
+<tr>
+<td>后退</td>
+<td><code>W5.04</code></td>
+<td>后退限位 <code>X8</code>（<code>1.00</code>）、后退原点 <code>X9</code>（<code>1.01</code>）</td>
+<td>同前进，同一套滑台反向</td>
+</tr>
+<tr>
+<td>旋转</td>
+<td><code>W5.01</code> 顺时针 / <code>W5.00</code> 逆时针</td>
+<td>旋转左限位 <code>X0</code>、新右极限 <code>X1</code>、旋转右限位 <code>X2</code>、旋转原点 <code>X3</code></td>
+<td><strong>待确认</strong></td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>14.8.1 上升轴：伺服电动缸（照片确认）</strong></p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>现场实物</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>执行机构</td>
+<td><strong>伺服电动缸</strong>，YOLIK 优力克（苏州优力克自动化科技有限公司），型号 <code>04-380C15BC-Q38-3000</code>，序列号 <code>GB89A01-D0709C4-A33</code>，出厂 <code>2026.07.24</code></td>
+</tr>
+<tr>
+<td>驱动电机</td>
+<td><strong>台达 DELTA AC 伺服电机</strong>，型号 <code>ECMA-C10807RS</code>，750W 级、3000rpm、220V，带编码器</td>
+</tr>
+<tr>
+<td>连接形式</td>
+<td>粗黑动力电缆 + 细白编码器线，插头对接，随拖链运动</td>
+</tr>
+<tr>
+<td>现场标识</td>
+<td>缸体上手写红字"<strong>升降</strong>"</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>完整链路：</strong></p>
+<pre><code>PLC（CP1H-XA40DR-A）
+   ├─ 内置 2 轴脉冲输出（脉冲 + 方向）  或
+   └─ 内置 2 路 DA（模拟量 -10V~+10V）
+        ↓
+   台达 ASDA 系列伺服驱动器（型号、安装位置待现场确认）
+        ↓
+   伺服电机 ECMA-C10807RS（编码器闭环）
+        ↓
+   YOLIK 伺服电动缸（丝杆把旋转变直线运动，行程约 380mm）
+        ↓
+   升降平台上下运动
+</code></pre>
+
+<p><strong>三个必须注意的点：</strong></p>
+<table>
+<thead>
+<tr>
+<th>要点</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>不能用接触器换向</td>
+<td>伺服换向靠方向信号或指令符号，用 KM 换相会直接报过流、飞车，严重会撞坏丝杆</td>
+</tr>
+<tr>
+<td>定位靠编码器，不靠限位</td>
+<td>行程内的位置由编码器反馈闭环；限位开关只作<strong>安全后备</strong>（硬限位），不是定位手段</td>
+</tr>
+<tr>
+<td>脉冲与模拟量二选一</td>
+<td>选脉冲方式则接驱动器 CN1 的脉冲/方向端；选模拟量方式则接速度指令端。<strong>两条路端子完全不同，接线前必须先定</strong></td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>14.8.2 前进 / 后退：三相减速电机 + 齿轮齿条（照片确认）</strong></p>
+<p>新垂直燃烧器台架上，Carlin 燃烧器整体固定在一块<strong>黄色滑台</strong>上，滑台骑在两条导轨上，导轨内侧为<strong>齿条</strong>传动，电缆走拖链随动。驱动侧实物已拍清：<strong>黑色方形铸铁异步电机 + 直角蜗轮减速机</strong>，减速机输出轴装齿轮咬合齿条。电机机身那块黄色三角标签是减速机的油温警示（当心烫伤），不是电机铭牌。</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>现场实物</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>运动形式</td>
+<td>滑台沿导轨直线往返（前进 / 后退）</td>
+</tr>
+<tr>
+<td>传动</td>
+<td>三相异步电机 → 直角蜗轮减速机 → 齿轮 → 齿条</td>
+</tr>
+<tr>
+<td>驱动源</td>
+<td><strong>已确认：三相异步减速电机</strong>（方形铁壳、带散热筋、后端风罩）。<strong>不是伺服、不是步进</strong>——只引出一根粗黑动力电缆进拖链，没有编码器线、没有驱动器信号线</td>
+</tr>
+<tr>
+<td>控制方式</td>
+<td><strong>两个接触器切换相序实现正反转</strong>，不走脉冲、不需要驱动器</td>
+</tr>
+<tr>
+<td>位置检测</td>
+<td><strong>电感式接近开关</strong>，M18 黑色圆柱形，三线制 <strong>PNP 常开（NO）</strong>；线色 棕=<code>+24V</code>、蓝=<code>0V</code>、黑=信号</td>
+</tr>
+<tr>
+<td>对应 PLC 输入</td>
+<td>前进限位 <code>X11</code>（<code>0.11</code>）；后退限位 <code>X8</code>（<code>1.00</code>）、后退原点 <code>X9</code>（<code>1.01</code>）</td>
+</tr>
+<tr>
+<td>电机功率 / 电压</td>
+<td><strong>铭牌未拍到，待确认</strong>——决定接触器与热继电器选型</td>
+</tr>
+</tbody>
+</table>
+<p><strong>接线要点（三相正反转标准做法）</strong></p>
+<ul>
+<li>两个接触器分别对应前进、后退，<strong>必须在硬件上做电气互锁</strong>（各自串对方常闭辅助触点），PLC 程序里再加软件互锁；只靠程序互锁一旦触点粘连就是相间短路</li>
+<li>主回路串<strong>热继电器</strong>（按电机铭牌额定电流整定），常闭触点串进控制回路</li>
+<li>接近开关接法：棕接 <code>24V</code>、蓝接 <code>0V</code>、黑接 PLC 输入点；PLC 输入公共端 <code>COM</code> 接 <code>0V</code>（漏型），与现场 <code>Y00</code> 侧一致。NPN 型不能直接换用</li>
+<li>限位开关除进 PLC 输入外，建议<strong>同时串进对应方向的接触器线圈回路</strong>做硬限位保护，避免 PLC 故障时滑台撞死</li>
+<li>方向判断：两个接触器对调任意两相即可换向，接线时不要改动 <code>L1</code>/<code>L2</code>/<code>L3</code> 进线相序</li>
+</ul>
+
+<p><strong>14.8.3 旋转轴：待确认</strong></p>
+<p>旋转轴（<code>W5.00</code> 逆时针回原点 / <code>W5.01</code> 顺时针）目前只确认程序位与四个限位/原点输入（<code>X0</code> 旋转左限位、<code>X1</code> 新右极限、<code>X2</code> 旋转右限位、<code>X3</code> 旋转原点），执行机构与驱动源<strong>均未拍到实物</strong>，不得按常规电机假定。</p>
+
+<p><strong>14.8.4 <code>KM0</code>~<code>KM3</code> 到底驱动谁：尚未确认</strong></p>
+<p>柜内上排确实有 <code>KM0</code>~<code>KM3</code> 四只施耐德 Easy TeSys 接触器（<code>KM0</code> 为 <code>LC1N3210</code>，<code>KM1</code>~<code>KM3</code> 为 <code>LC1N1810</code>），上进线为三相 <code>L1</code>/<code>L2</code>/<code>L3</code>，下出线 <code>T1</code>/<code>T2</code>/<code>T3</code>；<code>KM0</code> 另有 <code>R0</code>/<code>R2</code>/<code>S1</code> 等线号。但<strong>这些出线接到哪台设备，照片没有跟到，暂时不能认定为"升降"或"前进"</strong>。需要用线号（<code>T1</code>/<code>R2-1</code> 等）到端子排和出柜电缆逐一对号后才能确定。</p>
+<p>已经能确定的是：<strong>上升轴走伺服，不经过任何接触器</strong>；<strong>前进轴是三相减速电机，正反转需要两只接触器</strong>。因此 <code>KM0</code>~<code>KM3</code> 里<strong>很可能有两只就是前进/后退正反转</strong>，剩余两只驱动别的三相负载（油泵、风机等）。这只是按回路结构推断，<strong>具体哪两只必须按线号逐一对号确认</strong>，确认前不得凭位号认定。</p>
+
+<p>柜内实机补充确认：<code>KA1</code>~<code>KA5</code> 为<strong>施耐德 RXM 系列 24VDC</strong> 中间继电器（绿色、带 LED），与 <code>KM</code> 同排；柜顶出线经航空插头，塑料袋上标注"旋转""升降"，与燃烧器不是同一路电缆。</p>
+
+<h3 id="149">14.9 柜内实机器件清单（现场照片核对）</h3>
+<table>
+<thead>
+<tr>
+<th>位号</th>
+<th>器件</th>
+<th>位置</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>QF1</code> <code>QF2</code></td>
+<td>断路器</td>
+<td>上排最左</td>
+<td>总电源 / 分支保护</td>
+</tr>
+<tr>
+<td><code>FU1</code>~<code>FU4</code></td>
+<td>熔断器</td>
+<td>上排左二</td>
+<td>控制回路保护</td>
+</tr>
+<tr>
+<td><code>KM0</code>~<code>KM3</code></td>
+<td>交流接触器 ×4（施耐德 Easy TeSys，<code>KM0</code>=<code>LC1N3210</code>，其余 <code>LC1N1810</code>）</td>
+<td>上排中部</td>
+<td>三相负载的通断执行。<strong>具体驱动哪台设备尚未核实</strong>——上升轴已确认走伺服电动缸、不经接触器</td>
+</tr>
+<tr>
+<td><code>KA1</code>~<code>KA6</code></td>
+<td>中间继电器 ×6（<strong>施耐德 RXM 系列，24VDC 线圈</strong>，绿色带 LED）</td>
+<td>上排右侧</td>
+<td>24V 弱电信号放大/隔离，猜测与端子排 <code>L4</code>~<code>L9</code> 六路负载对应（待按线号核实）</td>
+</tr>
+<tr>
+<td><code>KA7</code></td>
+<td>中间继电器 ×1</td>
+<td>中排最右</td>
+<td>辅助信号</td>
+</tr>
+<tr>
+<td><code>PLC</code></td>
+<td>欧姆龙 SYSMAC <strong>CP1H-XA40DR-A</strong>（铭牌确认）</td>
+<td>中排左侧</td>
+<td>本体内置 24 点输入 + 16 点继电器输出 + 4 路 AD/2 路 DA；输出端子丝印 <code>100CH</code>/<code>101CH</code>，现场按 <code>Y00</code>~<code>Y14</code> 编号</td>
+</tr>
+<tr>
+<td><code>7520</code> <code>4118</code></td>
+<td>ADAM-7520、ADAM-4118</td>
+<td>中排右侧（两个蓝色模块）</td>
+<td>模拟量/温度采集，走 485 到上位机，与输出控制无关</td>
+</tr>
+<tr>
+<td><code>T</code></td>
+<td>控制变压器 ×2（黑色立式，装在 <code>L4</code>~<code>L9</code> 端子排左侧）</td>
+<td>下排左侧</td>
+<td>初级进线已由照片确认：橙色端子 <code>10</code> 接 <code>L3</code>（红）、<code>11</code> 接 <code>N</code>（蓝），即<strong>初级 220V</strong>。次级引线在底部端子，被结构遮挡，<strong>必须实测次级电压才能确认是否为 120V</strong>；70200 要 120VAC，若次级不是 120V 需另配</td>
+</tr>
+<tr>
+<td><code>SMPS</code></td>
+<td>开关电源 HF150W-T-A（衡孚）</td>
+<td>下排右侧</td>
+<td>输出 24V，供 PLC 输入、KA 线圈</td>
+</tr>
+<tr>
+<td><code>PS1</code></td>
+<td>开关电源（小）</td>
+<td>变频器下方</td>
+<td>给 <code>KA1</code>/<code>KA2</code> 供电</td>
+</tr>
+<tr>
+<td><code>VFD1</code> <code>VFD2</code></td>
+<td>TECO T310 变频器（7.5kW / 11kW，440V）</td>
+<td>柜内右侧</td>
+<td>大功率负载调速，与燃烧器控制无关</td>
+</tr>
+<tr>
+<td>—</td>
+<td>台达 AC 伺服电机 <code>ECMA-C10807RS</code>（750W / 3000rpm / 220V）</td>
+<td>设备上（升降机构旁），不在控制柜内</td>
+<td>驱动上升轴电动缸</td>
+</tr>
+<tr>
+<td>—</td>
+<td>YOLIK 伺服电动缸 <code>04-380C15BC-Q38-3000</code>（苏州优力克）</td>
+<td>设备上，手写红字"升降"</td>
+<td>上升轴直线执行机构，行程约 380mm</td>
+</tr>
+<tr>
+<td>—</td>
+<td>台达 ASDA 系列伺服驱动器</td>
+<td><strong>未拍到，位置与型号待确认</strong></td>
+<td>接收 PLC 脉冲/模拟量，驱动伺服电机</td>
+</tr>
+<tr>
+<td>—</td>
+<td>前进轴滑台（黄色，导轨 + 齿条传动，带拖链）+ <strong>三相异步减速电机</strong>（直角蜗轮减速机，方形铁壳带散热筋）</td>
+<td>设备上，燃烧器固定其上</td>
+<td>前进 / 后退直线运动；三相电机正反转，由两个接触器切换相序。<strong>电机功率铭牌未拍到，待确认</strong></td>
+</tr>
+<tr>
+<td>—</td>
+<td>电感式接近开关（M18，三线 <strong>PNP 常开</strong>，棕/蓝/黑）</td>
+<td>导轨旁，检测滑台位置</td>
+<td>前进限位 <code>X11</code>、后退限位 <code>X8</code>、后退原点 <code>X9</code>；棕接 <code>24V</code>、蓝接 <code>0V</code>、黑接 PLC 输入</td>
+</tr>
+</tbody>
+</table>
+<p>端子排线号分四组：<code>L1</code>/<code>N</code>/<code>PE</code>（主电源进线）、<code>L110</code>/<code>N110</code>（控制回路 1）、<code>L11-1</code>/<code>L11-2</code>/<code>N710</code>（控制回路 2）、<code>L4</code>~<code>L9</code>（六路负载出线）、<code>24V</code>/<code>0V</code>（直流）。<strong>这一排是纯转接端子，不承担任何逻辑功能。</strong></p>
+<hr>
+
+<p><em>Carlin 资料均为官方站点，链接见第二节。程序侧结论来自 <code>plc程序信息.cxp.cxt</code> 第 253~258（符号表）、711~713、1198~1201、2798~2832、2846~2952 行原文。第十一节资料查证范围为 <code>D:\esstesting\燃油检测\文档</code> 与 <code>D:\esstesting\设备通讯资料</code> 全目录（含 <code>电气图纸.pdf</code> 9 页、<code>系统构成图.pdf</code> 1 页）。第十三节手机端能力依据 Carlin Connect 产品页、Bluetooth Module Quick Start Guide、70200 安装与操作手册。</em></p>
+
+</main></body></html>

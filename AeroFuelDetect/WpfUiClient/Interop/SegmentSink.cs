@@ -20,32 +20,18 @@ namespace WpfAppUI.Interop
     {
         /// <summary>秒级聚合器（数字全在它里面）：T1~T7 秒均值、120 秒热电偶均值、段内进/出水累计。</summary>
         private readonly SampleAggregator _agg = new();
-        /// <summary>热容取值（W / ℃）：由调用方给，用来把“出水−进水”换算成热流速率。</summary>
-        private readonly Func<double> _heatCapacity;
         /// <summary>给 aggregator 传帧用的临时 7 元素数组（T1~T7），复用避免每帧新建。</summary>
         private readonly double[] _t7 = new double[7];
         /// <summary>上一帧的时间戳（ms）：用来丢弃重复/倒退的帧，保证累加只往前走。</summary>
         private long _lastTs;
         /// <summary>本段是否要算热电偶平均值：只有温度段是 true（每流程只算一次）。</summary>
         private bool _thermoAverage;
-
-        /// <summary>
-        /// 受热面积 A（m²），铜管外表面：A = π·D·L
-        ///   D = 0.0127 m（外径 12.70 mm，壁厚 0.8 mm，内径 11.10 mm）
-        ///   L = 0.380 m（管长 380 mm）
-        ///   A = π × 0.0127 × 0.380 = 0.0151613 m²
-        /// 热通量 q[W/m²] = Q / A，界面按 kW/m² 显示。
-        /// </summary>
-        private const double kHeatAreaM2 = 0.0151613;
+        /// <summary>报告表的“测试秒数”：只有燃烧满 120 秒之后的行才计数，从 1 起。</summary>
+        private int _reportSeconds;
 
         /// <summary>当前段名（"温度段"/"热流段"/"样品段"…）；null 表示不在任何段里。</summary>
         internal string? Segment { get; private set; }
         internal bool Active => Segment is not null;
-
-        internal SegmentSink(Func<double> heatCapacity)
-        {
-            _heatCapacity = heatCapacity;
-        }
 
         /// <summary>只清 120 秒均值（操作员按复位时用），段内进/出水与秒网格不动。</summary>
         internal void ResetAverage() => _agg.ResetAverage();
@@ -64,6 +50,7 @@ namespace WpfAppUI.Interop
             Segment = segment;
             _thermoAverage = thermoAverage;
             _lastTs = 0;
+            _reportSeconds = 0;      // 报告表的“测试秒数”从 1 起，每段重新数
             _agg.ResetHeat();
         }
 
@@ -84,41 +71,25 @@ namespace WpfAppUI.Interop
         }
 
         /// <summary>
-        /// 段结束：只做“定版”，不往表格里补行，也不结算热电偶平均值。
-        ///
-        /// 口径（操作员 2026-12-15 定，两版）：
-        ///   ① 表格只留满 1 秒的行，段末不满 1 秒的帧直接丢弃（ResetSecond 清空）；
-        ///   ② 热电偶平均值<b>必须满 120 秒才出</b>，段不足 120 秒一律不出、界面保持 --。
-        ///      所以这里不兜底结算，收段时手里没帧也不补行，本方法不接收均值出口。
-        ///
-        /// 还做的一件事：进/出水按段内窗口定值，并把最后一条**已经出过的**行的顶部三列改成这个定值。
+        /// 段结束（燃烧倒计时完 / 手停）：热电偶平均值到这里才结算一次（整段 Σ÷帧数），
+        /// 不再“满 120 秒就冻结”。段末不满 1 秒的帧照旧丢弃。
         /// </summary>
-        /// <param name="rows">本次段内已经结算出来的整秒行；只用来覆写最后一行的顶部三列，不新增行</param>
-        internal void EndSegment(List<FlowRowPacket> rows)
+        internal void EndSegment(List<FlowAvgPacket> avgs, List<FlowNotePacket> notes)
         {
             if (!Active) return;
-            // 进/出水窗口定版：满 120 秒的段早已定过，这里只对短段生效（按实际段长算）。
-            _agg.FreezeHeat();
 
-            var heat = _agg.HeatWindow;
-            if (double.IsFinite(heat.MeanIn) && double.IsFinite(heat.MeanOut) && rows.Count > 0)
+            if (_thermoAverage && _agg.TryAverage(out var v, out var n))
             {
-                var last = rows[rows.Count - 1];
-                rows[rows.Count - 1] = new FlowRowPacket(last.Time,
-                    last.T1, last.T2, last.T3, last.T4, last.T5, last.T6, last.T7,
-                    last.WaterIn, last.WaterOut, last.WaterRate, last.HeatRate, last.HeatFlux,
-                    last.Pressure, last.FluidTemp, last.Flow, last.TestSeconds,
-                    heat.MeanIn, heat.MeanOut, _heatCapacity() * (heat.MeanOut - heat.MeanIn));
+                avgs.Add(new FlowAvgPacket(v[0], v[1], v[2], v[3], v[4], v[5], v[6], n, true));
+                notes.Add(new FlowNotePacket(
+                    $"燃烧结束（倒计时完 / 手停），热电偶平均值结算：累加 {n} 帧，" +
+                    $"1#={v[0]:F1} 2#={v[1]:F1} 3#={v[2]:F1} 4#={v[3]:F1} " +
+                    $"5#={v[4]:F1} 6#={v[5]:F1} 7#={v[6]:F1} ℃", false));
             }
 
-            // 热电偶平均值不在这里结算：不满 120 秒就是没有值（界面保持 --），
-            // 满 120 秒的那一次已经在 EmitSecond 里结过并冻结了。
             Segment = null;
-            // 段末残余帧（不满 1 秒的那几帧）按口径丢弃，这里把秒累加器清干净，
-            // 否则它们会跟着下一段的第一秒一起被平均进去。
+            // 段末残余帧（不满 1 秒的那几帧）按口径丢弃，这里把秒累加器清干净。
             _agg.ResetSecond();
-            // 热电偶均值的累加状态不在这里清：一个流程只算一次，只在“开始试验”时归零，
-            // 否则换段时会把已经结算过的平均值又清回 "--"。
         }
 
         /// <summary>
@@ -135,66 +106,39 @@ namespace WpfAppUI.Interop
             // 表格“时间”列：取这一秒网格的起点（上一秒起点 + 1 秒），保证行行相差整整 1 秒。
             var when = DateTimeOffset.FromUnixTimeMilliseconds(_agg.LastSecondBaseTs).LocalDateTime;
 
-            // 本行的时间点取这一帧的进水/出水瞬时值；顶部进/出水是段内累计均值（前 120 秒，段短按段长）。
+            // 本行取这一帧的瞬时值；顶部三格也用同一组数（全程实时，不再有段内均值）。
             var t8 = f.T8;
             var t9 = f.T9;
-            var (meanIn, meanOut) = _agg.AccumulateHeat(t8, t9);
-            var topHeat = double.IsFinite(meanIn) && double.IsFinite(meanOut)
-                ? _heatCapacity() * (meanOut - meanIn) : double.NaN;
+            var waterRate = f.WaterRate;
 
             double pressure = f.Pressure;
             double fluidTemp = f.FluidTemp;
             double flow = f.Flow;
-            double waterRate = f.WaterRate;
 
             // ------------------------------------------------------------------
-            // 热流速率 Q 与热通量 q（口径：标准 6.2.4 传热装置 Q = ṁ·C·ΔT）
+            // 热流速率 Q 与热通量 q（口径：标准 6.2.4 传热装置 Q = ṁ·C·ΔT，
+            // 2026-12-18 起一律用真实水流量，不再用固定热容 SCANSHUC18）：
+            //     Q[W] = ρ·C·V̇·(T9 − T8) ≈ 69.745 × V̇[L/min] × ΔT
+            //     q[kW/m²] = Q / A / 1000，A = 0.0151613 m²（铜管外表面）
+            // 实现只在 Interop\HeatCalc.cs 一处，顶部均值与表格瞬时值都调它。
             //
-            // 热流速率（W）：旧工程 SCANSHUC18 口径，把流量折成固定常数
-            //     Q[W] = SCANSHUC18 × (T9 − T8) = 227 × ΔT，ΔT = 出水温度 − 进水温度
-            //     227 W/℃ 等价于 ṁC = 0.0542 kg/s ≈ 3.25 L/min 的水
-            //     （ρ = 998.98 kg/m³、C = 4.189 kJ/(kg·℃)）
-            //
-            // 热通量（kW/m²）：面积按铜管外表面
-            //     q[kW/m²] = Q / A / 1000，A = π·D·L = π × 0.0127 × 0.380 = 0.0151613 m²
-            //     ⇒ q[kW/m²] = 227 × ΔT / 15.161 ≈ 14.973 × ΔT
-            //     例：ΔT = 41 ℃ → q ≈ 614 kW/m²
-            //
-            // 进水/出水任一读到 0：说明这一拍 PLC 没给温度（换段、定位瞬间），
-            // 不算，宁可出 "--"，也不出 227×(0−19) = −4313 W 这种假数。
+            // 进水/出水任一读到 0、水流量读到 0：说明这一拍没给真值（换段、定位瞬间），
+            // 不算，宁可出 "--"，也不出 (0−19) 这种假数。
             // ------------------------------------------------------------------
-            double heatRate = double.NaN;
-            double heatFlux = double.NaN;
-            if (WaterRule.Valid(t8) && WaterRule.Valid(t9))   // 0 是假值，口径见 Interop\PlcCoord.cs
-            {
-                heatRate = _heatCapacity() * (t9 - t8);
-                heatFlux = heatRate / (kHeatAreaM2 * 1000.0);
-            }
+            var heatRate = HeatCalc.Watts(waterRate, t8, t9);
+            var heatFlux = HeatCalc.FluxKwM2(heatRate);
+
+            // 燃烧满 120 秒才进报告表格（表格/报告口径）；120 秒之前每秒一条只进“全过程数据”
+            // （RYDATA，从到位那刻起，段段都记）。报告表的“测试秒数”从 1 起。
+            var inReport = _agg.SegmentSeconds >= 120;
+            var testSeconds = inReport ? ++_reportSeconds : _agg.SegmentSeconds;
 
             rows.Add(new FlowRowPacket(when,
                 avg[0], avg[1], avg[2], avg[3], avg[4], avg[5], avg[6],
                 t8, t9, waterRate,
                 heatRate, heatFlux,
                 pressure, fluidTemp, flow,
-                (int)(elapsedMs / 1000), meanIn, meanOut, topHeat));
-
-            // 进/出水和平均热流速率：每个试验段都按“前 120 秒”结算一次，段不足 120 秒时在段末结算。
-            if (!_agg.HeatClosed && _agg.SegmentSeconds >= 120) _agg.CloseHeatWindow();
-
-            // 只有标了“算热电偶均值”的段（温度段）满 120 秒才结算，每流程只算一次；
-            // 样品段、回热流段、回温度段照常出表格行，不出均值、不定版。
-            if (_thermoAverage && _agg.SegmentSeconds >= 120 && !_agg.AverageClosed)
-            {
-                if (_agg.TryAverage(out var v, out var n))
-                {
-                    avgs.Add(new FlowAvgPacket(v[0], v[1], v[2], v[3], v[4], v[5], v[6], n, true));
-                    notes.Add(new FlowNotePacket(
-                        $"温度段满 120 秒，热电偶平均值结算：累加 {n} 帧，" +
-                        $"1#={v[0]:F1} 2#={v[1]:F1} 3#={v[2]:F1} 4#={v[3]:F1} " +
-                        $"5#={v[4]:F1} 6#={v[5]:F1} 7#={v[6]:F1} ℃", false));
-                }
-                _agg.CloseWindow();
-            }
+                testSeconds, inReport));
         }
     }
 }

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B5 新功能需求与探测方案</title><style>
+:root{--ink:#1f2328;--sub:#57606a;--line:#d8dee4;--brand:#12395c;--brand2:#1f5c8b;--soft:#f6f8fa}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f4;color:var(--ink);
+ font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,-apple-system,sans-serif;
+ font-size:15px;line-height:1.78}
+main.doc{max-width:1000px;margin:32px auto;padding:44px 52px 64px;background:#fff;border-radius:6px;
+ box-shadow:0 1px 3px rgba(0,0,0,.10),0 8px 24px rgba(0,0,0,.06)}
+h1,h2,h3,h4,h5{color:var(--brand);line-height:1.35;font-weight:700}
+h1{font-size:26px;margin:0 0 8px;padding-bottom:14px;border-bottom:3px solid var(--brand)}
+h2{font-size:21px;margin:42px 0 14px;padding:10px 14px;background:#eaf1f8;border-left:6px solid var(--brand2);border-radius:0 4px 4px 0}
+h3{font-size:17px;margin:28px 0 10px;padding-left:10px;border-left:4px solid #b9cbdc;color:var(--brand2)}
+h4{font-size:15.5px;margin:20px 0 8px}
+h5{font-size:14.5px;margin:16px 0 6px;color:var(--brand2)}
+p{margin:10px 0}
+a{color:var(--brand2)}
+strong{color:#0b2d4a}
+hr{border:0;border-top:1px solid var(--line);margin:30px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+blockquote{margin:16px 0;padding:10px 16px;color:var(--sub);background:var(--soft);
+ border-left:4px solid #b6c2cd;border-radius:0 4px 4px 0}
+blockquote p{margin:4px 0}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:var(--brand);color:#fff;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#f7f9fb}
+tbody tr:hover{background:#eef4fa}
+code{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:13px;background:#eaeff4;
+ color:#0b3d64;padding:1px 5px;border-radius:3px;word-break:break-word}
+pre{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--brand2);
+ border-radius:4px;padding:14px 16px;overflow-x:auto;margin:16px 0;line-height:1.62}
+pre code{background:none;color:var(--ink);padding:0;font-size:12.8px;border-radius:0}
+.meta{color:var(--sub);font-size:13px;margin:0 0 22px}
+.note{margin:14px 0;padding:9px 14px;font-size:13.5px;color:#7a5a1e;background:#fdf6e3;
+ border-left:4px solid #d9b25a;border-radius:0 4px 4px 0}
+.toc{background:#f7f9fb;border:1px solid var(--line);border-radius:5px;padding:14px 20px;margin:0 0 30px;font-size:14px}
+.toc b{display:block;margin-bottom:6px;color:var(--brand)}
+.toc a{display:block;padding:2px 0;text-decoration:none;color:#2c5d86}
+.toc a:hover{text-decoration:underline}
+.toc .sub{padding-left:20px;color:#57606a;font-size:13.5px}
+.back{display:inline-block;margin-bottom:18px;font-size:13px;color:var(--sub);text-decoration:none}
+.back:hover{color:var(--brand2)}
+@media print{body{background:#fff}main.doc{box-shadow:none;margin:0;padding:0;max-width:none}
+ h2{page-break-after:avoid}table,pre,blockquote{page-break-inside:avoid}.back,.toc{display:none}}
+@media(max-width:720px){main.doc{margin:0;padding:22px 18px 40px;border-radius:0}th{white-space:normal}}
+</style></head><body><main class="doc">
+<a class="back" href="index.html">&larr; 返回目录</a>
+<h1>B5 新功能需求与探测方案</h1>
+<p class="meta">第二类：PLC ↔ 上位机（五）｜位置显示口径、端口 2 镜像读错、加功能前必测项、只读探测程序与安全边界</p>
+<div class="toc"><b>目录</b>
+<div class="sub">0 结论先行</div>
+<div class="sub">1 今天定的需求</div>
+<div class="sub">2 加功能前必须先测什么</div>
+<div class="sub">3 怎么操作</div>
+<div class="sub">4 判定与下一步</div>
+<div class="sub">5 安全边界</div>
+<div class="sub">附录 A 报文清单</div>
+<div class="sub">附录 B 本次修正的两处旧错误</div>
+</div>
+
+<blockquote>用途：把本轮谈定的需求写成可执行的方案，并把&quot;加功能之前必须先测清楚的量&quot;列成清单，配一个只读探测程序。<br>原则：<strong>先测，再改。</strong> 所有探测默认只读；唯一的写操作（DA 输出）要万用表在场、人工确认。</blockquote>
+<hr>
+
+<h2>0 结论先行</h2>
+<div class="tw"><table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody><tr><td>位置显示（目标 / 当前 / 剩余）</td><td><strong>口径已定，可直接实现</strong>，算式见 §1.1</td></tr><tr><td>端口2 的位置镜像读错</td><td><strong>已定位</strong>：程序搬的是 <code>A326</code>（状态字），应为 <code>A322</code></td></tr><tr><td>面板停止按钮、指示灯、DA、时钟、A 区全读</td><td>硬件都有，<strong>改程序即可</strong>，前置探测见 §2</td></tr><tr><td>高速计数器、PWM、端口3 第四轴、串口2</td><td>硬件都有但涉及改接线，<strong>要先测再定</strong></td></tr><tr><td>PID、加减速、真原点搜索、PLC 主动报警</td><td>指令集里完全没有，<strong>需要新写逻辑</strong>，本次不做</td></tr></tbody></table></div>
+<hr>
+
+<h2>1 今天定的需求</h2>
+<h3>1.1 位置显示</h3>
+<p>你要的效果：输 4000，走到 3000 多按停止，界面就显示「当前 3125 / 目标 4000」，不换算单位。</p>
+<p>程序里 <code>*(420) D116 &amp;10 → D74</code>，坐标乘 10 变脉冲，所以反过来除 10 就回到你输入的那套数。</p>
+<div class="tw"><table><thead><tr><th>显示</th><th>算式</th></tr></thead><tbody><tr><td>目标</td><td>你写进去的坐标原值</td></tr><tr><td>当前</td><td><code>PV ÷ 10</code></td></tr><tr><td>剩余</td><td><code>目标 − 当前</code></td></tr><tr><td>进度</td><td><code>当前 ÷ 目标 × 100 %</code></td></tr></tbody></table></div>
+<p>例：目标 4000（脉冲 40000），停在 <code>A323=0000</code>、<code>A322=7A12</code> → PV=31250 → 当前 3125，剩 875。</p>
+<p><strong>三个轴读哪里：</strong></p>
+<div class="tw"><table><thead><tr><th>轴</th><th>当前值</th><th>备注</th></tr></thead><tbody><tr><td>端口0 旋转</td><td><code>A276</code>低 / <code>A277</code>高</td><td>程序已搬到 <code>D600</code>/<code>D601</code>，可直读双字</td></tr><tr><td>端口1 升降</td><td><code>A278</code>低 / <code>A279</code>高</td><td>程序已搬到 <code>D604</code>/<code>D605</code></td></tr><tr><td>端口2 前后</td><td><code>A322</code>低 / <code>A323</code>高</td><td><strong>只能直读 A 区</strong>，<code>D608</code> 不可用（见下）</td></tr></tbody></table></div>
+<p>拼字：<code>PV = 高字 × 10000 + 低字</code>（十进制 65536），按 32 位有符号。</p>
+<p><strong>端口2 的已知错误：</strong></p>
+<p>程序写的是 <code>MOVL(498) A326 D608</code>，但 <code>A326</code> 是端口2 的<strong>状态字</strong>，端口2 当前值是 <code>A322</code>。</p>
+<p>同理 <code>MOVL(498) A330 D612</code> 也不是端口3 当前值（应为 <code>A324</code>）。</p>
+<p>后果：上位机读 <code>D608</code>/<code>D612</code> 当位置显示，数一直是错的。</p>
+<p>两种改法，二选一：</p>
+<ol>
+<li>改 PLC：<code>A326</code>→<code>A322</code>、<code>A330</code>→<code>A324</code>（改程序要下载，走 §3 的纪律）</li>
+<li>不改 PLC：上位机直接读 <code>A322</code>，绕过 <code>D608</code></li>
+</ol>
+<p>推荐先做第 2 种，不用动 PLC。</p>
+<h3>1.2 想加的功能</h3>
+<div class="tw"><table><thead><tr><th>#</th><th>功能</th><th>硬件</th><th>现状</th><th>代价</th></tr></thead><tbody><tr><td>1</td><td>面板停止按钮</td><td>输入 <code>1.05</code> 空闲</td><td>零逻辑</td><td>接一根线 + 一段梯形图</td></tr><tr><td>2</td><td>状态指示灯</td><td>输出 <code>101.01</code> 空闲</td><td>零逻辑</td><td>接一根线 + 一段梯形图</td></tr><tr><td>3</td><td>DA 模拟量输出 2 路</td><td><code>CIO 210</code>/<code>211</code></td><td>从未写过</td><td>只改程序，但要确认端子接什么</td></tr><tr><td>4</td><td>报警时间戳</td><td>内建时钟 <code>A351~A354</code></td><td>从未读过</td><td>只改上位机</td></tr><tr><td>5</td><td>轴位置与故障码</td><td><code>A276</code>/<code>A278</code>/<code>A322</code>、<code>A438~A445</code></td><td>只读了 3 个位</td><td>只改上位机</td></tr><tr><td>6</td><td>流量/转速计数</td><td>高速计数器 4 路</td><td>全未用</td><td>要接脉冲线</td></tr><tr><td>7</td><td>加热/比例阀调节</td><td>PWM 2 路</td><td>未用</td><td>要接执行器</td></tr><tr><td>8</td><td>第四轴</td><td>端口3（<code>100.06</code>/<code>100.07</code>）</td><td>引脚被常 ON 占用</td><td>要改接线，先确认原用途</td></tr><tr><td>9</td><td>挂变频器/温控表</td><td>串口2 RS485</td><td>未接线</td><td>要接线，且要写 Modbus 主站逻辑</td></tr></tbody></table></div>
+<hr>
+
+<h2>2 加功能前必须先测什么</h2>
+<h3>2.1 清单</h3>
+<div class="tw"><table><thead><tr><th>编号</th><th>要确认什么</th><th>为什么必须先确认</th><th>风险</th><th>菜单项</th></tr></thead><tbody><tr><td>N1</td><td>三轴 PV 与 D 区镜像是否一致</td><td>决定显示读 A 区还是 D 区；验证 <code>D608</code> 是否真的搬错</td><td>只读</td><td>16-1</td></tr><tr><td>N2</td><td>四个端口状态位与异常码基线</td><td>加功能后要能区分&quot;新功能导致&quot;还是&quot;本来就是&quot;</td><td>只读</td><td>16-2</td></tr><tr><td>N3</td><td>4 路内置 AI 到底有没有接线</td><td><code>D13~D19</code> 全 0 有两种解释，只有 <code>A434</code> 断线位能区分</td><td>只读</td><td>16-3</td></tr><tr><td>N4</td><td>时钟是否在走、BCD 是否合理</td><td>报警时间戳的前提</td><td>只读</td><td>16-4</td></tr><tr><td>N5</td><td><code>1.05~1.07</code>、<code>101.01</code> 当前电平</td><td>加按钮/灯之前要知道这些点现在是什么状态</td><td>只读</td><td>16-5</td></tr><tr><td>N6</td><td>高速计数器是否全 0、电位器是否有值</td><td>判断计数器能否直接用</td><td>只读</td><td>16-6</td></tr><tr><td>N7</td><td>端口3 引脚现状（<code>100.06</code>/<code>100.07</code> 常 ON）</td><td>要做第四轴必须先弄清这两根线接什么</td><td>只读</td><td>16-7</td></tr><tr><td>N8</td><td>DA 端子能不能输出电压、量程是什么</td><td>唯一需要写的一步</td><td><strong>会真输出电压</strong></td><td>16-8</td></tr><tr><td>N9</td><td>输入坐标与 PV 变化量的比例</td><td>验证「坐标 ×10 = 脉冲」在实机上成立</td><td>只读，人工配合</td><td>16-9</td></tr></tbody></table></div>
+<h3>2.2 只有 N8 会写 PLC</h3>
+<p><code>CIO 210</code> 写入等于真的往 DA 端子输出电压。所以要三条前置：确认端子接什么、万用表接好、下游设备不会误动作。三条都满足才按 <code>YES</code>。</p>
+<p>其余全部只读，跑多少遍都不改变机器状态。</p>
+<hr>
+
+<h2>3 怎么操作</h2>
+<h3>3.0 先明确：哪些要动机器，哪些绝对不要动</h3>
+<p>探测只读寄存器和状态位，<strong>与燃烧流程无关</strong>。供气、点火、喷油一律不开，一次都不开。</p>
+<div class="tw"><table><thead><tr><th>项</th><th>要不要动机器</th><th>说明</th></tr></thead><tbody><tr><td>X2 状态位/异常码</td><td>不要</td><td>静止时 <code>.04</code>=0、<code>.07</code>=0、异常码 <code>0000</code> 才是干净基线</td></tr><tr><td>X3 内置 AI</td><td>不要</td><td>断线标志 <code>A434</code> 静止即可读，不需要给信号</td></tr><tr><td>X4 时钟</td><td>不要</td><td>纯读数，隔 1.2 秒再读一次看秒在走</td></tr><tr><td>X5 空闲 I/O</td><td>不要</td><td><code>1.05~1.07</code> 读 0、<code>101.01</code> 读 0 本身就是结论</td></tr><tr><td>X6 高速计数器</td><td>不要</td><td>四路全 0 说明从没接脉冲输入，静止即成立</td></tr><tr><td>X7 端口3</td><td>不要</td><td>引脚原用途靠看端子排、断电验线，不用动</td></tr><tr><td>X8 DA</td><td>不要</td><td>写的是电压输出不是机械动作，但要万用表在场</td></tr><tr><td><strong>X1 三轴镜像</strong></td><td><strong>动一次</strong></td><td>静止时 A 区与 D 区都是 0，0=0 说明不了事，必须有一次非零对照</td></tr><tr><td><strong>X9 坐标↔脉冲</strong></td><td><strong>动一次</strong></td><td>本来就是标定项，必须有一次真实移动</td></tr></tbody></table></div>
+<p><strong>总共只需移动一次，而且 X1 和 X9 可以合并进同一次移动。</strong></p>
+<h3>3.0.1 那一次移动怎么做</h3>
+<ol>
+<li>选一个轴，输一个<strong>小坐标</strong>（100 或 200，对应脉冲 1000 或 2000）</li>
+<li>走一两秒后按停止，甚至走到一半就停也行</li>
+<li>移动过程中开着 <code>16 → 9</code> 采样（只读，不影响操作）</li>
+<li>停完立刻跑 <code>16 → 1</code> 看非零对照</li>
+</ol>
+<p><strong>判定标准只有一句：PV 从 0 变成非 0，且与 D 区镜像对得上。</strong></p>
+<p>数值大小不重要，比例才重要：</p>
+<div class="tw"><table><thead><tr><th>你输入</th><th>脉冲应为</th><th>停下时 PV 约</th><th>除以 10 后显示</th></tr></thead><tbody><tr><td>100</td><td>1000</td><td>1000 左右（少一点是减速余量）</td><td>当前 100</td></tr><tr><td>200</td><td>2000</td><td>2000 左右</td><td>当前 200</td></tr></tbody></table></div>
+<p>只要「除以 10 后的当前值 ≈ 你输入的数」，显示口径就成立，可以拿去写上位机。</p>
+<h3>3.0.2 移动前的四条</h3>
+<ol>
+<li>行程内（旋转、升降、前后）确认无干涉物、无手、无线缆</li>
+<li>人站在操作面板前，手能立刻按停止</li>
+<li>坐标从小往大写，第一次不要直接上 4000</li>
+<li>只走一个轴，不要三个轴同时发</li>
+</ol>
+<h3>3.1 准备</h3>
+<ol>
+<li>工控机上把 <code>probe_demo.exe</code> 和整个目录拷过去（要带上 <code>log</code> 目录，没有会自动建）</li>
+<li>关掉旧上位机，或至少停掉它的串口轮询——<strong>COM2 只能一个人占</strong></li>
+<li>串口线接 PLC 的 COM2（内置 RS232C），PLC 打到 <strong>RUN 或 MONITOR</strong></li>
+<li>机器静止，试验不要在做</li>
+</ol>
+<h3>3.2 先跑一键只读</h3>
+<pre><code>进主菜单 → 16 → A（一键全跑）→ 端口 COM2 → 波特率 38400</code></pre>
+<p>会依次跑 X1~X7，全程只读。跑完看 §4 的判定表。</p>
+<h3>3.3 单独跑某一项</h3>
+<pre><code>16 → 1  三轴位置链路
+16 → 2  A 区状态与异常码
+16 → 3  内置模拟诊断
+16 → 4  时钟
+16 → 5  I/O 电平
+16 → 6  高速计数器与电位器
+16 → 7  端口3</code></pre>
+<p>每项都会先问端口名（回车默认 <code>COM2</code>）和波特率（回车默认 <code>38400</code>）。</p>
+<h3>3.4 标定输入坐标与 PV（N9，这一步就是全程唯一的那次移动）</h3>
+<p>这一步要人配合，程序只读：</p>
+<ol>
+<li>菜单 <code>16 → 9</code>，采样秒数输 <code>30</code></li>
+<li>程序开始每秒读三轴 PV，屏幕上只在数值变化时打印</li>
+<li>这时你去上位机（或串口助手）正常下发一个小坐标，比如 100 或 200</li>
+<li>走一两秒后按停止，走到一半也停也行</li>
+<li>采样结束后立刻跑 <code>16 → 1</code>，看非零的 A 区值与 D 区镜像是否一致</li>
+<li>看汇总：输入 100、<code>P2</code> 从 0 变成 1000 左右，就证明「×10」成立，显示口径可以直接用</li>
+</ol>
+<p>数值大小不重要，比例对了就行。见 §3.0.1 的对照表。</p>
+<p>落盘 <code>log\nfp_sample_时间戳.csv</code>，每秒一行，可回看。</p>
+<h3>3.5 DA 测试（N8，唯一会写）</h3>
+<p>仅在你确认要做 DA 功能时跑：</p>
+<ol>
+<li>万用表接到 DA0 输出端子（<code>210</code> 对应）</li>
+<li>菜单 <code>16 → 8</code></li>
+<li>程序先读 <code>A500.12</code>（I/O 保持标志）和 <code>A434.04</code>（初始完成），确认 DA 已初始化</li>
+<li>输 <code>YES</code>，写 <code>0000</code> → 万用表应为 0V（0~10V 量程）或 1V/4mA（1~5V/4~20mA 量程）</li>
+<li>再确认一次，写 <code>1770</code>（约 50%）→ 万用表应读到半量程</li>
+<li>程序会提示写回 <code>0000</code>，务必写回</li>
+</ol>
+<p><strong>量程换算（12,000 分辨率）：</strong></p>
+<div class="tw"><table><thead><tr><th>量程</th><th>0%</th><th>50%</th><th>100%</th></tr></thead><tbody><tr><td>0~10V / 0~20mA</td><td><code>0000</code></td><td><code>1770</code></td><td><code>2EE0</code></td></tr><tr><td>1~5V / 4~20mA</td><td><code>0000</code></td><td><code>1770</code></td><td><code>2EE0</code></td></tr><tr><td>±10V</td><td><code>E890</code>（-10V）</td><td><code>0000</code>（0V）</td><td><code>1770</code>（+10V）</td></tr></tbody></table></div>
+<hr>
+<h3>3.6 双通道并行：USB 监视 + COM2 探测（交叉验证）</h3>
+<p>这一节不是必测项，是<strong>交叉验证手段</strong>：用 OMRON 自己的软件再读一遍同样的地址，确认我的探测程序读得对。</p>
+<h4>3.6.1 先纠正概念：不是两个串口</h4>
+<div class="tw"><table><thead><tr><th>口</th><th>物理形态</th><th>现场接什么</th></tr></thead><tbody><tr><td>串口1（内置 RS232C）</td><td>面板上的 DB9</td><td>工控机 COM2，跑探测程序</td></tr><tr><td>外设 USB 口</td><td>面板上的方形 USB</td><td>空着，可插 CX-Programmer 线</td></tr><tr><td>串口2</td><td>需插 CP1W-CIF01/CIF11 扩展板</td><td><strong>本机没装</strong>（上载时 IO 表显示&quot;插入板未安装&quot;）</td></tr></tbody></table></div>
+<p>所以能同时连的是&quot;串口 + USB&quot;两条独立通路，不是两个串口。PLC 内部两个通信服务并行处理，互不抢帧。</p>
+<h4>3.6.2 前置：USB 驱动必须先是好的</h4>
+<p>设备管理器里若 <code>OMRON SYSMAC PLC Device</code> 带黄色感叹号，CX-Programmer 走 USB 连不上。先解决：</p>
+<ol>
+<li>装 CX-One 自带的 USB 驱动（CX-Programmer 安装目录下的 <code>USB</code> 驱动文件夹，或重装 CX-One 时勾选驱动）</li>
+<li>插上 USB 线，设备管理器里感叹号消失</li>
+<li>确认设备和 PLC 的 USB 口直连，<strong>中间不要过 USB Hub</strong></li>
+</ol>
+<h4>3.6.3 CX-Programmer 连接步骤</h4>
+<ol>
+<li>新建工程 → 设备类型 <code>CP1H-XA40DT-D</code> → <strong>网络类型选 <code>USB</code></strong>（不是 SYSMAC WAY）</li>
+<li>点&quot;在线工作&quot;</li>
+<li>若提示&quot;程序不一致&quot;，选 <strong>否 / 不下载</strong></li>
+<li><code>视图 → 监视 → 内存窗口</code>，分别打开：</li>
+</ol>
+<ul>
+<li><strong>DM 区</strong>：看 <code>D600~D613</code>（程序搬到 D 区的位置镜像）</li>
+<li><strong>A 区</strong>：看 <code>A276</code>/<code>A278</code>/<code>A322</code>（真实当前值）</li>
+<li><strong>CIO 区</strong>：看 <code>1</code>、<code>100</code>、<code>101</code></li>
+</ul>
+<ol>
+<li>把监视<strong>更新周期调慢</strong>到 <code>500 ms</code> 或 <code>1 s</code>（右键窗口设置里改）。38400 的 HostLink 本身不快，CX 高频刷会和探测程序抢响应，两边都变卡</li>
+</ol>
+<h4>3.6.4 怎么用它验证</h4>
+<p>走那一次小行程，眼睛同时盯着两个窗口：</p>
+<div class="tw"><table><thead><tr><th>看什么</th><th>正常</th><th>异常说明什么</th></tr></thead><tbody><tr><td><code>A322/A323</code></td><td>变成非 0，约等于输入坐标 ×10</td><td>—</td></tr><tr><td><code>D608/D609</code></td><td>与 <code>A322/A323</code> 同值</td><td>若不同 = 程序搬错（<code>A326</code> 是状态字不是位置）</td></tr><tr><td>探测程序打印的三轴 PV</td><td>与 CX A 区窗口同一时刻一致</td><td>若不一致 = 我的区码/地址写错</td></tr></tbody></table></div>
+<p><code>A322</code> 有值而 <code>D608</code> 没值，当场就证明了 §1.1 说的搬运错误，比我的程序更有说服力——这是 OMRON 自己软件读的。</p>
+<h4>3.6.5 三条绝对不能碰</h4>
+<ol>
+<li><strong>绝不点&quot;下载 / 传送到 PLC&quot;</strong> —— 会覆盖 PLC 里的程序</li>
+<li>不点&quot;在线编辑&quot;、不&quot;切换到 PROGRAM 模式&quot;</li>
+<li>弹出&quot;程序不一致&quot;时只选&quot;否&quot;，不做任何传送</li>
+</ol>
+<h4>3.6.6 完整现场顺序</h4>
+<ol>
+<li>修好 USB 驱动</li>
+<li>CX-Programmer 用 USB 在线，开 DM / A / CIO 三个监视窗口，刷新调 500 ms</li>
+<li>停掉旧上位机，工控机 COM2 跑 <code>probe_demo</code>：<code>16 → A</code> 拿静止基线</li>
+<li>走一次小坐标（100 或 200），<code>16 → 9</code> 采样中进行</li>
+<li>停下后 <code>16 → 1</code> 看非零对照，同时对照 CX 窗口</li>
+<li>需要才做 <code>16 → 8</code> 的 DA（接万用表）</li>
+</ol>
+<hr>
+
+<h2>4 判定与下一步</h2>
+<div class="tw"><table><thead><tr><th>项</th><th>通过的样子</th><th>不通过说明什么</th><th>怎么办</th></tr></thead><tbody><tr><td>N1</td><td>四个轴 A 区 PV 与 D 区镜像对得上</td><td>端口2/3 对不上 = 程序搬错，与判断一致</td><td>上位机改读 <code>A322</code>/<code>A324</code>，不动 PLC</td></tr><tr><td>N2</td><td>静止时 <code>.04</code> 全 0、<code>.07</code> 全 0、异常码全 <code>0000</code></td><td>有非 0 位 = 机器本来就有遗留状态</td><td>先查历史故障，再谈加功能</td></tr><tr><td>N3</td><td><code>A434.00~.03</code> 全 0、<code>.04</code>=1</td><td>断线位为 1 = 该通道没接线/线断</td><td>接线后再看 <code>D100~D103</code></td></tr><tr><td>N4</td><td>秒在变、BCD 合理</td><td>秒不变 = 时钟没走</td><td>换电池；或改用上位机时间</td></tr><tr><td>N5</td><td><code>101.01</code> = 0</td><td>若为 1 = 该点被程序外占用</td><td>换点，或先查是谁在写</td></tr><tr><td>N6</td><td>四个计数器全 0</td><td>有非 0 = 已经在计数</td><td>说明有人用，不能当空闲</td></tr><tr><td>N7</td><td><code>100.06</code>/<code>100.07</code> = 1</td><td>若为 0 = 常 ON 失效，接线异常</td><td>查这两根线接什么，再决定能否做第四轴</td></tr><tr><td>N9</td><td>输 4000 → PV 增 40000</td><td>增量不是 10 倍 = 换算系数要重标</td><td>按实测比例改除数</td></tr></tbody></table></div>
+<p><strong>能开始做的顺序：</strong></p>
+<ol>
+<li>显示（N1 通过即可）——纯上位机，零风险</li>
+<li>面板按钮 + 指示灯（N5 通过）——加一段梯形图，走下载纪律</li>
+<li>DA 输出（N8 通过）——要先有明确用途和下游接法</li>
+<li>其余（HSC/PWM/端口3/串口2）——先出接线方案，再谈程序</li>
+</ol>
+<hr>
+
+<h2>5 安全边界</h2>
+<ol>
+<li><strong>A 区是只读区</strong>。<code>A000~A447</code> 只能读，写不进去，所以探测里绝不写 A 区。</li>
+<li><strong>A 区区码是 <code>B3</code>，不是 <code>30</code></strong>。<code>30</code> 是 CIO 位区，用它读 A 区会读到别的东西。见附录。</li>
+<li><strong>CIO 区写会立刻改变输出</strong>。<code>CIO 210/211</code> 是 DA，<code>CIO 100/101</code> 是输出点，写之前想清楚接了什么。</li>
+<li><strong>探测期间 COM2 独占</strong>。旧上位机不停掉会抢帧，两边都读不到。</li>
+<li><strong>本工具不是安全功能</strong>。面板按钮走 PLC 也只是工艺停止，不替代硬件急停回路。</li>
+<li><strong>供气、点火、喷油不在探测范围内</strong>。探测只用一次小行程移动，其余全程静止。</li>
+</ol>
+<hr>
+
+<h2>附录 A 报文清单</h2>
+<p>区码：DM 字 <code>82</code>、A（AR）字 <code>B3</code>、CIO 字 <code>B0</code>。</p>
+<h3>只读</h3>
+<div class="tw"><table><thead><tr><th>用途</th><th>报文</th></tr></thead><tbody><tr><td>A270~A273（HSC0/1）</td><td><code>@00FA0000000000101B3010E00000476*</code></td></tr><tr><td>A276~A281（端口0/1 PV+状态）</td><td><code>@00FA0000000000101B3011400000604*</code></td></tr><tr><td>A316~A319（HSC2/3）</td><td><code>@00FA0000000000101B3013C00000473*</code></td></tr><tr><td>A322~A329（端口2/3 PV+状态）</td><td><code>@00FA0000000000101B3014200000809*</code></td></tr><tr><td>A351~A354（时钟）</td><td><code>@00FA0000000000101B3015F00000470*</code></td></tr><tr><td>A434（内置模拟标志）</td><td><code>@00FA0000000000101B301B200000176*</code></td></tr><tr><td>A438~A439（端口2/3 异常码）</td><td><code>@00FA0000000000101B301B600000271*</code></td></tr><tr><td>A444~A445（端口0/1 异常码）</td><td><code>@00FA0000000000101B301BC00000204*</code></td></tr><tr><td>A500（I/O 保持标志）</td><td><code>@00FA0000000000101B301F400000174*</code></td></tr><tr><td>A642~A643（模拟电位器）</td><td><code>@00FA0000000000101B302820000020C*</code></td></tr><tr><td>CIO1（输入 <code>1.00~1.15</code>）</td><td><code>@00FA0000000000101B0000100000105*</code></td></tr><tr><td>CIO100~101（输出）</td><td><code>@00FA0000000000101B0006400000205*</code></td></tr><tr><td>D13~D19（内建 AI 有效值）</td><td><code>@00FA000000000010182000D0000070E*</code></td></tr><tr><td>D100~D103（内建 AI 原始值）</td><td><code>@00FA00000000001018200640000047B*</code></td></tr><tr><td>D600~D613（位置镜像）</td><td><code>@00FA00000000001018202580000087A*</code></td></tr></tbody></table></div>
+<h3>写（仅 DA 测试用）</h3>
+<div class="tw"><table><thead><tr><th>用途</th><th>报文</th></tr></thead><tbody><tr><td>写 CIO210 = <code>0000</code></td><td><code>@00FA0000000000102B000D2000001000071*</code></td></tr><tr><td>写 CIO210 = <code>1770</code></td><td><code>@00FA0000000000102B000D2000001177070*</code></td></tr><tr><td>写 CIO210 = <code>2EE0</code></td><td><code>@00FA0000000000102B000D20000012EE073*</code></td></tr></tbody></table></div>
+<p>FCS 全部按 <code>@</code> 到 FCS 前逐字符异或算出，末尾带 <code>\r</code>。</p>
+<hr>
+
+<h2>附录 B 本次修正的两处旧错误</h2>
+<div class="tw"><table><thead><tr><th>位置</th><th>旧写法</th><th>正确写法</th><th>依据</th></tr></thead><tbody><tr><td>A 区读帧区码</td><td><code>30</code></td><td><code>B3</code></td><td>OMRON《HOST LINK 通讯协议》CS/CJ/CP 区码表，AR 字区 <code>B3</code>；<code>30</code> 是 CIO 位区</td></tr><tr><td>端口2 位置镜像</td><td><code>MOVL A326 D608</code> 视为正确</td><td>应为 <code>A322</code></td><td>操作手册附-19：<code>A322/A323</code> 是端口2 当前值，<code>A326</code> 是状态字</td></tr></tbody></table></div>
+<p>第二条不改程序也不影响，上位机直读 <code>A322</code> 即可绕开。</p>
+
+</main></body></html>

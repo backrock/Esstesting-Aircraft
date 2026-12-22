@@ -1,0 +1,193 @@
+{
+  "modbus_tcp": {
+    "simulate": false,
+    "poll_ms": 400,
+    "t1_from_pt100": false,
+    "devices": [
+      {
+        "key": "slave20",
+        "name": "从站APP汇总（主用）",
+        "role": "aggregator",
+        "ip": "127.0.0.1",
+        "port": 502,
+        "unit": 1,
+        "function": 3,
+        "start": 0,
+        "count": 24,
+        "connect_timeout_ms": 800,
+        "channels": [
+          {
+            "name": "pressure",
+            "index": 0
+          },
+          {
+            "name": "pressure2",
+            "index": 1
+          },
+          {
+            "name": "pressure3",
+            "index": 2
+          },
+          {
+            "name": "pressure4",
+            "index": 3
+          },
+          {
+            "name": "pressure5",
+            "index": 4
+          },
+          {
+            "name": "pressure6",
+            "index": 5
+          },
+          {
+            "name": "pressure7",
+            "index": 6
+          },
+          {
+            "name": "pressure8",
+            "index": 7
+          },
+          {
+            "name": "flow",
+            "index": 8
+          },
+          {
+            "name": "flow2",
+            "index": 9
+          },
+          {
+            "name": "flow3",
+            "index": 10
+          },
+          {
+            "name": "flow4",
+            "index": 11
+          },
+          {
+            "name": "flow5",
+            "index": 12
+          },
+          {
+            "name": "flow6",
+            "index": 13
+          },
+          {
+            "name": "flow7",
+            "index": 14
+          },
+          {
+            "name": "flow8",
+            "index": 15
+          },
+          {
+            "name": "pt1",
+            "index": 16
+          },
+          {
+            "name": "pt2",
+            "index": 17
+          },
+          {
+            "name": "pt3",
+            "index": 18
+          },
+          {
+            "name": "pt4",
+            "index": 19
+          },
+          {
+            "name": "pt5",
+            "index": 20
+          },
+          {
+            "name": "pt6",
+            "index": 21
+          },
+          {
+            "name": "pt7",
+            "index": 22
+          },
+          {
+            "name": "pt8",
+            "index": 23
+          }
+        ]
+      },
+      {
+        "key": "pt100",
+        "name": "PT100温度模块（备用）",
+        "role": "pt100",
+        "ip": "192.168.1.12",
+        "port": 502,
+        "unit": 1,
+        "function": 4,
+        "start": 0,
+        "count": 8,
+        "channels": [
+          {
+            "name": "pt1",
+            "index": 0
+          },
+          {
+            "name": "pt2",
+            "index": 1
+          },
+          {
+            "name": "pt3",
+            "index": 2
+          },
+          {
+            "name": "pt4",
+            "index": 3
+          },
+          {
+            "name": "pt5",
+            "index": 4
+          },
+          {
+            "name": "pt6",
+            "index": 5
+          },
+          {
+            "name": "pt7",
+            "index": 6
+          },
+          {
+            "name": "pt8",
+            "index": 7
+          }
+        ]
+      },
+      {
+        "key": "analog",
+        "name": "模拟量模块（备用）",
+        "role": "analog",
+        "ip": "192.168.1.11",
+        "port": 502,
+        "unit": 1,
+        "function": 4,
+        "start": 0,
+        "count": 16,
+        "channels": [
+          {
+            "name": "pressure",
+            "index": 0,
+            "raw_low": 4000.0,
+            "raw_high": 20000.0,
+            "eng_low": 0.0,
+            "eng_high": 400.0
+          },
+          {
+            "name": "flow",
+            "index": 8,
+            "raw_low": 4000.0,
+            "raw_high": 20000.0,
+            "eng_low": 0.0,
+            "eng_high": 20.0
+          }
+        ]
+      }
+    ]
+  }
+}

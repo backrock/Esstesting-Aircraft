@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>燃油检测 probe_demo 文档目录</title><style>
+:root{--ink:#1f2328;--sub:#57606a;--line:#d8dee4;--brand:#12395c;--brand2:#1f5c8b;--soft:#f6f8fa}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f4;color:var(--ink);
+ font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,-apple-system,sans-serif;
+ font-size:15px;line-height:1.78}
+main.doc{max-width:1000px;margin:32px auto;padding:44px 52px 64px;background:#fff;border-radius:6px;
+ box-shadow:0 1px 3px rgba(0,0,0,.10),0 8px 24px rgba(0,0,0,.06)}
+h1{font-size:26px;margin:0 0 8px;padding-bottom:14px;border-bottom:3px solid var(--brand);color:var(--brand)}
+h2{font-size:19px;margin:38px 0 6px;padding:9px 14px;background:#eaf1f8;
+ border-left:6px solid var(--brand2);border-radius:0 4px 4px 0;color:var(--brand)}
+h2 .cnt{font-size:13px;font-weight:400;color:var(--sub);margin-left:8px}
+p.lead{color:var(--sub);font-size:13.5px;margin:6px 0 14px}
+.meta{color:var(--sub);font-size:13px;margin:0 0 8px}
+a.card{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);
+ border-radius:6px;padding:14px 18px;margin:10px 0;background:#fff;transition:.15s}
+a.card:hover{border-color:var(--brand2);box-shadow:0 2px 10px rgba(31,92,139,.13);transform:translateY(-1px)}
+a.card b{display:block;font-size:16px;color:var(--brand);margin-bottom:3px}
+a.card span{display:block;font-size:13.5px;color:var(--sub)}
+a.card .tag{float:right;font-size:12px;color:#8a97a3;font-weight:400}
+.note{margin:16px 0;padding:11px 16px;font-size:13.5px;color:#7a5a1e;background:#fdf6e3;
+ border-left:4px solid #d9b25a;border-radius:0 4px 4px 0}
+.note b{color:#8a5a00}
+code{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:12.5px;background:#eaeff4;
+ color:#0b3d64;padding:1px 5px;border-radius:3px}
+@media print{body{background:#fff}main.doc{box-shadow:none;margin:0;padding:0;max-width:none}}
+@media(max-width:720px){main.doc{margin:0;padding:22px 18px 40px;border-radius:0}}
+</style></head><body><main class="doc">
+<h1>燃油检测 probe_demo · 文档目录</h1>
+<p class="meta">维护日期 2026-12-18　|　共 9 份：第一类 2 份、第二类 6 份、垂直燃烧器 1 份</p>
+<h2>第一类 · PLC 与下位硬件<span class="cnt">2 份</span></h2>
+<p class="lead">现场硬件型号、接线现状、PLC 对下面所有硬件的控制关系、尚未控制的点</p>
+<a class="card" href="A1_柜内硬件与接线.html"><span class="tag">10,895 字</span><b>A1 柜内硬件与接线</b><span>柜内实拍核对的硬件清册：CP1H-XA40DT-D、CP1W-TS004、iCDAM-7520、ADAM-4118、明纬 SMPS、线号速查、三轴驱动链；后半部是现场核对步骤与拍照清单</span></a>
+<a class="card" href="A2_PLC与燃烧器_控制关系与缺口.html"><span class="tag">20,990 字</span><b>A2 PLC 与 Carlin 燃烧器：控制关系与功能缺口</b><span>Carlin ProX 70200 在系统里的角色、PLC 点位与梯形图、控制流程、标准时序、哪些功能还没接、三种改造方案比选、与三轴机构的配合</span></a>
+<h2>第二类 · PLC 与上位机<span class="cnt">6 份</span></h2>
+<p class="lead">通信协议、报文格式、地址表、上位机程序逻辑、测试与验证</p>
+<a class="card" href="B1_CP1H通信协议与地址.html"><span class="tag">14,567 字</span><b>B1 CP1H 通信协议与地址</b><span>HostLink-FA 报文结构与实测帧、DM 地址表（实测值）、A 区地址、脉冲指令用量、PLS2 参数块解读</span></a>
+<a class="card" href="B2_上位机程序逻辑与线程.html"><span class="tag">19,437 字</span><b>B2 上位机程序逻辑与线程</b><span>集成商原程序 COM1/COM2/COM3 完整逻辑与写动作总表；AeroFuelDetect 的进程、线程、停止链路、探活重启</span></a>
+<a class="card" href="B3_通信联调测试用例.html"><span class="tag">5,410 字</span><b>B3 通信联调测试用例</b><span>测试分级、三个口的参数、A~E 组用例、禁止写动作清单、复刻照抄要点</span></a>
+<a class="card" href="B4_脉冲停止_方案定版与验证.html"><span class="tag">20,886 字</span><b>B4 脉冲停止：方案、定版与上线验证</b><span>问题定位与指令分配、PLC 定版梯形图与上位机定版报文、时序、风险清单、上线前三层验证与回滚</span></a>
+<a class="card" href="B5_新功能需求与探测方案.html"><span class="tag">6,503 字</span><b>B5 新功能需求与探测方案</b><span>位置显示口径、端口 2 镜像读错、加功能前必测项、只读探测程序与安全边界</span></a>
+<a class="card" href="B6_看板与MT3A_协议与报文.html"><span class="tag">12,804 字</span><b>B6 看板与 MT3A：Modbus TCP 协议与报文</b><span>看板寄存器表、Wireshark 实际报文逐条、帧结构、异常码、码值换算、轮询约束、探测方法</span></a>
+<h2>单独一册 · 新垂直燃烧器台架<span class="cnt">1 份</span></h2>
+<p class="lead">另一套设备，与上面两类不共用控制器，单独维护</p>
+<a class="card" href="19_垂直燃烧器台架_设备与接线.html"><span class="tag">3,893 字</span><b>19 垂直燃烧器台架：设备与接线</b><span>台达 ECMA-C30804RS 伺服 + PLF90J 减速机 + 86CM120 步进、8 支 K 型热偶、Autonics 接近开关、SUNTEC 泵、Carlin 70200</span></a>
+<div class="note"><b>归档</b>：合并前的 14 份旧 HTML 在 <code>_old_20261218\</code>，13 份 Markdown 原件在 <code>_md_archive\</code>。两者都已由上面 9 份取代，确认无误后可整目录删除。以后接线、型号有变更，直接改对应那一份，不再另起新文档。</div>
+</main></body></html>

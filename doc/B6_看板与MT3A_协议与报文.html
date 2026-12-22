@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B6 看板与 MT3A：Modbus TCP 协议与报文</title><style>
+:root{--ink:#1f2328;--sub:#57606a;--line:#d8dee4;--brand:#12395c;--brand2:#1f5c8b;--soft:#f6f8fa}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f4;color:var(--ink);
+ font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,-apple-system,sans-serif;
+ font-size:15px;line-height:1.78}
+main.doc{max-width:1000px;margin:32px auto;padding:44px 52px 64px;background:#fff;border-radius:6px;
+ box-shadow:0 1px 3px rgba(0,0,0,.10),0 8px 24px rgba(0,0,0,.06)}
+h1,h2,h3,h4,h5{color:var(--brand);line-height:1.35;font-weight:700}
+h1{font-size:26px;margin:0 0 8px;padding-bottom:14px;border-bottom:3px solid var(--brand)}
+h2{font-size:21px;margin:42px 0 14px;padding:10px 14px;background:#eaf1f8;border-left:6px solid var(--brand2);border-radius:0 4px 4px 0}
+h3{font-size:17px;margin:28px 0 10px;padding-left:10px;border-left:4px solid #b9cbdc;color:var(--brand2)}
+h4{font-size:15.5px;margin:20px 0 8px}
+h5{font-size:14.5px;margin:16px 0 6px;color:var(--brand2)}
+p{margin:10px 0}
+a{color:var(--brand2)}
+strong{color:#0b2d4a}
+hr{border:0;border-top:1px solid var(--line);margin:30px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+blockquote{margin:16px 0;padding:10px 16px;color:var(--sub);background:var(--soft);
+ border-left:4px solid #b6c2cd;border-radius:0 4px 4px 0}
+blockquote p{margin:4px 0}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:var(--brand);color:#fff;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#f7f9fb}
+tbody tr:hover{background:#eef4fa}
+code{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:13px;background:#eaeff4;
+ color:#0b3d64;padding:1px 5px;border-radius:3px;word-break:break-word}
+pre{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--brand2);
+ border-radius:4px;padding:14px 16px;overflow-x:auto;margin:16px 0;line-height:1.62}
+pre code{background:none;color:var(--ink);padding:0;font-size:12.8px;border-radius:0}
+.meta{color:var(--sub);font-size:13px;margin:0 0 22px}
+.note{margin:14px 0;padding:9px 14px;font-size:13.5px;color:#7a5a1e;background:#fdf6e3;
+ border-left:4px solid #d9b25a;border-radius:0 4px 4px 0}
+.toc{background:#f7f9fb;border:1px solid var(--line);border-radius:5px;padding:14px 20px;margin:0 0 30px;font-size:14px}
+.toc b{display:block;margin-bottom:6px;color:var(--brand)}
+.toc a{display:block;padding:2px 0;text-decoration:none;color:#2c5d86}
+.toc a:hover{text-decoration:underline}
+.toc .sub{padding-left:20px;color:#57606a;font-size:13.5px}
+.back{display:inline-block;margin-bottom:18px;font-size:13px;color:var(--sub);text-decoration:none}
+.back:hover{color:var(--brand2)}
+@media print{body{background:#fff}main.doc{box-shadow:none;margin:0;padding:0;max-width:none}
+ h2{page-break-after:avoid}table,pre,blockquote{page-break-inside:avoid}.back,.toc{display:none}}
+@media(max-width:720px){main.doc{margin:0;padding:22px 18px 40px;border-radius:0}th{white-space:normal}}
+</style></head><body><main class="doc">
+<a class="back" href="index.html">&larr; 返回目录</a>
+<h1>B6 看板与 MT3A：Modbus TCP 协议与报文</h1>
+<p class="meta">第二类：PLC ↔ 上位机（六）｜寄存器表、实际报文、帧结构、异常码、码值换算、轮询约束、抓包记录</p>
+<div class="toc"><b>目录</b>
+<a href="#p1">一、看板寄存器表</a>
+<div class="sub">1. 寄存器映射</div>
+<div class="sub">2. 四条必须记住的注意事项</div>
+<div class="sub">3. 与旧资料的差异</div>
+<div class="sub">4. 下一步（现场）</div>
+<div class="sub">5. 重要修正（2026-12-03 晚，依据现场配置页截图）</div>
+<a href="#p7">二、现场报文与抓包</a>
+<div class="sub">三、实际报文（逐条）</div>
+<div class="sub">四、看板编号与协议地址的对照</div>
+<div class="sub">七、实现要点</div>
+<div class="sub">八、自检清单</div>
+<div class="sub">九、一句话总结</div>
+<div class="sub">一、三次握手（3 个包，与 Modbus 无关）</div>
+<div class="sub">二、包 4：读 24 个寄存器的请求（真正干活的包）</div>
+<div class="sub">三、包 5：应答（57 字节）</div>
+<div class="sub">四、包 6：客户端 ACK</div>
+<div class="sub">五、断开（结束时）</div>
+<div class="sub">六、整条时间线</div>
+<div class="sub">七、抓包时的几个实操点</div>
+<a href="#p20">三、MT3A 协议知识</a>
+<div class="sub">1. 网络与物理形态</div>
+<div class="sub">2. Modbus TCP 报文结构</div>
+<div class="sub">3. 功能码与协议上限</div>
+<div class="sub">4. 异常码含义（现场排障用）</div>
+<div class="sub">5. MT3A 寄存器地址规则</div>
+<div class="sub">6. 码值 → 物理量</div>
+<div class="sub">7. 现场拓扑（当前认知，待核）</div>
+<div class="sub">8. 探测方法论（菜单 6 的设计依据）</div>
+<div class="sub">9. 待现场确认清单（核对后回填）</div>
+<div class="sub">10. 轮询（菜单 7）的约束</div>
+<div class="sub">11. 已弃用资料（仅留档，不作依据）</div>
+<div class="sub">附：术语</div>
+<div class="sub">修订记录</div>
+</div>
+<h2 id="p1">一、看板寄存器表</h2>
+
+<blockquote>
+<p>来源：现场提供的《看板通信表》截图（主机 <code>192.168.1.xx</code>），2026-12-03 录入。
+这是目前<strong>唯一权威</strong>的寄存器清单，优先于之前从旧工程反推的任何地址假设。</p>
+</blockquote>
+
+<h3 id="1">1. 寄存器映射</h3>
+<table>
+<thead>
+<tr>
+<th>序号</th>
+<th>4xxxx 寄存器号</th>
+<th>PDU 地址（FC03 用）</th>
+<th>名称</th>
+<th>分组</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>40001</td>
+<td>0x0000</td>
+<td>压力反馈1</td>
+<td>压力</td>
+</tr>
+<tr>
+<td>2</td>
+<td>40002</td>
+<td>0x0001</td>
+<td>压力反馈2</td>
+<td>压力</td>
+</tr>
+<tr>
+<td>3</td>
+<td>40003</td>
+<td>0x0002</td>
+<td>压力反馈3</td>
+<td>压力</td>
+</tr>
+<tr>
+<td>4</td>
+<td>40004</td>
+<td>0x0003</td>
+<td>压力反馈4</td>
+<td>压力</td>
+</tr>
+<tr>
+<td>5</td>
+<td>40005</td>
+<td>0x0004</td>
+<td>压力反馈5</td>
+<td>压力</td>
+</tr>
+<tr>
+<td>6</td>
+<td>40006</td>
+<td>0x0005</td>
+<td>压力反馈6</td>
+<td>压力</td>
+</tr>
+<tr>
+<td>7</td>
+<td>40007</td>
+<td>0x0006</td>
+<td>压力反馈7</td>
+<td>压力</td>
+</tr>
+<tr>
+<td>8</td>
+<td>40008</td>
+<td>0x0007</td>
+<td>压力反馈8</td>
+<td>压力</td>
+</tr>
+<tr>
+<td>9</td>
+<td>40009</td>
+<td>0x0008</td>
+<td>流量反馈1</td>
+<td>流量</td>
+</tr>
+<tr>
+<td>10</td>
+<td>40010</td>
+<td>0x0009</td>
+<td>流量反馈2</td>
+<td>流量</td>
+</tr>
+<tr>
+<td>11</td>
+<td>40011</td>
+<td>0x000A</td>
+<td>流量反馈3</td>
+<td>流量</td>
+</tr>
+<tr>
+<td>12</td>
+<td>40012</td>
+<td>0x000B</td>
+<td>流量反馈4</td>
+<td>流量</td>
+</tr>
+<tr>
+<td>13</td>
+<td>40013</td>
+<td>0x000C</td>
+<td>流量反馈5</td>
+<td>流量</td>
+</tr>
+<tr>
+<td>14</td>
+<td>40014</td>
+<td>0x000D</td>
+<td>流量反馈6</td>
+<td>流量</td>
+</tr>
+<tr>
+<td>15</td>
+<td>40015</td>
+<td>0x000E</td>
+<td>流量反馈7</td>
+<td>流量</td>
+</tr>
+<tr>
+<td>16</td>
+<td>40016</td>
+<td>0x000F</td>
+<td>流量反馈8</td>
+<td>流量</td>
+</tr>
+<tr>
+<td>17</td>
+<td>40017</td>
+<td>0x0010</td>
+<td>温度反馈1</td>
+<td>温度</td>
+</tr>
+<tr>
+<td>18</td>
+<td>40018</td>
+<td>0x0011</td>
+<td>温度反馈2</td>
+<td>温度</td>
+</tr>
+<tr>
+<td>19</td>
+<td>40019</td>
+<td>0x0012</td>
+<td>温度反馈3</td>
+<td>温度</td>
+</tr>
+<tr>
+<td>20</td>
+<td>40020</td>
+<td>0x0013</td>
+<td>温度反馈4</td>
+<td>温度</td>
+</tr>
+<tr>
+<td>21</td>
+<td>40021</td>
+<td>0x0014</td>
+<td>温度反馈5</td>
+<td>温度</td>
+</tr>
+<tr>
+<td>22</td>
+<td>40022</td>
+<td>0x0015</td>
+<td>温度反馈6</td>
+<td>温度</td>
+</tr>
+<tr>
+<td>23</td>
+<td>40023</td>
+<td>0x0016</td>
+<td>温度反馈7</td>
+<td>温度</td>
+</tr>
+<tr>
+<td>24</td>
+<td>40024</td>
+<td>0x0017</td>
+<td>温度反馈8</td>
+<td>温度</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>三组各 8 路，连续排列，共 <strong>24 个字</strong>（0x0000~0x0017）。</li>
+<li>一次 <code>FC03 起始 0x0000 数量 24</code> 就能整套读完（单次上限 125 字，远未触顶）。</li>
+<li>也可分组读：压力 <code>0x0000×8</code>、流量 <code>0x0008×8</code>、温度 <code>0x0010×8</code>。</li>
+</ul>
+
+<h3 id="2">2. 四条必须记住的注意事项</h3>
+<ol>
+<li><strong>4xxxx 是文档写法，不是协议地址。</strong> 帧里要填 <code>寄存器号 − 40001</code>，即 40001 → 0x0000。</li>
+<li><strong>温度通道历史上只能用 FC04。</strong> MT3A 手册写明温度只能走 <code>04 读输入寄存器</code>。
+   若该设备已统一，FC03 也能读温度；现场两种都试一遍，以实测为准。</li>
+<li><strong>两个 IP 的分工还没定死。</strong> 之前《点表》截图写「PT100 = 192.168.1.11、模拟量 = 192.168.1.12」，
+   但本表是一条 24 字的连续块。两种可能：
+   - 两台设备各自暴露同样的 24 字布局（最可能）；
+   - 或 <code>.11</code> 只有温度区、<code>.12</code> 只有压力/流量区（与点表一致）。
+   用菜单 6 对两个 IP 各扫一次，看哪段有数据、哪段回 0，即可定性。</li>
+<li><strong>码值要现场锚定，不要照抄系数。</strong> 已知：AR0893 码值 ÷100；0~20 mA 对应 0~20000。
+   压力满量程曾由实测斜率反推为 40 kPa、流量 1000 L/min（与同事 INI 的 250 / 150 差 6 倍，已弃用），
+   但这两个数仍<strong>未经现场锚定</strong>，必须靠台架上的表/标准源核一次。</li>
+</ol>
+
+<h3 id="3">3. 与旧资料的差异</h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>旧资料</th>
+<th>本表</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>通道数</td>
+<td>16 路（点表截图）</td>
+<td>24 路（压力8 + 流量8 + 温度8）</td>
+</tr>
+<tr>
+<td>温度位置</td>
+<td>分散、未明确定义</td>
+<td>固定 40017~40024</td>
+</tr>
+<tr>
+<td>功能码</td>
+<td>温度只能用 04</td>
+<td>待实测（03/04 都试）</td>
+</tr>
+</tbody>
+</table>
+<p>结论：以本表为准，旧点表的 16 路布局作废。</p>
+
+<h3 id="4">4. 下一步（现场）</h3>
+<ol>
+<li>菜单 <code>6</code> MT3A 网口探测：对 <code>192.168.1.11</code> 与 <code>192.168.1.12</code> 各跑一次。</li>
+<li>看输出：哪台能读 24 字、哪台只能读 8 字、哪段是 <code>0x7FFF</code>（断偶/无效码）。</li>
+<li>用 §1 的表把 <code>log/mt3a_map.csv</code> 的通道名改成 <code>P1~P8 / F1~F8 / T1~T8</code>，系数等锚定后再填。</li>
+<li>菜单 <code>7</code> 跑 1 分钟，与同事软件的读数逐秒对齐，验证码值与系数。</li>
+</ol>
+<hr>
+
+<h3 id="5-2026-12-03">5. 重要修正（2026-12-03 晚，依据现场配置页截图）</h3>
+<p>现场拍到的模块配置页确认了设备身份，本表 §1 的「24 字连续块」需要打折扣：</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>配置页上的值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>型号</td>
+<td><strong>MT3A-AR0893</strong>（艾莫迅，8 路温度模块）</td>
+</tr>
+<tr>
+<td>固件 / MAC</td>
+<td>1.5 - 1.10 / 84:B3:B6:E0:DB:15</td>
+</tr>
+<tr>
+<td>网络主从</td>
+<td>网络主站</td>
+</tr>
+<tr>
+<td>网络主站 IP</td>
+<td><strong>192.168.1.12</strong></td>
+</tr>
+<tr>
+<td>从站 IP1~16</td>
+<td>192.168.1.20 ~ 192.168.1.35</td>
+</tr>
+<tr>
+<td><strong>网络从站数量</strong></td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>本地端口</td>
+<td><strong>502</strong></td>
+</tr>
+<tr>
+<td>上位机 IP:端口</td>
+<td>192.168.1.13 : 8080</td>
+</tr>
+<tr>
+<td>网关 / 掩码</td>
+<td>192.168.1.1 / 255.255.255.0</td>
+</tr>
+<tr>
+<td><strong>本机只读寄存器 RO</strong></td>
+<td><strong>个数 8，地址 0</strong></td>
+</tr>
+</tbody>
+</table>
+<p>由此得到三条硬结论：</p>
+<ol>
+<li><strong>「一次 FC03 0x0000×24 读完」大概率不通。</strong> 本机只开放 8 个 RO，读 24 会被回异常码 02。
+   必须分段：<code>0x0000×8</code> / <code>0x0008×8</code> / <code>0x0010×8</code>，每段独立判成败。</li>
+<li><strong>24 字更可能是拼出来的，不是一块连续区。</strong> 手册写明级联从站的寄存器会映射到主站，
+   8（本机温度）+ 8 + 8 = 24 正好对上；但配置页当前 <code>网络从站数量 = 0</code>，
+   意味着主站此刻<strong>没有在采集任何从站</strong> —— 这能解释看板上压力/流量恒为 0（读到的确实是 0，不是通讯断）。</li>
+<li><strong>192.168.1.11 在配置页里根本不存在</strong>（只有 .12 主站、.13 上位机、.20~.35 从站）。
+   <code>.11</code> 要么是另一台模块，要么地址记串了。最快的确认方式：在看板机上用浏览器打开
+   <code>http://192.168.1.11</code>，同系列模块会直接弹出同样的配置页，型号和寄存器数量一目了然。</li>
+</ol>
+<p>另：模块作为 TCP 服务端<strong>最多接受 2 个客户端</strong>。看板若占满名额，我们的探测会连不上或被踢，
+此时不要误判成"设备离线"，先停看板。</p>
+<p>工具侧已按上述结论做了「菜单 10：看板 Modbus TCP 矩阵探测」，见 <code>README.md</code>。</p>
+
+<h2 id="p7">二、现场报文与抓包</h2>
+
+<blockquote>
+<p>依据：2026-12-03 现场实测（</p>
+<p><code>log/board_probe_20261203_163421.csv</code></p>
+<p>）+ 两台模块配置页截图。
+所有报文均为</p>
+<p><strong>实际发出的请求</strong></p>
+<p>与</p>
+<p><strong>实际收到的应答</strong></p>
+<p>，不是纸面推测。</p>
+</blockquote>
+<hr>
+
+<p class="note">原「一、链路参数」一节已删除：与第三部分「MT3A 协议知识」第 1 节重复。</p>
+<p class="note">原「二、帧结构」一节已删除：与第三部分「MT3A 协议知识」第 2 节重复。</p>
+<h3 id="_5">三、实际报文（逐条）</h3>
+<h4 id="1-11-16-8-8">1）读 <code>.11</code> 的 16 个寄存器 —— 压力 8 + 流量 8，一帧拿完</h4>
+<p>请求</p>
+<pre><code>00 01 00 00 00 06 01 04 00 00 00 10
+└TID┘ └PID┘ └LEN┘ U  FC  └起始┘ └数量┘
+</code></pre>
+<ul>
+<li>TID=<code>00 01</code>，PID=<code>00 00</code>，LEN=<code>00 06</code>，Unit=<code>01</code>，FC=<code>04</code>，起始 =<code>0x0000</code>，数量 =<code>0x0010</code>=16</li>
+</ul>
+<p>应答（实测）</p>
+<pre><code>00 01 00 00 00 23 01 04 20
+0F A4  00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0F A2  00 00 00 00 00 00 00 00 00 00 00 00 00 00
+</code></pre>
+<ul>
+<li>
+<p>LEN=<code>00 23</code>=35 = 1 (Unit)+1 (FC)+1 (字节数)+32 (数据)</p>
+</li>
+<li>
+<p>字节数 =<code>0x20</code>=32</p>
+</li>
+<li>
+<p>第 1 个字 <code>0x0FA4</code> = 4004 → 4.004 mA（压力零位）</p>
+</li>
+<li>
+<p>第 9 个字 <code>0x0FA2</code> = 4002 → 4.002 mA（流量零位）</p>
+</li>
+<li>
+<p>其余 14 个字为 0</p>
+</li>
+</ul>
+<h4 id="2-12-8">2）读 <code>.12</code> 的 8 个寄存器 —— 温度</h4>
+<p>请求</p>
+<pre><code>00 02 00 00 00 06 01 04 00 00 00 08
+</code></pre>
+<p>应答（实测）</p>
+<pre><code>00 02 00 00 00 13 01 04 10
+80 00 80 00 80 00 80 00 80 00 80 00 80 00 80 00
+</code></pre>
+<ul>
+<li>
+<p>LEN=<code>00 13</code>=19 = 1+1+1+16</p>
+</li>
+<li>
+<p>8 个字全为 <code>0x8000</code> = 32768 → 无效 / 断偶</p>
+</li>
+</ul>
+<h4 id="3-11-0x0010-8">3）读 <code>.11</code> 的 <code>0x0010</code> 起 8 个 —— 地址越界</h4>
+<pre><code>请求  00 04 00 00 00 06 01 04 00 10 00 08
+应答  00 04 00 00 00 03 01 84 02
+</code></pre>
+<p><code>84</code> = FC04 置异常位，<code>02</code> = 非法数据地址。<code>.11</code> 只有 16 个，<code>0x0010</code> 已越界。</p>
+<h4 id="4-11-0x0000-24">4）读 <code>.11</code> 的 <code>0x0000</code> 起 24 个 —— 数量越界</h4>
+<pre><code>请求  00 05 00 00 00 06 01 04 00 00 00 18
+应答  00 05 00 00 00 03 01 84 03
+</code></pre>
+<p><code>03</code> = 非法数据值（数量超限）。<strong>注意数量是 24 =&#x20;</strong><code>0x0018</code><strong>，不是&#x20;</strong><code>0x24</code><strong>。</strong></p>
+<p>这条报文证实：24 个字<strong>不可能从一台设备一次读完</strong>，必须 <code>.11</code> 读 16 + <code>.12</code> 读 8 分两帧。</p>
+<h4 id="5-fc03">5）用 FC03 读 —— 功能码不支持</h4>
+<pre><code>请求  00 03 00 00 00 06 01 03 00 00 00 08
+应答  00 03 00 00 00 03 01 83 03
+</code></pre>
+<h4 id="6unit0-unit255">6）<code>unit=0</code> / <code>unit=255</code></h4>
+<p>无任何应答，<strong>超时</strong>（不是异常码）。这两条不能算 "设备回错"，是根本没回。</p>
+<hr>
+
+<h3 id="_6">四、看板编号与协议地址的对照</h3>
+<p>看板软件显示的是 <code>40001</code> 起的<strong>展示编号</strong>，协议层根本没有 <code>40001</code> 这个东西。</p>
+<table>
+<thead>
+<tr>
+<th>看板编号</th>
+<th>设备</th>
+<th>协议功能码</th>
+<th>协议地址</th>
+<th>物理含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>40001\~40008</td>
+<td><code>.11</code></td>
+<td>04</td>
+<td><code>0x0000~0x0007</code></td>
+<td>压力 1\~8</td>
+</tr>
+<tr>
+<td>40009\~40016</td>
+<td><code>.11</code></td>
+<td>04</td>
+<td><code>0x0008~0x000F</code></td>
+<td>流量 1\~8</td>
+</tr>
+<tr>
+<td>40017\~40024</td>
+<td><code>.12</code></td>
+<td>04</td>
+<td><code>0x0000~0x0007</code></td>
+<td>温度 1\~8</td>
+</tr>
+</tbody>
+</table>
+<p><code>40001</code> 是 "1 号保持寄存器" 的传统叫法，实际落到这台设备上是 <strong>FC04 输入寄存器 + 地址 0</strong>。照抄 <code>40001</code> 去发帧必然错。</p>
+<hr>
+
+<p class="note">原「五、异常码语义（实测区分）」一节已删除：与第三部分「MT3A 协议知识」第 4 节重复。</p>
+<p class="note">原「六、码值换算」一节已删除：与第三部分「MT3A 协议知识」第 6 节重复。</p>
+<h3 id="_9">七、实现要点</h3>
+<ol>
+<li>
+<p><strong>每 IP 一条长连接</strong>，不要每帧新建。设备只允许 2 个客户端，探测工具自己就占满了。</p>
+</li>
+<li>
+<p><strong>TID 自增</strong>，回包必须校验 <code>TID + UnitID + FC</code>，任一不符即丢弃重发。</p>
+</li>
+<li>
+<p><strong>先读 7 字节 MBAP，再按 Length 读剩余</strong>，不要假设一次 recv 就是一整帧。TCP 会拆包粘包。</p>
+</li>
+<li>
+<p><strong>字节序统一大端</strong>。单寄存器内高字节在前，<code>0F A4</code> → <code>0x0FA4</code>。</p>
+</li>
+<li>
+<p><strong>超时 800 ms，超时后重连</strong>，不要在同一连接上无限重试。</p>
+</li>
+<li>
+<p><strong>禁止发 FC05 / 06 / 15 / 16</strong>。这套台架有燃油泵和加热，误写一个线圈就是现场事故。探测工具全程只发 04。</p>
+</li>
+<li>
+<p>异常码按 "设备答复" 记录，与超时分开计数，写进日志的独立字段。</p>
+</li>
+</ol>
+<hr>
+
+<h3 id="_10">八、自检清单</h3>
+<p>抓包或抓日志时，按这个顺序核对：</p>
+<pre><code>□ 总长 12 字节？            （读请求固定 12）
+□ PID == 0000？
+□ LEN == 0006？             （请求）；应答 LEN == 3 + 2×数量
+□ Unit == 01？
+□ FC == 04？
+□ TID 与请求一致？
+□ 应答 FC 是 04 还是 84？   （84 → 看异常码，不是链路问题）
+</code></pre>
+<p>Wireshark 过滤：<code>tcp.port == 502 &amp;&amp; modbus</code></p>
+<hr>
+
+<h3 id="_11">九、一句话总结</h3>
+<p>对这套台架，采集层只有两条固定帧、每次 800 ms 内往返：</p>
+<pre><code>.11 → 00 xx 00 00 00 06 01 04 00 00 00 10   （16 字：压力 8 + 流量 8）
+.12 → 00 xx 00 00 00 06 01 04 00 00 00 08   （ 8 字：温度 8）
+</code></pre>
+<p>下面按<strong>抓包顺序</strong>逐字节拆。先说明一个前提：两个 APP 在同一台电脑上、对方监听 <code>192.168.1.20</code> 时，Windows 直接在本机协议栈内转发，<strong>网线上一帧都不会出现</strong>；要抓包必须在 “Loopback” 适配器上抓，此时以太网头是全 0 的伪帧。下面按“跨机”写，同机只是头部变一下。</p>
+<hr>
+
+<h3 id="3-modbus">一、三次握手（3 个包，与 Modbus 无关）</h3>
+<h4 id="1-syn">包 1：客户端 → 服务器 SYN</h4>
+<pre><code>以太网头 14B
+  ├ 目的MAC    xx:xx:xx:xx:xx:xx
+  ├ 源MAC      xx:xx:xx:xx:xx:xx
+  └ 类型       08 00          ← IPv4
+
+IP 头 20B
+  45       版本4 + 头长5(20字节)
+  00       DSCP/ECN，一般全 0
+  00 3C    总长度 60 = 20(IP) + 40(TCP) + 0(数据)
+  3A 7F    标识（用于分片重组）
+  40 02    标志 DF=1，不分片
+  40       TTL 64
+  06       上层协议 = TCP（17 是 UDP，01 是 ICMP）
+  1D E5    头校验和
+  C0 A8 01 14   源 IP   192.168.1.20
+  C0 A8 01 14   目的 IP 192.168.1.20（同一个，因为同机）
+
+TCP 头 20B
+  C3 A1       源端口 50081（客户端临时端口，每次变）
+  01 F6       目的端口 502 = 0x01F6
+  1A 2B 3C 4D 序号 seq（随机初始值 ISN）
+  00 00 00 00 确认号 0（SYN 还没有可确认的）
+  80          数据偏移 8 → 8×4 = 32 字节头（含选项）
+  02          标志 = SYN
+  FF FF       窗口 65535
+  xx xx       校验和（覆盖伪首部+TCP头+数据）
+  00 00       紧急指针（URG 未置位，无用）
+
+  TCP 选项 12B（凑够 32 字节头）
+    02 04 05 B4    MSS = 1460
+    01 01          NOP NOP
+    04 02          SACK 允许
+    08 0A xxxx xxxx xxxx xxxx  时间戳
+</code></pre>
+<p><code>seq</code> 必须是随机的（RFC 793 要求），所以抓包时你看到的数每次都不一样，这是正常的。</p>
+<h4 id="2-syn-ack">包 2：服务器 → 客户端 SYN + ACK</h4>
+<pre><code>TCP 头
+  01 F6           源端口 502
+  C3 A1           目的端口 50081（回给客户端）
+  B7 22 91 04     seq（服务器自己的 ISN，随机）
+  1A 2B 3C 4E     ack = 客户端 seq + 1  ← 关键：SYN 占一个序号
+  70              数据偏移 7 = 28 字节头
+  12              标志 = SYN + ACK
+  FF FF           窗口
+</code></pre>
+<h4 id="3-ack">包 3：客户端 → 服务器 ACK</h4>
+<pre><code>TCP 头
+  C3 A1           50081
+  01 F6           502
+  1A 2B 3C 4E     seq = 自己的 ISN + 1
+  B7 22 91 05     ack = 服务器 ISN + 1
+  50              数据偏移 5 = 20 字节（无选项）
+  10              标志 = ACK
+</code></pre>
+<p><strong>到这里连接建立，一个 Modbus 字节都还没发。</strong> 后面所有读寄存器都在这条连接上跑，不再握手。</p>
+<hr>
+
+<h3 id="4-24">二、包 4：读 24 个寄存器的请求（真正干活的包）</h3>
+<p>总长 <strong>52 字节</strong> = 20(IP) + 20(TCP) + 12(Modbus)</p>
+<pre><code>IP 头
+  45 00              版本/头长、DSCP
+  00 34              总长 52 = 0x34
+  ** ** 40 00 06     标识、标志、TTL 64、协议 TCP
+  C0 A8 01 14        源 192.168.1.20
+  C0 A8 01 14        目的 192.168.1.20
+
+TCP 头
+  C3 A1              源端口 50081（同一连接，端口不变）
+  01 F6              目的端口 502
+  1A 2B 3C 4E        序号：上一包 seq + 1
+  B7 22 91 05        确认号
+  50                 数据偏移 5，无选项
+  18                 标志 = PSH + ACK（推给应用层 + 确认）
+  FF FF              窗口
+  ** **              校验和
+  00 00              紧急指针
+</code></pre>
+<p><strong>TCP 负载只有 12 个字节</strong>，这 12 个字节就是 Modbus TCP 的全部：</p>
+<pre><code>00 01 | 00 00 | 00 06 | 01 | 03 | 00 00 | 00 18
+└TID┘  └PID┘  └LEN┘   U    FC   └起始┘  └数量┘
+ MBAP 头 7 字节 ───────┘   PDU 5 字节 ────────┘
+</code></pre>
+<p>逐字节：</p>
+<table>
+<thead>
+<tr>
+<th>偏移</th>
+<th>字节</th>
+<th>字段</th>
+<th>含义</th>
+<th>为什么是这个值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td><code>00</code></td>
+<td>事务标识高字节</td>
+<td>高 8 位</td>
+<td>自增计数</td>
+</tr>
+<tr>
+<td>1</td>
+<td><code>01</code></td>
+<td>事务标识低字节</td>
+<td>本次第 1 笔</td>
+<td>应答必须回显 0001</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>00</code></td>
+<td>协议标识高</td>
+<td>恒 0</td>
+<td>标识这是 Modbus</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>00</code></td>
+<td>协议标识低</td>
+<td>恒 0</td>
+<td>非 0 即丢弃</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>00</code></td>
+<td>长度高</td>
+<td>后续字节数</td>
+<td>含 Unit ID</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>06</code></td>
+<td>长度低</td>
+<td>6 字节</td>
+<td>1(Unit) + 5(PDU)</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>01</code></td>
+<td>Unit ID</td>
+<td>站号 1</td>
+<td>从站地址</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>03</code></td>
+<td>功能码</td>
+<td><strong>03 读保持寄存器</strong></td>
+<td>40001 起属于保持寄存器</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>00</code></td>
+<td>起始地址高</td>
+<td>0</td>
+<td>40001 → 地址 0</td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>00</code></td>
+<td>起始地址低</td>
+<td>0</td>
+<td></td>
+</tr>
+<tr>
+<td>10</td>
+<td><code>00</code></td>
+<td>数量高</td>
+<td>0</td>
+<td>24 = 0x0018</td>
+</tr>
+<tr>
+<td>11</td>
+<td><code>18</code></td>
+<td>数量低</td>
+<td><strong>24 个</strong></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>三个最容易错的点</strong></p>
+<ol>
+<li>数量 24 写成 <code>00 18</code>，不是 <code>00 24</code>（<code>00 24</code> 是 36 个）</li>
+<li><code>LEN</code> 必须是 6，含 Unit ID；写成 5 会少一个字节</li>
+<li>这里用 <strong>FC03</strong>，别照抄读 <code>.11/.12</code> 的 FC04 —— 那是模块的输入寄存器，人写的从站 40001 起通常是保持寄存器</li>
+</ol>
+<hr>
+
+<h3 id="557">三、包 5：应答（57 字节）</h3>
+<pre><code>IP: 00 61 = 97 = 20 + 20 + 57
+TCP:
+  seq    B7 22 91 05      ← 服务器上一包 seq
+  ack    1A 2B 3C 4E+12   ← 确认收到 12 字节
+  50 18                   ← PSH+ACK
+</code></pre>
+<p>Modbus 应答 57 字节：</p>
+<pre><code>00 01 | 00 00 | 00 33 | 01 | 03 | 30 | [48 字节数据]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>偏移</th>
+<th>字节</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0~1</td>
+<td><code>00 01</code></td>
+<td>事务标识，回显请求</td>
+</tr>
+<tr>
+<td>2~3</td>
+<td><code>00 00</code></td>
+<td>协议标识</td>
+</tr>
+<tr>
+<td>4~5</td>
+<td><code>00 33</code></td>
+<td>长度 51 = 1 + 50</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>01</code></td>
+<td>Unit ID</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>03</code></td>
+<td>功能码回显</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>30</code></td>
+<td><strong>字节数 48 = 2 × 24</strong></td>
+</tr>
+<tr>
+<td>9 起</td>
+<td>48 字节</td>
+<td>24 个寄存器，每个 2 字节，大端</td>
+</tr>
+</tbody>
+</table>
+<p>数据区（实测的值）：</p>
+<pre><code>0F A4  00 00 00 00 00 00 00 00    ← 40001 压力1 = 0x0FA4 = 4004
+00 00  00 00 00 00 00 00 00 00    ← 40002~40008
+0F A2  00 00 00 00 00 00 00 00    ← 40009 流量1 = 0x0FA2 = 4002
+00 00  00 00 00 00 00 00 00 00    ← 40010~40016
+80 00  80 00 80 00 80 00          ← 40017~40020 温度 = 0x8000 无效
+80 00  80 00 80 00 80 00          ← 40021~40024
+</code></pre>
+<p><strong>字节序</strong>：<code>0F A4</code> → 4004。如果读成 <code>A4 0F</code> = 42007，就是大小端搞反了，这种错误设备不会报，只会给你一堆离谱的数。</p>
+<hr>
+
+<h3 id="6-ack">四、包 6：客户端 ACK</h3>
+<pre><code>TCP:  seq &lt;自己的&gt;   ack &lt;服务器 seq + 57&gt;   50 10
+</code></pre>
+<p>纯确认，没有负载。下一轮读的时候，这个 ACK 常常被<strong>捎带</strong>进下一个请求包里，抓包时看不到单独的 ACK 包，正常。</p>
+<hr>
+
+<h3 id="_12">五、断开（结束时）</h3>
+<pre><code>FIN+ACK  →   ACK  →   FIN+ACK  →   ACK
+</code></pre>
+<p>四次挥手。如果每秒读一次连续跑几分钟，你会看到<strong>只有第一轮有三次握手，最后一轮才有四次挥手</strong>，中间全是「请求 / 应答 / ACK」的小包。</p>
+<hr>
+
+<h3 id="_13">六、整条时间线</h3>
+<pre><code>      客户端(50081)                     服务器(502)
+  ── SYN  seq=a ────────────────────►
+  ◄──────────────── SYN+ACK seq=b,ack=a+1
+  ── ACK  seq=a+1,ack=b+1 ──────────►
+        ┌── 以下是 Modbus，不再握手 ──┐
+  ── PSH+ACK  12B: 00 01 00 00 00 06 01 03 00 00 00 18 ──►
+  ◄────────── PSH+ACK  57B: 00 01 00 00 00 33 01 03 30 + 48B
+  ── ACK ───────────────────────────►
+  ── PSH+ACK  12B (第二笔，TID=0002) ──►
+  ◄────────── PSH+ACK  57B ─────────────
+       ...重复 N 次...
+  ── FIN+ACK ────────────────────────►
+  ◄──────────────── FIN+ACK
+  ── ACK ───────────────────────────►
+</code></pre>
+<hr>
+
+<h3 id="_14">七、抓包时的几个实操点</h3>
+<p><strong>过滤</strong>：<code>tcp.port == 502</code>，再看 <code>tcp.stream eq 0</code></p>
+<p><strong>同机抓不到</strong>：两边都在 <code>192.168.1.20</code> 上，流量走回环。必须装 Npcap 时勾上 “Support loopback traffic”，抓包选 “Adapter for loopback traffic capture”。那里的“以太网头”是伪的，全 0，但 IP 和 TCP 与上面一模一样。</p>
+<p><strong>看 Modbus 解码</strong>：Wireshark 自带 Modbus/TCP 解析，会自动展开 MBAP 和 PDU；但 <strong><code>modbus</code> 过滤器只匹配自带解码的包</strong>，如果对方端口不是 502，要手动 “Decode As → Modbus TCP”。</p>
+<p><strong>对不上时先看这四处</strong></p>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>大概率原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>有请求没应答，TCP 层也没 RST</td>
+<td>对方应用没读 socket，或 Unit ID 不对</td>
+</tr>
+<tr>
+<td>立刻回 RST</td>
+<td>端口没监听（连 502 但没人听）</td>
+</tr>
+<tr>
+<td>应答但 <code>84/83</code></td>
+<td>异常码，功能码或地址不对</td>
+</tr>
+<tr>
+<td>应答 57 字节但数据全 0</td>
+<td>读通了但对方还没采到值，或起始地址错位</td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="p20">三、MT3A 协议知识</h2>
+
+<blockquote>
+<p>用途：probe_demo 菜单 6（探测）/ 菜单 7（轮询）的设计依据。
+依据：AMSAMOTION《MT3A 系列产品使用手册》V1.2（2025-09-29）§4、§5.4、§6 + 现场实测数据。
+状态：本文件是<strong>活文档</strong>。现场探测、核对完成后回填第 9 节，再改正文。
+置信标记：★★★ 手册原文 / ★★ 实测数据反推 / ★ 推测，待现场验证</p>
+</blockquote>
+<hr>
+
+<h3 id="1">1. 网络与物理形态</h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>内容</th>
+<th>置信</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>接口</td>
+<td>RJ45 以太网，<strong>不是 RS485，没有 RTU</strong></td>
+<td>★★★</td>
+</tr>
+<tr>
+<td>角色</td>
+<td>模块是 <strong>TCP 服务端（Server）</strong>，上位机是客户端</td>
+<td>★★★</td>
+</tr>
+<tr>
+<td>端口</td>
+<td>502（出厂，可改）</td>
+<td>★★★</td>
+</tr>
+<tr>
+<td>默认 IP</td>
+<td>192.168.1.12</td>
+<td>★★★</td>
+</tr>
+<tr>
+<td>默认站号</td>
+<td><strong>1</strong>（范围 1~254）</td>
+<td>★★★</td>
+</tr>
+<tr>
+<td>并发连接</td>
+<td><strong>最多接受 2 个 TCP 客户端</strong></td>
+<td>★★★</td>
+</tr>
+<tr>
+<td>模块自带客户端</td>
+<td>192.168.1.13:8080，站号 1（主动上报用，本项目不用）</td>
+<td>★★★</td>
+</tr>
+<tr>
+<td>网口扩展</td>
+<td>一主最多 16 从，从站数据自动映射进主站寄存器区</td>
+<td>★★★</td>
+</tr>
+<tr>
+<td>从站 IP 规则</td>
+<td>设为"网络从站 n 号站"后，IP 由 192.168.1.12 变成 <strong>192.168.1.2n</strong>；出厂段 192.168.1.20~1.35</td>
+<td>★★★</td>
+</tr>
+<tr>
+<td>主从切换副作用</td>
+<td><strong>改主从/站号参数后 IP 会变，网页就找不到了</strong>，要按新 IP 重新登录</td>
+<td>★★★</td>
+</tr>
+<tr>
+<td>总线错误判定</td>
+<td>默认 2 秒；超时后主站/从站 Run 灯红闪、从站 Link 灯灭</td>
+<td>★★★</td>
+</tr>
+<tr>
+<td>恢复出厂</td>
+<td>上电 30 秒内长按复位键 3 秒</td>
+<td>★★★</td>
+</tr>
+</tbody>
+</table>
+<p><strong>现场两条硬约束</strong></p>
+<ol>
+<li>502 端口最多 2 个连接。同事那套软件还连着时，我们是第 3 个，<strong>会被直接拒绝（connect 成功但立刻断，或连不上）</strong>。探测前先关掉它。</li>
+<li>电脑网卡只能待在一个网段。<code>192.168.1.x</code> 的网卡去扫 <code>192.168.0.x</code> 会<strong>全部超时——那是路由不通，不是设备不在</strong>。要扫两段，得给网卡加第二个 IP，或者改子网掩码。</li>
+</ol>
+<hr>
+
+<h3 id="2-modbus-tcp">2. Modbus TCP 报文结构</h3>
+<p>一帧 = <strong>MBAP 头 7 字节 + PDU</strong>。没有 CRC（RTU 才有），完整性靠 TCP。</p>
+<pre><code>+----------+----------+----------+----------+----------+---------+---------+
+| 事务号    | 协议号    | 长度      | 单元号    | 功能码   | 数据 ... |
+| 2 字节    | 2 字节    | 2 字节    | 1 字节    | 1 字节   | N 字节   |
++----------+----------+----------+----------+----------+---------+---------+
+   \____________________ MBAP (7 字节) ______________/
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>取值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>事务号 Transaction ID</td>
+<td>任意，逐帧递增</td>
+<td>应答原样带回，用来配对。异步多发时必须比对</td>
+</tr>
+<tr>
+<td>协议号 Protocol ID</td>
+<td><strong>固定 0x0000</strong></td>
+<td>不是 0 直接丢弃</td>
+</tr>
+<tr>
+<td>长度 Length</td>
+<td><code>1(单元号) + PDU 字节数</code></td>
+<td><strong>不含自身和前 4 字节</strong>。算错一个字节就整帧错位</td>
+</tr>
+<tr>
+<td>单元号 Unit ID</td>
+<td>模块站号，出厂 1</td>
+<td>TCP 直连时也要填对，填错设备可能不回或回异常</td>
+</tr>
+</tbody>
+</table>
+<p><strong>全部多字节字段都是大端（高字节在前）。</strong></p>
+<h4 id="21-8-0-1">2.1 读 8 个输入寄存器（地址 0 起，站号 1）</h4>
+<pre><code>请求  00 01 00 00 00 06 01 04 00 00 00 08
+      └事务┘ └协议┘ └长度┘ └站┘ └04┘ └起始┘ └数量┘
+      长度 06 = 单元号1 + 功能码1 + 起始2 + 数量2
+
+应答  00 01 00 00 00 13 01 04 10 &lt;16 字节数据&gt;
+      长度 13 = 1 + 1(功能码) + 1(字节数) + 16
+      0x13 = 19，单位是字节
+</code></pre>
+<h4 id="22">2.2 异常应答</h4>
+<p>功能码最高位置 1（<code>04</code> → <code>84</code>），后跟 1 字节异常码，长度字段 = 3。</p>
+<pre><code>00 01 00 00 00 03 01 84 02      ← 站 1 功能码 04 地址越界
+</code></pre>
+<h4 id="23-tcp">2.3 TCP 流式处理的坑</h4>
+<p>TCP 没有消息边界：一次 <code>recv</code> 可能收到<strong>半帧</strong>，也可能一次收到<strong>两帧粘在一起</strong>。必须按 MBAP 的 length 字段自己切包，收满 <code>6 + length</code> 字节才算一帧。probe_demo 里 <code>modbus_tcp_probe.cpp</code> / <code>mt3a_probe.cpp</code> 都是这么做的，不要改成"读一次就当一帧"。</p>
+<hr>
+
+<h3 id="3">3. 功能码与协议上限</h3>
+<table>
+<thead>
+<tr>
+<th>功能码</th>
+<th>用途</th>
+<th>数据区（PLC 式地址）</th>
+<th>MT3A 是否用</th>
+<th>单次上限</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>01</td>
+<td>读线圈</td>
+<td>00001~</td>
+<td>数字量输出回读</td>
+<td>2000 位</td>
+</tr>
+<tr>
+<td>02</td>
+<td>读离散输入</td>
+<td>10001~</td>
+<td>数字量输入</td>
+<td>2000 位</td>
+</tr>
+<tr>
+<td>03</td>
+<td>读保持寄存器</td>
+<td>40001~</td>
+<td><strong>模拟量输出通道（可写区）</strong></td>
+<td>125 字</td>
+</tr>
+<tr>
+<td>04</td>
+<td>读输入寄存器</td>
+<td>30001~</td>
+<td><strong>温度 / 模拟量输入 / 称重</strong></td>
+<td>125 字</td>
+</tr>
+<tr>
+<td>05</td>
+<td>写单线圈</td>
+<td>00001~</td>
+<td>数字量输出</td>
+<td>1 位</td>
+</tr>
+<tr>
+<td>06</td>
+<td>写单寄存器</td>
+<td>40001~</td>
+<td>模拟量输出</td>
+<td>1 字</td>
+</tr>
+<tr>
+<td>0F</td>
+<td>写多线圈</td>
+<td>00001~</td>
+<td>数字量输出</td>
+<td>1968 位</td>
+</tr>
+<tr>
+<td>10</td>
+<td>写多寄存器</td>
+<td>40001~</td>
+<td>模拟量输出</td>
+<td>123 字</td>
+</tr>
+</tbody>
+</table>
+<p><strong>只读场景一律用 04。</strong> 读温度/模拟量用 03 在 MT3A 上读到的是"模拟量输出区"，不是测量值——这是最容易搞错的一条。</p>
+<hr>
+
+<h3 id="4">4. 异常码含义（现场排障用）</h3>
+<table>
+<thead>
+<tr>
+<th>码</th>
+<th>名称</th>
+<th>现场含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>01</td>
+<td>非法功能</td>
+<td>该模块不支持这个功能码。<strong>探测时遇到 01，说明该地址段不是这种数据，考虑退回 03</strong></td>
+</tr>
+<tr>
+<td>02</td>
+<td>非法数据地址</td>
+<td>起始地址或"起始+数量"超出本模块通道数。<strong>探测时用 02 反推真实通道数</strong></td>
+</tr>
+<tr>
+<td>03</td>
+<td>非法数据值</td>
+<td>数量为 0 或超过 125</td>
+</tr>
+<tr>
+<td>04</td>
+<td>从站设备故障</td>
+<td>模块内部异常（通道短路、端子未接等）</td>
+</tr>
+<tr>
+<td>0B</td>
+<td>网关目标无响应</td>
+<td>该单元号下没有设备。<strong>扫描时用它区分"IP 通但没有这个站号"和"端口不通"</strong></td>
+</tr>
+<tr>
+<td>无应答（超时）</td>
+<td>—</td>
+<td>端口没开 / IP 不存在 / 连接数已满 / 网段不通</td>
+</tr>
+</tbody>
+</table>
+<p>这四种结果在菜单 6 里必须分开报告，不能都归成"失败"。现在代码是按这四种分支输出的。</p>
+<hr>
+
+<h3 id="5-mt3a">5. MT3A 寄存器地址规则</h3>
+<p>手册 §6 只给了区段规则，<strong>没有逐个通道的地址表</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>数据类</th>
+<th>PLC 式地址</th>
+<th>MODBUS 地址（从 0 起）</th>
+<th>功能码</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>数字量输入 1~16</td>
+<td>10001~10016</td>
+<td>0x0000~0x000F</td>
+<td>02</td>
+</tr>
+<tr>
+<td>数字量输出 1~16</td>
+<td>00001~00016</td>
+<td>0x0000~0x000F</td>
+<td>01/05/0F</td>
+</tr>
+<tr>
+<td>模拟量输入 / 温度 / 称重</td>
+<td>30001~3XXXX</td>
+<td>0x0000~0xXXXX</td>
+<td>04</td>
+</tr>
+<tr>
+<td>模拟量输出</td>
+<td>40001~4XXXX</td>
+<td>0x0000~0XXXX</td>
+<td>03/06/10</td>
+</tr>
+</tbody>
+</table>
+<p>三条推论：</p>
+<ol>
+<li><strong>通道号即地址</strong>：通道 1 = 地址 0，通道 2 = 地址 1，顺序排列。AR0893 的 8 路就是地址 0~7，AE1630 的 16 路就是地址 0~15。</li>
+<li><strong>"哪个地址是入口温度"手册答不了</strong>，只能靠接线/拔线确认。这就是为什么要现场做一次"拔一根看哪个通道跳变"的核对。</li>
+<li><strong>称重模块一个通道占两个字</strong>（本项目不涉及，但读长度时别按通道数算）。</li>
+</ol>
+<hr>
+
+<h3 id="6">6. 码值 → 物理量</h3>
+<h4 id="61-ar0893-at08b2-at16b2">6.1 温度（AR0893 / AT08B2 / AT16B2）</h4>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>分辨率</td>
+<td>0.01℃</td>
+</tr>
+<tr>
+<td>数字量范围</td>
+<td>−5000 ~ 30000（PT 系列 −50 ~ 300℃）</td>
+</tr>
+<tr>
+<td>换算</td>
+<td><strong>实际温度 = 码值 ÷ 100</strong>（手册原文："读取码值除以 100 为实际温度值"）</td>
+</tr>
+<tr>
+<td>支持传感器</td>
+<td>PT50/100/200/500/1000、CU50/100；两线/三线/四线制</td>
+</tr>
+<tr>
+<td>精度</td>
+<td>PT100 ±0.35℃</td>
+</tr>
+<tr>
+<td>采样</td>
+<td>6 ms/通道</td>
+</tr>
+<tr>
+<td>无效码</td>
+<td>−5000 以下 / 30000 以上 → 断线或超量程</td>
+</tr>
+</tbody>
+</table>
+<p>例：<code>00EF</code> = 239 → 2.39℃；<code>08AD</code> = 2221 → 22.21℃。</p>
+<h4 id="62-ae1630">6.2 模拟量输入（AE1630 等）</h4>
+<table>
+<thead>
+<tr>
+<th>量程</th>
+<th>码值域</th>
+<th>分辨率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0~20 mA</td>
+<td>0 ~ 20000</td>
+<td>0.001 mA</td>
+</tr>
+<tr>
+<td>0~10 V</td>
+<td>0 ~ 10000</td>
+<td>0.001 V</td>
+</tr>
+<tr>
+<td>0~5 V</td>
+<td>0 ~ 10000</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>精度 0.2%FS，采样 0.1 s。</p>
+<h4 id="63-420-ma">6.3 4~20 mA 变送器两点法换算</h4>
+<pre><code>物理值 = (码值 − 4000) / 16000 × 量程      # 4mA 对应码值 4000
+斜率   = 量程 / 16000
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>传感器</th>
+<th>量程</th>
+<th>斜率</th>
+<th>手册/实测</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>压力</td>
+<td>0~40 kPa</td>
+<td>0.0025 /码</td>
+<td>★★ 由实测斜率反推</td>
+</tr>
+<tr>
+<td>压力（对照）</td>
+<td>0~250 kPa</td>
+<td>0.015625 /码</td>
+<td>同事 INI 写的，与数据差 6.25 倍，疑为曲线量程</td>
+</tr>
+<tr>
+<td>流量</td>
+<td>0~1000 L/min</td>
+<td>0.0625 /码</td>
+<td>★★ 由实测斜率反推</td>
+</tr>
+<tr>
+<td>流量（对照）</td>
+<td>0~150 L/min</td>
+<td>0.009375 /码</td>
+<td>同事 INI 写的，与数据差 6.67 倍</td>
+</tr>
+</tbody>
+</table>
+<p><strong>当前采信 40 / 1000</strong>，待变送器铭牌核对。</p>
+<h4 id="64">6.4 无效码与零位识别</h4>
+<table>
+<thead>
+<tr>
+<th>码值</th>
+<th>含义</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 / 0~100</td>
+<td>通道无信号（断线、未接、回路断）</td>
+<td>值列留空，不参与曲线</td>
+</tr>
+<tr>
+<td>3800~4200</td>
+<td>4 mA 零位（正常零点，量程下限量）</td>
+<td>记为 0，不报警</td>
+</tr>
+<tr>
+<td>0x7FFF (32767) / 0x8000 (32768)</td>
+<td><strong>无效码</strong>，不是数据</td>
+<td>必须留空，绝不能换算成 3276.7 这种数</td>
+</tr>
+<tr>
+<td>0xFFFF (65535)</td>
+<td>同无效码</td>
+<td>留空</td>
+</tr>
+</tbody>
+</table>
+<p>那条"流量 3276.7 L/min"就是 32767 ÷ 10，典型的无效码被当数据。</p>
+<hr>
+
+<h3 id="7">7. 现场拓扑（当前认知，待核）</h3>
+<table>
+<thead>
+<tr>
+<th>地址</th>
+<th>假设身份</th>
+<th>依据</th>
+<th>置信</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>192.168.1.11</td>
+<td>温度 AR0893（8 路）</td>
+<td>同事 INI <code>[PT100IP]</code></td>
+<td>★</td>
+</tr>
+<tr>
+<td>192.168.1.12</td>
+<td>模拟量 AE1630（16 路）</td>
+<td>同事 INI <code>[模拟量IP]</code></td>
+<td>★</td>
+</tr>
+<tr>
+<td>192.168.1.12</td>
+<td>也可能是模块出厂 IP</td>
+<td>手册默认</td>
+<td>★★★</td>
+</tr>
+<tr>
+<td>192.168.0.1</td>
+<td>第三方设备（30 寄存器、站号 3）</td>
+<td>同事 INI <code>[IP]</code>/<code>[ID]</code>/<code>[读取数量]</code></td>
+<td>★</td>
+</tr>
+<tr>
+<td>192.168.1.20~1.35</td>
+<td>被设为网络从站的 MT3A</td>
+<td>手册 §4.3</td>
+<td>★★★</td>
+</tr>
+</tbody>
+</table>
+<p>注意 <code>.11</code>/<code>.12</code> 的分配与通信表<strong>正好相反</strong>，两份资料互相矛盾，所以只能探测。若模块被设成网络从站，它根本不在 .11/.12，而在 .20~.35。</p>
+<hr>
+
+<h3 id="8-6">8. 探测方法论（菜单 6 的设计依据）</h3>
+<p>按"先便宜后昂贵"的顺序，每步只用一个判据：</p>
+<ol>
+<li><strong>端口</strong>：TCP 502 连不上 → 不是设备或网段不通，停。</li>
+<li><strong>站号</strong>：试 <code>1</code>（手册默认）、<code>0</code>、<code>3</code>（同事 INI）、<code>255</code>。回 0B 或超时 → 换下一个。</li>
+<li><strong>功能码</strong>：先 <code>04</code>；回 01（非法功能）→ 退 <code>03</code>。回 02 说明地址越界，不是功能码错。</li>
+<li><strong>通道数</strong>：从 8 起，<code>8 → 16 → 32 → 64</code> 由浅到深试，<strong>第一次收到 02 就停</strong>，上一档的长度就是真实通道数。</li>
+</ol>
+<p>这样单台设备最多 4 站号 × 4 长度 × 2 功能码 = 32 次事务，几十毫秒量级，扫 254 个 IP 也可接受。</p>
+<p>扫描参数：<code>192.168.1.</code> 与 <code>192.168.0.</code> 的 1~254，32 线程，250 ms 超时，按任意键可跳过。</p>
+<p><strong>每个通道同时写 4 种解释</strong>（÷100 温度 / ÷10 温度 / 4-20mA 按 250 kPa / 4-20mA 按 150 L/min），用物理锚点打标：室温 23~24℃ 标 ★、3800~4200 标 ★ 4mA 零位、0x7FFF/0x8000 标 ★ 无效码。这样一次探测就能看出每台设备是温度模块还是模拟量模块。输出 <code>log/mt3a_probe_&lt;时间&gt;.csv</code> 和 <code>log/mt3a_map.csv</code> 模板。</p>
+<hr>
+
+<h3 id="9">9. 待现场确认清单（核对后回填）</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>待确认项</th>
+<th>当前假设</th>
+<th>验证方法</th>
+<th>实测结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>温度模块 IP / 站号</td>
+<td>192.168.1.11 / 1</td>
+<td>菜单 6，或网页登录</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>模拟量模块 IP / 站号</td>
+<td>192.168.1.12 / 1</td>
+<td>菜单 6，或网页登录</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td>是否启用网口扩展（设备在 .20~.35）</td>
+<td>未启用</td>
+<td>网页"主从选择/从站数量"</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>通道→物理量对应</td>
+<td>未知</td>
+<td><strong>拔一根线看哪个通道跳变</strong></td>
+<td></td>
+</tr>
+<tr>
+<td>5</td>
+<td>压力变送器量程</td>
+<td>0~40 kPa</td>
+<td>铭牌 / 与机械表对比</td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>流量计量程</td>
+<td>0~1000 L/min</td>
+<td>铭牌 / 与机械表对比</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>192.168.0.1 是什么设备</td>
+<td>第三方 30 寄存器站号 3</td>
+<td>菜单 6 扫到后看数据形态</td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td>模块固件/型号</td>
+<td>AR0893 fw1.5（已由网页截图确认）</td>
+<td>网页首页</td>
+<td>AR0893 / 1.5</td>
+</tr>
+<tr>
+<td>9</td>
+<td>同事软件是否占用连接</td>
+<td>可能</td>
+<td>关掉后重连对比</td>
+<td></td>
+</tr>
+<tr>
+<td>10</td>
+<td>网卡是否同网段</td>
+<td>需双 IP</td>
+<td><code>ipconfig</code> + <code>ping</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<hr>
+
+<h3 id="10-7">10. 轮询（菜单 7）的约束</h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>取值</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>周期</td>
+<td>400 ms 读一次</td>
+<td>手册总线错误判定 2 s，留 5 倍余量</td>
+</tr>
+<tr>
+<td>存盘</td>
+<td>1000 ms 一行，按绝对时刻调度</td>
+<td>避免累计漂移，不丢秒</td>
+</tr>
+<tr>
+<td>事务合并</td>
+<td>按 (IP, 站号, 功能码) 合并连续地址</td>
+<td>一个 IP 一次事务，减少往返</td>
+</tr>
+<tr>
+<td>无效码</td>
+<td>值列留空，原始码照常记录</td>
+<td>不污染曲线，又能回查</td>
+</tr>
+<tr>
+<td>断线</td>
+<td>重连，连续失败计数但不退出</td>
+<td>现场允许插拔</td>
+</tr>
+</tbody>
+</table>
+<hr>
+
+<h3 id="11">11. 已弃用资料（仅留档，不作依据）</h3>
+<table>
+<thead>
+<tr>
+<th>资料</th>
+<th>问题</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>通信表.xlsx</td>
+<td>1.11=PT100 / 1.12=模拟量</td>
+<td>与 INI 相反，弃用</td>
+</tr>
+<tr>
+<td>同事 INI</td>
+<td>250/150 量程与实测数据差 6 倍以上</td>
+<td>非本套数据来源，弃用</td>
+</tr>
+<tr>
+<td>测试报告截图</td>
+<td>流量 3276.7 = 0x7FFF 无效码</td>
+<td>唯一可用信息：单位 kPa/℃/L/min</td>
+</tr>
+<tr>
+<td>历史记录 CSV</td>
+<td>斜率 0.0025 / 0.0625</td>
+<td>用来反推量程 40 / 1000，其余不采信</td>
+</tr>
+</tbody>
+</table>
+<hr>
+
+<h3 id="_1">附：术语</h3>
+<ul>
+<li><strong>MBAP</strong>：Modbus Application Protocol header，TCP 专用的 7 字节头。</li>
+<li><strong>PDU</strong>：功能码 + 数据。</li>
+<li><strong>RO / RW 区</strong>：网页 §5.4 里的只读寄存器区（04 可读）和保持寄存器区（03/06/10）。</li>
+<li><strong>网络主站 / 网络从站</strong>：MT3A 自己的级联角色，和 Modbus 的"主/从"不是一回事，别混。</li>
+</ul>
+<hr>
+
+<h3 id="_2">修订记录</h3>
+<table>
+<thead>
+<tr>
+<th>日期</th>
+<th>版本</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-02</td>
+<td>v1</td>
+<td>依据 MT3A 手册 V1.2 初版整理；量程 40/1000 为实测反推，待铭牌确认</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>（注：部分内容由豆包 AI 生成）</p>
+</blockquote>
+
+</main></body></html>

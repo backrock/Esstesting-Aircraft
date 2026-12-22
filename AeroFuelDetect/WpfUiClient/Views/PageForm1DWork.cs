@@ -150,9 +150,10 @@ namespace WpfAppUI.Views
                         if (WaitUp()) Stage = 18;
                         break;
 
-                    // ---- 18 停止 / 回原点 001F ----
+                    // ---- 18 流程结束（2026-12-18：不再默认回原点，回原点由人工操作）----
                     case 18:
-                        if (Enter(18)) Submit("STOP_TEST");
+                        if (Enter(18))
+                            UiLog("流程结束：设备保持原位、不回原点；需要回原点请人工按页面“回原点 / 停止”。");
                         Stage = 0;
                         break;
                 }

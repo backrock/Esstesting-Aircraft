@@ -58,7 +58,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <table>
 <tr><th>项</th><th>改成</th></tr>
 <tr><td>热电偶平均值的次数</td><td>每个流程<b>只算一次</b>，只算在<b>温度段（热电偶段）</b>；样品段、回热流段、回温度段一律不算（v5 写成“每段满 120 秒都定版”，是错的）</td></tr>
-<tr><td>平均热流速率</td><td>按该燃烧段<b>前 120 秒</b>的 T8/T9 均值差 × 热容；段不足 120 秒时按实际段长结算。顶部进/出水同一口径</td></tr>
+<tr><td>平均热流速率</td><td>按该燃烧段<b>前 120 秒</b>的 T8/T9 均值差 × 该秒真实水流量（ρ·C·V̇·ΔT）；段不足 120 秒时按实际段长结算。顶部进/出水同一口径</td></tr>
 <tr><td>表格与 120 秒的关系</td><td>表格每秒一行、燃烧段内记录；120 秒只决定热电偶均值的取样窗，不影响行、不结束段。v8 起段末不再补不满 1 秒的残余行，行数为整数秒</td></tr>
 </table>
 <div class="ok">
@@ -318,7 +318,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <text x="730" y="120" font-weight="bold">③ 段内热流 _segSumIn / Out</text>
 <text x="730" y="138" fill="#5c6672">进/出水按秒取（不是每帧），分母=秒数</text>
 <text x="730" y="156" fill="#5c6672">读 0 视为该路没刷上 → 沿用上次有效值</text>
-<text x="730" y="174" fill="#5c6672">HeatRate = 热容 × (均值出 − 均值入)</text>
+<text x="730" y="174" fill="#5c6672">HeatRate = ρ·C·流量 × (均值出 − 均值入)</text>
 <text x="730" y="192" fill="#5c6672">段末停累计，换段清零</text>
 
 <line x1="530" y1="64" x2="530" y2="78" stroke="#0f5fa8" stroke-width="1.3"/>

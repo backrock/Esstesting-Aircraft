@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -72,6 +72,7 @@ namespace WpfAppUI.Localization
             ["nav.insulation"] = ("隔音隔热抗烧穿", "Acoustic/thermal burn-through"),
             ["nav.hose"] = ("动力软管组件", "Power hose assembly"),
             ["nav.thermoCal"] = ("热电偶校准", "Thermocouple calibration"),
+            ["nav.heatCal"] = ("热流校准", "Heat-flux calibration"),
             ["nav.probe"] = ("探针台", "Probe console"),
         };
 
@@ -204,9 +205,8 @@ namespace WpfAppUI.Localization
             ["水流速率 L/min"] = "Water flow rate L/min",
             ["进水口温度 ℃"] = "Inlet water temp (C)",
             ["出水口温度 ℃"] = "Outlet water temp (C)",
-            ["液温 ℃"] = "Liquid temp (C)",
-            ["平均热流速率 W"] = "Avg heat rate W",
-            ["平均热通量 kW/m2"] = "Avg heat flux kW/m2",
+            ["热流速率 W"] = "Heat rate W",
+            ["热通量 kW/m2"] = "Heat flux kW/m2",
             ["流体压力 bar"] = "Fluid pressure bar",
             ["流体温度 ℃"] = "Fluid temp (C)",
             ["流体流量 L/min"] = "Fluid flow L/min",
@@ -391,7 +391,6 @@ namespace WpfAppUI.Localization
             ["一次下发 8 个连续寄存器字，起始字由程序固定，无需填写。"] =
                 "Sends 8 consecutive register words; the start word is fixed in code, nothing to fill in.",
             ["热电偶校准 + 热流校准"] = "Thermocouple calibration + heat-flux calibration",
-            ["热电偶校准 + 热流校准（合并子流程）"] = "Thermocouple + heat-flux calibration (merged sub-flow)",
             ["样品测试（旧 Form1D）"] = "Sample test (legacy Form1D)",
             ["热电偶燃烧 s"] = "Thermocouple burn (s)",
             ["热流燃烧 s"] = "Heat-flux burn (s)",
@@ -408,20 +407,11 @@ namespace WpfAppUI.Localization
             ["回读状态字（只读）：DM0018 是限位到位字（旧工程 Form1D 的 WEI1/2/3），十位==1 温度到位、百位==1 热流到位、千位==1 样品到位，个位旧工程不取；DM001A 是输出侧加权字，个位==1 供气通、十位==1 点火通、百位==1 喷油通，其余数值（含 2）都算断。每秒刷新一次。"] =
                 "Read-back status words (read-only): DM0018 is the limit/arrival word (legacy WEI1/2/3) — tens digit==1 temperature in place, hundreds==1 heat flux in place, thousands==1 sample in place, units digit is not used by the legacy project; DM001A is the output word — units==1 air supply on, tens==1 ignition on, hundreds==1 fuel injection on; any other value (including 2) counts as off. Refreshed once per second.",
 
-            // 选择弹窗（MainWindow 代码里 new Window 拼出来的那几个字符串）
+            // 流程结束（不回原点）：两类校准页共用
             ["热电偶校准完成"] = "Thermocouple calibration finished",
-            ["热电偶段已烧完。\n要继续跑热流校准，还是现在回原点？"] =
-                "Thermocouple stage finished.\nContinue with heat-flux calibration, or return to origin now?",
-            ["热电偶段已烧完。\n继续跑热流校准、现在回原点，还是就此停止？"] =
-                "Thermocouple stage finished.\nContinue with heat-flux calibration, return to origin, or stop here?",
-            ["继续热流校准"] = "Continue heat-flux calibration",
             ["停止"] = "Stop",
             ["只终止本次流程，不下发任何指令，设备保持当前状态"] =
                 "Ends this run only; no command is sent and the equipment stays as it is",
-            ["选择：停止（流程结束，不下发指令，设备保持当前状态）"] =
-                "Choice: stop (run ends here, no command sent, equipment stays as it is",
-            ["选择停止失败：流程已不在等待选择状态。"] =
-                "Stop choice failed: the flow is no longer waiting for a choice.",
         };
 
         private static string? Lookup(string zh)

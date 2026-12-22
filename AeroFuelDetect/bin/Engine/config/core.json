@@ -1,0 +1,16 @@
+{
+  "_comment": "调度（CoreEngine）自己的配置：采集节拍、热流通道名、日志切分大小。设备段在 Serial\\config 与 Modbus\\config；日志、数据、ini 的位置由代码按四目录布局写死（Engine\\logs、Engine\\data、Engine\\config\\IniSetting.ini），这里不再配。",
+  "_device_guard": "simulate / write_enabled 属于 COM2 串口设备自保，只在 Serial\\config\\serial.json 里配；调度不设总闸，也不替设备做保护。",
+  "sample_interval_ms": 300,
+  "report": {
+    "pressure_channel": "pressure",
+    "temp_channel": "pt1",
+    "flow_channel": "flow"
+  },
+  "trace_frames": false,
+  "log": {
+    "max_mb": 10
+  },
+  "_csv_removed": "2026-12-08：Excel 与检测报告全部由 WPF 出，C++ 不再写任何 CSV（连续/会话/报告三种都删了），采集值只按 5 秒抽样写一条日志。原来这里的 report.min_delta_c 与 csv.max_mb 已无用，删除。",
+  "_sequence_removed": "2026-12-01 现场口径：任何情况下都不自动控制设备（点火/定位/开阀等危险动作只能人工逐条下发）。原来这里的 sequence_enabled + sequence[] 自动时序表和对应代码已整体删除，配置里不再保留，代码也不再读取。设备写指令只走人工：界面动作按钮、CppService --io-on / --io-off / --act，每条命令只发一帧。"
+}

@@ -1,0 +1,138 @@
+{
+  "_comment": "COM1（RS485 模拟量/仪表总线）的独立配置文件。以前这两段（analog + channels）写在 serial.json 里，和 COM2 的 PLC 配置同住一个文件，改 COM1 的仪表就要碰 COM2 的文件。现在 COM1 由 device/analog_service.cpp 独占，只读这一份；serial.json 只留 COM2。",
+  "_device_guard": "modules[].enabled=false 表示该模块现场没接，打开/轮询时直接跳过，不会把整条总线拖死。五个模块当前全部 false，所以本文件存在与否都不产生任何串口动作。",
+  "analog": {
+    "_comment": "RS485 bus behind ADAM-4520 (RS232<->RS485 transparent converter, no address of its own). Slave addresses and register maps come from the vendor protocol notes in D:\\esstesting\\设备通讯协议.",
+    "_comment2": "ADAM-4117/4118 support 03/06/10 ONLY - they reject 04. Their AI values are 16 bit AD codes at 40001..40008 (offset 0..7); ADAM-4118 is a thermocouple module (cold junction compensated) and needs a thermocouple table, not a linear span. DTME08 keeps PV1..PV8 at 0x0268 (616) scaled x10. Siemens U23/O61 only speak Modbus through the optional COM module: 32 bit big-endian float in two registers.",
+    "_comment3": "FIDAMAT 6 / native U23 / native O61 speak ELAN/CSM (SIPROM GA), a private protocol. Nothing on this bus can be read as Modbus from those units.",
+    "port": "COM1",
+    "baud": 9600,
+    "data_bits": 8,
+    "parity": "N",
+    "stop_bits": 1,
+    "timeout_ms": 500,
+    "modules": [
+      {
+        "name": "DTME08",
+        "slave": 1,
+        "function": 3,
+        "start": 616,
+        "count": 8,
+        "enabled": false
+      },
+      {
+        "name": "TC4118",
+        "slave": 2,
+        "function": 3,
+        "start": 0,
+        "count": 8,
+        "enabled": false
+      },
+      {
+        "name": "AI4117",
+        "slave": 3,
+        "function": 3,
+        "start": 0,
+        "count": 8,
+        "enabled": false
+      },
+      {
+        "name": "U23",
+        "slave": 4,
+        "function": 3,
+        "start": 0,
+        "count": 2,
+        "enabled": false
+      },
+      {
+        "name": "O61",
+        "slave": 5,
+        "function": 3,
+        "start": 0,
+        "count": 2,
+        "enabled": false
+      }
+    ]
+  },
+  "channels": [
+    {
+      "_comment": "Seven thermocouples: the old .NET software read them from PLC DM words 0..9 (value*0.1 degC). Keep plc.words as the live path; the direct ADAM-4118 route is configured here and stays disabled until the wiring is confirmed.",
+      "name": "t1",
+      "module": "TC4118",
+      "index": 0,
+      "raw_low": 0,
+      "eng_low": 0,
+      "raw_high": 65535,
+      "eng_high": 65535,
+      "unit": "AD",
+      "decimals": 0,
+      "enabled": false
+    },
+    {
+      "name": "t_pt1",
+      "module": "DTME08",
+      "index": 0,
+      "raw_low": 0,
+      "eng_low": 0,
+      "raw_high": 10,
+      "eng_high": 1,
+      "unit": "C",
+      "decimals": 1,
+      "enabled": false
+    },
+    {
+      "_comment": "TODO-CAL: pressure transmitter 4-20mA on ADAM-4117.",
+      "name": "pressure",
+      "module": "AI4117",
+      "index": 0,
+      "raw_low": 6554,
+      "eng_low": 0,
+      "raw_high": 32767,
+      "eng_high": 10,
+      "unit": "MPa",
+      "decimals": 3,
+      "enabled": false
+    },
+    {
+      "_comment": "TODO-CAL: flow transmitter 4-20mA on ADAM-4117.",
+      "name": "flow",
+      "module": "AI4117",
+      "index": 1,
+      "raw_low": 6554,
+      "eng_low": 0,
+      "raw_high": 32767,
+      "eng_high": 200,
+      "unit": "L/min",
+      "decimals": 2,
+      "enabled": false
+    },
+    {
+      "_comment": "Siemens U23 with COM module: 32 bit float, high word first.",
+      "name": "co_ppm",
+      "module": "U23",
+      "index": 0,
+      "type": "float32",
+      "raw_low": 0,
+      "eng_low": 0,
+      "raw_high": 1,
+      "eng_high": 1,
+      "unit": "ppm",
+      "decimals": 1,
+      "enabled": false
+    },
+    {
+      "_comment": "OXYMAT 61 with COM module: O2 concentration as float32.",
+      "name": "o2_pct",
+      "module": "O61",
+      "index": 0,
+      "type": "float32",
+      "raw_low": 0,
+      "eng_low": 0,
+      "raw_high": 1,
+      "eng_high": 1,
+      "unit": "%",
+      "decimals": 2,
+      "enabled": false
+    }
+  ]
+}

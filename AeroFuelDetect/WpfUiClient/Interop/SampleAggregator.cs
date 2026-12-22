@@ -25,25 +25,9 @@ namespace WpfAppUI.Interop
         private readonly double[] _avgSumT = new double[7];
         private int _avgN;
 
-        // 本段已结算的秒数 + 120 秒统计窗口（旧工程"前 120 秒累计"的口径）。
-        // 窗口满 120 秒就结算并冻结，之后段的燃烧倒计时再长（可能 >120 s）也不改数。
+        // 本段已结算的秒数：判“燃烧满 120 秒才进报告表格”。
+        // 2026-12-18 起不再有 120 秒冻结窗口：热电偶均值整段累加，段末（燃烧结束/手停）结算一次。
         private int _segSeconds;
-        private bool _avgWindowClosed;
-        private bool _heatWindowClosed;
-        private const int WindowSeconds = 120;
-        private double _heatMeanIn;
-        private double _heatMeanOut;
-
-        // 1.1 版热流：本段累计 T8/T9（旧 SUMTH1/2、SUMTHB1/2）。
-        // 段内秒数不再单独计数：分母就是帧数 _segAvgN，两个计数器同值只会变成冗余状态。
-        private double _segSumIn;
-        private double _segSumOut;
-        private int _segAvgN;
-        private int _heatNIn;
-        private int _heatNOut;
-
-        internal double LastWaterIn { get; private set; }
-        internal double LastWaterOut { get; private set; }
 
         // 段末残余帧不再补行（2026-12-15 口径：表格只留整秒行），所以没有“还有未结算样本吗”的对外查询。
 
@@ -56,10 +40,9 @@ namespace WpfAppUI.Interop
             for (var i = 0; i < 7; i++)
             {
                 _sumT[i] += t7[i];
-                // 120 秒窗口结算后不再往平均值里加，燃烧继续但均值定版。
-                if (!_avgWindowClosed) _avgSumT[i] += t7[i];
+                _avgSumT[i] += t7[i];       // 整段累加，段末一次结算
             }
-            if (!_avgWindowClosed) _avgN++;
+            _avgN++;
             if (_sumN == 0)
                 _sumBaseTs = (_nextBaseTs > 0 && ts - _nextBaseTs < 1000) ? _nextBaseTs : ts;
             _sumN++;
@@ -90,63 +73,8 @@ namespace WpfAppUI.Interop
             return true;
         }
 
-        /// <summary>本段已经结算过多少秒（用来判 120 秒统计窗口）。</summary>
+        /// <summary>本段已经结算过多少秒（判“燃烧满 120 秒才进报告表格”）。</summary>
         internal int SegmentSeconds => _segSeconds;
-
-        /// <summary>120 秒窗口是否已结算过（只关热电偶均值；进/出水有自己的一路窗口）。</summary>
-        internal bool AverageClosed => _avgWindowClosed;
-
-        /// <summary>进/出水那一路的 120 秒窗口是否已结算过。</summary>
-        internal bool HeatClosed => _heatWindowClosed;
-
-        /// <summary>关掉 120 秒窗口：热电偶平均值不再累加；进/出水不受影响（按整段算）。</summary>
-        internal void CloseWindow() => _avgWindowClosed = true;
-
-        /// <summary>段内满 120 秒结算进/出水：按本段前 120 秒的 T8/T9 求均值，之后不再累加。</summary>
-        internal void CloseHeatWindow()
-        {
-            if (_heatWindowClosed || _segAvgN <= 0) return;
-            _heatMeanIn = _heatNIn > 0 ? Math.Round(_segSumIn / _heatNIn, 1, MidpointRounding.AwayFromZero)
-                                       : (LastWaterIn > 0 ? LastWaterIn : double.NaN);
-            _heatMeanOut = _heatNOut > 0 ? Math.Round(_segSumOut / _heatNOut, 1, MidpointRounding.AwayFromZero)
-                                         : (LastWaterOut > 0 ? LastWaterOut : double.NaN);
-            _heatWindowClosed = true;
-        }
-
-        /// <summary>段末结算进/出水：满 120 秒的段已经定过值就不再算；不足 120 秒的段按实际段长结算。</summary>
-        internal void FreezeHeat() => CloseHeatWindow();
-
-        /// <summary>顶部进/出水：窗口没满时给“到目前为止的均值”，满 120 秒定值后固定不变。</summary>
-        internal (double MeanIn, double MeanOut) HeatWindow
-        {
-            get
-            {
-                if (_heatWindowClosed) return (_heatMeanIn, _heatMeanOut);
-                double meanIn = _heatNIn > 0 ? _segSumIn / _heatNIn : (LastWaterIn > 0 ? LastWaterIn : double.NaN);
-                double meanOut = _heatNOut > 0 ? _segSumOut / _heatNOut : (LastWaterOut > 0 ? LastWaterOut : double.NaN);
-                return (meanIn, meanOut);
-            }
-        }
-
-        /// <summary>
-        /// 顶部进水/出水：段内从第一秒起就累计 T8/T9，返回"到目前为止的段内均值"。
-        /// 1.1 版是"计数过 120 秒才开始累加"，可校准段正好 120 秒时永远进不去，
-        /// 顶部就一直是 0（表格列是瞬时值，所以会出现"表格有数、顶部为 0"）。
-        /// 本秒读到 0 视为该路没刷上（换段/定位瞬间 PLC 那一拍没给温度），
-        /// 显示沿用上一次有效值，不把顶部数字打成 0；真值本来就是 0 时保持 0。
-        /// </summary>
-        internal (double MeanIn, double MeanOut) AccumulateHeat(double t8, double t9)
-        {
-            if (_heatWindowClosed) return (_heatMeanIn, _heatMeanOut);
-            if (WaterRule.Valid(t8)) { _segSumIn += t8; _heatNIn++; LastWaterIn = t8; }
-            if (WaterRule.Valid(t9)) { _segSumOut += t9; _heatNOut++; LastWaterOut = t9; }
-            _segAvgN++;
-            // 平均热流速率按“整段”算：段内一直累计，给出的就是“到目前为止的整段均值”，
-            // 段末 FreezeHeat() 把这个值定死，导出的整段数就是它。120 秒只用于热电偶均值，不关这一路。
-            double meanIn = _heatNIn > 0 ? _segSumIn / _heatNIn : (WaterRule.Valid(LastWaterIn) ? LastWaterIn : double.NaN);
-            double meanOut = _heatNOut > 0 ? _segSumOut / _heatNOut : (WaterRule.Valid(LastWaterOut) ? LastWaterOut : double.NaN);
-            return (meanIn, meanOut);
-        }
 
         /// <summary>段累加器结算成 7 个通道的平均值（Σ ÷ 帧数），不碰表格。</summary>
         internal bool TryAverage(out double[] avg, out int frames)
@@ -168,7 +96,6 @@ namespace WpfAppUI.Interop
         {
             _avgN = 0;
             Array.Clear(_avgSumT, 0, _avgSumT.Length);
-            _avgWindowClosed = false;
         }
 
         /// <summary>清空秒累加器（段末把不满 1 秒的几帧写完后调用）。</summary>
@@ -181,26 +108,11 @@ namespace WpfAppUI.Interop
         }
 
         /// <summary>
-        /// 清空热流累计器（含 2 分钟均值与顶部进/出水），对应旧工程复位处把
-        /// SUMTH1/2、SUMTHB1/2、TSTJS2/3、PJTH1/2 全清 0。
-        /// </summary>
-        /// <summary>
-        /// 清空热流累计器（含顶部进/出水与本段的 120 秒窗口），对应旧工程复位处把
-        /// SUMTH1/2、SUMTHB1/2、TSTJS2/3、PJTH1/2 全清 0。热电偶均值不在这里清。
+        /// 换段时清段内计数（段内秒数从 0 起）。热电偶均值不在这里清：整条流程累加，只在“开始试验”时归零。
         /// </summary>
         internal void ResetHeat()
         {
-            _segSumIn = 0;
-            _segSumOut = 0;
-            _segAvgN = 0;
-            _heatNIn = 0;
-            _heatNOut = 0;
-            LastWaterIn = 0;
-            LastWaterOut = 0;
             _segSeconds = 0;
-            _heatWindowClosed = false;
-            _heatMeanIn = 0;
-            _heatMeanOut = 0;
         }
     }
 }

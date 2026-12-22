@@ -1,0 +1,26 @@
+OK   PageStatus  -> PageStatus | 状态监视
+OK   PageAForm4  -> PageAForm4 | 主菜单
+OK   PageForm6  -> PageForm6 | 主菜单  ›  燃油火焰冲击
+OK   PageForm1A item=hose2 -> PageForm1A | 主菜单  ›  燃油火焰冲击  ›  动力软管组件 2
+OK   PageForm1B item=hose2 -> PageForm1B | 主菜单  ›  燃油火焰冲击  ›  动力软管组件 2  ›  基本信息
+OK   PageLocation item=hose2 -> PageLocation | 主菜单  ›  燃油火焰冲击  ›  动力软管组件 2  ›  位置定位
+OK   PageForm1D item=hose2 -> PageForm1D | 主菜单  ›  燃油火焰冲击  ›  动力软管组件 2  ›  样品测试
+OK   PageForm1A item=insulation -> PageForm1A | 主菜单  ›  燃油火焰冲击  ›  隔音隔热抗烧穿
+LANG En ok
+OK   PageAcqParams  -> PageAcqParams | Main menu  ›  Curve & acquisition  ›  Acquisition parameters
+OK   PageTrend  -> PageTrend | Main menu  ›  Curve & acquisition  ›  Trend
+    En texts: Channel: | Data source: | /Choose history file… | /Mini panel | Pressure | 0.600 bar | Flow
+LANG Zh ok
+OK   PageThermoCal item=hose2 -> PageThermoCal | 主菜单  ›  燃油火焰冲击  ›  动力软管组件 2  ›  热电偶校准
+OK   PageAForm4  -> PageAForm4 | 主菜单
+    Zh texts: Aircraft Materials Fire Test | /燃油火焰冲击 | /基本信息 | /样品测试 | /报告查询 | /返回 | /退出
+OK   X axis tick formatter handles fractional seconds
+OK   X axis left tick shows start clock (HH:mm:ss)
+HISTORY FILE source=curve points=70 span=87.97s file=curve_20261212.csv
+OK   rendered X axis matches the loaded history duration (88s)
+OK   manual history file picker is visible
+TREND PageTrend ctx=pagevm sim=True livePts=7 -> 通道： | (*压力) | ( 温度) | ( 流量) | ( 全部（三条分格）) | 数据源： | ( 实时采集) | (*历史文件（CSV）) | /选择历史文件… | /小看板 | 压力 | 0.600 bar | 流量 | 76.92 L/min | 温度 | 25.0 ℃ | 进口压力 | 0.600 bar | 出口压力 | 0.614 bar | 进口流量 | 76.92 L/min | 出口流量 | 84.99 L/min | |　历史来源：汇总口(APP) 127.0.0.1:502 在线 · 直连模块 192.168.1.12:502 在线 · 直连模块 192.168.1.11:502 在线 | 0.66 | 0.63 | 0.6 | 0.57 | 0.54 | 19:40:14 | 22s | 44s | 66s | 88s | bar | 小看板（最近 120 秒） | /✕ | 压力 | 0.600 bar
+OK   rendered X axis matches the loaded history duration (88s)
+OK   manual history file picker is visible
+TRENDLIVE PageTrend ctx=pagevm sim=True livePts=17 -> 通道： | (*压力) | ( 温度) | ( 流量) | ( 全部（三条分格）) | 数据源： | ( 实时采集) | (*历史文件（CSV）) | /选择历史文件… | /小看板 | 压力 | 0.625 bar | 流量 | 76.92 L/min | 温度 | 25.1 ℃ | 进口压力 | 0.625 bar | 出口压力 | 0.623 bar | 进口流量 | 76.92 L/min | 出口流量 | 85.37 L/min | |　历史来源：汇总口(APP) 127.0.0.1:502 在线 · 直连模块 192.168.1.12:502 在线 · 直连模块 192.168.1.11:502 在线 | 0.66 | 0.63 | 0.6 | 0.57 | 0.54 | 19:40:14 | 22s | 44s | 66s | 88s | bar | 小看板（最近 120 秒） | /✕ | 压力 | 0.625 bar
+SMOKE DONE

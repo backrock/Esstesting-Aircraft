@@ -12,7 +12,6 @@
 //   Shell\NavTreeController     左侧导航树（建树/高亮/展开/选中回调）
 //   Shell\ChromeController      顶栏文字、面包屑、状态栏提示、语言框、主题按钮、返回
 //   Shell\ShutdownCoordinator   关窗时的“正在关闭”模态窗与收尾
-//   Views\Dialogs\CalChoiceDialog  热电偶段烧完的二选一对话框
 //   Diagnostics\SmokeRunner     --smoke 无人值守自检
 // =============================================================================
 using System;
@@ -25,7 +24,6 @@ using WpfAppUI.Localization;
 using WpfAppUI.Services;
 using WpfAppUI.Shell;
 using WpfAppUI.ViewModels;
-using WpfAppUI.Views.Dialogs;
 
 namespace WpfAppUI
 {
@@ -40,7 +38,6 @@ namespace WpfAppUI
         private readonly NavTreeController _navTree;
         private readonly ChromeController _chrome;
         private readonly ShutdownCoordinator _shutdown = new();
-        private bool _calChoiceOpen;
         private bool _closing;      // 关窗后不再重启采样定时器
 
         public MainWindow()
@@ -98,51 +95,9 @@ namespace WpfAppUI
                 _chrome.RefreshLangTexts(ContentFrame);
             };
             _chrome.Update();
-            // 校准流程「继续热流校准 / 回原点」的选择弹窗只在这里订阅一次。
-            // 页面由 Nav 缓存、不再每次导航新建，但订阅仍挂在窗口上：一次生命周期只挂一次。
-            AppHost.Current.Engine.ChoiceRequested += OnCalChoiceRequested;
             AppHost.Current.Nav.Go(null, "PageStatus");
 
             if (_smokeMode) new SmokeRunner(ContentFrame, Crumb).Begin();
-        }
-
-        /// <summary>热电偶段烧完：引擎在后台线程触发，切回 UI 线程弹一次选择框。</summary>
-        private void OnCalChoiceRequested()
-        {
-            var app = Application.Current;
-            if (app is null) return;
-            app.Dispatcher.BeginInvoke(new Action(ShowCalChoiceDialog));
-        }
-
-        private void ShowCalChoiceDialog()
-        {
-            if (_calChoiceOpen) return;     // 同一次等待只弹一个框
-            _calChoiceOpen = true;
-            try
-            {
-                var dlg = new CalChoiceDialog(this, Icon);
-                dlg.ShowDialog();
-
-                switch (dlg.Choice)
-                {
-                    case CalChoice.ContinueHeat:
-                        if (!AppHost.Current.Engine.ChooseContinueHeat())
-                            AppHost.Current.Status.AppendLog("选择继续热流校准失败：流程已不在等待选择状态。");
-                        break;
-                    case CalChoice.Origin:
-                        if (!AppHost.Current.Engine.ChooseOrigin())
-                            AppHost.Current.Status.AppendLog("选择回原点失败：流程已不在等待选择状态。");
-                        break;
-                    default:
-                        if (!AppHost.Current.Engine.ChooseStopAtChoice())
-                            AppHost.Current.Status.AppendLog("选择停止失败：流程已不在等待选择状态。");
-                        break;
-                }
-            }
-            finally
-            {
-                _calChoiceOpen = false;
-            }
         }
 
         // ---------------- XAML 事件转发 ----------------

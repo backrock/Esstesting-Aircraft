@@ -1,12 +1,12 @@
 // =============================================================================
 // LiveValuesViewModel：界面上“实时值”这一块（页面只读，写的人只有 CoreBridge）
-//   T1..T9 / WaterIn / WaterOut / Liquid / WaterRate / HeatRate / HeatFlux /
+//   T1..T9 / WaterIn / WaterOut / WaterRate / HeatRate / HeatFlux /
 //   Pressure / FluidTemp / Flow，以及全部 *Display 占位逻辑（无值显示 "--"）。
 // 三条曲线页顶部的网口 I/O 数值（TrendP/T/F）及其文字也在这里，
 // 因为它们的 *Display 与流程页共用同一套“没有值就 --”的口径。
 //
 // 显示规则（与旧工程一致，改之前先看注释）：
-//   T1..T7 / Liquid / WaterRate / HeatRate / HeatFlux → PlcOk 为假时 "--"
+//   T1..T7 / WaterRate / HeatRate / HeatFlux → PlcOk 为假时 "--"
 //   WaterIn / WaterOut → 不跟 PlcOk 联动，非 0 就显示（定位换段时串口忙会瞬断）
 //   Pressure/FluidTemp/Flow → 只认网口模块那一份，NaN 就 "--"，绝不回退串口
 //   PlcOk / CaptureActive 变化会连带重算上面这些显示。
@@ -34,7 +34,6 @@ namespace WpfAppUI.ViewModels
 
         private double _waterIn; public double WaterIn { get => _waterIn; set { if (Set(ref _waterIn, value)) OnPropertyChanged(nameof(WaterInDisplay)); } }
         private double _waterOut; public double WaterOut { get => _waterOut; set { if (Set(ref _waterOut, value)) OnPropertyChanged(nameof(WaterOutDisplay)); } }
-        private double _liquid; public double Liquid { get => _liquid; set { if (Set(ref _liquid, value)) OnPropertyChanged(nameof(LiquidDisplay)); } }
 
         private double _pressure; public double Pressure { get => _pressure; set => Set(ref _pressure, value); }
         private double _flow; public double Flow { get => _flow; set => Set(ref _flow, value); }
@@ -138,7 +137,6 @@ namespace WpfAppUI.ViewModels
                 OnPropertyChanged(nameof(T7Display));
                 OnPropertyChanged(nameof(WaterInDisplay));
                 OnPropertyChanged(nameof(WaterOutDisplay));
-                OnPropertyChanged(nameof(LiquidDisplay));
                 OnPropertyChanged(nameof(HeatRateDisplay));
                 OnPropertyChanged(nameof(WaterRateDisplay));
                 OnPropertyChanged(nameof(HeatFluxDisplay));
@@ -162,7 +160,6 @@ namespace WpfAppUI.ViewModels
                 OnPropertyChanged(nameof(T7Display));
                 OnPropertyChanged(nameof(WaterInDisplay));
                 OnPropertyChanged(nameof(WaterOutDisplay));
-                OnPropertyChanged(nameof(LiquidDisplay));
                 OnPropertyChanged(nameof(WaterRateDisplay));
                 OnPropertyChanged(nameof(HeatRateDisplay));
                 OnPropertyChanged(nameof(HeatFluxDisplay));
@@ -185,7 +182,6 @@ namespace WpfAppUI.ViewModels
         // 有值就一直显示到下次试验开始清 0 为止。
         public string WaterInDisplay => double.IsFinite(WaterIn) ? WaterIn.ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string WaterOutDisplay => double.IsFinite(WaterOut) ? WaterOut.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string LiquidDisplay => PlcOk ? Liquid.ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string WaterRateDisplay => PlcOk ? WaterRate.ToString("F1", CultureInfo.InvariantCulture) : "--";
         // 旧 LabelHOT 用 Strings.Format(...,"0.00")，所以热流速率显示两位小数。
         public string HeatRateDisplay => double.IsFinite(HeatRate) ? HeatRate.ToString("F2", CultureInfo.InvariantCulture) : "--";

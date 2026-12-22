@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>19 垂直燃烧器台架：设备与接线</title>
+<style>
+:root{
+  --ink:#1f2328; --sub:#57606a; --line:#d8dee4;
+  --brand:#12395c; --brand2:#1f5c8b; --bg:#ffffff; --soft:#f6f8fa;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; padding:0; background:#eef1f4; color:var(--ink);
+  font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,-apple-system,sans-serif;
+  font-size:15px; line-height:1.78;
+}
+main.doc{
+  max-width:1000px; margin:32px auto; padding:44px 52px 64px;
+  background:var(--bg); border-radius:6px;
+  box-shadow:0 1px 3px rgba(0,0,0,.10),0 8px 24px rgba(0,0,0,.06);
+}
+h1,h2,h3,h4{color:var(--brand); line-height:1.35; font-weight:700}
+h1{
+  font-size:26px; margin:0 0 22px; padding-bottom:14px;
+  border-bottom:3px solid var(--brand);
+}
+h2{
+  font-size:20px; margin:38px 0 14px; padding-left:11px;
+  border-left:5px solid var(--brand2);
+}
+h3{font-size:16.5px; margin:26px 0 10px; color:var(--brand2)}
+h4{font-size:15px; margin:20px 0 8px}
+p{margin:10px 0}
+a{color:var(--brand2)}
+strong{color:#0b2d4a}
+hr{border:0; border-top:1px solid var(--line); margin:32px 0}
+ul,ol{margin:10px 0; padding-left:26px}
+li{margin:5px 0}
+blockquote{
+  margin:16px 0; padding:10px 16px; color:var(--sub);
+  background:var(--soft); border-left:4px solid #b6c2cd; border-radius:0 4px 4px 0;
+}
+blockquote p{margin:4px 0}
+table{
+  width:100%; border-collapse:collapse; margin:16px 0; font-size:14px;
+  display:table; table-layout:auto;
+}
+th,td{border:1px solid var(--line); padding:8px 11px; text-align:left; vertical-align:top}
+th{background:var(--brand); color:#fff; font-weight:600; white-space:nowrap}
+tbody tr:nth-child(even){background:#f7f9fb}
+tbody tr:hover{background:#eef4fa}
+code{
+  font-family:Consolas,"Cascadia Mono",Menlo,monospace;
+  font-size:13px; background:#eaeff4; color:#0b3d64;
+  padding:1px 5px; border-radius:3px; word-break:break-word;
+}
+pre{
+  background:var(--soft); border:1px solid var(--line); border-left:4px solid var(--brand2);
+  border-radius:4px; padding:14px 16px; overflow-x:auto; margin:16px 0;
+  line-height:1.62;
+}
+pre code{background:none; color:var(--ink); padding:0; font-size:12.8px; border-radius:0}
+.back{display:inline-block; margin-bottom:18px; font-size:13px; color:var(--sub); text-decoration:none}
+.back:hover{color:var(--brand2)}
+@media print{
+  body{background:#fff}
+  main.doc{box-shadow:none; margin:0; padding:0; max-width:none}
+  h2{page-break-after:avoid}
+  table,pre,blockquote{page-break-inside:avoid}
+  .back{display:none}
+}
+@media (max-width:720px){
+  main.doc{margin:0; padding:22px 18px 40px; border-radius:0}
+  th{white-space:normal}
+}
+</style>
+</head>
+<body>
+<main class="doc">
+<a class="back" href="index.html">&larr; 返回目录</a>
+<h1 id="19">19 垂直燃烧器台架：设备与接线</h1>
+<blockquote>
+<p>编制：2026-12-18。依据：<code>D:\esstesting\燃油检测\文档\垂直燃烧器\</code> 2026-12-17/18 实拍照片 30 余张。
+<strong>本册只写新垂直燃烧器这一套，与老水平台架（<code>CP1H</code> 那套）完全分开。</strong> 老台架的设备与接线见 <code>16_柜内信号链路与接线说明.md</code>，燃烧器控制逻辑见 <code>17_PLC与Carlin燃烧器_控制关系与功能缺口.md</code>。
+标注：<strong>【已确认】</strong>=铭牌可直读；<strong>【待核】</strong>=现场尚未拍到/尚未测量。本册只写现场已有的实物与实测值，未拍到的部位一律写"未拍到、型号未知"；今后接线或设备有变更，改本册即可。</p>
+</blockquote>
+<hr>
+<h2 id="_1">一、这台设备是什么</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>燃烧方向</td>
+<td><strong>垂直向上</strong>，锥形罩在上方</td>
+</tr>
+<tr>
+<td>运动轴</td>
+<td><strong>两轴</strong>：下部前进轴（燃烧器前后推移）+ 上部横移轴（工作台左右滑动，燃烧件置于其上）</td>
+</tr>
+<tr>
+<td>高度</td>
+<td><strong>固定</strong>，无升降机构</td>
+</tr>
+<tr>
+<td>机架</td>
+<td>黑色方管焊接 + 铝型材框架，地面带脚轮</td>
+</tr>
+<tr>
+<td>归属</td>
+<td>集成商在架设；PLC 与老台架同型号，控制箱 → 工控机</td>
+</tr>
+<tr>
+<td>与老台架关系</td>
+<td><strong>独立两套设备</strong>，机械、运动、采集全部不同，参数不可互相套用</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="_2">二、运动机构</h2>
+<table>
+<thead>
+<tr>
+<th>部件</th>
+<th>实物特征</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>主传动</td>
+<td><strong>齿条 + 铜色小齿轮</strong></td>
+<td>黑色直齿条固定在机架；小齿轮带<strong>螺杆 + 弹簧压紧</strong>机构保证啮合间隙（照片 80）</td>
+</tr>
+<tr>
+<td>导向</td>
+<td><strong>2 根银色圆柱光轴（硬轴）</strong></td>
+<td>照片 81</td>
+</tr>
+<tr>
+<td>拖链</td>
+<td>塑料拖链，100 系列链节</td>
+<td>线束穿行</td>
+</tr>
+<tr>
+<td>线束保护</td>
+<td>出拖链后用<strong>铝箔缠绕</strong></td>
+<td>防热辐射 / 防油</td>
+</tr>
+<tr>
+<td>硬限位</td>
+<td>黑方管移动件与固定件之间的<strong>机械硬限位</strong>，接触面已磨出亮银色，另有白色细钢丝防脱绳</td>
+<td><strong>已被撞过，说明靠撞停</strong></td>
+</tr>
+<tr>
+<td>挡片检测</td>
+<td>滑台内部有<strong>竖直金属挡片 + 黑色小方块（接近开关）</strong>，位置尚未对齐</td>
+<td>照片 84，属未调完状态</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="_3">三、驱动与电机</h2>
+<table>
+<thead>
+<tr>
+<th>部位</th>
+<th>型号</th>
+<th>参数</th>
+<th>等级</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>伺服电机</strong></td>
+<td><strong>台达 DELTA <code>ECMA-C30804RS</code></strong></td>
+<td><code>AC SERVO</code>；<code>INPUT 1PH/3PH 220VAC 2.4A/1.5A</code>；<code>OUTPUT 3000 r/min 1.27 N·m 0.4 kW</code>；机座 80 mm；编码器 2500 ppr；<code>Taichung City 30947, Taiwan</code></td>
+<td>【已确认】铭牌</td>
+</tr>
+<tr>
+<td>型号解读</td>
+<td><code>ECMA - C 3 08 04 R S</code></td>
+<td><code>C</code>=220V / 3000 rpm；<code>3</code>=功率级；<code>08</code>=80 mm 机座；<code>04</code>=0.4 kW；<strong><code>R</code>=无刹车、有油封、键槽轴</strong>；<code>S</code>=标准轴径</td>
+<td>【已确认】台达 ECMA 命名表</td>
+</tr>
+<tr>
+<td>伺服驱动器</td>
+<td><strong>未拍到，型号未知</strong></td>
+<td>—</td>
+<td><strong>未拍</strong></td>
+</tr>
+<tr>
+<td><strong>行星减速机</strong></td>
+<td><strong>南洋精密行星减速机 <code>PLF90J-L2-70-S-P2</code></strong></td>
+<td>90 机座、<strong>L2 两级</strong>、<strong>速比 70</strong>、<code>Torque: 48 N·m</code>、<code>P2</code> 精度级</td>
+<td>【已确认】铭牌</td>
+</tr>
+<tr>
+<td>步进电机</td>
+<td>雷赛智能 <strong><code>86CM120</code></strong></td>
+<td>86 机座 NEMA34、两相、12 N·m、6 A、1.8°、<code>A+黑 / A-绿 / B+红 / B-蓝</code></td>
+<td>【已确认】铭牌</td>
+</tr>
+</tbody>
+</table>
+<p><strong>两轴与两套驱动器的对应关系尚未定死</strong>：照片能确认「台达伺服 + <code>PLF90-70</code> 减速机」和「<code>86CM120</code> 步进」同在这一台上，但哪套装前进轴、哪套装上部横移轴，须按转接箱线号对应。<strong>【待核】</strong></p>
+<hr>
+<h2 id="_4">四、电气体系（转接箱只有端子，无电子器件）</h2>
+<pre><code>PLC 输出点 Y 点（24V 脉冲 / 电平）
+   ↓
+转接箱（竖排 DIN 端子排，只做分配，不转换）
+   ↓
+驱动器（步进驱动器 / 台达伺服驱动器）  ← 电平与功率转换在这一层
+   ↓
+电机
+</code></pre>
+<ul>
+<li>转接箱实测内里：<strong>只有竖排 DIN 端子排（橙/黄色标识端子）、线槽、下方两个波纹管穿线孔</strong>，没有任何电子器件。线进来、原样出去，十数至二十根。</li>
+<li>PLC 侧：<code>CP1H-XA40DT-D</code>，<code>Y0</code>/<code>Y1</code>/<code>Y2</code> 为内置脉冲输出专用点，输出 24 V 晶体管（漏型）信号。驱动器侧按各自手册的输入规格接收；脉冲输入若按 5 V 差分配线，手册要求在 <code>Y0</code>/<code>Y1</code> 串 <code>2 kΩ</code> 限流电阻（属接线规范，现场实际接法尚未逐线核对）。</li>
+</ul>
+<p><strong>当前未接的部分</strong>：驱动器的型号铭牌、拨码/参数设定、<code>P-OT</code>/<code>N-OT</code> 硬件限位输入是否接线，均未确认。</p>
+<hr>
+<h2 id="_5">五、柜内配套</h2>
+<table>
+<thead>
+<tr>
+<th>设备</th>
+<th>型号</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>开关电源</td>
+<td><strong>明纬 MEAN WELL 导轨式</strong>，黄色标签 <code>SMPS</code> 【已确认】</td>
+<td>蜂窝网孔是<strong>散热孔，不是信号接口</strong>；进线 <code>L1</code>/<code>N</code>（AC 220V），出线 <code>P24V</code>/<code>0V</code>（DC 24V）</td>
+</tr>
+<tr>
+<td>端子线号（实读）</td>
+<td><code>L1</code>、<code>N</code>、<code>L10</code>、<code>L11</code>、<code>NL10</code>、<code>N110</code>、<code>T4</code>~<code>T9</code>（红）、<code>PE</code>、<code>P24V</code>、<code>0V</code>、<code>X0</code>、<code>X2</code>、<code>X3</code></td>
+<td>动力回路 <code>T4</code>~<code>T9</code> 为分路</td>
+</tr>
+<tr>
+<td>保护件</td>
+<td>Phoenix Contact 白色模块（保险丝座 / 底座）</td>
+<td>—</td>
+</tr>
+<tr>
+<td>穿板件</td>
+<td>黑色尼龙电缆防水接头 ×多个；<strong>M12 圆形连接器母座（4 芯）带防尘盖</strong></td>
+<td>柜底板</td>
+</tr>
+<tr>
+<td>柜板手写标记</td>
+<td>红字 <code>C</code> / <code>A</code> / <code>1</code>；塑料袋红字「<strong>前进</strong>」「<strong>抬升</strong>」</td>
+<td>现场施工标记</td>
+</tr>
+<tr>
+<td>柜外线束</td>
+<td>灰色魔术贴式布套包裹，堆地未整理</td>
+<td>未完成状态</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="_6">六、传感与限位</h2>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>型号</th>
+<th>参数</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>接近开关</td>
+<td><strong><code>Autonics PRD18-14DP</code></strong></td>
+<td><strong>PNP / NO</strong>、<code>12-24 VDC</code>、<code>Max 200 mA</code>、<code>BRN / BLK / BLU</code>、CE</td>
+<td>原点 / 到位检测（非接触）</td>
+</tr>
+<tr>
+<td>机械行程开关</td>
+<td>铭牌未拍到</td>
+<td>两端各一只，撞到闭合，<strong>红灯闪一下</strong></td>
+<td>硬限位（被撞式）</td>
+</tr>
+<tr>
+<td>力传感器</td>
+<td>数显式，红色 LED 显示 <code>0.00</code></td>
+<td>不锈钢螺纹柱式，装黑色基座</td>
+<td>推力 / 顶紧力监测</td>
+</tr>
+<tr>
+<td>压力表（数显）</td>
+<td><strong><code>LIFYSENS</code>（力夫）</strong></td>
+<td>LCD <code>-1.00 MPa</code>；侧面印 <code>0-1 MPa</code> / <code>4-20 mA</code> / <code>12-30 VDC</code>；三按键</td>
+<td>油路压力直读，带 4~20 mA 输出</td>
+</tr>
+<tr>
+<td>压力表（机械）</td>
+<td><strong><code>XURO</code></strong></td>
+<td><code>0~1.0 MPa / kg·cm²</code>，指针约 <code>0.15</code>，标 <code>SYSTEM PRESSURE GAUGE</code></td>
+<td>系统压力现场直读</td>
+</tr>
+</tbody>
+</table>
+<p><strong>PNP 接 PLC 的极性规则</strong>（可直接用）：PNP → 输入 <code>COM</code> 接 <code>0V</code>；NPN → 输入 <code>COM</code> 接 <code>+24V</code>。接反表现为「常亮」或「永不动作」。</p>
+<hr>
+<h2 id="_7">七、油路与阀门</h2>
+<table>
+<thead>
+<tr>
+<th>设备</th>
+<th>型号 / 规格</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>油泵</td>
+<td><strong><code>SUNTEC A2YA-7916-B</code></strong></td>
+<td><code>7 GPH</code> / <code>3 GPH</code>、<code>100-150 PSI</code> / <code>150-200 PSI</code>、<code>3450 RPM</code>、<code>NO.2 &amp; LIGHTER FUEL</code>、<code>LISTED 83CL</code>；接口丝印 <code>GAUGE</code>(顶) / <code>INLET</code>(右) / <code>RETURN &amp; BY-PASS</code> / <code>ROTATION</code>；燃烧器壳贴 <strong><code>PUMP SET @ 150 PSI</code></strong>（≈ 1.03 MPa）</td>
+</tr>
+<tr>
+<td>燃烧器控制器</td>
+<td><strong>Carlin <code>ProX</code> Model <code>70200</code></strong></td>
+<td>端子排 <code>T1 T2 F1 F2 BV BV A A</code>，<strong>端子下方有接线</strong>；面板 <code>T1-T2 Thermostat 24VAC Open 0.1 Amp Anticipator</code>、<code>A-A Alarm N.O. Dry 24VAC 2 Amp</code></td>
+</tr>
+<tr>
+<td>高频响压力控制阀</td>
+<td><strong><code>SQ-DN20</code></strong></td>
+<td><code>DN20</code>、<code>10 MPa</code>、<code>220 ℃</code>，出厂 <code>2026 年 12 月</code></td>
+</tr>
+<tr>
+<td>高压针阀</td>
+<td><strong><code>SSF-91/2-13-H165</code></strong></td>
+<td><code>600 bar / 8700 psi</code>、<code>60 ℃</code></td>
+</tr>
+<tr>
+<td>气动高压球阀</td>
+<td><strong><code>Q611PEEK-250</code></strong></td>
+<td><code>1-1/2"</code>、<code>25 MPa</code>、<code>≤300 ℃</code>、PEEK 密封，出厂 <code>2026.11</code>，检验章「金泰」</td>
+</tr>
+<tr>
+<td>电磁阀插头</td>
+<td><strong><code>FÖGE</code></strong>，<code>B12</code>，DIN 43650</td>
+<td>—</td>
+</tr>
+<tr>
+<td>流量计</td>
+<td>青色容积式</td>
+<td>LCD <code>19.22283 L/min</code>，累计 <code>45575.23359380 L</code>（出厂调试残留读数）</td>
+</tr>
+<tr>
+<td>管件</td>
+<td>不锈钢卡套接头、编织软管、绿色 O 圈、红色法兰、PU 气管</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="_8">八、热电偶</h2>
+<ul>
+<li>现场 <strong>8 支</strong> K 型热偶（黄色插头 + 棕色玻纤线），插入不锈钢汇接箱两排黄色插座。</li>
+<li>汇接箱 M12 接头标签：<code>TC1</code>、<code>TC10</code>、<code>PT100</code>、<code>P2x</code>。</li>
+<li>8 支热偶的量，<code>CP1W-TS004</code>（12 路）与 <code>ADAM-4118</code>（8 路）任一台都装得下。</li>
+<li>注意：<code>iCDAM-4118</code> 与 <code>iCDAM-7520</code> 两台在柜里<strong>目前闲置、没接线</strong>（详见 <code>16_柜内信号链路与接线说明.md</code> 第四节），没有承担采集任务。</li>
+<li>热偶线最终接进哪台模块，<strong>现场尚未定，未确认</strong>；定了再记。</li>
+<li>若今后某路要改接 4~20 mA 压力信号，4118 可改通道类型码（<code>40201</code>~<code>40208</code>）；<strong>PT100 三线热电阻接不了</strong>（4118 无三线激励）。</li>
+</ul>
+<hr>
+<h2 id="_9">九、现场实物与额定值的数值对照</h2>
+<p>以下是按铭牌数字直接算出来的，不含任何方案判断，供后续核对用。</p>
+<h3 id="91">9.1 伺服出力与减速机额定扭矩</h3>
+<ul>
+<li>伺服额定 <code>1.27 N·m</code> × 速比 <code>70</code> = <strong>88.9 N·m</strong></li>
+<li>减速机 <code>PLF90J-L2-70</code> 铭牌额定输出 <strong>48 N·m</strong></li>
+<li>伺服瞬时最大 <code>3.82 N·m</code> × 70 = <strong>267 N·m</strong></li>
+</ul>
+<p>即：伺服侧的理论出力大于减速机铭牌额定值。</p>
+<h3 id="92">9.2 伺服刹车型式</h3>
+<p><code>ECMA-C30804RS</code> 的 <code>R</code> = <strong>无刹车、有油封</strong>（台达 ECMA 命名表）。断电后电机轴不带抱闸。</p>
+<h3 id="93">9.3 限位现状</h3>
+<ul>
+<li>机械行程开关：两端各一只，撞到闭合，<strong>红灯闪一下</strong>。</li>
+<li>挡板接触面已磨出亮银色，说明发生过实际碰撞。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>接法</th>
+<th>响应速度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>接驱动器 <code>P-OT</code>/<code>N-OT</code></td>
+<td>微秒级切断，立即停，与 PLC 扫描无关</td>
+</tr>
+<tr>
+<td>只接 PLC <code>X</code> 点</td>
+<td>等 PLC 扫描 + 判断 + 下发停止，几十毫秒延迟</td>
+</tr>
+</tbody>
+</table>
+<p>现场这两根线目前接到哪里，<strong>未追线，未确认</strong>。</p>
+<h3 id="94">9.4 步进型式</h3>
+<p><code>86CM120</code> 属雷赛 CM 系列<strong>开环</strong>步进，无位置反馈。</p>
+<hr>
+<h2 id="_10">十、待补拍清单（按优先级）</h2>
+<ol>
+<li><strong>伺服驱动器铭牌</strong>（台达 <code>ASD-</code> 开头型号 + 版本）</li>
+<li><strong>步进驱动器铭牌</strong> + 拨码状态（电流 / 细分设定）</li>
+<li><strong>齿轮轴上方小盒是否有出线</strong>（决定有无位置反馈，一张侧面照即可）</li>
+<li><strong>机械行程开关两根线的去向</strong>（跟到哪个端子）</li>
+<li>上部横移轴电机铭牌</li>
+<li><code>LIFYSENS</code> 压力表出线端子（是否引了 4~20 mA）</li>
+<li>齿条模数、齿轮齿数</li>
+</ol>
+<hr>
+<h2 id="_11">十一、官方手册入口</h2>
+<table>
+<thead>
+<tr>
+<th>设备</th>
+<th>手册 / 出处</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>台达 <code>ECMA-C30804RS</code></td>
+<td>台达官网 ASDA-B2 系列型录与用户手册（ECMA 低惯量规格表：<code>C3</code> = 400 W / 1.27 N·m / 3000 rpm / 2500 ppr / 80 mm 机座）</td>
+</tr>
+<tr>
+<td>南洋 <code>PLF90J</code></td>
+<td>南洋精密行星减速机样本（PLF 系列，90 机座，L1/L2 单/双级，速比与额定扭矩表）</td>
+</tr>
+<tr>
+<td>雷赛 <code>86CM120</code></td>
+<td>雷赛智能官网 / 雷赛商城，86 系列（CM 开环 / CME 闭环）；配套驱动器 <code>EM882S</code></td>
+</tr>
+<tr>
+<td>Carlin <code>ProX 70200</code></td>
+<td>Carlin 官网 ProX 系列安装手册（<code>T1 T2 F1 F2 BV BV A A</code> 端子定义、<code>A-A</code> 报警干接点规格）</td>
+</tr>
+<tr>
+<td><code>SUNTEC A2YA</code></td>
+<td>SUNTEC 官网 A 系列油泵技术资料（<code>A2YA-7916-B</code>，7 GPH，<code>100-150 PSI</code>）</td>
+</tr>
+<tr>
+<td><code>ADAM-4118</code></td>
+<td>本地：<code>D:\esstesting\设备通讯资料\研华板卡说明书\ADAM-4100_（通讯及其操作手册）.pdf</code></td>
+</tr>
+</tbody>
+</table>
+</main>
+</body>
+</html>

@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B2 上位机程序逻辑与线程</title><style>
+:root{--ink:#1f2328;--sub:#57606a;--line:#d8dee4;--brand:#12395c;--brand2:#1f5c8b;--soft:#f6f8fa}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f4;color:var(--ink);
+ font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,-apple-system,sans-serif;
+ font-size:15px;line-height:1.78}
+main.doc{max-width:1000px;margin:32px auto;padding:44px 52px 64px;background:#fff;border-radius:6px;
+ box-shadow:0 1px 3px rgba(0,0,0,.10),0 8px 24px rgba(0,0,0,.06)}
+h1,h2,h3,h4,h5{color:var(--brand);line-height:1.35;font-weight:700}
+h1{font-size:26px;margin:0 0 8px;padding-bottom:14px;border-bottom:3px solid var(--brand)}
+h2{font-size:21px;margin:42px 0 14px;padding:10px 14px;background:#eaf1f8;border-left:6px solid var(--brand2);border-radius:0 4px 4px 0}
+h3{font-size:17px;margin:28px 0 10px;padding-left:10px;border-left:4px solid #b9cbdc;color:var(--brand2)}
+h4{font-size:15.5px;margin:20px 0 8px}
+h5{font-size:14.5px;margin:16px 0 6px;color:var(--brand2)}
+p{margin:10px 0}
+a{color:var(--brand2)}
+strong{color:#0b2d4a}
+hr{border:0;border-top:1px solid var(--line);margin:30px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+blockquote{margin:16px 0;padding:10px 16px;color:var(--sub);background:var(--soft);
+ border-left:4px solid #b6c2cd;border-radius:0 4px 4px 0}
+blockquote p{margin:4px 0}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:var(--brand);color:#fff;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#f7f9fb}
+tbody tr:hover{background:#eef4fa}
+code{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:13px;background:#eaeff4;
+ color:#0b3d64;padding:1px 5px;border-radius:3px;word-break:break-word}
+pre{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--brand2);
+ border-radius:4px;padding:14px 16px;overflow-x:auto;margin:16px 0;line-height:1.62}
+pre code{background:none;color:var(--ink);padding:0;font-size:12.8px;border-radius:0}
+.meta{color:var(--sub);font-size:13px;margin:0 0 22px}
+.note{margin:14px 0;padding:9px 14px;font-size:13.5px;color:#7a5a1e;background:#fdf6e3;
+ border-left:4px solid #d9b25a;border-radius:0 4px 4px 0}
+.toc{background:#f7f9fb;border:1px solid var(--line);border-radius:5px;padding:14px 20px;margin:0 0 30px;font-size:14px}
+.toc b{display:block;margin-bottom:6px;color:var(--brand)}
+.toc a{display:block;padding:2px 0;text-decoration:none;color:#2c5d86}
+.toc a:hover{text-decoration:underline}
+.toc .sub{padding-left:20px;color:#57606a;font-size:13.5px}
+.back{display:inline-block;margin-bottom:18px;font-size:13px;color:var(--sub);text-decoration:none}
+.back:hover{color:var(--brand2)}
+@media print{body{background:#fff}main.doc{box-shadow:none;margin:0;padding:0;max-width:none}
+ h2{page-break-after:avoid}table,pre,blockquote{page-break-inside:avoid}.back,.toc{display:none}}
+@media(max-width:720px){main.doc{margin:0;padding:22px 18px 40px;border-radius:0}th{white-space:normal}}
+</style></head><body><main class="doc">
+<a class="back" href="index.html">&larr; 返回目录</a>
+<h1>B2 上位机程序逻辑与线程</h1>
+<p class="meta">第二类：PLC ↔ 上位机（二）｜集成商原程序 COM1/COM2/COM3 全逻辑、写动作表、AeroFuelDetect 进程与线程、停止链路</p>
+<div class="toc"><b>目录</b>
+<a href="#p1">一、集成商原程序串口逻辑（AircraftMaterialsFireTest）</a>
+<div class="sub">0. 一页速览</div>
+<div class="sub">1. 运行结构与串口归属（先搞清&quot;谁在开哪个口&quot;）</div>
+<div class="sub">2. COM1 —— Modbus-RTU 主站（从站 02）</div>
+<div class="sub">3. COM2 —— 欧姆龙 CP1H HostLink-FA（FINS 封装）</div>
+<div class="sub">4. COM3 —— Modbus-RTU 八通道气体分析 + 私有改址帧</div>
+<div class="sub">5. PLC 写动作总表（COM2，D 地址 → 谁触发 → 干什么）</div>
+<div class="sub">7. 三路节拍与时序</div>
+<div class="sub">8. 原逻辑特征清单（照抄，不修正）</div>
+<div class="sub">9. 搬到新架构时的对应关系（二期事项，不影响本轮照抄）</div>
+<div class="sub">10. 本次分析未解 / 待现场确认</div>
+<a href="#p12">二、AeroFuelDetect 进程与线程结构</a>
+<div class="sub">1 进程与通道</div>
+<div class="sub">2 ServerSvc 内部线程</div>
+<div class="sub">3 SerialSvc 内部线程（单写者）</div>
+<div class="sub">4 ModbusSvc 内部线程与设备线程主循环</div>
+<div class="sub">5 停止链路（P0，实测 14~29 ms）</div>
+<div class="sub">6 停止生效窗口：修复前 / 修复后</div>
+<div class="sub">7 线程数汇总（按代码实况）</div>
+<div class="sub">8 探活与自动重启</div>
+<div class="sub">8.1 探活数据流（ProbeLoop 一侧）</div>
+<div class="sub">8.2 monitor 判定与自动重启（状态机）</div>
+<div class="sub">8.3 常量与触发条件</div>
+<div class="sub">8.4 代码与文档索引</div>
+</div>
+<h2 id="p1">一、集成商原程序串口逻辑（AircraftMaterialsFireTest）</h2>
+
+<blockquote>
+<p>来源工程：<code>D:\temp\WindowsApplication1_可编译工程</code>（dnSpy 反编译 + 修复后可编译版，net48，WinForms）
+分析方式：逐文件读源码 + 用现场探测日志（2026-12-01 11:10 HostLinkFA 原始 TX/RX 字节）交叉验证
+结论口径：<strong>只写代码里真实存在的逻辑</strong>，代码没做的（校验、重试、超时后重发）明确标注"未做"</p>
+</blockquote>
+<hr>
+
+<h3 id="0">0. 一页速览</h3>
+<table>
+<thead>
+<tr>
+<th>端口</th>
+<th>参数</th>
+<th>协议</th>
+<th>角色/对端</th>
+<th>报文形态</th>
+<th>轮询节拍</th>
+<th>代码位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>COM1</td>
+<td>9600 / 8 / N / 1</td>
+<td>Modbus-RTU 主站</td>
+<td>从站 <strong>02</strong>（温度采集模块，现场零应答）</td>
+<td>请求 8 字节 / 应答 9 字节（18 hex 字符）</td>
+<td>400 ms 一帧</td>
+<td><code>AForm4.cs</code> <code>mokuai()</code></td>
+</tr>
+<tr>
+<td>COM2</td>
+<td>38400 / 7 / <strong>E</strong> / <strong>2</strong></td>
+<td>欧姆龙 HostLink-<strong>FA</strong>（FINS 封装）</td>
+<td>单元号 <strong>00</strong> = CP1H</td>
+<td>请求 31 字符（源码字面量 30）/ 应答固定 <strong>227 字符</strong></td>
+<td>300 ms 一帧（带应答锁）</td>
+<td><code>AForm4.cs</code> <code>OMRONPLC()</code></td>
+</tr>
+<tr>
+<td>COM3</td>
+<td>9600 / 8 / N / 1</td>
+<td>Modbus-RTU 主站 + 厂家私有帧</td>
+<td>从站 <strong>01~08</strong>（八通道气体分析探头）</td>
+<td>请求 8 字节 / 应答 23 字节（46 hex 字符）</td>
+<td><strong>1 秒一轮</strong>（10 个 100 ms 时隙）</td>
+<td><code>form2.cs</code> <code>Timer1_Tick</code> —— <strong>当前版本不可达，不执行（见 §1）</strong></td>
+</tr>
+</tbody>
+</table>
+<p>三个串口<strong>全部写死在代码里</strong>，<code>IniSetting.ini</code> 只存业务参数（扫描次数、坐标、系数），不存串口号/波特率（README 已注明，代码复核一致）。</p>
+<hr>
+
+<h3 id="1">1. 运行结构与串口归属（先搞清"谁在开哪个口"）</h3>
+<p>启动入口 <code>Program.cs</code> → <code>Application.Run(new AForm4())</code>。</p>
+<pre><code>AForm4（主界面，&quot;Aircraft Materials Fire Test&quot;）
+  ├─ 打开 COM1 + COM2，Timer1 = 100 ms，常驻轮询
+  ├─ Hide() 后 Timer 仍然 Enable → 串口继续收发（后台常驻）
+  └─ 按钮 → Form5 → Form6（燃油火焰冲击）→ Form7（菜单）
+                            ├─ Form8A 参数设置   → 写 DM002D 起 4 字
+                            ├─ Form8B 温度校准   → 写 DM0023 / 0014 / 0015 / 0016 / 001E
+                            ├─ Form8C 热流校准   → 写 DM0025 / …
+                            ├─ Form8D 热量校准   → 写 DM0024 / …
+                            ├─ Form8E 样品测试   → 写 DM0022 / 001E
+                            ├─ Form8F 报告查询（无通信）
+                            ├─ Form1D 测试界面（12 步整机状态机，只读 DM + 写 D）
+                            └─ Form1C 位置坐标 → 写 DM006E 起 8 字、0096/0097/0098/001F
+form2（&quot;Gas Analysis&quot;，气体分析页）——【当前版本不可达】
+  ├─ 打开 COM3，Timer1 = 100 ms，1 秒一轮八通道轮询
+  └─ Form3（&quot;Gas Analysis for Material Burning&quot;）= 纯显示/曲线，无串口
+</code></pre>
+<p>关键点：</p>
+<ol start="0">
+<li><strong>COM3 / form2 / Form3 这一整条链在当前版本是"死链"，正常操作永远进不去</strong>：启动窗是 <code>AForm4</code>（<code>Program.cs:16</code>）；<code>Form1</code> 是唯一能 Show <code>form2</code> 的入口之一，但<strong>没有任何窗体 Show <code>Form1</code></strong>；<code>form2</code> 只被 <code>Form1:171</code> 和 <code>Form3:411</code> 打开，<code>Form3</code> 只被 <code>Form1:185</code> 和 <code>form2:1241</code> 打开 —— 三者互相引用、外部无入口。所以 <strong>COM3 在现有版本里不会被执行</strong>，代码保留、链路存在、但没有入口。</li>
+<li><strong>AForm4 用 <code>base.Hide()</code>（865 行）而不是 <code>Close()</code> 切到 Form5</strong>，而 <code>Timer1.Enabled = true</code> 且全文无 <code>Stop</code> → 隐藏后 COM1/COM2 依然常驻收发（这是主链路唯一在跑的两路）。</li>
+<li>所有 PLC 数据都落在 <code>Module1</code> 的全局静态字段里（<code>strData1</code> / <code>strIncoming2A</code> / <code>strIncoming2B[]</code>），窗体之间靠全局变量传值，没有队列、没有锁。</li>
+<li><code>Form1D</code>、<code>Form8A~8E</code> 自己<strong>不碰串口</strong>，只往 <code>Module1.ALabel10a</code> / <code>D_Channel</code> / <code>D_Data</code> 写"待下发指令"，由 AForm4 的 <code>OMRONPLC()</code> 下一拍真正发出。</li>
+</ol>
+<hr>
+
+<h3 id="2-com1-modbus-rtu-02">2. COM1 —— Modbus-RTU 主站（从站 02）</h3>
+<h4 id="21-aform4cs349-353">2.1 端口参数（<code>AForm4.cs:349-353</code>）</h4>
+<pre><code>BaudRate = 9600, DataBits = 8, StopBits = One, Parity = None, PortName = &quot;COM1&quot;
+</code></pre>
+<h4 id="22-mokuaiaform4cs493-507">2.2 请求帧（<code>mokuai()</code>，<code>AForm4.cs:493-507</code>）</h4>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>从站地址</td>
+<td>0x02</td>
+</tr>
+<tr>
+<td>功能码</td>
+<td>0x03（读保持寄存器）</td>
+</tr>
+<tr>
+<td>起始地址</td>
+<td>0x0000</td>
+</tr>
+<tr>
+<td>寄存器数量</td>
+<td>0x0002（2 个字 = 4 字节）</td>
+</tr>
+</tbody>
+</table>
+<p>拼串：<code>Module1.j2k = "020300000002"</code> → <code>j2K2 = j2k + btnCRC2(j2k)</code> → 转字节数组 <code>sj2k[8]</code> 写入。</p>
+<p><strong>完整帧（实测计算）</strong>：</p>
+<pre><code>TX: 02 03 00 00 00 02 C4 38      (8 字节)
+     ^^ ^^ ^^^^^ ^^^^^ ^^^^^
+     站  FC  起始  数量  CRC(低在前)
+</code></pre>
+<p><code>C4 38</code> 由 <code>GetModBusCRC()</code> 得出：标准 CRC-16/MODBUS（初值 0xFFFF、多项式 0xA001），<code>btnCRC2()</code> 把结果按<strong>低字节在前</strong>输出大写 2 位 HEX。</p>
+<h4 id="23-aform4cs480-491">2.3 应答帧结构（<code>AForm4.cs:480-491</code>）</h4>
+<pre><code>RX: 02 03 04 [D0H D0L D1H D1L] [CRC 2B]
+    └18 个 hex 字符（去空格后）┘
+</code></pre>
+<p>代码判定路径（全部基于字符串，不做二进制解析）：</p>
+<ol>
+<li><code>Label67.Text = strData1.Replace(" ", "")</code></li>
+<li>长度 ≥ 18 才处理（原版是 <code>==18</code>，现版放宽为 <code>&gt;=18</code> 以容忍粘包）</li>
+<li>前 6 字符 == <code>"020304"</code> 才认为是本站正常应答</li>
+<li>第 7~10 字符 → 第一个寄存器，第 11~14 字符 → 第二个寄存器</li>
+</ol>
+<h4 id="24-aform4cs488-489">2.4 数值换算（<code>AForm4.cs:488-489</code>）</h4>
+<pre><code class="language-csharp">Label1T1 = Val(&quot;&amp;H&quot; + Mid(text, 7, 4)) / 47.796   // 保留 1 位小数
+Label1T2 = Val(&quot;&amp;H&quot; + Mid(text, 11, 4)) / 47.796
+</code></pre>
+<p>即：<strong>温度 = 寄存器原值 ÷ 47.796</strong>，界面显示 1 位小数。47.796 是厂家给的标定常数（对应约 1371 的满量程计数），代码里没有任何注释说明量程。</p>
+<h4 id="25-timer1_tick-mokuai">2.5 时序与粘包处理（<code>Timer1_Tick</code> + <code>mokuai</code>）</h4>
+<ul>
+<li>Timer1 = 100 ms，<code>temp1</code> 在 1→2→3→4→5 间循环（<code>&gt;4</code> 时强制回 1）。</li>
+<li>只有 <code>temp1 == 1</code> 才执行 <code>mokuai()</code>，即<strong>每 4 个 tick（400 ms）一帧</strong>。</li>
+<li>同一次调用内顺序是：<strong>先解析上一帧 → 再发本帧 → 再截断缓存</strong>。</li>
+<li>截断规则：解析后若 <code>strData1.Length &gt; 18</code> 则 <code>Substring(18)</code> 保留剩余，否则清空 —— 这是全工程唯一做了"粘包余留"的地方。</li>
+</ul>
+<h4 id="26">2.6 现场结论</h4>
+<p>2026-12-01 现场对 COM1 做过 9600/8N1 的 ADAM-ASCII 与 Modbus 全地址扫描，<strong>全部零应答</strong>。也就是说：代码里定义了这条 Modbus 链路，但当时那台机器上 COM1 后面没有在线设备（或没接线）。本段协议是完全从代码还原的，<strong>未经过现场应答验证</strong>。</p>
+<hr>
+
+<h3 id="3-com2-cp1h-hostlink-fafins">3. COM2 —— 欧姆龙 CP1H HostLink-FA（FINS 封装）</h3>
+<h4 id="31-aform4cs364-368">3.1 端口参数（<code>AForm4.cs:364-368</code>）</h4>
+<pre><code>BaudRate = 38400, DataBits = 7, StopBits = Two, Parity = Even, PortName = &quot;COM2&quot;
+</code></pre>
+<h4 id="32">3.2 读帧（每轮固定发这一条）</h4>
+<p>源码字面量（<code>AForm4.cs:614</code>）：</p>
+<pre><code>@00FA0000000000101820000000032        ← 30 个字符（注意：奇数，比标准少 1 位）
+</code></pre>
+<p>加 FCS 后实际下发（与现场日志字节完全一致）：</p>
+<pre><code>TX(ASCII): @00FA00000000001018200000000327C*\r
+TX(HEX)  : 40 30 30 46 41 30 30 30 30 30 30 30 30 30 30 31 30 31 38 32 30 30 30 30 30 30 30 30 33 32 37 43 2A 0D
+</code></pre>
+<p>字段解剖（按功能对齐，从右往左最稳妥）：</p>
+<table>
+<thead>
+<tr>
+<th>段</th>
+<th>内容</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@</code></td>
+<td>帧头</td>
+<td>HostLink 固定</td>
+</tr>
+<tr>
+<td><code>00</code></td>
+<td>单元号</td>
+<td>CP1H = 00</td>
+</tr>
+<tr>
+<td><code>FA</code></td>
+<td>指令</td>
+<td>FA = FINS 报文封装</td>
+</tr>
+<tr>
+<td><code>000…</code></td>
+<td>FINS 头</td>
+<td>全 0（网络/节点/单元/SID 全 0）</td>
+</tr>
+<tr>
+<td><code>101</code> / <code>0101</code></td>
+<td>MRC + SRC</td>
+<td><strong>存储区读</strong>：MRC=01，SRC=01（DM 区）</td>
+</tr>
+<tr>
+<td><code>82</code></td>
+<td>读命令</td>
+<td>DM 区读</td>
+</tr>
+<tr>
+<td><code>0000</code></td>
+<td>起始字</td>
+<td>DM0000</td>
+</tr>
+<tr>
+<td><code>00</code></td>
+<td>位</td>
+<td>按字访问</td>
+</tr>
+<tr>
+<td><code>0032</code></td>
+<td>字数</td>
+<td>0x32 = <strong>50 字</strong></td>
+</tr>
+<tr>
+<td><code>7C</code></td>
+<td>FCS</td>
+<td>对 <code>@</code> 到 <code>0032</code> 逐字符 ASCII 异或</td>
+</tr>
+<tr>
+<td><code>*</code> <code>\r</code></td>
+<td>结束符</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>重要差异（必须记住）</strong>：源码把 MRC/SRC 写成了 <code>101</code>（丢了一个 0），整帧 30 字符而不是标准的 31 字符。但现场日志证明：<strong>这套 30 字符帧 CP1H 照收，并正常返回 50 字</strong>（日志："应答合法，结束码 00，收到 50 字"）。
+复刻时<strong>优先照抄 30 字符原样</strong>（已现场验证）；若要"修正"成 31 字符标准帧（<code>@00FA00000000000101820000000032</code>，FCS=<code>4C</code>），必须现场实测确认，别直接替换。</p>
+</blockquote>
+<h4 id="33-227">3.3 应答帧结构（227 字符定长）</h4>
+<pre><code>@ + 22 字符头部 + 200 字符数据(50 字 × 4 HEX) + FCS(2) + * + CR  = 227
+</code></pre>
+<p>代码的判定链（<code>AForm4.cs:562-599</code>）：</p>
+<ol>
+<li><code>strIncoming2A</code> 必须以 <code>@</code> 开头且<strong>长度正好 227</strong>，否则清空缓存重收；</li>
+<li>截 <code>Mid(2, 223)</code> 判是否全为 HEX 字符（<code>IsAllHexByChar</code>）；</li>
+<li>统计整串中 <code>?</code> 的个数必须为 <strong>0</strong>（有 <code>?</code> 视为非法帧）；</li>
+<li>首字符 <code>@</code> 校验；</li>
+<li>从<strong>第 24 字符</strong>起，每 4 字符一个 DM 字，直到第 223 字符为止：</li>
+</ol>
+<pre><code class="language-csharp">D_Distribute = 24;
+do { strIncoming2B[D_Show-1] = Convert.ToInt32(Mid(rx, D_Distribute, 4), 16).ToString();  // 存成【十进制字符串】
+     D_Distribute += 4; } while (D_Distribute &lt;= 223);
+</code></pre>
+<ol start="6">
+<li>解析成功后 <code>HostLinkWaitReply = false</code> 释放锁。</li>
+</ol>
+<p>所以：<code>strIncoming2B[0]</code> = DM0000，<code>strIncoming2B[n]</code> = DM000n，<strong>最多 50 个（索引 0~49）</strong>，每个元素是"十六进制原值转十进制后的字符串"（不是 HEX 串，也不是浮点）。</p>
+<p>现场实测（日志 11:10:47）：</p>
+<pre><code>DM0000~DM0009 = 00E2 00E1 00E0 00E1 00E1 00E0 00E1 00DC 00DB 7FFF
+DM000A~0013   = 7FFF 7FFF 08AD 0000 08A4 0000 08AE 0000 08A4 0000
+DM0014~001F   = 0000 0000 0000 08AE 0016 08AE 0000 0000 0000 0000 0000 00
+DM0020~0049   = 全 0 … 0032 0032 2EE0 07D0 0000
+</code></pre>
+<h4 id="34">3.4 写帧（四条，全部同一模板）</h4>
+<p>模板：<code>@00FA000000000010282</code> + <strong>地址(4)</strong> + <strong>位+数量(6)</strong> + <strong>数据(4×N)</strong> + FCS + <code>*\r</code></p>
+<table>
+<thead>
+<tr>
+<th>触发码 <code>ALabel10a</code></th>
+<th>地址</th>
+<th>数量字段</th>
+<th>数据个数</th>
+<th>用途</th>
+<th>示例帧（含 FCS）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4 → 3（连发两遍）</td>
+<td><code>D_Channel</code>(4 位)</td>
+<td><code>000001</code></td>
+<td>1 字</td>
+<td>单字写（供气/点火/喷油/定位/原点…）</td>
+<td><code>@00FA00000000001028200140000010001</code> + <code>7B</code></td>
+</tr>
+<tr>
+<td><strong>9 → 8</strong>（连发两遍）</td>
+<td><code>D_Channel1</code>(4 位)</td>
+<td><code>000004</code></td>
+<td>4 字</td>
+<td>四字写（DM002D 传感器参数）</td>
+<td><code>@00FA000000000010282002D0000040001000100010001</code> + <code>0C</code></td>
+</tr>
+<tr>
+<td><strong>19 → 18</strong>（连发两遍）</td>
+<td><code>D_Channel1</code>(4 位)</td>
+<td><code>000008</code></td>
+<td>8 字</td>
+<td>八字写（DM006E 位置坐标）</td>
+<td><code>@00FA000000000010282006E000008</code> + 8×<code>0001</code> + <code>05</code></td>
+</tr>
+</tbody>
+</table>
+<p>FCS 仍是"逐字符 ASCII 异或 → 2 位大写 HEX"，<code>*\r</code> 结尾，与读帧同一套。</p>
+<p><strong>为什么要连发两遍？</strong> 状态机是 <code>0</code>（空闲，只发读帧）/ <code>4</code>→<code>3</code>（单字两遍）/ <code>9</code>→<code>8</code>（4 字两遍）/ <code>19</code>→<code>18</code>（8 字两遍）：第一次发送后状态推进到"第二遍"码，下一拍（等应答释放锁后，最快 100 ms）再发<strong>完全相同的一帧</strong>，然后才归 0。这是作者刻意的"双写确保 PLC 收到"，不是重试机制（没有应答校验，纯盲发两遍）。</p>
+<h4 id="35">3.5 应答等待锁与超时（新增补丁，非原厂逻辑）</h4>
+<pre><code class="language-csharp">HostLinkWaitReply   // 发帧前置 true，收到合法 227 帧或超时后置 false
+HostLinkSendTickCount  // 每 100 ms +1
+HostLinkSendTimeout = 30   // 30 个 tick = 3 秒
+</code></pre>
+<ul>
+<li><code>Timer1_Tick</code> 里：等待中每拍累计，到 30 拍强制释放锁（<strong>只释放，不重发、不报警</strong>，超时提示被注释掉了）。</li>
+<li>所有 6 个发送分支都带 <code>&amp;&amp; !HostLinkWaitReply</code> 条件，保证"一问一答"。</li>
+</ul>
+<h4 id="36">3.6 缓存清理的坑</h4>
+<p><code>OMRONPLC()</code> 末尾无条件执行：</p>
+<pre><code class="language-csharp">Module1.strIncoming2 = &quot;&quot;;
+Module1.strIncoming2A = &quot;&quot;;
+</code></pre>
+<p>即<strong>每 100 ms 把接收缓存清一次</strong>。因为解析在同一拍的开头先做，所以正常情况下能接住；但只要应答跨拍到达或重复到达，就会被清掉 → 表现为"偶发读不到数"。复刻时不要照抄这个清缓存位置。</p>
+<h4 id="37-com2">3.7 COM2 与界面/业务的绑定</h4>
+<ul>
+<li><code>AForm4.Label2T1</code> 只显示 <code>strIncoming2B[0]</code>（DM0000，第 1 路热电偶）。</li>
+<li>真正消费 50 个字的是 <code>Form1D</code>（测试界面）与 <code>Form8B~8E</code>（各校准页），它们直接读 <code>Module1.strIncoming2B[i]</code>。</li>
+<li><code>AForm4.cs:278-281</code> 在 Load 里给 <code>strIncoming2B[12]/[14]/[16]/[26]</code> 预置了 <code>"22222"</code> 占位，用于"没收到数时界面不显示 0"。</li>
+</ul>
+<hr>
+
+<h3 id="4-com3-modbus-rtu">4. COM3 —— Modbus-RTU 八通道气体分析 + 私有改址帧</h3>
+<blockquote>
+<p><strong>重要前提</strong>：这一整套代码在当前版本属于<strong>不可达死链</strong>（form2/Form3/Form1 互相引用、外部无入口，见 §1 第 0 条）。COM3 从不 Open，轮询从不启动。本节完整记录协议逻辑，供将来若要启用这条链路时使用；<strong>当前复刻可以整段不带</strong>。</p>
+</blockquote>
+<h4 id="41-form2cs750-754">4.1 端口参数（<code>form2.cs:750-754</code>）</h4>
+<pre><code>BaudRate = 9600, DataBits = 8, StopBits = One, Parity = None, PortName = &quot;COM3&quot;
+</code></pre>
+<h4 id="42">4.2 轮询结构（<strong>这里要纠正一个常见误解</strong>）</h4>
+<p><code>Timer1</code> = 100 ms，两个计数器驱动：</p>
+<ul>
+<li><code>temp9</code>：1→2→…→10→1，每 tick +1（一个时隙一个站）</li>
+<li><code>temp8</code>：私有帧的"发一次"倒计时（11→10→…→0）</li>
+</ul>
+<p>所以<strong>一秒一轮，共 10 个时隙</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>时隙 <code>temp9</code></th>
+<th>动作</th>
+<th>帧字面量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>读站 01</td>
+<td><code>010320000009</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>读站 02</td>
+<td><code>020320000009</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>读站 03</td>
+<td><code>030320000009</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>读站 04</td>
+<td><code>040320000009</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>读站 05</td>
+<td><code>050320000009</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>读站 06</td>
+<td><code>060320000009</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>读站 07</td>
+<td><code>070320000009</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>读站 08</td>
+<td><code>080320000009</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td><strong>写</strong>（仅当 <code>temp4==19</code>）</td>
+<td><code>{j3k1}0630100001</code></td>
+</tr>
+<tr>
+<td>10</td>
+<td><strong>私有帧</strong>（仅当 <code>temp8==11</code>）</td>
+<td><code>807265706F6C65766544{j1k1}</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>所以 COM3 上只有 8 个 Modbus 从站（01~08），不是 9 个</strong>。第 9、10 时隙是两个"特殊动作"时隙，不发读帧。这一点直接影响复刻时从站数量与轮询表。</p>
+<p>附加门控条件（<code>temp8</code> 是私有帧倒计时）：</p>
+<ul>
+<li>时隙 1~9 的动作都带 <code>&amp;&amp; temp8 == 0</code>，即<strong>改址倒计时期间，读帧和 Rset 写全部让路</strong>；</li>
+<li>只有时隙 10 在 <code>temp8 == 11</code> 时发那条改址帧。</li>
+</ul>
+<p>所以按下 "Write" 后，总线会连续约 1 秒只服务改址帧，读帧自动暂停——这是一个简陋但有效的"总线互斥"。</p>
+<h4 id="43">4.3 读请求帧</h4>
+<ul>
+<li>功能码 03，起始地址 <strong>0x2000</strong>，数量 <strong>9 个寄存器</strong>（每条帧读 18 字节数据）</li>
+<li>8 条帧的站号字符硬编码在代码里，CRC 由 <code>GetModBusCRC</code> 现算（不写死）。实际下发字节：</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>站</th>
+<th>完整帧（hex）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>01</td>
+<td><code>01 03 20 00 00 09 8E 0C</code></td>
+</tr>
+<tr>
+<td>02</td>
+<td><code>02 03 20 00 00 09 8E 3F</code></td>
+</tr>
+<tr>
+<td>03</td>
+<td><code>03 03 20 00 00 09 8F EE</code></td>
+</tr>
+<tr>
+<td>04</td>
+<td><code>04 03 20 00 00 09 8E 59</code></td>
+</tr>
+<tr>
+<td>05~07</td>
+<td>同构，CRC 现算</td>
+</tr>
+<tr>
+<td>08</td>
+<td><code>08 03 20 00 00 09 8E 95</code></td>
+</tr>
+</tbody>
+</table>
+<p>（对照用：若总线上真有 9 号站，读帧应为 <code>09 03 20 00 00 09 8F 44</code>，但代码不发这一帧。）</p>
+<blockquote>
+<p>注意：8 条帧各自硬编码一个字面量（<code>"010320000009"</code> … <code>"080320000009"</code>），不是循环拼站号，复刻时可以直接算。</p>
+</blockquote>
+<h4 id="44-46-hex">4.4 应答帧结构（46 个 hex 字符）</h4>
+<pre><code>RX: [站号 2] [03 2] [字节数 12 2] [18 字节数据 = 36] [CRC 4]
+     1~2      3~4     5~6          7~42                43~46
+</code></pre>
+<p>判据：<code>Label67.Text.Length == 46</code> 且前 6 字符 == <code>"{站号}0312"</code>（如 <code>010312</code>、<code>060312</code>）。</p>
+<p>数据区 9 个寄存器的字符位置（1-based）：</p>
+<table>
+<thead>
+<tr>
+<th>寄存器</th>
+<th>字符位置</th>
+<th>站 1~5（气体探头）</th>
+<th>站 6~8（温湿度探头）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R0+R1（32 位）</td>
+<td>7~14</td>
+<td><strong>浓度值</strong>，按 IEEE-754 float 解（<code>HEX8XIAOHU</code>）</td>
+<td>同（也当浓度用，实际是 0）</td>
+</tr>
+<tr>
+<td>R2</td>
+<td>15~18</td>
+<td><strong>Span 量程</strong>（整数，显示 3 位小数）</td>
+<td><strong>温度</strong> ×0.01</td>
+</tr>
+<tr>
+<td>R3</td>
+<td>19~22</td>
+<td><strong>气体种类码</strong>（<code>GASSET</code> 映射成 HCHO/VOC/CO…）</td>
+<td><strong>湿度</strong> ×0.01</td>
+</tr>
+<tr>
+<td>R4</td>
+<td>23~26</td>
+<td><strong>单位码</strong>（<code>PPMSET1</code>：0=ppm 1=ppb 2=%vol 3=%LEL）</td>
+<td><strong>Span</strong>（整数，3 位小数）</td>
+</tr>
+<tr>
+<td>R5</td>
+<td>27~30</td>
+<td>未使用</td>
+<td>未使用</td>
+</tr>
+<tr>
+<td>R6</td>
+<td>31~34</td>
+<td>未使用</td>
+<td><strong>气体种类码</strong>（<code>GASSET</code>）</td>
+</tr>
+<tr>
+<td>R7</td>
+<td>35~38</td>
+<td>未使用</td>
+<td><strong>单位码</strong>（<code>PPMSET1</code>）</td>
+</tr>
+<tr>
+<td>R8</td>
+<td>39~42</td>
+<td>未使用</td>
+<td>未使用</td>
+</tr>
+</tbody>
+</table>
+<p>即：站 1~5 用 R2/R3/R4 三个字段；站 6~8 把 R2/R3 挪去当温湿度，气体码和单位挪到 R6/R7。<strong>同一条 9 寄存器帧，两种寄存器布局</strong>，靠站号区分。</p>
+<h4 id="45-module1cs">4.5 三个解码函数（<code>Module1.cs</code>）</h4>
+<ul>
+<li><code>HEX8XIAOHU(8 字符)</code> → 4 字节 → <code>BitConverter.ToSingle</code>（<strong>小端 IEEE-754 单精度</strong>）。浓度值是浮点，不是整数缩放。</li>
+<li><code>GASSET(code)</code> → 气体名查表：23=HCHO、24=VOC、25=CO、26=CI2、27=H2、28=H2S、29=HCI、30=HCN、31=HF、32=NH3、33=NO2、34=O2、35=O3、36=SO2、37=HBr、38=Br2、39=F2、40=PH3、41=AsH3、42=SiH4、43=GeH4、44=B2H6、45=BF3、46=WF6、47=SiF4、48=XeF2、49=TiF4、50=SMELL、51=IAQ、52=AQI、53=NMHC、54=SOx、55=NOx、56=NO、57=C4H8、58=C3H8O2、59=CH4S、60=C8H8、61=C4H10、62=C2H6、63=C6H14、64=C2H4O、65=C3H9N、66=C2H7N、67=C2H6O、68=CS2、69=C2H6S、70=C2H6S2、71=C2H4、72=CH3OH、73=C6H6、74=C8H10、75=C7H8、76=CH3COOH、77=CIO2、78=H2O2、79=N2H4、80=C2H8N2、81=C2HCI3、82=CHCI3、83=C2H3CI3、84=H2Se、85=LEL、86=CO2、87=PIDVOCS，其余返回 <code>"N"</code>。</li>
+<li><code>PPMSET1(code)</code> → 0=ppm、1=ppb、2=%vol、3=%LEL，其余 <code>"N"</code>（<code>PPMSET2</code> 是另一套 2/4/5 映射，本页未用）。</li>
+</ul>
+<h4 id="46-rsettemp99">4.6 写帧：通道 Rset（<code>temp9==9</code>）</h4>
+<p>界面右侧 8 个隐藏的 "Rset" 按钮（<code>Label55</code> 点击后才显示），每个按钮只做两件事：</p>
+<pre><code class="language-csharp">RoundButton3_Click → j3k1 = &quot;01&quot;; temp4 = 19;   // 通道 1
+RoundButton4_Click → j3k1 = &quot;02&quot;; temp4 = 19;   // 通道 2
+… 一直到 RoundButton10 → &quot;08&quot;
+</code></pre>
+<p>到 <code>temp9==9</code> 时隙且 <code>temp4==19</code>，拼帧下发：</p>
+<pre><code>TX: {站号} 06 30 10 00 01 + CRC
+    站01 → 01 06 30 10 00 01 46 CF
+    站08 → 08 06 30 10 00 01 46 56
+</code></pre>
+<p>发完 <code>temp4 = 0</code>（只发一次）。含义：对指定通道写 <strong>0x3010 = 1</strong>，即厂家的"复位/重新标定"命令寄存器。因时隙固定在第 9 拍且要求 <code>temp8 == 0</code>，按钮按下后<strong>最多延迟 1 秒</strong>生效；若此刻正在改址，还要等倒计时归零。</p>
+<h4 id="47-temp910-temp811">4.7 私有帧：改从站地址（<code>temp9==10</code> 且 <code>temp8==11</code>）</h4>
+<p>界面 "NEW ADRESS" 输入框（<code>TextBox1</code>，默认 <code>1</code>）+ "Write" 按钮（<code>RoundButton2_Click_1</code> → <code>temp8 = 11</code>）。</p>
+<p>拼帧逻辑（<code>form2.cs:1114-1136</code>）：</p>
+<pre><code>j1k1 = Hex(TextBox1)            // 十进制输入转 HEX
+j1k1 长度 == 1 → 前面补 &quot;0&quot;
+j1k1 长度 &gt;  2 → 强制 &quot;01&quot;
+
+j1k  = &quot;807265706F6C65766544&quot;   // 0x80 + ASCII &quot;repleveD&quot;
+j1K2 = j1k + j1k1               // 22 hex = 11 字节
+</code></pre>
+<p><strong>帧结构（无 CRC、无站号）</strong>：</p>
+<pre><code>TX: 80 72 65 70 6C 65 76 65 44 XX
+    └┬┘ └──────────┬─────────┘ └┬┘
+  0x80        &quot;repleveD&quot;(8 字节)  新地址(1 字节)
+</code></pre>
+<ul>
+<li><code>0x80</code> = 厂家私有功能码（Modbus 里 0x80 是"异常应答"位，这里被拿来当私有命令）</li>
+<li><code>"repleveD"</code> = <code>"Developer"</code> 的<strong>倒序 ASCII</strong>，是这家的调试口令标识</li>
+<li><code>XX</code> = 新从站地址，1~255</li>
+<li><strong>帧里没有目标站号</strong> → 属于广播式改址：总线上谁能听懂就改谁。原厂用法是"只留一支探头在线时写地址"</li>
+</ul>
+<p>时序：<code>temp8</code> 被按钮置 11，第 10 时隙检测到 11 就发一次，发完置 10，之后每拍递减到 0 停止（要再改就再按一次）。</p>
+<h4 id="48-com3">4.8 COM3 的收发与显示</h4>
+<ul>
+<li><code>SerialPort1_DataReceived</code>：<code>BytesToRead</code> 读空缓冲，逐字节 <code>string.Format("{0:X2} ", b)</code> 累加进 <code>Module1.strData1</code>（<strong>只转十六进制字符串，不判断帧边界</strong>）。</li>
+<li>每次发帧前把 <code>strData1 = ""</code> 清空，所以实际是"发完清、收到解析"的简单模型。</li>
+<li><code>Label67</code> 显示 <code>strData1</code> 去空格后的原始 HEX（调试窗口）。</li>
+<li>解析结果进 <code>LabelV1~V8</code>（浓度）、<code>LabelM1~M8</code>（量程/Span）、<code>LabelS1~S8</code>（气体名）、<code>LabelP1~P8</code>（单位）、<code>LabelT6~T8</code>/<code>LabelH6~H8</code>（温湿度）。</li>
+<li>浓度合理性校验（站 1~5）：<code>V &lt; 0 或 V &gt; Span</code> 时强制显示 <code>0.000</code>。</li>
+</ul>
+<h4 id="49">4.9 私有帧归属的判断</h4>
+<p>这条 <code>80 "repleveD"</code> 与 Modbus 读帧共用 COM3 同一条 RS485 总线，但<strong>格式完全不同</strong>（无 CRC、无站号、0x80 私有码），说明它属于"气体分析探头"这个厂家体系（同一条总线上的同一批设备），而不是第三方 Modbus 仪表。改址后探头会以新地址继续响应 01~08 的轮询。</p>
+<hr>
+
+<h3 id="5-plc-com2d">5. PLC 写动作总表（COM2，D 地址 → 谁触发 → 干什么）</h3>
+<table>
+<thead>
+<tr>
+<th>D 地址</th>
+<th>写值</th>
+<th>触发位置</th>
+<th>含义（按界面/流程推定）</th>
+<th>写入方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0014</code></td>
+<td>0001 / 0000</td>
+<td>Form8B/8C/8D/8E 的"供气"按钮，Form1D Button4</td>
+<td><strong>供气开/关</strong>（保持型）</td>
+<td>单字，双写</td>
+</tr>
+<tr>
+<td><code>0015</code></td>
+<td>0001 / 0000</td>
+<td>同上"点火"按钮，Form1D Button5</td>
+<td><strong>点火开/关</strong></td>
+<td>单字，双写</td>
+</tr>
+<tr>
+<td><code>0016</code></td>
+<td>0001 / 0000</td>
+<td>同上"喷油"按钮，Form1D Button6</td>
+<td><strong>喷油开/关</strong></td>
+<td>单字，双写</td>
+</tr>
+<tr>
+<td><code>001E</code></td>
+<td>0001</td>
+<td>各校准/测试页结束、Form8B 报告保存后</td>
+<td><strong>流程结束 / 复位</strong></td>
+<td>单字，双写</td>
+</tr>
+<tr>
+<td><code>001F</code></td>
+<td>0001</td>
+<td>Form1D Button2（停止）、Form1C Button11（原点）、Form7</td>
+<td><strong>回原点</strong></td>
+<td>单字，双写</td>
+</tr>
+<tr>
+<td><code>0022</code></td>
+<td>0001</td>
+<td>Form8E 样品测试预热计时到</td>
+<td><strong>样品测试启动</strong></td>
+<td>单字，双写</td>
+</tr>
+<tr>
+<td><code>0023</code></td>
+<td>0001</td>
+<td>Form8B 温度校准预热 120 s 到</td>
+<td><strong>温度校准启动</strong></td>
+<td>单字，双写</td>
+</tr>
+<tr>
+<td><code>0024</code></td>
+<td>0001</td>
+<td>Form8D 热量校准预热 180 s 到</td>
+<td><strong>热量校准启动</strong></td>
+<td>单字，双写</td>
+</tr>
+<tr>
+<td><code>0025</code></td>
+<td>0001</td>
+<td>Form8C 热流校准预热 120 s 到</td>
+<td><strong>热流校准启动</strong></td>
+<td>单字，双写</td>
+</tr>
+<tr>
+<td><code>002D</code>+0~3</td>
+<td>4 个字</td>
+<td>Form8A"保存"（传感器参数）</td>
+<td><strong>铜管/热流/温度/样品位置脉冲</strong>（4 个坐标）</td>
+<td>4 字，双写</td>
+</tr>
+<tr>
+<td><code>006E</code>+0~7</td>
+<td>8 个字</td>
+<td>Form1C"保存"（位置坐标）</td>
+<td><strong>各工位坐标参数</strong>（7 个值 + 1 个 0）</td>
+<td>8 字，双写</td>
+</tr>
+<tr>
+<td><code>0096</code></td>
+<td>0001</td>
+<td>Form1C/Form1D/Form7"温度校准定位"</td>
+<td><strong>定位到温度校准位</strong></td>
+<td>单字，双写</td>
+</tr>
+<tr>
+<td><code>0097</code></td>
+<td>0001</td>
+<td>同上"热流校准定位"</td>
+<td><strong>定位到热流校准位</strong></td>
+<td>单字，双写</td>
+</tr>
+<tr>
+<td><code>0098</code></td>
+<td>0001</td>
+<td>同上"样品测试定位"</td>
+<td><strong>定位到样品测试位</strong></td>
+<td>单字，双写</td>
+</tr>
+</tbody>
+</table>
+<p>写入值全部经 <code>HEX4W2(val)</code> 转成 4 位大写 HEX（&gt;0xFFFF 截低 4 位），即 PLC 侧一律按<strong>16 位无符号整数</strong>接收，没有浮点。</p>
+<hr>
+
+<p class="note">原「6. PLC 读数据表（COM2，DM0000~0049）」一节已删除：与《B1 CP1H 通信协议与地址》第四节「DM 地址表与本次实测值」重复，数据以 B1 为准。</p>
+<h3 id="7">7. 三路节拍与时序</h3>
+<pre><code>AForm4.Timer1        100 ms ─┬─ temp1 1..5 循环 → COM1 每 4 拍发一帧（400 ms）
+                             └─ temp2 1..3 循环 → COM2 每 3 拍发一帧（300 ms，受应答锁限制）
+form2.Timer1         100 ms ─── temp9 1..10 循环 → COM3 一秒一轮：8 读 + 1 写时隙 + 1 私有帧时隙
+Form1D.Timer1        100 ms ─── 只在&quot;秒&quot;变化时调 MIAOYUNXING()，即 1 Hz 业务步进
+</code></pre>
+<p>COM2 的实际吞吐：一问一答 ≈ 300 ms 起，加上 PLC 应答时间（38400/7E2 下 227 字符约 60~70 ms），实测约 <strong>3~4 次/秒</strong>。50 个字够界面 1 Hz 刷新。</p>
+<hr>
+
+<h3 id="8">8. 原逻辑特征清单（照抄，不修正）</h3>
+<blockquote>
+<p>这一节只做"记录现象 + 代码位置 + 实际影响"，<strong>不提出改动</strong>。复刻时按原样实现。</p>
+</blockquote>
+<ol>
+<li><strong><code>Module1.strData1</code> 由 COM1 与 COM3 两处写入</strong>（<code>AForm4.cs:826</code>、<code>form2.cs:1165</code>）—— <strong>当前不构成冲突</strong>：COM3/form2 是不可达死链（见 §1 第 0 条），实际上只有 COM1 在写。<strong>照抄，不改</strong>。仅当将来重新接上"气体分析"页时，才需要重新评估缓冲是否要分开。</li>
+<li><strong>COM1 打不开时每 100 ms 弹一次框</strong>：<code>Timer1_Tick</code> 里 <code>else MessageBox.Show("COM1未打开！")</code>。<strong>照抄</strong>；影响是：COM1 口被占用/不存在时窗口会持续弹框。现场若从不弹框，说明 COM1 口能正常 Open（只是设备不应答）。</li>
+<li><strong>DM0007 按 ×0.00001 显示</strong>（其余热电偶都 ×0.1）。<strong>照抄</strong>；影响是该列恒显示 0.0。</li>
+<li><strong>PLC 位状态按"十进制字符串取字符"判读</strong>：<code>LabelDT26</code>/<code>LabelDT24</code>/<code>LabelDT12</code> 用 <code>Len==4</code> + <code>Mid(s,n,1)</code>。<strong>照抄</strong>；影响是当 DM 值不足 4 位十进制（例如写 1）时条件不成立，对应指示灯不亮。</li>
+<li><strong>COM2 读帧字面量 30 字符</strong>（比标准 31 字符少 1 位）。<strong>照抄</strong>，现场已验证 CP1H 正常应答 50 字。</li>
+<li><strong>COM2 每拍清接收缓存</strong>（<code>OMRONPLC()</code> 末尾 <code>strIncoming2/strIncoming2A = ""</code>）。<strong>照抄</strong>；影响是跨拍到达的应答会被清掉，表现为偶发不刷新。</li>
+<li><strong>写动作盲发两遍、无应答校验</strong>（4→3 / 9→8 / 19→18）。<strong>照抄</strong>；影响是上位机不知道写是否成功。</li>
+<li><strong>COM3 应答不判 CRC</strong>，只判 46 字符 + 前缀 <code>{站}0312</code>。<strong>照抄</strong>（且当前不执行）。</li>
+<li><strong>COM3 私有改址帧是广播式</strong>（无站号）。<strong>照抄，但不做测试、不主动下发</strong>。</li>
+<li><strong>三个串口的端口号/波特率/校验全部硬编码</strong>，<code>IniSetting.ini</code> 无串口项。<strong>照抄</strong>；换机器需改代码。</li>
+<li><strong>COM1 无超时、无重发</strong>，收不到就下一轮再发，界面停在旧值。<strong>照抄</strong>。</li>
+</ol>
+<hr>
+
+<h3 id="9">9. 搬到新架构时的对应关系（二期事项，不影响本轮照抄）</h3>
+<p>如果以后要把这套逻辑搬到新架构，通信层可以这样对应（<strong>本轮不改</strong>，仅备忘）：</p>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>职责</th>
+<th>对应原逻辑</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SerialPortWorker</code></td>
+<td>每个口一个线程/对象，独立 RX 缓冲、按帧切分、CRC 校验</td>
+<td>替代三个窗体里的 <code>SerialPort</code> + 全局 <code>strData1</code></td>
+</tr>
+<tr>
+<td><code>ModbusRtuMaster</code></td>
+<td>帧构造（功能 03/06）、CRC16、超时重发（1~2 次）、异常码处理</td>
+<td>替代 <code>j2k/j2K2/btnCRC2</code> 手拼串</td>
+</tr>
+<tr>
+<td><code>HostLinkFaMaster</code></td>
+<td><code>@单元FA…FCS*\r</code> 组帧、FCS 异或、227 字符定长收、结束码判定</td>
+<td>替代 <code>Send_Command + FCS + "*\r"</code> 与 <code>Len==227</code></td>
+</tr>
+<tr>
+<td><code>GasAnalyzerBus</code></td>
+<td>8 站轮询表、9 寄存器布局（两种）、私有 0x80 改址帧</td>
+<td>替代 <code>temp9/temp8</code> 时隙机</td>
+</tr>
+<tr>
+<td><code>PointTable</code></td>
+<td>DM/D 地址 ↔ 物理量 的映射表（配置化，不写死）</td>
+<td>替代散落在各窗体的 <code>strIncoming2B[n]</code> 与 <code>D_Channel</code></td>
+</tr>
+</tbody>
+</table>
+<p>若将来二期重构，建议保留的三条约束（本轮不涉及；原逻辑本身已满足第 1、3 条）：</p>
+<ol>
+<li>写 0014/0015/0016（供气/点火/喷油）与 0096~0098（定位）一律<strong>手动单次触发</strong> —— 原逻辑就是按钮触发，没有自动连发、没有上电自启。</li>
+<li>私有改址帧只在 "Write" 按钮按下时发一次 —— 原逻辑如此，测试里也列为禁止项。</li>
+<li>串口异常时的提示方式（原逻辑是每拍弹框）——二期再决定是否改成状态灯。</li>
+</ol>
+<hr>
+
+<h3 id="10">10. 本次分析未解 / 待现场确认</h3>
+<ol>
+<li>COM1 从站 02 的真实身份（现场零应答，无法确认是温度模块、称重仪表还是别的）；<code>47.796</code> 系数对应的量程。</li>
+<li>DM000C~0010 那组 08AD/08A4/08AE（222.1/221.2/222.2）到底是哪几路模拟量（界面列名只列到"流体压力/温度/流量"）。</li>
+<li>DM0042~0045 = 50/50/12000/2000 这组常数的用途（疑似 PLC 侧整定参数，上位机未显示）。</li>
+<li>0x2000 起 9 个寄存器的厂家文档（当前只能从解析代码反推字段含义）。</li>
+<li><code>0x3010=1</code> 到底是"复位"还是"启动标定"，需要厂家协议确认。</li>
+</ol>
+
+<h2 id="p12">二、AeroFuelDetect 进程与线程结构</h2>
+
+  <div class="sub">4 进程 / 端口 8710·8711·8712 / 单写者串口 / 停止旁路</div>
+  <div class="meta">依据 aircraftproject 源码实况（build25，2026-12-08）· 数值与寄存器一律 16 进制</div>
+
+
+<nav>
+  <a href="#topology">1 进程与通道</a>
+  <a href="#server">2 ServerSvc</a>
+  <a href="#serial">3 SerialSvc</a>
+  <a href="#modbus">4 ModbusSvc</a>
+  <a href="#stop">5 停止链路</a>
+  <a href="#before-after">6 停止前后对比</a>
+  <a href="#count">7 线程数汇总</a>
+  <a href="#probe">8 探活与自动重启</a>
+</nav>
+
+<!-- ================= 1 进程与通道 ================= -->
+<section id="topology">
+  
+<h3>1 进程与通道</h3>
+  <p class="lead">客户端只认识 127.0.0.1:8710；微服务只绑回环，互不调用、互不读对方的库。</p>
+  <figure>
+    <svg viewBox="0 0 1060 470" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+      <defs>
+        <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+        </marker>
+        <marker id="arwd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/>
+        </marker>
+      </defs>
+
+      <rect x="20" y="180" width="180" height="132" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+      <text x="110" y="207" text-anchor="middle" font-size="15" font-weight="600" fill="#2563eb">Client.exe（WPF）</text>
+      <text x="34" y="232" font-size="12.5" fill="#334155">UI 线程 + 4 个 定时器</text>
+      <text x="34" y="252" font-size="12.5" fill="#334155">控制 HttpClient  3 s</text>
+      <text x="34" y="272" font-size="12.5" fill="#334155">数据 HttpClient  10 s</text>
+      <text x="34" y="292" font-size="12.5" fill="#64748b">只发意图，不知道指令</text>
+
+      <rect x="290" y="140" width="230" height="212" rx="10" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="405" y="168" text-anchor="middle" font-size="15" font-weight="600" fill="#0d9488">ServerSvc.exe · 8710</text>
+      <text x="304" y="194" font-size="12.5" fill="#334155">HTTP 线程池 ×24</text>
+      <text x="304" y="214" font-size="12.5" fill="#334155">ServiceManager 转发</text>
+      <text x="304" y="234" font-size="12.5" fill="#334155">probe 200 ms · monitor 2 s</text>
+      <text x="304" y="254" font-size="12.5" fill="#334155">判定在进程内完成</text>
+      <text x="304" y="274" font-size="12.5" fill="#334155">审计 + store 线程落库</text>
+      <text x="304" y="300" font-size="12.5" fill="#64748b">唯一门面，唯一管子进程</text>
+      <text x="304" y="336" font-size="12.5" fill="#64748b">server.db</text>
+
+      <rect x="610" y="50" width="212" height="122" rx="10" fill="#fff7ed" stroke="#fed7aa"/>
+      <text x="716" y="78" text-anchor="middle" font-size="15" font-weight="600" fill="#c2410c">SerialSvc.exe · 8711</text>
+      <text x="624" y="102" font-size="12.5" fill="#334155">TaskQueue → dispatcher</text>
+      <text x="624" y="122" font-size="12.5" fill="#334155">DeviceComm（唯一写者）</text>
+      <text x="624" y="142" font-size="12.5" fill="#334155">模块 49 槽 / 有效 15</text>
+      <text x="624" y="162" font-size="12.5" fill="#64748b">serial.db</text>
+
+      <rect x="610" y="300" width="212" height="122" rx="10" fill="#f5f3ff" stroke="#ddd6fe"/>
+      <text x="716" y="328" text-anchor="middle" font-size="15" font-weight="600" fill="#7c3aed">ModbusSvc.exe · 8712</text>
+      <text x="624" y="352" font-size="12.5" fill="#334155">DeviceLoop ×1 + 快照</text>
+      <text x="624" y="372" font-size="12.5" fill="#334155">控制队列深 2</text>
+      <text x="624" y="392" font-size="12.5" fill="#334155">当前为模拟寄存器</text>
+      <text x="624" y="412" font-size="12.5" fill="#64748b">modbus.db</text>
+
+      <rect x="878" y="56" width="164" height="80" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="960" y="84" text-anchor="middle" font-size="13.5" font-weight="600" fill="#334155">COM2 / PLC</text>
+      <text x="960" y="106" text-anchor="middle" font-size="12" fill="#64748b">38400 · 7E2</text>
+      <text x="960" y="124" text-anchor="middle" font-size="12" fill="#64748b">Host-Link FA · unit 00</text>
+
+      <rect x="878" y="318" width="164" height="80" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="960" y="346" text-anchor="middle" font-size="13.5" font-weight="600" fill="#334155">Modbus TCP</text>
+      <text x="960" y="368" text-anchor="middle" font-size="12" fill="#64748b">模块 ×3</text>
+      <text x="960" y="386" text-anchor="middle" font-size="12" fill="#64748b">以太网</text>
+
+      <line x1="200" y1="246" x2="286" y2="246" stroke="#64748b" stroke-width="1.6" marker-end="url(#arw)"/>
+      <text x="243" y="236" text-anchor="middle" font-size="12" fill="#475569">意图</text>
+
+      <line x1="520" y1="200" x2="606" y2="116" stroke="#64748b" stroke-width="1.6" marker-end="url(#arw)"/>
+      <text x="536" y="150" font-size="12" fill="#475569">P0/P1/P2</text>
+
+      <line x1="520" y1="292" x2="606" y2="356" stroke="#64748b" stroke-width="1.6" marker-end="url(#arw)"/>
+      <text x="536" y="338" font-size="12" fill="#475569">P0/P2</text>
+
+      <line x1="822" y1="110" x2="874" y2="100" stroke="#64748b" stroke-width="1.6" marker-end="url(#arw)"/>
+      <line x1="822" y1="358" x2="874" y2="358" stroke="#64748b" stroke-width="1.6" marker-end="url(#arw)"/>
+
+      <text x="20" y="446" font-size="12.5" fill="#64748b">实线 = HTTP 回环请求（127.0.0.1）。优先级固定：<tspan font-weight="600" fill="#dc2626">停止 &gt; 其他写指令 &gt; 其他读指令 &gt; 不操作机器的通信</tspan>。</text>
+    </svg>
+    <figcaption>图 1　四个进程与三条通道：控制（P0/P1）、数据（P2）、设备侧串口与以太网。</figcaption>
+  </figure>
+  <ul class="notes">
+    <li>客户端不发 <code>0014</code>/<code>0015</code>/<code>001F</code> 这种指令，只发 <code>air_on</code>、<code>ignite_on</code>、<code>estop</code> 这类意图；指令与写值由 SerialSvc 决定。</li>
+    <li>微服务之间零调用，数据归采它的进程所有，别人只能 HTTP 要。</li>
+  </ul>
+</section>
+
+<!-- ================= 2 ServerSvc ================= -->
+<section id="server">
+  
+<h3>2 ServerSvc 内部线程</h3>
+  <p class="lead">一个 httplib 线程池服务所有路径，按 path 分流；后台三条独立线程互不阻塞。</p>
+  <figure>
+    <svg viewBox="0 0 1060 500" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+      <defs>
+        <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+        </marker>
+        <marker id="a2d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+        </marker>
+      </defs>
+
+      <rect x="40" y="26" width="180" height="56" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="130" y="50" text-anchor="middle" font-size="13.5" font-weight="600" fill="#0d9488">listen 线程 ×1</text>
+      <text x="130" y="70" text-anchor="middle" font-size="12" fill="#64748b">listen_after_bind</text>
+
+      <line x1="130" y1="82" x2="130" y2="126" stroke="#64748b" stroke-width="1.6" marker-end="url(#a2)"/>
+
+      <rect x="40" y="126" width="300" height="92" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="190" y="152" text-anchor="middle" font-size="13.5" font-weight="600" fill="#334155">httplib 线程池 ×24（常量）</text>
+      <text x="190" y="176" text-anchor="middle" font-size="12" fill="#64748b">所有路径共用同一个池</text>
+      <text x="190" y="196" text-anchor="middle" font-size="12" fill="#64748b">请求按 path 分流，线程不区分</text>
+
+      <line x1="340" y1="160" x2="424" y2="128" stroke="#64748b" stroke-width="1.6" marker-end="url(#a2)"/>
+      <line x1="340" y1="186" x2="424" y2="226" stroke="#64748b" stroke-width="1.6" marker-end="url(#a2)"/>
+
+      <rect x="426" y="92" width="286" height="72" rx="8" fill="#fef2f2" stroke="#fecaca"/>
+      <text x="440" y="116" font-size="12.5" font-weight="600" fill="#b91c1c">控制类路径</text>
+      <text x="440" y="138" font-size="12" fill="#334155">/v1/actions · /v1/stop · /v1/checks</text>
+      <text x="440" y="156" font-size="12" fill="#64748b">转发即走，不排队、不攒批</text>
+
+      <rect x="426" y="192" width="286" height="72" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="440" y="216" font-size="12.5" font-weight="600" fill="#334155">数据类路径</text>
+      <text x="440" y="238" font-size="12" fill="#334155">/v1/live · /v1/series · /v1/health</text>
+      <text x="440" y="256" font-size="12" fill="#64748b">可缓存、可降采样、可空窗</text>
+
+      <line x1="712" y1="128" x2="770" y2="160" stroke="#64748b" stroke-width="1.6" marker-end="url(#a2)"/>
+      <line x1="712" y1="228" x2="770" y2="196" stroke="#64748b" stroke-width="1.6" marker-end="url(#a2)"/>
+
+      <rect x="772" y="120" width="250" height="116" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="897" y="146" text-anchor="middle" font-size="13.5" font-weight="600" fill="#0d9488">ServiceManager</text>
+      <text x="897" y="170" text-anchor="middle" font-size="12" fill="#334155">HTTP → 8711 / 8712</text>
+      <text x="897" y="192" text-anchor="middle" font-size="12" fill="#334155">控制 3 s · 数据 10 s</text>
+      <text x="897" y="214" text-anchor="middle" font-size="12" fill="#64748b">超时即失败，不重试</text>
+
+      <rect x="40" y="300" width="290" height="86" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="56" y="326" font-size="13.5" font-weight="600" fill="#334155">store 线程 ×1</text>
+      <text x="56" y="348" font-size="12" fill="#334155">只消费队列，被动落库</text>
+      <text x="56" y="368" font-size="12" fill="#64748b">转发路径从不等它</text>
+
+      <rect x="368" y="300" width="290" height="86" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="384" y="326" font-size="13.5" font-weight="600" fill="#334155">探活线程 ×1（ProbeLoop）</text>
+      <text x="384" y="348" font-size="12" fill="#334155">每 200 ms 拉两路 /v1/health</text>
+      <text x="384" y="368" font-size="12" fill="#64748b">health 内嵌 live，写探活槽位</text>
+
+      <rect x="696" y="300" width="326" height="86" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="712" y="326" font-size="13.5" font-weight="600" fill="#334155">monitor 线程 ×1</text>
+      <text x="712" y="348" font-size="12" fill="#334155">每 2 s 判定：新鲜度 + 双判据</text>
+      <text x="712" y="368" font-size="12" fill="#64748b">连续 3 拍失败重启；60 s 内 3 次 → Fatal</text>
+
+      <path d="M513 300 L513 268" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 3" fill="none" marker-end="url(#a2d)"/>
+      <path d="M859 300 L859 240" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 3" fill="none" marker-end="url(#a2d)"/>
+
+      <rect x="40" y="424" width="290" height="46" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
+      <text x="185" y="452" text-anchor="middle" font-size="13" fill="#334155">server.db（WAL）</text>
+      <line x1="185" y1="386" x2="185" y2="420" stroke="#64748b" stroke-width="1.6" marker-end="url(#a2)"/>
+
+      <text x="368" y="452" font-size="12.5" fill="#64748b">虚线 = 只在后台线程里发生的读写，不参与请求路径。</text>
+    </svg>
+    <figcaption>图 2　ServerSvc：1 listen + 24 池线程 + store / 探活 / monitor 各 1。</figcaption>
+  </figure>
+  <ul class="notes">
+    <li>旧设计写的“控制池 2 线程 + 数据池 6 线程”<b>代码里没有实现</b>，实际是一个 24 线程池按 path 分流——本图按代码画。</li>
+    <li>判定（<code>JudgeValues</code>）在 Server 进程内完成，不外包给服务。</li>
+  </ul>
+</section>
+
+<!-- ================= 3 SerialSvc ================= -->
+<section id="serial">
+  
+<h3>3 SerialSvc 内部线程（单写者）</h3>
+  <p class="lead">进 COM2 的箭头只有一支：DeviceComm。poller 的读也只能排队，不许自己写。</p>
+  <figure>
+    <svg viewBox="0 0 1060 620" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+      <defs>
+        <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+        </marker>
+        <marker id="a3r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/>
+        </marker>
+      </defs>
+
+      <rect x="40" y="26" width="250" height="66" rx="8" fill="#fff7ed" stroke="#fed7aa"/>
+      <text x="165" y="50" text-anchor="middle" font-size="13.5" font-weight="600" fill="#c2410c">HTTP 线程池 ×24</text>
+      <text x="165" y="72" text-anchor="middle" font-size="12" fill="#64748b">/v1/execute · /v1/stop · /v1/read</text>
+
+      <line x1="165" y1="92" x2="165" y2="140" stroke="#64748b" stroke-width="1.6" marker-end="url(#a3)"/>
+
+      <rect x="40" y="140" width="250" height="106" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="165" y="164" text-anchor="middle" font-size="13.5" font-weight="600" fill="#334155">TaskQueue</text>
+      <text x="56" y="188" font-size="12" fill="#334155">写队列 cap 2（满则 409）</text>
+      <text x="56" y="208" font-size="12" fill="#334155">读队列 cap 16</text>
+      <text x="56" y="230" font-size="12" fill="#64748b">出队固定 P1 &gt; P2</text>
+
+      <line x1="290" y1="192" x2="376" y2="192" stroke="#64748b" stroke-width="1.6" marker-end="url(#a3)"/>
+
+      <rect x="378" y="150" width="230" height="88" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="493" y="174" text-anchor="middle" font-size="13.5" font-weight="600" fill="#334155">dispatcher ×1</text>
+      <text x="393" y="196" font-size="12" fill="#334155">唯一从队列取任务的人</text>
+      <text x="393" y="218" font-size="12" fill="#64748b">取到后交给设备线程等空闲</text>
+
+      <line x1="608" y1="192" x2="694" y2="192" stroke="#64748b" stroke-width="1.6" marker-end="url(#a3)"/>
+
+      <rect x="696" y="104" width="320" height="206" rx="8" fill="#fff7ed" stroke="#fed7aa"/>
+      <text x="856" y="130" text-anchor="middle" font-size="13.5" font-weight="600" fill="#c2410c">DeviceComm ×1（设备线程）</text>
+      <text x="712" y="156" font-size="12" fill="#334155">cvTask_.wait_for(20 ms)</text>
+      <text x="712" y="178" font-size="12" fill="#334155">谓词：quit_ │ has_ │ stopReq_</text>
+      <text x="712" y="200" font-size="12" fill="#334155">醒来先判 stopReq_ → 越过安全时间</text>
+      <text x="712" y="222" font-size="12" fill="#334155">组帧 → 写串口 → 等应答</text>
+      <text x="712" y="244" font-size="12" fill="#334155">安全时间 50 ms（占位，待定）</text>
+      <text x="712" y="266" font-size="12" fill="#64748b">deadline：写 1000 ms · 读 500 ms</text>
+      <text x="712" y="288" font-size="12" fill="#64748b">done_ 未消费前不放新任务进来</text>
+
+      <line x1="856" y1="310" x2="856" y2="372" stroke="#64748b" stroke-width="1.8" marker-end="url(#a3)"/>
+
+      <rect x="696" y="372" width="320" height="64" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="856" y="398" text-anchor="middle" font-size="13.5" font-weight="600" fill="#334155">COM2 · Host-Link FA</text>
+      <text x="856" y="420" text-anchor="middle" font-size="12" fill="#64748b">@00FA… 帧，FCS = 逐字节 XOR</text>
+
+      <rect x="378" y="300" width="230" height="88" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="493" y="324" text-anchor="middle" font-size="13.5" font-weight="600" fill="#334155">poller ×1</text>
+      <text x="393" y="346" font-size="12" fill="#334155">每 200 ms 生成一次读任务</text>
+      <text x="393" y="368" font-size="12" fill="#64748b">只 push 读队列，不碰串口</text>
+
+      <path d="M378 344 L300 344 L300 250" stroke="#64748b" stroke-width="1.5" fill="none" marker-end="url(#a3)"/>
+      <text x="308" y="300" font-size="11.5" fill="#64748b">push 读任务</text>
+
+      <rect x="40" y="404" width="250" height="86" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="165" y="430" text-anchor="middle" font-size="13.5" font-weight="600" fill="#334155">store 线程 ×1</text>
+      <text x="56" y="452" font-size="12" fill="#334155">serial.db · acq / events</text>
+      <text x="56" y="474" font-size="12" fill="#64748b">cmd_metrics 记 ackMs｜safetyMs</text>
+
+      <path d="M696 168 L660 168 L660 404 L294 404" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 3" fill="none" marker-end="url(#a3r)"/>
+      <text x="470" y="424" font-size="11.5" fill="#94a3b8">投递（不等结果）</text>
+
+      <path d="M290 60 L660 60 L660 104" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="5 4" fill="none" marker-end="url(#a3r)"/>
+      <text x="300" y="52" font-size="11.5" fill="#dc2626">② POST /v1/stop → RequestStop() → notify_all（越过安全时间）</text>
+
+      <path d="M290 132 L336 132 L336 140" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="5 4" fill="none" marker-end="url(#a3r)"/>
+      <text x="344" y="132" font-size="11.5" fill="#dc2626">① Drain()：队列里的请求逐条记 CANCELED</text>
+
+      <rect x="696" y="500" width="320" height="86" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="856" y="524" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">snapshot（只读视图）</text>
+      <text x="712" y="548" font-size="12" fill="#334155">设备线程写，HTTP 数据线程只读</text>
+      <text x="712" y="568" font-size="12" fill="#64748b">/v1/live、/v1/series 从这里取</text>
+      <line x1="856" y1="436" x2="856" y2="496" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a3r)"/>
+    </svg>
+    <figcaption>图 3　SerialSvc：HTTP 池 → TaskQueue → dispatcher → DeviceComm；停止走红色虚线旁路。</figcaption>
+  </figure>
+  <ul class="notes">
+    <li>停止两步顺序不能反：先 <code>Drain()</code> 摘走未执行任务并记 <code>CANCELED</code>，再 <code>RequestStop()</code>；反了会有任务被 dispatcher 抢走。</li>
+    <li>在途任务被停：记 <code>ABORTED</code>（<code>executionStarted=true</code>，帧已发）；没轮到的记 <code>CANCELED</code>（一帧没发）。</li>
+  </ul>
+</section>
+
+<!-- ================= 4 ModbusSvc ================= -->
+<section id="modbus">
+  
+<h3>4 ModbusSvc 内部线程与设备线程主循环</h3>
+  <p class="lead">左：线程构成；右：DeviceLoop 一圈的判定顺序——停止标志放在第一顺位。</p>
+  <figure>
+    <svg viewBox="0 0 1100 600" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+      <defs>
+        <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+        </marker>
+        <marker id="a4r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/>
+        </marker>
+      </defs>
+
+      <text x="20" y="24" font-size="13" font-weight="600" fill="#7c3aed">线程构成</text>
+      <text x="470" y="24" font-size="13" font-weight="600" fill="#334155">DeviceLoop ×1 每一圈的判定顺序</text>
+
+      <rect x="20" y="40" width="220" height="60" rx="8" fill="#f5f3ff" stroke="#ddd6fe"/>
+      <text x="130" y="64" text-anchor="middle" font-size="13" font-weight="600" fill="#7c3aed">HTTP 线程池 ×24</text>
+      <text x="130" y="84" text-anchor="middle" font-size="11.5" fill="#64748b">/v1/execute · /v1/stop</text>
+
+      <line x1="130" y1="100" x2="130" y2="132" stroke="#64748b" stroke-width="1.6" marker-end="url(#a4)"/>
+
+      <rect x="20" y="132" width="220" height="86" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="130" y="156" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">控制队列（深 2）</text>
+      <text x="34" y="178" font-size="11.5" fill="#334155">满则 409 DEVICE_BUSY</text>
+      <text x="34" y="198" font-size="11.5" fill="#64748b">/v1/stop 时整队清空</text>
+
+      <line x1="130" y1="218" x2="130" y2="250" stroke="#64748b" stroke-width="1.6" marker-end="url(#a4)"/>
+
+      <rect x="20" y="250" width="220" height="76" rx="8" fill="#f5f3ff" stroke="#ddd6fe"/>
+      <text x="130" y="274" text-anchor="middle" font-size="13" font-weight="600" fill="#7c3aed">DeviceLoop ×1</text>
+      <text x="130" y="296" text-anchor="middle" font-size="11.5" fill="#64748b">唯一改快照、唯一执行命令</text>
+
+      <line x1="130" y1="326" x2="130" y2="356" stroke="#64748b" stroke-width="1.6" marker-end="url(#a4)"/>
+
+      <rect x="20" y="356" width="220" height="56" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="130" y="378" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">store ×1</text>
+      <text x="130" y="398" text-anchor="middle" font-size="11.5" fill="#64748b">modbus.db</text>
+
+      <path d="M240 60 L300 60 L300 250" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#a4r)"/>
+      <text x="246" y="52" font-size="11" fill="#dc2626">stop：abortFlag + notify_all</text>
+
+      <rect x="470" y="40" width="360" height="60" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="650" y="64" text-anchor="middle" font-size="12.5" font-weight="600" fill="#334155">① 等待：wait_until(poll_ms = 200 ms)</text>
+      <text x="650" y="86" text-anchor="middle" font-size="11.5" fill="#64748b">谓词 = 队列有件 │ 进程退出 │ abortFlag</text>
+
+      <line x1="650" y1="100" x2="650" y2="130" stroke="#64748b" stroke-width="1.6" marker-end="url(#a4)"/>
+
+      <rect x="470" y="130" width="360" height="64" rx="8" fill="#fef2f2" stroke="#fecaca"/>
+      <text x="650" y="154" text-anchor="middle" font-size="12.5" font-weight="600" fill="#b91c1c">② 先看 abortFlag（停止标志）</text>
+      <text x="650" y="176" text-anchor="middle" font-size="11.5" fill="#64748b">被唤醒就立刻回到这一步，不等轮询到点</text>
+
+      <line x1="650" y1="194" x2="650" y2="222" stroke="#64748b" stroke-width="1.6" marker-end="url(#a4)"/>
+      <path d="M830 162 L900 162 L900 222" stroke="#dc2626" stroke-width="1.5" fill="none" marker-end="url(#a4r)"/>
+      <text x="906" y="196" font-size="11" fill="#dc2626">有：置 stoppedFlag</text>
+
+      <rect x="470" y="222" width="360" height="60" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="650" y="246" text-anchor="middle" font-size="12.5" font-weight="600" fill="#334155">③ 队列里有命令？</text>
+      <text x="650" y="268" text-anchor="middle" font-size="11.5" fill="#64748b">停止时队列已被清空，这里取不到东西</text>
+
+      <line x1="650" y1="282" x2="650" y2="310" stroke="#64748b" stroke-width="1.6" marker-end="url(#a4)"/>
+      <path d="M830 252 L900 252 L900 310" stroke="#64748b" stroke-width="1.5" fill="none" marker-end="url(#a4)"/>
+      <text x="906" y="288" font-size="11" fill="#475569">有：执行一条</text>
+
+      <rect x="470" y="310" width="360" height="60" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="650" y="334" text-anchor="middle" font-size="12.5" font-weight="600" fill="#334155">④ 到 poll 时刻？</text>
+      <text x="650" y="356" text-anchor="middle" font-size="11.5" fill="#64748b">没到就回 ① 继续等，不空转</text>
+
+      <line x1="650" y1="370" x2="650" y2="398" stroke="#64748b" stroke-width="1.6" marker-end="url(#a4)"/>
+      <path d="M830 340 L900 340 L900 398" stroke="#64748b" stroke-width="1.5" fill="none" marker-end="url(#a4)"/>
+      <text x="906" y="376" font-size="11" fill="#475569">是：采样一次</text>
+
+      <rect x="470" y="398" width="360" height="60" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="650" y="422" text-anchor="middle" font-size="12.5" font-weight="600" fill="#334155">⑤ 更新快照 + 投递 store</text>
+      <text x="650" y="444" text-anchor="middle" font-size="11.5" fill="#64748b">快照给 /v1/live，store 不等结果</text>
+
+      <path d="M470 428 L420 428 L420 70 L466 70" stroke="#64748b" stroke-width="1.4" fill="none" marker-end="url(#a4)"/>
+      <text x="300" y="470" font-size="11.5" fill="#64748b">回 ① 继续等</text>
+
+      <text x="470" y="500" font-size="12" fill="#64748b">关键点：停止标志必须写进 wait 的谓词，否则 notify 唤醒了又被判定为“条件不成立”，</text>
+      <text x="470" y="520" font-size="12" fill="#64748b">继续睡到轮询到点——实测会多出 100~200 ms 的“已停止仍能读”的窗口。</text>
+      <text x="470" y="548" font-size="12" fill="#64748b">已修复：谓词加 abortFlag 后，/v1/stop 返回那一刻读请求即 503。</text>
+    </svg>
+    <figcaption>图 4　ModbusSvc：HTTP 池 + 控制队列 + DeviceLoop ×1 + store ×1；右侧是修复后的判定顺序。</figcaption>
+  </figure>
+</section>
+
+<!-- ================= 5 停止链路 ================= -->
+<section id="stop">
+  
+<h3>5 停止链路（P0，实测 14~29 ms）</h3>
+  <p class="lead">停止不进队列、不占控制名额；两边并行下发，各自在设备线程里立刻生效。</p>
+  <figure>
+    <svg viewBox="0 0 1000 430" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+      <defs>
+        <marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+        </marker>
+        <marker id="a5r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/>
+        </marker>
+      </defs>
+
+      <rect x="40" y="20" width="150" height="40" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+      <text x="115" y="46" text-anchor="middle" font-size="13" font-weight="600" fill="#2563eb">Client</text>
+      <rect x="280" y="20" width="150" height="40" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="355" y="46" text-anchor="middle" font-size="13" font-weight="600" fill="#0d9488">ServerSvc 8710</text>
+      <rect x="520" y="20" width="150" height="40" rx="8" fill="#fff7ed" stroke="#fed7aa"/>
+      <text x="595" y="46" text-anchor="middle" font-size="13" font-weight="600" fill="#c2410c">SerialSvc 8711</text>
+      <rect x="760" y="20" width="150" height="40" rx="8" fill="#f5f3ff" stroke="#ddd6fe"/>
+      <text x="835" y="46" text-anchor="middle" font-size="13" font-weight="600" fill="#7c3aed">ModbusSvc 8712</text>
+
+      <line x1="115" y1="60" x2="115" y2="400" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+      <line x1="355" y1="60" x2="355" y2="400" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+      <line x1="595" y1="60" x2="595" y2="400" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+      <line x1="835" y1="60" x2="835" y2="400" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+
+      <line x1="115" y1="96" x2="351" y2="96" stroke="#dc2626" stroke-width="1.8" marker-end="url(#a5r)"/>
+      <text x="238" y="88" text-anchor="middle" font-size="12" fill="#dc2626">POST /v1/stop</text>
+
+      <line x1="355" y1="136" x2="591" y2="136" stroke="#dc2626" stroke-width="1.8" marker-end="url(#a5r)"/>
+      <text x="478" y="128" text-anchor="middle" font-size="12" fill="#dc2626">POST /v1/stop（并行）</text>
+
+      <line x1="355" y1="172" x2="831" y2="172" stroke="#dc2626" stroke-width="1.8" marker-end="url(#a5r)"/>
+      <text x="600" y="164" text-anchor="middle" font-size="12" fill="#dc2626">POST /v1/stop（并行，不等 serial）</text>
+
+      <path d="M595 200 L595 236" stroke="#0f766e" stroke-width="1.6" marker-end="url(#a5)"/>
+      <rect x="470" y="236" width="290" height="56" rx="6" fill="#f0fdfa" stroke="#99f6e4"/>
+      <text x="615" y="258" text-anchor="middle" font-size="11.5" fill="#0f766e">① Drain() 未执行任务 → CANCELED</text>
+      <text x="615" y="278" text-anchor="middle" font-size="11.5" fill="#0f766e">② RequestStop() → notify_all</text>
+
+      <path d="M835 228 L835 264" stroke="#0f766e" stroke-width="1.6" marker-end="url(#a5)"/>
+      <rect x="700" y="264" width="290" height="56" rx="6" fill="#faf5ff" stroke="#ddd6fe"/>
+      <text x="845" y="286" text-anchor="middle" font-size="11.5" fill="#7c3aed">① 队列逐条 CANCELED + 清空</text>
+      <text x="845" y="306" text-anchor="middle" font-size="11.5" fill="#7c3aed">② abortFlag → 谓词命中，立刻醒</text>
+
+      <path d="M595 340 L595 360" stroke="#0f766e" stroke-width="1.6"/>
+      <rect x="470" y="316" width="290" height="24" rx="6" fill="#fff7ed" stroke="#fed7aa"/>
+      <text x="615" y="334" text-anchor="middle" font-size="11.5" fill="#c2410c">在途任务 → ABORTED，立即发 001F</text>
+
+      <line x1="115" y1="376" x2="351" y2="376" stroke="#334155" stroke-width="1.6" marker-end="url(#a5)"/>
+      <text x="238" y="368" text-anchor="middle" font-size="12" fill="#334155">200 · intent=estop · 14~29 ms</text>
+    </svg>
+    <figcaption>图 5　停止时序：Server 并行下发，两个服务都在自己的设备线程里立刻生效。</figcaption>
+  </figure>
+  <ul class="notes">
+    <li>设备当前没有急停指令，<code>estop</code> 与 <code>stop_test</code> 都临时落到 <code>001F</code>（回原点）；将来加了急停，只改意图表一行。</li>
+    <li>停止后可越过安全时间直接发帧；其余写指令等安全时间结束才算“设备忙”解除。</li>
+  </ul>
+</section>
+
+<!-- ================= 6 前后对比 ================= -->
+<section id="before-after">
+  
+<h3>6 停止生效窗口：修复前 / 修复后</h3>
+  <p class="lead">同一脚本：/v1/stop 返回后立刻连打 /v1/read，看它什么时候开始拒绝。</p>
+  <figure>
+    <svg viewBox="0 0 1000 260" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+      <text x="20" y="30" font-size="13" font-weight="600" fill="#b91c1c">修复前：谓词里没有 abortFlag，notify 唤醒了又被判回“继续睡”</text>
+      <g font-size="11.5">
+        <text x="20" y="62" fill="#64748b">0 ms</text>
+        <rect x="80" y="48" width="240" height="26" rx="4" fill="#fecaca"/>
+        <text x="200" y="66" text-anchor="middle" fill="#7f1d1d">仍返回 200（读到数据、还能算出 PASS）</text>
+        <rect x="320" y="48" width="120" height="26" rx="4" fill="#d1fae5"/>
+        <text x="380" y="66" text-anchor="middle" fill="#065f46">503</text>
+        <text x="450" y="66" fill="#64748b">← 轮询到点才把 stoppedFlag 置上（100~200 ms 窗口）</text>
+      </g>
+
+      <text x="20" y="130" font-size="13" font-weight="600" fill="#047857">修复后：谓词 = 队列 │ 退出 │ abortFlag，唤醒即生效</text>
+      <g font-size="11.5">
+        <text x="20" y="162" fill="#64748b">0 ms</text>
+        <rect x="80" y="148" width="360" height="26" rx="4" fill="#d1fae5"/>
+        <text x="260" y="166" text-anchor="middle" fill="#065f46">503（已停止，全部拒绝）</text>
+        <text x="450" y="166" fill="#64748b">← 实测 stop #1~#4，0 ms 起全 503</text>
+      </g>
+
+      <text x="20" y="212" font-size="11.5" fill="#64748b">结论：这不是“线程自治的必然代价”，而是 wait 的条件漏了一个标志位——补上即消失。</text>
+      <text x="20" y="236" font-size="11.5" fill="#64748b">现在 /v1/stop 的响应返回，就代表设备侧已经拒绝新的读/检查请求。</text>
+    </svg>
+    <figcaption>图 6　同一个测试，改一行谓词前后的差别。</figcaption>
+  </figure>
+</section>
+
+<!-- ================= 7 线程数汇总 ================= -->
+<section id="count">
+  
+<h3>7 线程数汇总（按代码实况）</h3>
+  <table>
+    <thead>
+      <tr><th style="width:130px">进程</th><th>线程构成</th><th style="width:90px">合计</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="c-client"><b>Client</b></td>
+        <td>UI 线程 1（4 个 DispatcherTimer：200 ms live、2 s health、2 s trend、1 s 时钟；2 个 HttpClient，不占独立线程）</td>
+        <td><b>1</b></td>
+      </tr>
+      <tr>
+        <td class="c-server"><b>ServerSvc</b></td>
+        <td>main 1 + listen 1 + httplib 池 24 + store 1 + 探活 1 + monitor 1</td>
+        <td><b>28</b></td>
+      </tr>
+      <tr>
+        <td class="c-serial"><b>SerialSvc</b></td>
+        <td>main 1 + listen 1 + httplib 池 24 + dispatcher 1 + poller 1 + DeviceComm 1 + store 1</td>
+        <td><b>30</b></td>
+      </tr>
+      <tr>
+        <td class="c-modbus"><b>ModbusSvc</b></td>
+        <td>main 1 + listen 1 + httplib 池 24 + DeviceLoop 1 + store 1</td>
+        <td><b>28</b></td>
+      </tr>
+    </tbody>
+  </table>
+  <ul class="notes">
+    <li>httplib 池是常量 <code>CPPHTTPLIB_THREAD_POOL_COUNT 24</code>，不随机器核数变化。</li>
+    <li>旧文档写的“控制池 2 / 数据池 6 / 设备线程 ×N”是当时的设计意图，不是现在的代码。</li>
+  </ul>
+</section>
+
+<!-- ================= 8 探活与自动重启 ================= -->
+<section id="probe">
+  
+<h3>8 探活与自动重启</h3>
+  <p class="lead">两层判据：进程活着（内核对象）+ 服务自报 ok（HTTP 200 且 body.ok）。缺一层即不健康。探活线程与 monitor 线程通过“槽位”解耦，任何一方卡住都不会拖死另一方。</p>
+
+  
+<h3 style="font-size:16px; border-left-color:#0d9488; margin-top:22px">8.1 探活数据流（ProbeLoop 一侧）</h3>
+  <figure>
+    <svg viewBox="0 0 1060 400" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+      <defs>
+        <marker id="p7b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#0d9488"/>
+        </marker>
+        <marker id="p7g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+        </marker>
+      </defs>
+
+      <text x="30" y="34" font-size="13" font-weight="600" fill="#0d9488">ProbeLoop：每个下游服务一条独立线程（workers.cpp:43）</text>
+
+      <rect x="30" y="52" width="220" height="66" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="140" y="78" text-anchor="middle" font-size="13" font-weight="600" fill="#0f766e">① 进程探活</text>
+      <text x="140" y="99" text-anchor="middle" font-size="12" fill="#475569">child.Alive()，等待 0 ms</text>
+
+      <rect x="280" y="52" width="220" height="66" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="390" y="78" text-anchor="middle" font-size="13" font-weight="600" fill="#0f766e">② 服务探活</text>
+      <text x="390" y="99" text-anchor="middle" font-size="12" fill="#475569">GET /v1/health，150 ms（内含 live）</text>
+
+      <rect x="530" y="52" width="220" height="66" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="640" y="78" text-anchor="middle" font-size="13" font-weight="600" fill="#0f766e">③ 判 ok</text>
+      <text x="640" y="99" text-anchor="middle" font-size="12" fill="#475569">status==200 且 body.ok</text>
+
+      <rect x="780" y="52" width="250" height="66" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="905" y="78" text-anchor="middle" font-size="13" font-weight="600" fill="#0f766e">④ 写槽位</text>
+      <text x="905" y="99" text-anchor="middle" font-size="12" fill="#475569">one + atMs + lastOkAt</text>
+
+      <line x1="250" y1="85" x2="280" y2="85" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p7b)"/>
+      <line x1="500" y1="85" x2="530" y2="85" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p7b)"/>
+      <line x1="750" y1="85" x2="780" y2="85" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p7b)"/>
+
+      <rect x="30" y="200" width="320" height="70" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="190" y="227" text-anchor="middle" font-size="12.5" font-weight="600" fill="#334155">⑤ 睡 200 ms（10 × 20，每步查 !stop）</text>
+      <text x="190" y="249" text-anchor="middle" font-size="12" fill="#64748b">一轮 ≈ 探活耗时（≤150 ms）+ 200 ms</text>
+
+      <rect x="390" y="200" width="620" height="70" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+      <text x="410" y="226" font-size="12.5" font-weight="600" fill="#334155">monitor 每拍（2 s）读槽位：atMs&gt;0 且 now − atMs ≤ 3000 → 用这份 one</text>
+      <text x="410" y="248" font-size="12" fill="#64748b">ok 按 2 s 窗口重算（lastOkAt）；live 从 one 里摘掉，由 /v1/live 直接取槽位</text>
+
+      <polyline points="820,118 820,150 60,150 60,200" fill="none" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p7b)"/>
+      <line x1="960" y1="118" x2="960" y2="200" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#p7g)"/>
+      <polyline points="30,235 14,235 14,85 30,85" fill="none" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p7b)"/>
+      <text x="22" y="170" font-size="11.5" fill="#0f766e" transform="rotate(-90 22 170)" text-anchor="middle">循环</text>
+
+      <text x="30" y="330" font-size="12.5" fill="#475569">判据一：进程活着 = reproc_pid + WaitForSingleObject(0 ms)，只读内核对象（service_manager.cpp:103）。</text>
+      <text x="30" y="352" font-size="12.5" fill="#475569">判据二：服务自报 ok = HTTP 200 且 body.ok=true，超时 150 ms；deviceOnline 与 state 顺带拷进 one。</text>
+      <text x="30" y="374" font-size="12.5" fill="#475569">200 ms 是睡眠节拍，不是判定周期；取数周期 = 探活耗时 + 200 ms，判定仍固定 2 s 一拍。</text>
+    </svg>
+    <figcaption>图 7　一次探活的数据流：进程判据 + 服务判据 → 槽位（live 随 health 一并取回）；monitor 只认 3000 ms 内的槽位，过期即按 down。</figcaption>
+  </figure>
+
+  
+<h3 style="font-size:16px; border-left-color:#0d9488; margin-top:28px">8.2 monitor 判定与自动重启（状态机）</h3>
+  <figure>
+    <svg viewBox="0 0 1060 1400" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+      <defs>
+        <marker id="p8b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#0d9488"/>
+        </marker>
+        <marker id="p8g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+        </marker>
+        <marker id="p8r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/>
+        </marker>
+      </defs>
+
+      <text x="270" y="10" text-anchor="middle" font-size="12" fill="#64748b">下一拍 → 回到 ①</text>
+
+      <rect x="120" y="30" width="300" height="52" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="270" y="52" text-anchor="middle" font-size="13" font-weight="600" fill="#0f766e">① 每拍 2 s（workers.cpp:59）</text>
+      <text x="270" y="72" text-anchor="middle" font-size="12" fill="#475569">40 × 50 ms 睡眠，每步查 !stop</text>
+
+      <rect x="120" y="112" width="300" height="64" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="270" y="136" text-anchor="middle" font-size="13" font-weight="600" fill="#0f766e">② 拼快照</text>
+      <text x="270" y="157" text-anchor="middle" font-size="12" fill="#475569">遍历服务名，逐个读自己的槽位</text>
+      <text x="270" y="171" text-anchor="middle" font-size="11.5" fill="#64748b">{ one, atMs }</text>
+
+      <polygon points="270,206 420,256 270,306 120,256" fill="#fff7ed" stroke="#fdba74"/>
+      <text x="270" y="250" text-anchor="middle" font-size="12.5" font-weight="600" fill="#9a3412">③ 槽位新鲜？</text>
+      <text x="270" y="270" text-anchor="middle" font-size="11.5" fill="#7c2d12">atMs&gt;0 且 now − atMs ≤ 3000</text>
+
+      <rect x="490" y="206" width="400" height="100" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+      <text x="510" y="232" font-size="12.5" font-weight="600" fill="#334155">否：合成一条 down</text>
+      <text x="510" y="254" font-size="12" fill="#475569">processAlive 现查、ok=false</text>
+      <text x="510" y="276" font-size="12" fill="#475569">state=down、err=probe stale</text>
+      <text x="510" y="297" font-size="11.5" fill="#94a3b8">（探活线程卡死/被限流时走这条）</text>
+
+      <rect x="120" y="336" width="300" height="56" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="270" y="370" text-anchor="middle" font-size="13" font-weight="600" fill="#0f766e">④ healthy = processAlive &amp;&amp; ok</text>
+
+      <polygon points="270,422 420,472 270,522 120,472" fill="#fff7ed" stroke="#fdba74"/>
+      <text x="270" y="470" text-anchor="middle" font-size="12.5" font-weight="600" fill="#9a3412">⑤ healthy？</text>
+
+      <rect x="490" y="422" width="400" height="100" rx="8" fill="#f0fdf4" stroke="#86efac"/>
+      <text x="510" y="452" font-size="12.5" font-weight="600" fill="#166534">是：fails[name] = 0</text>
+      <text x="510" y="474" font-size="12" fill="#475569">本拍不再动它，清掉历史计数</text>
+
+      <rect x="120" y="552" width="300" height="52" rx="8" fill="#fff7ed" stroke="#fdba74"/>
+      <text x="270" y="583" text-anchor="middle" font-size="12.5" font-weight="600" fill="#9a3412">⑥ degraded = true（有一个不健康）</text>
+
+      <polygon points="270,634 420,684 270,734 120,684" fill="#fff7ed" stroke="#fdba74"/>
+      <text x="270" y="688" text-anchor="middle" font-size="12.5" font-weight="600" fill="#9a3412">⑦ fatal 已锁？</text>
+
+      <rect x="490" y="634" width="400" height="100" rx="8" fill="#fef2f2" stroke="#fca5a5"/>
+      <text x="510" y="664" font-size="12.5" font-weight="600" fill="#b91c1c">是：不再重启</text>
+      <text x="510" y="686" font-size="12" fill="#475569">Fatal 是终态，只等人工处理</text>
+
+      <rect x="120" y="764" width="300" height="44" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="270" y="792" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f766e">⑧ fails[name]++</text>
+
+      <polygon points="270,838 420,888 270,938 120,888" fill="#fff7ed" stroke="#fdba74"/>
+      <text x="270" y="882" text-anchor="middle" font-size="12.5" font-weight="600" fill="#9a3412">⑨ fails ≥ 3？</text>
+      <text x="270" y="902" text-anchor="middle" font-size="11.5" fill="#7c2d12">连续 3 拍 ≈ 6 s</text>
+
+      <rect x="490" y="838" width="400" height="100" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+      <text x="510" y="868" font-size="12.5" font-weight="600" fill="#334155">否：等下一拍</text>
+      <text x="510" y="890" font-size="12" fill="#475569">不重启，过滤偶发抖动</text>
+
+      <rect x="120" y="968" width="300" height="62" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="270" y="992" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f766e">⑩ 维护 60 s 窗口</text>
+      <text x="270" y="1014" text-anchor="middle" font-size="11.5" fill="#475569">丢弃 &gt; 60000 ms 的时间戳，push now</text>
+
+      <rect x="120" y="1060" width="300" height="62" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="270" y="1084" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f766e">⑪ Restart（service_manager.cpp:115）</text>
+      <text x="270" y="1106" text-anchor="middle" font-size="11.5" fill="#475569">shutdown(500) → WaitExit(2000) → Kill → Start</text>
+
+      <polygon points="270,1152 420,1202 270,1252 120,1202" fill="#fff7ed" stroke="#fdba74"/>
+      <text x="270" y="1206" text-anchor="middle" font-size="12.5" font-weight="600" fill="#9a3412">⑫ 重启成功？</text>
+
+      <rect x="490" y="1152" width="400" height="100" rx="8" fill="#f0fdf4" stroke="#86efac"/>
+      <text x="510" y="1182" font-size="12.5" font-weight="600" fill="#166534">是：fails = 0，窗口清空</text>
+      <text x="510" y="1204" font-size="12" fill="#475569">logx::Info「探活失败后重启成功」</text>
+
+      <rect x="120" y="1282" width="300" height="62" rx="8" fill="#ecfdf5" stroke="#99f6e4"/>
+      <text x="270" y="1306" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f766e">⑬ 60 s 内累计失败 ≥ 3 次？</text>
+      <text x="270" y="1328" text-anchor="middle" font-size="11.5" fill="#475569">只有重启失败才计入</text>
+
+      <rect x="490" y="1282" width="400" height="62" rx="8" fill="#fef2f2" stroke="#dc2626"/>
+      <text x="510" y="1306" font-size="12.5" font-weight="600" fill="#b91c1c">是：fatal = true</text>
+      <text x="510" y="1328" font-size="12" fill="#475569">logx::Error「进入 Fatal」，此后永不重启</text>
+
+      <line x1="270" y1="82" x2="270" y2="112" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p8b)"/>
+      <line x1="270" y1="176" x2="270" y2="206" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p8b)"/>
+      <line x1="420" y1="256" x2="490" y2="256" stroke="#64748b" stroke-width="1.5" marker-end="url(#p8g)"/>
+      <text x="448" y="248" font-size="12" fill="#64748b">否</text>
+      <polyline points="690,306 690,322 270,322 270,336" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#p8g)"/>
+      <line x1="270" y1="306" x2="270" y2="336" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p8b)"/>
+      <text x="286" y="328" font-size="12" fill="#0f766e">是</text>
+      <line x1="270" y1="392" x2="270" y2="422" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p8b)"/>
+      <line x1="420" y1="472" x2="490" y2="472" stroke="#16a34a" stroke-width="1.5" marker-end="url(#p8g)"/>
+      <text x="448" y="464" font-size="12" fill="#64748b">是</text>
+      <line x1="270" y1="522" x2="270" y2="552" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p8b)"/>
+      <text x="286" y="544" font-size="12" fill="#0f766e">否</text>
+      <line x1="270" y1="604" x2="270" y2="634" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p8b)"/>
+      <line x1="420" y1="684" x2="490" y2="684" stroke="#64748b" stroke-width="1.5" marker-end="url(#p8g)"/>
+      <text x="448" y="676" font-size="12" fill="#64748b">是</text>
+      <line x1="270" y1="734" x2="270" y2="764" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p8b)"/>
+      <text x="286" y="756" font-size="12" fill="#0f766e">否</text>
+      <line x1="270" y1="808" x2="270" y2="838" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p8b)"/>
+      <line x1="420" y1="888" x2="490" y2="888" stroke="#64748b" stroke-width="1.5" marker-end="url(#p8g)"/>
+      <text x="448" y="880" font-size="12" fill="#64748b">否</text>
+      <line x1="270" y1="938" x2="270" y2="968" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p8b)"/>
+      <text x="286" y="960" font-size="12" fill="#0f766e">是</text>
+      <line x1="270" y1="1030" x2="270" y2="1060" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p8b)"/>
+      <line x1="270" y1="1122" x2="270" y2="1152" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p8b)"/>
+      <line x1="420" y1="1202" x2="490" y2="1202" stroke="#16a34a" stroke-width="1.5" marker-end="url(#p8g)"/>
+      <text x="448" y="1194" font-size="12" fill="#64748b">是</text>
+      <line x1="270" y1="1252" x2="270" y2="1282" stroke="#0d9488" stroke-width="1.6" marker-end="url(#p8b)"/>
+      <text x="286" y="1274" font-size="12" fill="#0f766e">否</text>
+      <line x1="420" y1="1313" x2="490" y2="1313" stroke="#dc2626" stroke-width="1.5" marker-end="url(#p8r)"/>
+      <text x="448" y="1305" font-size="12" fill="#dc2626">是</text>
+
+      <polyline points="270,1344 270,1380 1000,1380 1000,14 270,14 270,30" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5" marker-end="url(#p8g)"/>
+      <line x1="890" y1="472" x2="1000" y2="472" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5"/>
+      <line x1="890" y1="684" x2="1000" y2="684" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5"/>
+      <line x1="890" y1="888" x2="1000" y2="888" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5"/>
+      <line x1="890" y1="1202" x2="1000" y2="1202" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5"/>
+      <line x1="890" y1="1313" x2="1000" y2="1313" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5"/>
+      <text x="928" y="1080" font-size="11.5" fill="#94a3b8" transform="rotate(-90 928 1080)" text-anchor="middle">每拍结束都回 ①</text>
+    </svg>
+    <figcaption>图 8　monitor 一拍内的完整判定：槽位新鲜度 → 双判据 → fails 累计 → 60 s 窗口 → 重启 → Fatal 锁定。虚线为“回到本拍起点”。</figcaption>
+  </figure>
+
+  
+<h3 style="font-size:16px; border-left-color:#0d9488; margin-top:28px">8.3 常量与触发条件</h3>
+  <table>
+    <thead>
+      <tr><th style="width:170px">项</th><th style="width:150px">值</th><th>含义 / 位置</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>探活超时</td><td>150 ms</td><td><code>Manager::Probe</code> 的 timeoutMs（<code>workers.cpp</code> <code>ProbeLoop</code> 传 150）；同步调用，所以必须给短超时</td></tr>
+      <tr><td>探活 URL</td><td><code>/v1/health</code></td><td>实时值已内嵌在 health 回包的 <code>live</code> 段，探活一次同时拿到状态与最新一帧，不再单独拉 <code>/v1/live</code></td></tr>
+      <tr><td>ProbeLoop 睡眠</td><td>10 × 20 ms = 200 ms</td><td><code>workers.cpp</code> <code>ProbeLoop</code>；一轮实际周期 = 探活耗时（≤150 ms）+ 200 ms</td></tr>
+      <tr><td>monitor 节拍</td><td>40 × 50 ms = 2 s</td><td><code>workers.cpp</code> <code>MonitorLoop</code>；睡眠也带 <code>!stop</code> 检查，退出不用等满 2 s</td></tr>
+      <tr><td>槽位有效期</td><td>3000 ms</td><td>组快照时判 <code>now − atMs ≤ 3000</code>；超过即判 <code>down</code></td></tr>
+      <tr><td>健康窗口</td><td>2000 ms</td><td><code>kOkWindowMs</code>；只要 2 s 内成功过一次就算 <code>ok</code>，避免 200 ms 高频取数让判定抖动</td></tr>
+      <tr><td>触发重启</td><td>连续 3 次不健康</td><td><code>MonitorLoop</code>；约 6 s，用来过滤偶发抖动</td></tr>
+      <tr><td>重启熔断</td><td>60000 ms 内 3 次失败</td><td><code>MonitorLoop</code>；第 3 次失败落 <code>fatal=true</code>，此后永不重启</td></tr>
+      <tr><td>重启动作</td><td>shutdown 500 / WaitExit 2000</td><td><code>Manager::Restart</code>；超时未退则 <code>Kill</code>，然后按原参数重拉并等 ready</td></tr>
+      <tr><td>降级门禁</td><td><code>degraded</code></td><td><code>http_route.cpp</code>；控制端点直接 502 不排队，数据端点继续回旧帧</td></tr>
+    </tbody>
+  </table>
+
+  
+<h3 style="font-size:16px; border-left-color:#0d9488; margin-top:28px">8.4 代码与文档索引</h3>
+  <table>
+    <thead>
+      <tr><th style="width:230px">环节</th><th>位置</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>一次探活（两层判据）</td><td><code>server\service_manager.cpp:176</code> <code>Manager::Probe</code></td></tr>
+      <tr><td>进程是否活着</td><td><code>server\service_manager.cpp:103</code> <code>Manager::ProcessAlive</code> → <code>common\process.cpp:93</code> <code>Child::Alive</code></td></tr>
+      <tr><td>每服务探活线程</td><td><code>server\workers.cpp:43</code> <code>ProbeLoop</code></td></tr>
+      <tr><td>槽位结构 / 过期判定</td><td><code>server\app.h:89</code> <code>probes</code> → <code>server\workers.cpp:72</code></td></tr>
+      <tr><td>判定、重启、Fatal</td><td><code>server\workers.cpp:59</code> <code>MonitorLoop</code></td></tr>
+      <tr><td>重启动作</td><td><code>server\service_manager.cpp:115</code> <code>Manager::Restart</code></td></tr>
+      <tr><td>对外暴露</td><td><code>server\api_health.cpp:18</code> <code>/v1/health</code> 的 <code>degraded</code>、<code>fatal</code></td></tr>
+      <tr><td>设计说明（文字）</td><td><code>Doc\02_模块划分与职责.md:22 / :46</code>、<code>Doc\03_进程详细设计.md:18 / :39</code></td></tr>
+      <tr><td>补充口径</td><td><code>Doc\01_总体架构.md:86</code>（Server 职责含探活）、<code>:182</code>（只读内核对象，任何线程可调）</td></tr>
+    </tbody>
+  </table>
+
+  <ul class="notes">
+    <li>为什么不放在 monitor 里直接探：<code>net::Call</code> 是同步阻塞，两个服务串行探、一个卡 150 ms 会把另一个的判定一起拖慢；独立线程 + 槽位让每路探活互相隔离。</li>
+    <li>为什么过期按不健康算：探活线程本身卡住/被调度饿死时，<b>没有新结果</b>本身就是故障信号，宁可按 down 处理也不沿用旧结论。</li>
+    <li>Fatal 之后不重启是有意的：60 s 内连续 3 次重启仍失败，多半是配置文件错了或硬件没上电，无限重启只会刷日志、掩盖现场。</li>
+    <li>降级 ≠ 全停：<code>degraded</code> 只掐控制端点，数据端点继续回旧帧，界面能看到“最后一次正常值”。</li>
+    <li>探活与实时值现在是<b>一条链</b>：<code>/v1/live</code> 直接遍历 <code>app.probes</code> 槽位取 200 ms 新鲜度的 <code>live</code>，<code>healthCache</code> 只留状态并把 <code>live</code> 摘掉；原来独立的 LiveLoop 线程已删除，Server 线程数 29 → 28。</li>
+  </ul>
+</section>
+
+<footer>
+  数值口径：指令、寄存器、报文一律 16 进制；时间单位 ms。图由源码逐段核对生成，源码变更后请同步本页。
+</footer>
+
+
+</main></body></html>

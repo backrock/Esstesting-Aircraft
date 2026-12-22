@@ -1,0 +1,39 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "燃烧器检测上位机/1.0.0": {
+        "dependencies": {
+          "Hmi.Themes": "1.0.0.0"
+        },
+        "runtime": {
+          "燃烧器检测上位机.dll": {}
+        }
+      },
+      "Hmi.Themes/1.0.0.0": {
+        "runtime": {
+          "Hmi.Themes.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "燃烧器检测上位机/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Hmi.Themes/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}
