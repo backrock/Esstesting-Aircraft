@@ -1,7 +1,7 @@
 // =============================================================================
 // SampleRow：两条流程页表格（旧 Form1D 的 17 列）里的一行。
 //   数据行：按秒一行，T1..T7 为这一秒内各热电偶的均值（由 CoreBridge 每秒结算）。
-//   分隔行：温度段 / 热流段 / 样品段之间插一行文字，IsNote=true，整行只有 Note。
+//   分隔行已取消：段名提示只进状态日志，表格只有真实数据行（Note 仅作 CSV 列留空）。
 // 表格里的算术（AvgT2T6、kPa 换算、-- 占位）都放在这里，XAML 只做绑定。
 // =============================================================================
 using System.Globalization;
@@ -42,15 +42,12 @@ namespace WpfAppUI.ViewModels
             ? Flow.ToString("F3", CultureInfo.InvariantCulture) : "--";
         public string State { get; set; } = "";
 
-        // —— 段分隔行：温度段 / 热流段 / 样品段之间插一行文字，整行只有文字没有数据 ——
-        public bool IsNote { get; set; }
+        // 段分隔行已取消（CoreBridge 不再往表格插“—— 热流段 ——”行），Note 只作 CSV 第 20 列留空占位。
         public string Note { get; set; } = "";
         /// <summary>表格第一列：数据行显示这一行的采集时刻（hh:mm:ss.fff），
-        /// 秒数只留在导出表（测试秒列）。分隔行显示段名。</summary>
-        public string TimeCell => IsNote
-            ? Note
-            : (string.IsNullOrWhiteSpace(Time)
-                ? TestSeconds.ToString(CultureInfo.InvariantCulture)
-                : Time);
+        /// 秒数只留在导出表（测试秒列）。</summary>
+        public string TimeCell => string.IsNullOrWhiteSpace(Time)
+            ? TestSeconds.ToString(CultureInfo.InvariantCulture)
+            : Time;
     }
 }

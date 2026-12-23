@@ -46,6 +46,12 @@ namespace WpfAppUI.Services
             _trend = trend;
         }
 
+        /// <summary>
+        /// 是否正在落盘（数据 Excel / 检测报告）。导出在进程内直接写 Excel，一两秒，
+        /// 「查看报告」按钮靠这个判断先给“正在生成报告”的提示，避免目录里一时没有文件。
+        /// </summary>
+        public bool IsBusy => Volatile.Read(ref _busy) == 1;
+
         /// <param name="withReport">true = 数据 Excel + 检测报告；false = 只保存数据 Excel。
         /// 样品测试中途“停止”只存数据，不出报告（2026-12-17 现场要求）。</param>
         public void OnRunStopped(string why = "", bool withReport = true)

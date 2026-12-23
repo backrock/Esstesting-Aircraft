@@ -11,7 +11,7 @@ namespace WpfAppUI.Views
     /// <summary>
     /// 旧 Form1B：十项测试基本信息。现场手填后点“保存”写回 IniSetting.ini
     /// （键 SCANSHUC1..10，语义按旧 Form1B.cs），下次启动 CoreBridge 自动带入；
-    /// 报告生成时由 ReportService 取 EnvironmentViewModel.BasicInfo 传给 make_report.ps1。
+    /// 报告生成时由 ReportService 取 EnvironmentViewModel.BasicInfo，直接写进 检测报告.xlsx。
     /// </summary>
     public partial class PageForm1B : Page
     {

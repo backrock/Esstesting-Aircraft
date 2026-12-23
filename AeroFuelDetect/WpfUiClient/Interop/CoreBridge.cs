@@ -477,9 +477,7 @@ namespace WpfAppUI.Interop
             (string Flow, FlowNotePacket P) note;
             while (_noteQ.TryDequeue(out note))
             {
-                var target = Target(note.Flow);
-                if (note.P.IsTableNote)
-                    target.Table.Append(new SampleRow { IsNote = true, Note = note.P.Text, State = "分段" });
+                // 分段提示只进状态日志，不再往表格里插“—— 热流段 ——”这类分隔行
                 _status.AppendLog(note.P.Text);
             }
 

@@ -205,10 +205,23 @@ namespace WpfAppUI.Views
         {
             var page = Vm;
             if (page is null) return;
-            await AppHost.Current.Ui.RunAsync((Button)s, AppHost.Current.Status, () =>
+            await AppHost.Current.Ui.RunAsync((Button)s, AppHost.Current.Status, async () =>
             {
+                // 导出在进程内跑（直接调 Excel COM，一两秒）。极少数没落完就点进来时，
+                // 先给一句“正在生成报告”，等它落完再打开目录，免得目录里看着是空的。
+                var saver = AppHost.Current.Saver;
+                if (saver.IsBusy)
+                {
+                    AppHost.Current.Status.AppendLog("正在生成报告，请稍候……生成完成后自动打开报告目录。");
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    while (saver.IsBusy && sw.Elapsed < TimeSpan.FromSeconds(10))
+                        await Task.Delay(200);
+                    if (!IsLoaded) return;
+                    AppHost.Current.Status.AppendLog(saver.IsBusy
+                        ? "报告仍在生成（Excel 落盘较慢），稍后可在报告目录查看。"
+                        : "报告已生成，已打开报告目录。");
+                }
                 OpenReportTarget(page);
-                return Task.CompletedTask;
             });
         }
 

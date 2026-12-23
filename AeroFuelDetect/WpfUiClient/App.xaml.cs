@@ -75,5 +75,12 @@ namespace WpfAppUI
                 // nothing else we can do
             }
         }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            // 报告用的隐藏 Excel 是进程内 COM 实例，程序退出时主动 Quit，别在任务管理器里留一个无头 EXCEL。
+            try { Services.ExcelReportWriter.Shutdown(); } catch { }
+            base.OnExit(e);
+        }
     }
 }

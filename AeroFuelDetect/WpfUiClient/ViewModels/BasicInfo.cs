@@ -6,7 +6,7 @@ namespace WpfAppUI.ViewModels
     /// <summary>
     /// 旧 Form1B 的 10 项基本信息。现场手填后点“保存”写回 IniSetting.ini
     /// （键 SCANSHUC1..10，语义按旧 Form1B.cs），下次启动自动带入；
-    /// 生成报告时由 ReportService 作为参数传给 make_report.ps1。
+    /// 生成报告时由 ReportService 填进 检测报告.xlsx 的基本信息区（键名沿用 SCANSHUC1..10）。
     /// </summary>
     public class BasicInfo : INotifyPropertyChanged
     {
