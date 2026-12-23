@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
@@ -247,7 +247,8 @@ namespace WpfAppUI.Services
                         for (int c = 0; c < fields.Length; c++)
                         {
                             var v = fields[c].Get(r);
-                            block[i, c + 1] = double.IsFinite(v) ? v : null;
+                            // 数据表数值一律 2 位小数（口径：小数一般只保留两位）
+                            block[i, c + 1] = double.IsFinite(v) ? Math.Round(v, 2) : null;
                         }
                         if (isThermo)
                         {
@@ -255,7 +256,7 @@ namespace WpfAppUI.Services
                             var sum = 0.0; var cnt = 0;
                             foreach (var v in new[] { r.T2, r.T3, r.T4, r.T5, r.T6 })
                                 if (double.IsFinite(v)) { sum += v; cnt++; }
-                            block[i, cols - 1] = cnt > 0 ? sum / cnt : null;
+                            block[i, cols - 1] = cnt > 0 ? Math.Round(sum / cnt, 2) : null;
                         }
                     }
                     if (rows.Count > 0)
@@ -298,6 +299,9 @@ namespace WpfAppUI.Services
                 try
                 {
                     int n = rows.Count;
+                    // 热流校准也套这份模板：版式、字体、边框、图表全跟样品/热电偶一致，
+                    // 只是热电偶两块隐藏、测点表换成 8 项水量物理量、两张图换成水温 + 热流速率。
+                    bool isHeat = mode == "heatreport";
                     // 段均值：CSV 里没有“阶段”列，全部走前后 20% 窗口
                     // 注意取整口径：ps1 是 [int]($n*0.2)，PowerShell 的 [int] 是“四舍五入”不是截断
                     // （283 行 → 56.6 → 57），这里必须一样，否则前/后段均值会差 0.1 左右。
@@ -337,6 +341,18 @@ namespace WpfAppUI.Services
                     double preIn = PreAvg(r => r.WaterIn), preOut = PreAvg(r => r.WaterOut);
                     double postIn = PostAvg(r => r.WaterIn), postOut = PostAvg(r => r.WaterOut);
 
+                    // 热流校准用全程均值（0 当假值，不参与平均）：进/出水温度和热流速率写进同一批格子。
+                    double allIn = 0, allOut = 0; int cIn = 0, cOut = 0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var vi = rows[i].WaterIn;
+                        if (double.IsFinite(vi) && vi != 0) { allIn += vi; cIn++; }
+                        var vo = rows[i].WaterOut;
+                        if (double.IsFinite(vo) && vo != 0) { allOut += vo; cOut++; }
+                    }
+                    double heatIn = cIn > 0 ? allIn / cIn : double.NaN;
+                    double heatOut = cOut > 0 ? allOut / cOut : double.NaN;
+
                     // ---- 报告页单元格对位（与 ps1 的 $cells 一字不差）----
                     var cells = new Dictionary<string, object?>();
                     cells["B2"] = BasicOr("SCANSHUC1", "");       // 样品名称
@@ -364,37 +380,53 @@ namespace WpfAppUI.Services
                     cells["G9"] = TiOr("SCANSHUC27");             // 流体流量
                     cells["I9"] = TiOr("SCANSHUC28");             // 流体温度
                     cells["B10"] = TiOr("SCANSHUC29");            // 水流速率
-                    cells["E10"] = preIn.ToString("F1", CultureInfo.InvariantCulture);
-                    cells["G10"] = preOut.ToString("F1", CultureInfo.InvariantCulture);
-                    cells["D11"] = (coef * (preOut - preIn)).ToString("F1", CultureInfo.InvariantCulture);
-                    cells["G11"] = 0;
+                    if (isHeat)
+                    {
+                        // 热流校准：进/出水温度与热流速率按全程均值写，温度、热流速率统一两位小数
+                        if (double.IsFinite(heatIn)) cells["E10"] = heatIn.ToString("F2", CultureInfo.InvariantCulture);
+                        if (double.IsFinite(heatOut)) cells["G10"] = heatOut.ToString("F2", CultureInfo.InvariantCulture);
+                        if (double.IsFinite(heatIn) && double.IsFinite(heatOut))
+                            cells["D11"] = (coef * (heatOut - heatIn)).ToString("F2", CultureInfo.InvariantCulture);
+                        cells["G11"] = 0;
+                    }
+                    else
+                    {
+                        cells["E10"] = preIn.ToString("F1", CultureInfo.InvariantCulture);
+                        cells["G10"] = preOut.ToString("F1", CultureInfo.InvariantCulture);
+                        cells["D11"] = (coef * (preOut - preIn)).ToString("F1", CultureInfo.InvariantCulture);
+                        cells["G11"] = 0;
+                    }
 
+                    // 热流校准没有热电偶，两块热电偶表整块隐藏（下面的 12~15、16~20 行），这里不填数
                     var preCells = new[] { "B14", "D14", "E14", "F14", "G14", "H14", "I14" };
                     var tc = new[] { "T1", "T2", "T3", "T4", "T5", "T6", "T7" };
-                    for (int i = 0; i < 7; i++)
-                    {
-                        double v = tc[i] switch
-                        {
-                            "T1" => PreAvg(r => r.T1), "T2" => PreAvg(r => r.T2), "T3" => PreAvg(r => r.T3),
-                            "T4" => PreAvg(r => r.T4), "T5" => PreAvg(r => r.T5), "T6" => PreAvg(r => r.T6),
-                            _ => PreAvg(r => r.T7)
-                        };
-                        cells[preCells[i]] = v.ToString("F1", CultureInfo.InvariantCulture);
-                    }
-                    // F15 = T2..T6 的平均（旧 Form1D.cs:1407 PJT8）
-                    cells["F15"] = MeanFive(cells, "D14", "E14", "F14", "G14", "H14");
-
-                    // 界面冻结的 T1..T7 + AVG 优先：报告与界面必须是同一组数
-                    if (tcAverages is { Count: 7 })
+                    if (!isHeat)
                     {
                         for (int i = 0; i < 7; i++)
-                            cells[preCells[i]] = tcAverages[i].ToString("F1", CultureInfo.InvariantCulture);
-                        var five = (tcAverages[1] + tcAverages[2] + tcAverages[3] + tcAverages[4] + tcAverages[5]) / 5.0;
-                        cells["F15"] = five.ToString("F1", CultureInfo.InvariantCulture);
+                        {
+                            double v = tc[i] switch
+                            {
+                                "T1" => PreAvg(r => r.T1), "T2" => PreAvg(r => r.T2), "T3" => PreAvg(r => r.T3),
+                                "T4" => PreAvg(r => r.T4), "T5" => PreAvg(r => r.T5), "T6" => PreAvg(r => r.T6),
+                                _ => PreAvg(r => r.T7)
+                            };
+                            cells[preCells[i]] = v.ToString("F2", CultureInfo.InvariantCulture);
+                        }
+                        // F15 = T2..T6 的平均（旧 Form1D.cs:1407 PJT8）
+                        cells["F15"] = MeanFive(cells, "D14", "E14", "F14", "G14", "H14");
+
+                        // 界面冻结的 T1..T7 + AVG 优先：报告与界面必须是同一组数
+                        if (tcAverages is { Count: 7 })
+                        {
+                            for (int i = 0; i < 7; i++)
+                                cells[preCells[i]] = tcAverages[i].ToString("F2", CultureInfo.InvariantCulture);
+                            var five = (tcAverages[1] + tcAverages[2] + tcAverages[3] + tcAverages[4] + tcAverages[5]) / 5.0;
+                            cells["F15"] = five.ToString("F2", CultureInfo.InvariantCulture);
+                        }
                     }
 
-                    // 校准页只有热电偶段，后段那组留空不动
-                    if (mode != "cal")
+                    // 校准页只有热电偶段，后段那组留空不动；热流校准没有试验后段，整块隐藏
+                    if (mode != "cal" && !isHeat)
                     {
                         cells["D16"] = (coef * (postOut - postIn)).ToString("F1", CultureInfo.InvariantCulture);
                         cells["G16"] = 0;
@@ -407,7 +439,7 @@ namespace WpfAppUI.Services
                                 "T4" => PostAvg(r => r.T4), "T5" => PostAvg(r => r.T5), "T6" => PostAvg(r => r.T6),
                                 _ => PostAvg(r => r.T7)
                             };
-                            cells[postCells[i]] = v.ToString("F1", CultureInfo.InvariantCulture);
+                            cells[postCells[i]] = v.ToString("F2", CultureInfo.InvariantCulture);
                         }
                         cells["F20"] = MeanFive(cells, "D19", "E19", "F19", "G19", "H19");
                     }
@@ -421,9 +453,12 @@ namespace WpfAppUI.Services
                         block[i, 1] = string.IsNullOrWhiteSpace(r.Time)
                             ? r.TestSeconds.ToString(CultureInfo.InvariantCulture)
                             : r.Time;
-                        block[i, 2] = Num(r.T1); block[i, 3] = Num(r.T2); block[i, 4] = Num(r.T3);
-                        block[i, 5] = Num(r.T4); block[i, 6] = Num(r.T5); block[i, 7] = Num(r.T6);
-                        block[i, 8] = Num(r.T7); block[i, 9] = Num(r.WaterIn); block[i, 10] = Num(r.WaterOut);
+                        // 热流校准没有热电偶，C~I 七列留空（列头仍是模板的 1#~7#，版式不跟另两种不一样）
+                        block[i, 2] = isHeat ? "" : Num(r.T1); block[i, 3] = isHeat ? "" : Num(r.T2);
+                        block[i, 4] = isHeat ? "" : Num(r.T3);
+                        block[i, 5] = isHeat ? "" : Num(r.T4); block[i, 6] = isHeat ? "" : Num(r.T5);
+                        block[i, 7] = isHeat ? "" : Num(r.T6);
+                        block[i, 8] = isHeat ? "" : Num(r.T7); block[i, 9] = Num(r.WaterIn); block[i, 10] = Num(r.WaterOut);
                         block[i, 11] = Num(r.WaterRate); block[i, 12] = Num(r.HeatRate);
                         block[i, 13] = Num(r.HeatFlux); block[i, 14] = Num(r.PressureKpa);
                         block[i, 15] = Num(r.FluidTemp); block[i, 16] = Num(r.Flow);
@@ -481,6 +516,126 @@ namespace WpfAppUI.Services
                         catch (Exception ex) { LogSafe("报告图表修正跳过：" + ex.Message); }
                     }
 
+                    if (isHeat)
+                    {
+                        // ---- 热流校准的版式改写：只换内容，不换模板样式 ----
+                        // 12~15 行原是两个热电偶表头/数值 + 内部五均值，16~20 行是试验后那组。
+                        // 这里把 12~14 行改成“各测点平均值”（8 项），15~20 行整块隐藏。
+                        try
+                        {
+                            wsRpt.Range("B12:I14").UnMerge();
+                            wsRpt.Range("A11").Value2 = "热流校准数据";
+                            dynamic h12 = wsRpt.Range("B12:I12");
+                            h12.Merge();
+                            h12.Value2 = "各测点平均值";
+                            h12.Font.Bold = true;
+                            h12.HorizontalAlignment = -4108;
+                            (string Col, string Head, Func<SampleRow, double> Get)[] heatHeads = new (string, string, Func<SampleRow, double>)[]
+                            {
+                                ("B", "进口水温，℃", r => r.WaterIn), ("C", "出口水温，℃", r => r.WaterOut),
+                                ("D", "水流量，L/min", r => r.WaterRate), ("E", "热流速率，W", r => r.HeatRate),
+                                ("F", "热通量，kW/m2", r => r.HeatFlux), ("G", "流体压力，kPa", r => r.PressureKpa),
+                                ("H", "流体温度，℃", r => r.FluidTemp), ("I", "流体流量，L/min", r => r.Flow)
+                            };
+                            for (int c = 0; c < heatHeads.Length; c++)
+                            {
+                                dynamic hc = wsRpt.Range(heatHeads[c].Item1 + "13");
+                                hc.Value2 = heatHeads[c].Item2;
+                                hc.Font.Bold = true;
+                                hc.WrapText = true;
+                                hc.HorizontalAlignment = -4108;
+                                hc.VerticalAlignment = -4108;
+                                // 平均值：0 当假值不参与，整列没有效值就留空
+                                double sum = 0; int cnt = 0;
+                                var sel = heatHeads[c].Item3;
+                                for (int i = 0; i < n; i++)
+                                {
+                                    var v = sel(rows[i]);
+                                    if (!double.IsFinite(v) || v == 0) continue;
+                                    sum += v; cnt++;
+                                }
+                                if (cnt > 0)
+                                {
+                                    dynamic vc = wsRpt.Range(heatHeads[c].Item1 + "14");
+                                    vc.Value2 = Math.Round(sum / cnt, 2);
+                                    vc.HorizontalAlignment = -4108;
+                                }
+                            }
+                            wsRpt.Rows.Item(13).RowHeight = 30;
+                            // 试验前热电偶表剩余行 + 试验后整组：隐藏，页面干净
+                            wsRpt.Rows.Item("15:20").EntireRow.Hidden = true;
+
+                            // 两张图换成 进/出口水温 + 热流速率：数据源指到原始数据页 J/K/M 列。
+                            // X 轴不给显式 XValues：模板 B 列是“时刻”文本，当类别轴会把刻度变成 04:12.7 那种；
+                            // 一秒一行，用点序号当秒（与模板原图行为一致）。
+                            int lastRow = n + 1;
+                            string col = "原始数据!";
+                            // 两张图的 Y 轴按数据定上下限：模板把水温图写死 0~30、热流图写死 0~1，
+                            // 实测水温 24 上下会被压成直线，热流速率 -270 也出界。
+                            double tLo = 1e9, tHi = -1e9, qLo = 1e9, qHi = -1e9;
+                            for (int i = 0; i < n; i++)
+                            {
+                                foreach (var v in new[] { rows[i].WaterIn, rows[i].WaterOut })
+                                    if (double.IsFinite(v) && v != 0) { if (v < tLo) tLo = v; if (v > tHi) tHi = v; }
+                                var q = rows[i].HeatRate;
+                                if (double.IsFinite(q) && q != 0) { if (q < qLo) qLo = q; if (q > qHi) qHi = q; }
+                            }
+                            if (tLo > tHi) { tLo = 22; tHi = 26; }
+                            double tAxisLo = Math.Floor(tLo) - 1, tAxisHi = Math.Ceiling(tHi) + 1;
+                            double tUnit = (tAxisHi - tAxisLo) <= 8 ? 1 : 2;
+                            if (qLo > qHi) { qLo = -300; qHi = 300; }
+                            double qPad = Math.Max(1.0, (qHi - qLo) * 0.1);
+                            double qAxisLo = Math.Floor(qLo - qPad), qAxisHi = Math.Ceiling(qHi + qPad);
+                            double qUnit = Math.Max(1.0, Math.Ceiling((qAxisHi - qAxisLo) / 5.0));
+                            foreach (dynamic co in wsRpt.ChartObjects())
+                            {
+                                dynamic ch = co.Chart;
+                                int cnt0 = (int)ch.SeriesCollection().Count;
+                                if (cnt0 >= 2)
+                                {
+                                    // 7 条热电偶的图 → 进/出口水温两条：先删到只剩 1 条，再补一条，
+                                    // 免得 NewSeries 先按模板默认给一列（会出现 J、D、K 三条）
+                                    while ((int)ch.SeriesCollection().Count > 1)
+                                        ch.SeriesCollection((int)ch.SeriesCollection().Count).Delete();
+                                    ch.SeriesCollection(1).Formula =
+                                        "=SERIES(" + col + "$J$1,," + col + "$J$2:$J$" + lastRow + ",1)";
+                                    dynamic s2 = ch.SeriesCollection().NewSeries();
+                                    s2.Formula = "=SERIES(" + col + "$K$1,," + col + "$K$2:$K$" + lastRow + ",2)";
+                                    try { ch.HasTitle = true; ch.ChartTitle.Text = "进口 / 出口水温"; } catch { }
+                                    try { ch.Axes(1).HasTitle = true; ch.Axes(1).AxisTitle.Text = "测试时间 (s)"; } catch { }
+                                    try { ch.Axes(2).HasTitle = true; ch.Axes(2).AxisTitle.Text = "℃"; } catch { }
+                                    try
+                                    {
+                                        ch.Axes(2).MinimumScale = tAxisLo;
+                                        ch.Axes(2).MaximumScale = tAxisHi;
+                                        ch.Axes(2).MajorUnit = tUnit;
+                                    }
+                                    catch { }
+                                    try { ch.HasLegend = true; ch.Legend.Position = -4152; } catch { }
+                                }
+                                else
+                                {
+                                    // 单条图（模板里是热流速率 M 列）：同样用点序号当秒
+                                    ch.SeriesCollection(1).Formula =
+                                        "=SERIES(" + col + "$M$1,," + col + "$M$2:$M$" + lastRow + ",1)";
+                                    try { ch.HasTitle = true; ch.ChartTitle.Text = "热流速率 / 时间"; } catch { }
+                                    try { ch.Axes(1).HasTitle = true; ch.Axes(1).AxisTitle.Text = "测试时间 (s)"; } catch { }
+                                    try { ch.Axes(2).HasTitle = true; ch.Axes(2).AxisTitle.Text = "W"; } catch { }
+                                    try
+                                    {
+                                        ch.Axes(2).MinimumScale = qAxisLo;
+                                        ch.Axes(2).MaximumScale = qAxisHi;
+                                        ch.Axes(2).MajorUnit = qUnit;
+                                    }
+                                    catch { }
+                                }
+                            }
+                            wsRpt.Range("A21").Value2 = "水温 / 热流速率 曲线";
+                            wsRpt.Range("A33").Value2 = "热流速率 / 时间曲线";
+                        }
+                        catch (Exception ex) { LogSafe("热流报告版式改写跳过：" + ex.Message); }
+                    }
+
                     if (File.Exists(outPath)) File.Delete(outPath);
                     wb.SaveAs(outPath, 51);      // 51 = xlOpenXMLWorkbook
                     CloseWorkbook(ref wb);
@@ -494,351 +649,14 @@ namespace WpfAppUI.Services
             });
         }
 
-        // ------------------------------------------------------------------
-        // 3) 热流校准报告（不套模板，页面自己搭）：
-        //    报告页 = 抬头 + 基本信息 + 检测信息 + 各测点平均值（0 当假值不参与）；
-        //    原始数据页 = 测试秒 + 8 个水量物理量 + 记录时刻（不含热电偶）；
-        //    隐藏页“曲线数据” = 每 5/10 秒一个块均值，给进口/出口水温两条折线当数据源。
-        //    对应 make_report.ps1 的 $Mode -eq 'heatreport' 分支。
-        // ------------------------------------------------------------------
-        public Task<(bool Ok, string Error)> WriteHeatReportAsync(
-            IReadOnlyList<SampleRow> rows, string outPath, string mode,
-            IReadOnlyDictionary<string, string> basicMap, IReadOnlyDictionary<string, string> testMap, string iniPath)
-        {
-            return ExecuteAsync(() =>
-            {
-                dynamic? wb = null;
-                try
-                {
-                    int n = rows.Count;
-                    var ini = IniValues(iniPath);
-                    string IniOr(string key, string dflt) =>
-                        ini.TryGetValue(key, out var s) && s.Length > 0 ? s : dflt;
-                    string BasicOr(string key, string dflt) =>
-                        basicMap.TryGetValue(key, out var s) ? (s ?? "").Trim() : IniOr(key, dflt);
-                    string TiOr(string key) => testMap.TryGetValue(key, out var s) ? (s ?? "").Trim() : "";
-
-                    var fields = new (string Head, Func<SampleRow, double> Get)[]
-                    {
-                        ("进口水温，℃", r => r.WaterIn), ("出口水温，℃", r => r.WaterOut),
-                        ("水流量，L/min", r => r.WaterRate), ("热流速率，W", r => r.HeatRate),
-                        ("热通量，kW/m2", r => r.HeatFlux), ("流体压力，kPa", r => r.PressureKpa),
-                        ("流体温度，℃", r => r.FluidTemp), ("流体流量，L/min", r => r.Flow),
-                    };
-
-                    // 各测点平均值：0 是假值，不参与平均；整列没有效值就留空
-                    var avgs = new object?[fields.Length];
-                    for (int c = 0; c < fields.Length; c++)
-                    {
-                        double sum = 0; int cnt = 0;
-                        for (int i = 0; i < n; i++)
-                        {
-                            var v = fields[c].Get(rows[i]);
-                            if (!double.IsFinite(v) || v == 0) continue;
-                            sum += v; cnt++;
-                        }
-                        avgs[c] = cnt > 0 ? sum / cnt : null;
-                    }
-
-                    double fireSec = 300;
-                    double.TryParse(IniOr("SCANSHUC40", "300"), NumberStyles.Float, CultureInfo.InvariantCulture, out fireSec);
-                    double burnMin = n > 0 ? rows[n - 1].TestSeconds / 60.0 : n / 60.0;
-
-                    wb = NewWorkbook();
-                    dynamic ws = wb.Worksheets.Item(1);
-                    ws.Name = "热流校准报告";
-                    dynamic wsData = wb.Worksheets.Add();
-                    wsData.Name = "原始数据";
-                    ws.Move(wb.Worksheets.Item(1));     // 报告页排第一，原始数据页第二
-                    ws.Activate();
-
-                    // 版式：整页宋体 10，别用默认 Calibri 11 显得又黑又重
-                    ws.Cells.Font.Name = "宋体";
-                    ws.Cells.Font.Size = 10;
-                    ws.Range("A1:H1").Merge();
-                    ws.Cells.Item(1, 1).Value2 = "热流校准报告";
-                    ws.Cells.Item(1, 1).Font.Size = 14;
-                    ws.Cells.Item(1, 1).Font.Bold = true;
-                    ws.Cells.Item(1, 1).HorizontalAlignment = -4108;
-                    ws.Rows.Item(1).RowHeight = 24;
-
-                    // 数值能解析成数字就按数字写，样品名称这类才留文本（别让 Excel 打绿三角）
-                    void WriteVal(string addr, string value)
-                    {
-                        var t = (value ?? "").Trim();
-                        if (t.Length == 0) return;
-                        if (double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
-                            ws.Range(addr).Value2 = d;
-                        else
-                            ws.Range(addr).Value2 = t;
-                    }
-
-                    // 基本信息三行四组：标签格 + 值跨列
-                    var head3 = new (string Label, string Text, string ValAddr, string Val)[]
-                    {
-                        ("A2", "样品名称", "B2:C2", BasicOr("SCANSHUC1", "")),
-                        ("D2", "规格型号", "E2", BasicOr("SCANSHUC3", "")),
-                        ("F2", "设备编号", "G2:H2", BasicOr("SCANSHUC6", "")),
-                        ("A3", "报告编号", "B3:C3", BasicOr("SCANSHUC8", "")),
-                        ("D3", "检测日期", "E3", BasicOr("SCANSHUC9", "")),
-                        ("F3", "燃烧时长 min", "G3:H3", Math.Round(burnMin, 1).ToString("F1", CultureInfo.InvariantCulture)),
-                        ("A4", "防火时间 min", "B4:C4", Math.Round(fireSec / 60.0, 1).ToString("F1", CultureInfo.InvariantCulture)),
-                        ("D4", "报告数据行数", "E4", n.ToString(CultureInfo.InvariantCulture)),
-                    };
-                    foreach (var p in head3)
-                    {
-                        ws.Range(p.Label).Merge();
-                        ws.Range(p.ValAddr).Merge();
-                        ws.Range(p.Label).Value2 = p.Text;
-                        ws.Range(p.Label).Font.Bold = true;
-                        ws.Range(p.Label).HorizontalAlignment = -4108;
-                        WriteVal(p.ValAddr, p.Val);
-                        ws.Range(p.ValAddr).Font.Bold = false;
-                        ws.Range(p.ValAddr).HorizontalAlignment = -4108;
-                    }
-
-                    // 检测信息：九项边界条件，三段一组
-                    ws.Range("A6:H6").Merge();
-                    ws.Range("A6").Value2 = "检测信息";
-                    ws.Range("A6").Font.Bold = true;
-                    ws.Range("A6").HorizontalAlignment = -4108;
-                    ws.Range("A6:H6").Interior.Color = 15921906;
-                    var info = new (string Label, string Text, string ValAddr, string Val)[]
-                    {
-                        ("A7", "燃烧器方向", "B7:C7", "水平"), ("D7", "气流速度 m/s", "E7:F7", TiOr("SCANSHUC21")), ("G7", "加速度 g", "H7", TiOr("SCANSHUC25")),
-                        ("A8", "振动频率 Hz", "B8:C8", TiOr("SCANSHUC23")), ("D8", "振幅 mm", "E8:F8", TiOr("SCANSHUC24")), ("G8", "管道内径 mm", "H8", TiOr("SCANSHUC22")),
-                        ("A9", "流体压力 kPa", "B9:C9", TiOr("SCANSHUC26")), ("D9", "流体流量 L/min", "E9:F9", TiOr("SCANSHUC27")), ("G9", "流体温度 ℃", "H9", TiOr("SCANSHUC28")),
-                    };
-                    foreach (var p in info)
-                    {
-                        ws.Range(p.Label).Value2 = p.Text;
-                        ws.Range(p.Label).Font.Bold = true;
-                        ws.Range(p.Label).HorizontalAlignment = -4108;
-                        ws.Range(p.ValAddr).Merge();
-                        WriteVal(p.ValAddr, p.Val);
-                        ws.Range(p.ValAddr).Font.Bold = false;
-                        ws.Range(p.ValAddr).HorizontalAlignment = -4108;
-                    }
-                    ws.Range("A10").Value2 = "水流速率 L/min";
-                    ws.Range("A10").Font.Bold = true;
-                    ws.Range("A10").HorizontalAlignment = -4108;
-                    ws.Range("B10:C10").Merge();
-                    WriteVal("B10:C10", TiOr("SCANSHUC29"));
-                    ws.Range("B10:C10").HorizontalAlignment = -4108;
-                    ws.Range("D10:H10").Merge();
-
-                    // 各测点平均值表
-                    ws.Range("A12:H12").Merge();
-                    ws.Range("A12").Value2 = "各测点平均值";
-                    ws.Range("A12").Font.Bold = true;
-                    ws.Range("A12").HorizontalAlignment = -4108;
-                    ws.Range("A12:H12").Interior.Color = 15921906;
-                    for (int c = 0; c < fields.Length; c++)
-                    {
-                        var letter = (char)('A' + c);
-                        dynamic hc = ws.Range(letter + "13");
-                        hc.Value2 = fields[c].Head;
-                        hc.Font.Bold = true;
-                        hc.WrapText = true;
-                        hc.HorizontalAlignment = -4108;
-                        if (avgs[c] is double av)
-                        {
-                            dynamic vc = ws.Range(letter + "14");
-                            vc.Value2 = double.Parse(av.ToString("F2", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
-                            vc.HorizontalAlignment = -4108;
-                        }
-                    }
-
-                    // 边框 + 行高列宽（老报告的口气）
-                    foreach (var addr in new[] { "A2:H4", "A7:H10", "A12:H14" })
-                    {
-                        dynamic b = ws.Range(addr).Borders;
-                        b.LineStyle = 1;
-                        b.Weight = 2;
-                    }
-                    ws.Rows.Item(6).RowHeight = 18;
-                    ws.Rows.Item(12).RowHeight = 18;
-                    ws.Rows.Item(13).RowHeight = 28;
-                    ws.Rows.Item(14).RowHeight = 22;
-                    for (int c = 1; c <= 9; c++) ws.Columns.Item(c).ColumnWidth = 12;
-                    ws.Columns.Item(1).ColumnWidth = 14;
-
-                    // ---- 原始数据页 ----
-                    wsData.Range("A1").Value2 = "测试秒，s";
-                    for (int c = 0; c < fields.Length; c++)
-                        wsData.Range(((char)('B' + c)) + "1").Value2 = fields[c].Head;
-                    wsData.Range("J1").Value2 = "记录时刻";
-                    wsData.Rows.Item(1).Font.Bold = true;
-                    wsData.Rows.Item(1).WrapText = true;
-                    wsData.Rows.Item(1).RowHeight = 34;
-                    wsData.Columns.Item(10).NumberFormat = "@";
-
-                    if (n > 0)
-                    {
-                        // 空值和 0 都留空格（0 是假值，别让曲线从 0 起跳）
-                        var block = new object[n, 10];
-                        for (int i = 0; i < n; i++)
-                        {
-                            var r = rows[i];
-                            block[i, 0] = i + 1;
-                            for (int c = 0; c < fields.Length; c++)
-                            {
-                                var v = fields[c].Get(r);
-                                block[i, c + 1] = double.IsFinite(v) && v != 0 ? v : "";
-                            }
-                            block[i, 9] = Stamp(r);
-                        }
-                        dynamic rng = wsData.Range("A2").Resize(n, 10);
-                        rng.Value2 = block;
-                    }
-                    wsData.Columns.Item(1).ColumnWidth = 10;
-                    for (int c = 2; c <= fields.Length + 1; c++) wsData.Columns.Item(c).ColumnWidth = 13;
-                    wsData.Columns.Item(10).ColumnWidth = 22;
-
-                    // ---- 曲线：进口 / 出口水温两条折线 ----
-                    ws.Range("A16:H16").Merge();
-                    ws.Range("A16").Value2 = "进口 / 出口水温 曲线";
-                    ws.Range("A16").Font.Bold = true;
-                    ws.Range("A16").HorizontalAlignment = -4108;
-                    ws.Range("A16:H16").Interior.Color = 15921906;
-                    ws.Rows.Item(16).RowHeight = 18;
-
-                    // 绘图数据：1 秒 1 点太“皱”，按块均值降采样（短数据用原值）
-                    int stepSec = n <= 120 ? 1 : (n <= 400 ? 5 : 10);
-                    int mPts = (int)Math.Ceiling(n / (double)stepSec);
-                    if (mPts < 1) mPts = 1;
-                    var cv = new object[mPts, 3];
-                    for (int i = 0; i < mPts; i++)
-                    {
-                        int s0 = i * stepSec, s1 = Math.Min(n - 1, s0 + stepSec - 1);
-                        double s1Sum = 0, s2Sum = 0; int c1 = 0, c2 = 0;
-                        for (int k = s0; k <= s1 && k < n; k++)
-                        {
-                            var a = rows[k].WaterIn; var b2 = rows[k].WaterOut;
-                            if (double.IsFinite(a) && a != 0) { s1Sum += a; c1++; }
-                            if (double.IsFinite(b2) && b2 != 0) { s2Sum += b2; c2++; }
-                        }
-                        cv[i, 0] = (double)(s0 + 1);
-                        cv[i, 1] = c1 > 0 ? s1Sum / c1 : "";
-                        cv[i, 2] = c2 > 0 ? s2Sum / c2 : "";
-                    }
-
-                    dynamic wsCurve = wb.Worksheets.Add();
-                    wsCurve.Name = "曲线数据";
-                    // 先写表头，再把整块数据一次写到 A2:C(mPts+1)
-                    wsCurve.Range("A1").Value2 = "秒";
-                    wsCurve.Range("B1").Value2 = fields[0].Head;
-                    wsCurve.Range("C1").Value2 = fields[1].Head;
-                    dynamic body = wsCurve.Range("A2").Resize(mPts, 3);
-                    body.Value2 = cv;
-                    wsCurve.Visible = 0;                       // 只给图表当数据源
-                    wsCurve.Move(wsData);
-
-                    // 散点图源数据要连 A 列（秒）一起给：第一列当 X，后两列各成一条系列
-                    dynamic rngChart = wsCurve.Range(string.Format(CultureInfo.InvariantCulture, "A1:C{0}", mPts + 1));
-                    dynamic rngXAxis = wsCurve.Range(string.Format(CultureInfo.InvariantCulture, "A2:A{0}", mPts + 1));
-                    double chartTop = (double)ws.Range("A17").Top;
-                    double chartLeft = (double)ws.Range("A1").Left;
-                    double chartW = (double)ws.Range("A1:H1").Width;
-                    dynamic shp = ws.Shapes.AddChart2(-1, 73, chartLeft, chartTop, chartW, 360);  // 73 = 平滑散点线、无点标记
-                    dynamic ch = shp.Chart;
-                    ch.SetSourceData(rngChart, 2);
-                    for (int si = 1; si <= (int)ch.SeriesCollection().Count; si++)
-                    {
-                        dynamic sr = ch.SeriesCollection(si);
-                        sr.XValues = rngXAxis;
-                        try
-                        {
-                            sr.Format.Line.Weight = 1.25;
-                            sr.MarkerStyle = -4142;
-                            sr.Smooth = true;               // 平滑线，1 秒 1 点连折线看着“皱”
-                        }
-                        catch { }
-                    }
-                    ch.HasTitle = true;
-                    ch.ChartTitle.Text = "进口 / 出口水温";
-                    try { ch.ChartTitle.Font.Size = 10; ch.ChartTitle.Font.Bold = true; } catch { }
-                    ch.Axes(1).HasTitle = true;
-                    ch.Axes(1).AxisTitle.Text = "测试时间 (s)";
-                    ch.Axes(2).HasTitle = true;
-                    ch.Axes(2).AxisTitle.Text = "℃";
-                    try { ch.Axes(1).AxisTitle.Font.Size = 9; ch.Axes(2).AxisTitle.Font.Size = 9; } catch { }
-
-                    // X 轴（散点图 X 是数值轴）：1 秒到 n 秒，短数据 10 秒一档，长数据 50 秒一档
-                    int xUnit = n <= 120 ? 10 : 50;
-                    try { ch.Axes(1).TickLabelPosition = -4134; } catch { }
-                    try { ch.Axes(1).MajorTickMark = -4132; } catch { }
-                    try
-                    {
-                        ch.Axes(1).TickLabels.Font.Size = 8;
-                        ch.Axes(1).TickLabels.Font.Name = "宋体";
-                        ch.Axes(1).TickLabels.Font.Color = 0;
-                    }
-                    catch { }
-                    try
-                    {
-                        ch.Axes(1).MinimumScale = 1;
-                        ch.Axes(1).MaximumScale = Math.Max(1, n);
-                        ch.Axes(1).MajorUnit = xUnit;
-                        ch.Axes(1).HasMajorGridlines = false;
-                    }
-                    catch { }
-
-                    // Y 轴：按实测水温定上下限（取整各留 1 度，最上面的刻度不会被图边切掉）
-                    double lo = 1e9, hi = -1e9;
-                    for (int i = 0; i < n; i++)
-                    {
-                        foreach (var v in new[] { rows[i].WaterIn, rows[i].WaterOut })
-                        {
-                            if (!double.IsFinite(v) || v == 0) continue;
-                            if (v < lo) lo = v;
-                            if (v > hi) hi = v;
-                        }
-                    }
-                    if (lo > hi) { lo = 22; hi = 26; }
-                    double axLo = Math.Floor(lo) - 1, axHi = Math.Ceiling(hi) + 1;
-                    int axUnit = (axHi - axLo) <= 8 ? 1 : 2;
-                    try
-                    {
-                        ch.Axes(2).MinimumScale = axLo;
-                        ch.Axes(2).MaximumScale = axHi;
-                        ch.Axes(2).MajorUnit = axUnit;
-                    }
-                    catch { }
-                    try
-                    {
-                        ch.Axes(2).TickLabels.Font.Size = 8;
-                        ch.Axes(2).TickLabels.Font.Name = "宋体";
-                        ch.Axes(2).HasMajorGridlines = true;
-                        ch.Axes(2).MajorGridlines.Format.Line.ForeColor.RGB = 15132390;   // #E6E6E6 浅灰
-                        ch.Axes(2).MajorGridlines.Format.Line.Weight = 0.75;
-                    }
-                    catch { }
-                    try { ch.HasLegend = true; ch.Legend.Position = -4152; } catch { }   // 图例放右侧，别压刻度
-                    try { ch.Legend.Font.Size = 9; } catch { }
-
-                    var dir = Path.GetDirectoryName(outPath);
-                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                    if (File.Exists(outPath)) File.Delete(outPath);
-                    wb.SaveAs(outPath, 51);
-                    wb.Close(false);
-                    wb = null;
-                    return (true, "");
-                }
-                catch (Exception ex)
-                {
-                    try { if (wb != null) wb.Close(false); } catch { }
-                    return (false, ex.ToString());
-                }
-            });
-        }
 
         // ------------------------------------------------------------------
         // 工具
         // ------------------------------------------------------------------
 
-        /// <summary>写进 Excel 的数值：没有效值（NaN/∞）给空字符串，别让 Excel 显示 #NUM!。</summary>
-        private static object Num(double v) => double.IsFinite(v) ? v : "";
+        /// <summary>写进 Excel 的数值：没有效值（NaN/∞）给空字符串，别让 Excel 显示 #NUM!；
+        /// 有效值一律 2 位小数。</summary>
+        private static object Num(double v) => double.IsFinite(v) ? Math.Round(v, 2) : "";
 
         /// <summary>第一列“时间”：日期 + 时刻，原样照抄（与 ps1 的 "$TDATE $clock" 一致；
         /// 没有时刻的行就留空，不要用测试秒去顶替）。</summary>

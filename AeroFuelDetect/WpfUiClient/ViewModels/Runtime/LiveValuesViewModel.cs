@@ -87,7 +87,7 @@ namespace WpfAppUI.ViewModels
             }
         }
 
-        public string TrendPText => double.IsFinite(_trendP) ? _trendP.ToString("F3") + " bar" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
+        public string TrendPText => double.IsFinite(_trendP) ? _trendP.ToString("F2") + " bar" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
         public string TrendTText => double.IsFinite(_trendT) ? _trendT.ToString("F1") + " ℃" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
         public string TrendFText => double.IsFinite(_trendF) ? _trendF.ToString("F2") + " L/min" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
 
@@ -116,7 +116,7 @@ namespace WpfAppUI.ViewModels
             }
         }
 
-        public string TrendPOutText => double.IsFinite(_trendPOut) ? _trendPOut.ToString("F3") + " bar" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
+        public string TrendPOutText => double.IsFinite(_trendPOut) ? _trendPOut.ToString("F2") + " bar" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
         public string TrendFOutText => double.IsFinite(_trendFOut) ? _trendFOut.ToString("F2") + " L/min" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
 
         // Link state of the two acquisition paths. The trend page uses these to
@@ -192,6 +192,6 @@ namespace WpfAppUI.ViewModels
         public string FluidTempDisplay => double.IsFinite(_trendT)
             ? _trendT.ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string FlowDisplay => double.IsFinite(_trendF)
-            ? _trendF.ToString("F3", CultureInfo.InvariantCulture) : "--";
+            ? _trendF.ToString("F2", CultureInfo.InvariantCulture) : "--";
     }
 }
