@@ -39,7 +39,7 @@ namespace WpfAppUI.ViewModels
         public string FluidTempDisplay => double.IsFinite(FluidTemp)
             ? FluidTemp.ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string FlowDisplay => double.IsFinite(Flow)
-            ? Flow.ToString("F3", CultureInfo.InvariantCulture) : "--";
+            ? Flow.ToString("F2", CultureInfo.InvariantCulture) : "--";
         public string State { get; set; } = "";
 
         // 段分隔行已取消（CoreBridge 不再往表格插“—— 热流段 ——”行），Note 只作 CSV 第 20 列留空占位。

@@ -106,12 +106,10 @@ namespace WpfAppUI.Services
                 var writer = ExcelReportWriter.Instance;
                 if (mode is "data" or "thermo" or "heat")
                     res = writer.WriteSimpleTableAsync(rows, mode, outPath).GetAwaiter().GetResult();
-                else if (mode is "sample" or "cal")
+                else if (mode is "sample" or "cal" or "heatreport")
+                    // 三类报告统一套 Assets\Legacy\检测报告.xlsx：版式/字体/图表一致，热流只是换内容
                     res = writer.WriteTemplateReportAsync(rows, template!, outPath, mode, basicMap, testMap,
                                                           tcAverages, IniSettingStore.ConfigPath).GetAwaiter().GetResult();
-                else if (mode == "heatreport")
-                    res = writer.WriteHeatReportAsync(rows, outPath, mode, basicMap, testMap,
-                                                      IniSettingStore.ConfigPath).GetAwaiter().GetResult();
                 else
                     return (false, "", "未知的报告口径：" + mode);
 
