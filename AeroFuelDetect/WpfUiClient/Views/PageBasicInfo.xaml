@@ -3,131 +3,375 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="clr-namespace:WpfAppUI.Controls.Ui"
       Title="测试基本信息">
-    <Grid Margin="{DynamicResource Space.Section.Thickness}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
 
-        <!-- 试验页头卡（原型 expHead）：样品号 / 类型 / 检测依据·日期 + 状态·用时·剩余，
-             下面四个页签切本组试验流程页。原页里的大标题已由这张卡承担，不再重复。 -->
-        <ui:UiExpHead x:Name="ExpHead" Grid.Row="0" Margin="0,0,0,10"/>
+    <!-- 版式逐项对齐原型 exp/info（2026-12-24 批 2-B-2）：
+         页头卡 → 「试验基本信息」卡（4 列 form-grid 十项，检测依据为置灰下拉）
+         → 「试验边界条件」卡（4 列 8 项 + 水流速率/阶段时间两张虚线子卡 + 一条 callout）
+         → 按钮行（保存 / 定位 →）。
+         绑定路径、保存口径（SCANSHUC1..10 + 21..29 + 40）一律不动，只换版式。 -->
+    <Page.Resources>
+        <Style x:Key="InfoCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <!-- 卡头（原型 .card-hd：38 高、12.5 号 SemiBold、下边线、标题与副标题间距 9） -->
+        <Style x:Key="InfoCardHead" TargetType="Border">
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+        <Style x:Key="InfoHeadTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="InfoHeadSub" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- 字段名（原型 .field label：11.5 灰） -->
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <!-- 字段输入（原型 .input：30 高、圆角 6、12.5 号，单位占右侧 9） -->
+        <Style x:Key="FieldInput" TargetType="TextBox">
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="9,4,34,4"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+        </Style>
+        <Style x:Key="FieldUnit" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,9,0"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <!-- 虚线子卡（原型 card + border-style:dashed + box-shadow:none） -->
+        <Style x:Key="SubCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style x:Key="SubCardHead" TargetType="Border">
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="MinHeight" Value="34"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="LineHeight" Value="18"/>
+        </Style>
+        <Style x:Key="HintWarn" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+            <Setter Property="Foreground" Value="{DynamicResource Warn.State.Brush}"/>
+        </Style>
+    </Page.Resources>
 
-        <TextBlock Grid.Row="1" Margin="0,0,0,12"
-                   Text="现场手填，点“保存”写回 IniSetting.ini，下次打开自动带入；生成报告时使用。"
-                   Foreground="{DynamicResource Gray.Text.Brush}"/>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="20">
 
-        <!-- 2026-12-23：九个“试验边界条件”从样品测试 / 热流校准 / 热电偶校准三页收拢到这里，
-             一次手填、一处保存；下面仍是原来的十项基本信息。 -->
-        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <Grid MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120"/>
-                        <ColumnDefinition Width="220"/>
-                        <ColumnDefinition Width="120"/>
-                        <ColumnDefinition Width="220"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
+            <!-- 试验页头卡（原型 expHead）：样品号 / 类型 / 检测依据·日期 + 状态·用时·剩余 + 四个页签 -->
+            <ui:UiExpHead x:Name="ExpHead" Margin="0,0,0,12"/>
 
-                    <TextBlock Text="样品名称：" VerticalAlignment="Center"/>
-                    <TextBox Grid.Column="1" Margin="4" Text="{Binding BasicInfo.SampleName, UpdateSourceTrigger=PropertyChanged}"/>
-
-                    <TextBlock Grid.Column="2" Text="规格型号：" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                    <TextBox Grid.Column="3" Margin="4" Text="{Binding BasicInfo.SpecModel, UpdateSourceTrigger=PropertyChanged}"/>
-
-                    <TextBlock Grid.Row="1" Text="检测依据：" VerticalAlignment="Center"/>
-                    <TextBox Grid.Row="1" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.TestBasis, UpdateSourceTrigger=PropertyChanged}"/>
-
-                    <TextBlock Grid.Row="1" Grid.Column="2" Text="设备编号：" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                    <TextBox Grid.Row="1" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.DeviceNo, UpdateSourceTrigger=PropertyChanged}"/>
-
-                    <TextBlock Grid.Row="2" Text="报告编号：" VerticalAlignment="Center"/>
-                    <TextBox Grid.Row="2" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.ReportNo, UpdateSourceTrigger=PropertyChanged}"/>
-
-                    <TextBlock Grid.Row="2" Grid.Column="2" Text="燃油类型：" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                    <TextBox Grid.Row="2" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.FuelType, UpdateSourceTrigger=PropertyChanged}"/>
-
-                    <TextBlock Grid.Row="3" Text="环境温度：" VerticalAlignment="Center"/>
-                    <TextBox Grid.Row="3" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.AmbientTemp, UpdateSourceTrigger=PropertyChanged}"/>
-
-                    <TextBlock Grid.Row="3" Grid.Column="2" Text="环境湿度：" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                    <TextBox Grid.Row="3" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.AmbientHumidity, UpdateSourceTrigger=PropertyChanged}"/>
-
-                    <TextBlock Grid.Row="4" Text="检测日期：" VerticalAlignment="Center"/>
-                    <TextBox Grid.Row="4" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.TestDate, UpdateSourceTrigger=PropertyChanged}"/>
-
-                    <TextBlock Grid.Row="4" Grid.Column="2" Text="防火时间 s：" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                    <TextBox Grid.Row="4" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.FireSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                </Grid>
-
-                <!-- 试验边界条件九项（IniSetting.ini [Parameter] SCANSHUC21..29）：
-                     原来在三个试验页各一份，现在只在这一页填，读写统一走 Services.TestConditions。 -->
-                <GroupBox Header="试验边界条件（可编辑，保存写回 IniSetting.ini）" Margin="0,18,0,0"
-                          HorizontalAlignment="Left">
-                    <Grid Margin="{DynamicResource Space.Normal.Thickness}">
+            <!-- ============ 卡片一：试验基本信息 ============ -->
+            <Border Style="{StaticResource InfoCard}">
+                <StackPanel>
+                    <Border Style="{StaticResource InfoCardHead}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="试验基本信息" Style="{StaticResource InfoHeadTitle}"/>
+                            <TextBlock Text="信息写入报告表头，不向 PLC 下发" Style="{StaticResource InfoHeadSub}" Margin="9,0,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Grid Margin="12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="108"/><ColumnDefinition Width="74"/><ColumnDefinition Width="44"/>
-                            <ColumnDefinition Width="108"/><ColumnDefinition Width="74"/><ColumnDefinition Width="44"/>
-                            <ColumnDefinition Width="108"/><ColumnDefinition Width="74"/><ColumnDefinition Width="44"/>
-                            <ColumnDefinition Width="108"/><ColumnDefinition Width="74"/><ColumnDefinition Width="44"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <TextBlock Text="试件位置气流速度" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Cond.BC1, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
-                        <TextBlock Text="m/s" Grid.Row="0" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                        <!-- 第 1 行：样品名称 / 规格型号 / 检测依据（置灰下拉）/ 设备编号 -->
+                        <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,14,10">
+                            <TextBlock Text="样品名称" Style="{StaticResource FieldLabel}"/>
+                            <TextBox Style="{StaticResource FieldInput}"
+                                     Text="{Binding BasicInfo.SampleName, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,14,10">
+                            <TextBlock Text="规格型号" Style="{StaticResource FieldLabel}"/>
+                            <TextBox Style="{StaticResource FieldInput}"
+                                     Text="{Binding BasicInfo.SpecModel, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,14,10">
+                            <TextBlock Text="检测依据" Style="{StaticResource FieldLabel}"/>
+                            <!-- 原型即置灰下拉；美式 AC 20-135 的温度联动本期不做，项保留但不可选。
+                                 SelectedIndex 固定 0、VM 里的 TestBasis 也规范成国标（见 .cs Loaded），
+                                 两边同一个值，保存时写回 ini 的就是这个口径。 -->
+                            <Grid>
+                                <ComboBox x:Name="CboStd" Height="30" FontSize="12.5" Padding="9,0,28,0"
+                                          IsEnabled="False" SelectedIndex="0">
+                                    <ComboBoxItem Content="GB/T 29592-2013"/>
+                                    <ComboBoxItem Content="AC 20-135"/>
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="3" Margin="0,0,0,10">
+                            <TextBlock Text="设备编号" Style="{StaticResource FieldLabel}"/>
+                            <TextBox Style="{StaticResource FieldInput}"
+                                     Text="{Binding BasicInfo.DeviceNo, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
 
-                        <TextBlock Text="软管内径" Grid.Row="0" Grid.Column="3" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                        <TextBox Grid.Row="0" Grid.Column="4" Text="{Binding Cond.BC2, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
-                        <TextBlock Text="寸" Grid.Row="0" Grid.Column="5" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                        <!-- 第 2 行：报告编号 / 燃油类型 / 环境温度 ℃ / 环境湿度 %RH -->
+                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,14,10">
+                            <TextBlock Text="报告编号" Style="{StaticResource FieldLabel}"/>
+                            <TextBox Style="{StaticResource FieldInput}"
+                                     Text="{Binding BasicInfo.ReportNo, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,14,10">
+                            <TextBlock Text="燃油类型" Style="{StaticResource FieldLabel}"/>
+                            <TextBox Style="{StaticResource FieldInput}"
+                                     Text="{Binding BasicInfo.FuelType, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,14,10">
+                            <TextBlock Text="环境温度" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}"
+                                         Text="{Binding BasicInfo.AmbientTemp, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="℃" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="3" Margin="0,0,0,10">
+                            <TextBlock Text="环境湿度" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}"
+                                         Text="{Binding BasicInfo.AmbientHumidity, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="%RH" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
 
-                        <TextBlock Text="振动频率" Grid.Row="0" Grid.Column="6" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                        <TextBox Grid.Row="0" Grid.Column="7" Text="{Binding Cond.BC3, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
-                        <TextBlock Text="Hz" Grid.Row="0" Grid.Column="8" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                        <TextBlock Text="振幅" Grid.Row="0" Grid.Column="9" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                        <TextBox Grid.Row="0" Grid.Column="10" Text="{Binding Cond.BC4, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
-                        <TextBlock Text="mm" Grid.Row="0" Grid.Column="11" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                        <TextBlock Text="加速度" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Cond.BC5, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
-                        <TextBlock Text="g" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                        <TextBlock Text="流体压力" Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                        <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding Cond.BC6, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
-                        <TextBlock Text="kPa" Grid.Row="1" Grid.Column="5" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                        <TextBlock Text="流量" Grid.Row="1" Grid.Column="6" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                        <TextBox Grid.Row="1" Grid.Column="7" Text="{Binding Cond.BC7, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
-                        <TextBlock Text="L/min" Grid.Row="1" Grid.Column="8" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                        <TextBlock Text="温度" Grid.Row="1" Grid.Column="9" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                        <TextBox Grid.Row="1" Grid.Column="10" Text="{Binding Cond.BC8, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
-                        <TextBlock Text="℃" Grid.Row="1" Grid.Column="11" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                        <TextBlock Text="水流速率" Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Cond.BC9, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
-                        <TextBlock Text="L/min" Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                        <!-- 第 3 行：检测日期 / 防火时间 s -->
+                        <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,14,0">
+                            <TextBlock Text="检测日期" Style="{StaticResource FieldLabel}"/>
+                            <TextBox Style="{StaticResource FieldInput}"
+                                     Text="{Binding BasicInfo.TestDate, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,0,14,0">
+                            <TextBlock Text="防火时间" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}"
+                                         Text="{Binding BasicInfo.FireSeconds, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="与样品测试页的样品段时长为同一个值（SCANSHUC40，按秒）"/>
+                                <TextBlock Text="s" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
                     </Grid>
-                </GroupBox>
-            </StackPanel>
-        </ScrollViewer>
+                </StackPanel>
+            </Border>
 
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,18,0,0">
-            <Button Content="保存" Width="120" Margin="0,0,12,0" Click="Save"
-                    ToolTip="一次写回：十项基本信息 + 九项边界条件到 IniSetting.ini"/>
-            <Button Content="返回" Width="120" Click="GoBack"/>
-            <TextBlock x:Name="SaveHint" VerticalAlignment="Center" Margin="18,0,0,0" TextWrapping="Wrap" MaxWidth="760"
-                       Foreground="{DynamicResource Gray.Text.Brush}"/>
+            <!-- ============ 卡片二：试验边界条件 ============ -->
+            <Border Style="{StaticResource InfoCard}" Margin="0,12,0,0">
+                <StackPanel>
+                    <Border Style="{StaticResource InfoCardHead}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="试验边界条件" Style="{StaticResource InfoHeadTitle}"/>
+                            <TextBlock Text="IniSetting.ini" Style="{StaticResource InfoHeadSub}" Margin="9,0,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Margin="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- 第 1 行：气流速度 / 软管内径 / 振动频率 / 振幅 -->
+                        <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,14,10">
+                            <TextBlock Text="试件位置气流速度" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                         Text="{Binding Cond.BC1, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="m/s" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,14,10">
+                            <TextBlock Text="软管内径" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                         Text="{Binding Cond.BC2, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="寸" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,14,10">
+                            <TextBlock Text="振动频率" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                         Text="{Binding Cond.BC3, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="Hz" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="3" Margin="0,0,0,10">
+                            <TextBlock Text="振幅" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                         Text="{Binding Cond.BC4, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="mm" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- 第 2 行：加速度 / 流体压力 / 流量 / 温度 -->
+                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,14,0">
+                            <TextBlock Text="加速度" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                         Text="{Binding Cond.BC5, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="g" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,14,0">
+                            <TextBlock Text="流体压力" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                         Text="{Binding Cond.BC6, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="kPa" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,14,0">
+                            <TextBlock Text="流量" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                         Text="{Binding Cond.BC7, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="L/min" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="3" Margin="0,0,0,0">
+                            <TextBlock Text="温度" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                         Text="{Binding Cond.BC8, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="℃" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 两张虚线子卡：水流速率 / 阶段时间 -->
+                    <Grid Margin="12,0,12,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 虚线子卡用 Rectangle 画描边（Border 没有虚线属性），保持原型 dashed 观感 -->
+                        <Grid Grid.Column="0" Margin="0,0,6,0">
+                            <Rectangle RadiusX="8" RadiusY="8" StrokeThickness="1" StrokeDashArray="3 2"
+                                       Stroke="{DynamicResource Divider.Line.Brush}"
+                                       Fill="{DynamicResource Ui.Card.Background}"/>
+                            <StackPanel>
+                                <Border Style="{StaticResource SubCardHead}">
+                                    <TextBlock Text="水流速率" Style="{StaticResource InfoHeadTitle}" FontSize="12"/>
+                                </Border>
+                                <StackPanel Margin="12,10,12,12">
+                                    <TextBlock Text="水流速率" Style="{StaticResource FieldLabel}"/>
+                                    <Grid>
+                                        <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                                 Text="{Binding Cond.BC9, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <TextBlock Text="L/min" Style="{StaticResource FieldUnit}"/>
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource HintWarn}" Margin="0,8,0,0"
+                                               Text="热流速率与热通量都用这一项；填 0 时该行按假值处理，接口表格留空。"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Grid.Column="1" Margin="6,0,0,0">
+                            <Rectangle RadiusX="8" RadiusY="8" StrokeThickness="1" StrokeDashArray="3 2"
+                                       Stroke="{DynamicResource Divider.Line.Brush}"
+                                       Fill="{DynamicResource Ui.Card.Background}"/>
+                            <StackPanel>
+                                <Border Style="{StaticResource SubCardHead}">
+                                    <TextBlock Text="阶段时间" Style="{StaticResource InfoHeadTitle}" FontSize="12"/>
+                                </Border>
+                                <StackPanel Margin="12,10,12,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                            <TextBlock Text="预热" Style="{StaticResource FieldLabel}"/>
+                                            <Grid>
+                                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                                         Text="{Binding Cond.PreheatSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="s" Style="{StaticResource FieldUnit}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                            <TextBlock Text="温度段" Style="{StaticResource FieldLabel}"/>
+                                            <Grid>
+                                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                                         Text="{Binding Cond.TempHoldSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="s" Style="{StaticResource FieldUnit}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="热流段" Style="{StaticResource FieldLabel}"/>
+                                            <Grid>
+                                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                                         Text="{Binding Cond.HeatHoldSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="s" Style="{StaticResource FieldUnit}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                               Text="到位判定：实际位置 = 下发值即停，8 秒未相等兜底。"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+
+                    <!-- 边界条件说明（原型 cond.note2） -->
+                    <Border Margin="12,12,12,12" Padding="11,9" CornerRadius="7"
+                            Background="{DynamicResource Ui.Callout.Info.Background}"
+                            BorderBrush="{DynamicResource Primary.Accent.Brush}" BorderThickness="2,0,0,0">
+                        <TextBlock TextWrapping="Wrap" FontSize="11.5" LineHeight="19"
+                                   Text="边界条件只写入基本信息与参数文件，不向 PLC 下发。"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- ============ 按钮行：保存 / 定位 → ============ -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <Button Content="保存" Padding="14,5" Click="Save"
+                        Background="{DynamicResource Primary.Accent.Brush}"
+                        Foreground="{DynamicResource OnAccent.Text.Brush}"
+                        ToolTip="一次写回：十项基本信息 + 九项边界条件到 IniSetting.ini"/>
+                <Button Content="定位 →" Padding="14,5" Margin="8,0,0,0" Click="GoLoc"
+                        ToolTip="跳到本试验的定位页（位置定位）"/>
+                <TextBlock x:Name="SaveHint" VerticalAlignment="Center" Margin="14,0,0,0" TextWrapping="Wrap"
+                           MaxWidth="900" Foreground="{DynamicResource Gray.Text.Brush}"/>
+            </StackPanel>
         </StackPanel>
-    </Grid>
+    </ScrollViewer>
 </Page>
