@@ -128,7 +128,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>19</td><td>新增设置页（语言 / 主题入口迁入）</td><td class="mono">51d8085</td><td>见 4.3.15</td></tr>
 <tr><td>20</td><td>删除探针台页面</td><td class="mono">7d66c66</td><td>见 4.3.16</td></tr>
 <tr><td>21</td><td>信息页 / 定位页底部流程按钮改为「下一步 → 定位 / 下一步 → 执行」</td><td class="mono">5b4da7c</td><td>见 4.3.17</td></tr>
-<tr><td>22</td><td>页头去掉 item 类型标签（「动力软管组件 2」）</td><td class="mono">PH</td><td>见 4.3.18</td></tr>
+<tr><td>22</td><td>页头去掉 item 类型标签（「动力软管组件 2」）</td><td class="mono">337e6bf</td><td>见 4.3.18</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -339,7 +339,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <li>两页按钮都走隐式 <code>UiBtnBase</code> 白底样式（与用户截图里那个白底细边按钮一致），只有信息页的「保存」仍是 <code>UiBtnPrimary</code>。</li>
 </ul>
 <div class="note"><b>验证：</b>编译 <code>已成功生成。 / 0 个错误</code>；自检 <code>107/109</code> 基线（PT100 断线哨兵既有 2 项）；<code>--smoke</code> 末行 <code>SMOKE DONE</code>、无 FAIL；截图 <code>basic_b45.png</code>（按钮显示「下一步 → 定位」）、<code>loc_b45.png</code>（底部新增「下一步 → 执行」）。</div>
-<h3>4.3.18 批 2-B-17 · 页头去掉 item 类型标签（<span class="mono">PH</span>）</h3>
+<h3>4.3.18 批 2-B-17 · 页头去掉 item 类型标签（<span class="mono">337e6bf</span>）</h3>
 <p>用户截图指认：信息页页头出现「(样品名称) + 动力软管组件 2」两个像样品的字样，互相矛盾，要求去掉后者。这个标签的来历是旧工程的多套样品分组名（<code>hose</code> / <code>hose2</code> / <code>penetration</code> / <code>seat</code> …），由 <code>NavRoutes.ItemLabel(item)</code> 映射得到；现在试验类型只有「样品测试 / 热电偶校准 / 热流校准」三类、样品名称由操作员在信息页手填，这个 item 名既没有业务语义，又和样品名称打架。</p>
 <ul>
 <li><code>Controls\Ui\UiExpHead.xaml</code>：删掉标题右侧的 <code>ui:UiTag x:Name="TypeTag"</code> 标签块。</li>
@@ -420,7 +420,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 2-B-14</td><td>新增设置页（主题 浅色/深蓝、语言 中文/English 置灰、路径、关于），左菜单「设置」改为路由进本页</td><td class="mono">51d8085</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>settings_b43</code></td><td><code>git revert 51d8085</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-15</td><td>删除探针台页面 <code>PageProbeConsole</code>（文件 + 路由分支）</td><td class="mono">7d66c66</td><td>编译 0 错；自检 107/109；冒烟全 OK</td><td><code>git revert 7d66c66</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-16</td><td>信息页「定位 →」改「下一步 → 定位」；定位页底部加「下一步 → 执行」（新增 <code>GoRun</code> 跳执行页）</td><td class="mono">5b4da7c</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>basic_b45</code> / <code>loc_b45</code></td><td><code>git revert PH</code></td></tr>
-<tr><td>2026-12-24</td><td>批 2-B-17</td><td>页头删 item 类型标签（UiExpHead 去 UiTag、删 TypeName/TypeKind 属性、Binder 不再赋 ItemLabel）；轮询 1.5s → 1.0s</td><td class="mono">PH</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>basic_b47</code></td><td><code>git revert PH</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-17</td><td>页头删 item 类型标签（UiExpHead 去 UiTag、删 TypeName/TypeKind 属性、Binder 不再赋 ItemLabel）；轮询 1.5s → 1.0s</td><td class="mono">337e6bf</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>basic_b47</code></td><td><code>git revert PH</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 
