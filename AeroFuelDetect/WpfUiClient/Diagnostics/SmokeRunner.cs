@@ -42,7 +42,7 @@ namespace WpfAppUI.Diagnostics
             ("PageForm1A", "item=insulation"),
             ("PageAcqParams", ""),
             ("PageTrend", ""),
-            ("PageThermoCal", "item=hose2"),
+            ("PageTempCal", "item=hose2"),
             ("PageAForm4", "")
         };
 
