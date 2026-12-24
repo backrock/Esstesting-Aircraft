@@ -134,7 +134,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>25</td><td>窗口默认 1280×820 不再强制撑大；运行页/定位页小窗口适配</td><td class="mono">26e7313</td><td>见 4.3.21</td></tr>
 <tr><td>26</td><td>热电偶校准页实时读数精简、两校准页头部冗余说明删除</td><td class="mono">c0efc72</td><td>见 4.3.22</td></tr>
 <tr><td>27</td><td>定位页点「定位」后把该行高度/距离回填到「目标位置」</td><td class="mono">93bde60</td><td>见 4.3.23</td></tr>
-<tr><td>28</td><td>校准报告标题改「热电偶/热流校准报告」，两类校准报告不显示样品名称</td><td class="mono">PHID</td><td>见 4.3.24</td></tr>
+<tr><td>28</td><td>校准报告标题改「热电偶/热流校准报告」，两类校准报告不显示样品名称</td><td class="mono">6f07bbf</td><td>见 4.3.24</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -402,7 +402,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <li><b>安全移动位置（只有高度一轴）</b>按原型不设定位按钮，因此不参与回填。</li>
 </ul>
 <div class="note"><b>验证：</b><code>1100×700</code> 与 <code>1280×820</code>：点温度校准位置行后目标位置显示 <code>4295 / 3685</code>，与该行输入框一致；未点前保持 <code>--</code>。编译 0 错、自检 <code>107/109</code>、<code>--smoke</code> 末行 <code>SMOKE DONE</code>。（<code>loc_b63</code> 未回填 / <code>loc_b64t</code> / <code>loc_b64w</code> 回填后）</div>
-<h3>4.3.24 批 2-B-23 · 校准报告不再是「防火试验报告」、不带样品名称（<span class="mono">PHID</span>）</h3>
+<h3>4.3.24 批 2-B-23 · 校准报告不再是「防火试验报告」、不带样品名称（<span class="mono">6f07bbf</span>）</h3>
 <p>用户口径：<b>「热流校准报告，里面不应叫防火试验报告，温度校准也一样，这两个校准跟样品无关，不要显示样品名。样品测试报告才要加 样品编号或样品名」</b>。</p>
 <ul>
 <li><b>标题（模板 A1）</b>：模板 <code>Assets\Legacy\检测报告.xlsx</code> 的 A1 原文是「防火试验测试报告」。现在按报告类型分别写：热电偶校准 → 「热电偶校准报告」，热流校准 → 「热流校准报告」，样品测试保留模板原文「防火试验测试报告」。只改文字，字体/边框/合并区不动。</li>
@@ -495,7 +495,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 2-B-20</td><td>窗口默认 1280×820、不再强制撑大到 1680×1000（去掉 Maximized）；运行页整页 ScrollViewer + 输出控制按钮 WrapPanel + 曲线最小高下调；定位页三读数改 WrapPanel；截图钩子支持 AFD_WIN_W/H</td><td class="mono">26e7313</td><td>编译 0 错；自检 107/109；冒烟全 OK；12 页 1100×700 截图 + 1500×900 回归</td><td><code>git revert 26e7313</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-21</td><td>热电偶校准页实时读数只留 1#~7# + 热电偶平均值（删水流 / 水温 / 热流 / 压力 / 流量 8 格）；两校准页头部「一段流程」冗余说明删除</td><td class="mono">c0efc72</td><td>编译 0 错；自检 107/109；<code>tempcal_b62</code> / <code>heatcal_b62</code></td><td><code>git revert c0efc72</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-22</td><td>定位页点「定位」回填目标位置（高度/距离两格改绑 Env.Target*，下发成功才回填；差值移到距离格 ToolTip）</td><td class="mono">93bde60</td><td>编译 0 错；自检 107/109；冒烟 OK；<code>loc_b64t</code> / <code>loc_b64w</code></td><td><code>git revert 93bde60</code></td></tr>
-<tr><td>2026-12-24</td><td>批 2-B-23</td><td>校准报告 A1 改「热电偶/热流校准报告」、A2/B2 样品名称清空；校准报告文件名不再带样品名（只有样品测试报告带）</td><td class="mono">PHID</td><td>编译 0 错；自检 107/109；冒烟 OK；三份真实 xlsx 逐格核对</td><td><code>git revert PHID</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-23</td><td>校准报告 A1 改「热电偶/热流校准报告」、A2/B2 样品名称清空；校准报告文件名不再带样品名（只有样品测试报告带）</td><td class="mono">6f07bbf</td><td>编译 0 错；自检 107/109；冒烟 OK；三份真实 xlsx 逐格核对</td><td><code>git revert 6f07bbf</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 
