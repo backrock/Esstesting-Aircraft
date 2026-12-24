@@ -138,7 +138,7 @@ namespace WpfAppUI.Navigation
 
                 // 分组：设备
                 Item("nav.diag", "PageStatus", "", "◎", "nav.grp.dev", crumb: new[] { "nav.diag" }),
-                Item("nav.settings", "", "", "⚙", "nav.grp.dev", crumb: new[] { "nav.settings" }),
+                Item("nav.settings", "PageSettings", "", "⚙", "nav.grp.dev", crumb: new[] { "nav.settings" }),
 
                 // 不进菜单，只留路由与面包屑（从「试验列表」+ 页头卡页签进入）
                 Hidden("nav.basic", "PageBasicInfo", "item=hose2", "nav.tests", ItemPlaceholder, "nav.basic"),
