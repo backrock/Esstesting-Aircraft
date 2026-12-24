@@ -115,6 +115,9 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>6</td><td>信息页换版</td><td class="mono">1b37984</td><td>见 4.3.3</td></tr>
 <tr><td>7</td><td>运行页换版</td><td class="mono">5d17be7</td><td>见 4.3.4</td></tr>
 <tr><td>8</td><td>结果页 + 页面改名</td><td class="mono">b862537</td><td>见 4.3.5</td></tr>
+<tr><td>9</td><td>试验列表换版</td><td class="mono">72ed635</td><td>见 4.3.6</td></tr>
+<tr><td>10</td><td>代码规范 + 去底层标识 + 窗口适配</td><td class="mono">cbeef13</td><td>见 4.3.7</td></tr>
+<tr><td>11</td><td>工作台换版</td><td class="mono">ce4c699</td><td>见 4.3.8</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -206,10 +209,41 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <div class="okbox">验证：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109（2 个 FAILED 为 PT100 断线哨兵既有基线）；<code>--smoke</code> 18 项全 OK，其中 <code>PageDashboard</code>/<code>PageNewTest</code>/<code>PageRunList item=hose2</code> 均按新名通过；截图 <code>result_b24b.png</code> 结果页数值完整。</div>
 
 
+<h3>4.3.6 批 2-B-5 · 试验列表按原型 tests（72ed635）</h3>
+<table>
+<tr><th>项</th><th>实现</th></tr>
+<tr><td>卡片结构</td><td>一张卡：卡头（标题 + 搜索框 + 状态筛选 + 「＋新建试验」）→ 表头 → 平铺表 → 页脚说明；不再按样品分组堆多张卡</td></tr>
+<tr><td>数据源</td><td>只扫文件名：<code>RYDATA</code> 一个文件一行（<code>Regex (\d{8}_\d{6})</code> 取时间戳，后缀即类型）；同时间戳在 <code>RYREPT2</code> 有报告记「完成」，否则「仅数据」。不建索引、不按样品去重</td></tr>
+<tr><td>列</td><td>试验编号 / 试验类型 / 开始时间 / 报告 / 状态 / 操作（「打开」有报告进结果页、无报告进运行页带 <code>item=</code>）</td></tr>
+</table>
+
+<h3>4.3.7 批 2-B-6 · 代码规范 + 去底层标识 + 窗口适配（cbeef13）</h3>
+<table>
+<tr><th>项</th><th>实现</th></tr>
+<tr><td>《代码规范》</td><td>新增 <code>Doc\01_总览\代码规范.html</code>（10 章，含「4.1 UI 层红线：业务页面不许出现寄存器号/指令字/FINS 报文/十六进制原文，只有通讯诊断页与日志豁免」对照表、4.2 版式必须能压缩、4.3 已知控件坑）；<code>Doc\index.html</code> 加入口，维护规则变成「先改规范，再改代码」</td></tr>
+<tr><td>定位页去标识</td><td>删页尾「AR 原始报文 A276~A281（0x0114）+ A322~A327（0x0142）」整块与「界面只发动作名」说明块；四处 ToolTip / 提示改业务说法；<code>DescribeDm0024</code> 文案去掉 DM0018/0x/0096~0098；<code>Dm0074Display</code> 由 <code>X4</code> 改十进制</td></tr>
+<tr><td>窗口</td><td><code>MainWindow</code> 默认 1680×1000 + <code>WindowState=Maximized</code>，<code>AppShell.Init()</code> 按 <code>SystemParameters.WorkArea</code> 夹取；<code>app.manifest</code> 补 <code>compatibility/supportedOS</code>（缺这段 Windows 会忽略 <code>dpiAwareness=permonitorv2</code>）</td></tr>
+<tr><td>自适应</td><td>试验列表六列改全 star（1.15/1/1.05/0.9/0.85/0.6），卡头搜索框 180→160、筛选 120→108，窄窗口整体压缩</td></tr>
+</table>
+<div class="note"><b>「右侧被裁」是取证假象，不是界面问题</b>：本机屏幕 150% 缩放，从外部用 <code>PrintWindow</code> 取窗口尺寸拿到的是逻辑尺寸（只有真实像素的 2/3），所以截出来的图右边永远缺一块。改为程序内 <code>RenderTargetBitmap</code> 自渲染整窗后，状态列、操作列、定位页右栏全部在窗口内（截图 <code>runlist_self.png</code> / <code>loc_self.png</code>）。截图钩子（<code>AFD_START_VIEW</code>/<code>AFD_SHOT</code>）交付前须删。</div>
+
+<h3>4.3.8 批 2-B-7 · 工作台按原型 dashboard（ce4c699）</h3>
+<table>
+<tr><th>区块</th><th>原型</th><th>实现</th></tr>
+<tr><td>当前试验卡</td><td>卡头「当前试验 + 类型·阶段 + 运行中标签」→ 四格读数 → 进度条 → 按钮行</td><td>同；读数绑 <code>Live</code>（进水温度/出水温度/热流/油站压力），进度 = <code>Status.ElapsedMs ÷ 本机试验时长</code>，右侧「已用/剩余」，按钮「进入试验」→ 运行页</td></tr>
+<tr><td>状态概览 KPI</td><td>四个 KPI（运行中/完成/中断/待出报告）</td><td><b>整行删除</b>（用户口径：与当前试验卡、状态概览重复，重复指标宁可删掉不另造同义指标）</td></tr>
+<tr><td>最近报告卡</td><td>新起一张卡，放在设备健康前</td><td>同；扫 <code>RYREPT2</code> 取最近 5 份（文件名 <code>标题_yyyyMMdd_HHmmss</code> 从尾部认两段时间戳），列 报告编号/试验类型/生成时间/查看（<code>Process.Start</code> 打开 xlsx），右侧「全部 →」进试验列表</td></tr>
+<tr><td>设备健康卡</td><td>状态灯+名称 / 地址 / 在线 / 最后一帧 / 成功 / 错误</td><td>两行：可编程主控（FINS/TCP，<code>Live.PlcOk</code>）、油站采集（Modbus TCP，<code>Status.ModbusOk</code>）；后三列主站本期没有统计出口，界面留「—」并在页脚说明，不在界面里编数</td></tr>
+</table>
+<div class="note">删掉旧窗体那一套：居中大标题 <code>Aircraft Materials Fire Test</code>、四个大按钮（燃油火焰冲击/基本信息/样品测试/报告查询）、返回/退出。页面只读，不写任何运行状态（新建 <code>ViewModels\Pages\DashboardViewModel.cs</code>，10 秒补刷一次报告列表）。</div>
+
+
 <h3>4.4 批 2 剩余（计划）</h3>
-<div class="note">信息页、定位页、运行页、结果页四项已在 4.3.2 ~ 4.3.5 做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code>）。剩下：</div>
+<div class="note">信息页、定位页、运行页、结果页、试验列表、工作台六项已做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code> / <code>72ed635</code> / <code>ce4c699</code>）。剩下：</div>
 <ol>
-<li>旧壳页 <code>PageRunList</code>（原 <code>PageForm1A</code>）/ <code>PageNewTest</code>（原 <code>PageForm6</code>）/ <code>PageDashboard</code>（原 <code>PageAForm4</code>）按原型 <code>tests</code>/<code>new</code>/<code>dashboard</code> 换版，当前只是改了名、版式还没动。</li>
+<li>新建试验 <code>PageNewTest</code>（原型 <code>new</code>：试验类型卡片单选 + 下一步/取消）换版，当前只是改了名、版式还没动。</li>
+<li>校准两页 <code>PageTempCal</code> / <code>PageHeatCal</code>（原型 <code>calPage</code>）统一版式，<code>GatedLiveView</code> 闸门与取数口径不动。</li>
+<li>通讯诊断 <code>PageStatus</code> 与设置页（暂无页面）按同一套卡头/表格规范重排。</li>
 <li>结果页原型还有<b>温度与热流两张曲线</b>、前后校准表（<code>calPre</code> 1#~7# / <code>calPost</code> AVG-T1~T7，最右 AVG 取中间 5 项）与结论签字块，是否补回待定。</li>
 <li>用户已明确“曲线页与曲线设置页内容先不改”，<code>PageTrend</code> / <code>PageAcqParams</code> 本轮跳过。</li>
 </ol>
@@ -221,8 +255,8 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <h3>4.6 批 4 · 数据区四页（计划）</h3>
 <p><code>trend</code>（通道/数据源分段 + 自动 Y + 单图多图 + 四个读数；曲线页既有逻辑不重写）、<code>acq</code>（模块表 + 标定表 + 模块状态）、<code>reports</code>（一张平铺表，一报告一行）、<code>diag</code>（三链路卡 + 帧解析 + PLC 配置 + 日志表）。</p>
 
-<h3>4.7 批 5 · 外围页与探针台删除（计划）</h3>
-<p><code>dashboard</code>、<code>tests</code>、<code>new</code>、<code>settings</code>；探针台 <code>PageProbeConsole</code> 移出导航并删除页面/VM/装配引用（先 grep 引用再删文件）。</p>
+<h3>4.7 批 5 · 外围页与探针台删除（部分完成）</h3>
+<p><code>dashboard</code>（<code>ce4c699</code>）、<code>tests</code>（<code>72ed635</code>）已换版；<code>new</code> 与 <code>settings</code> 待做。探针台 <code>PageProbeConsole</code> 已移出导航，页面/VM/装配引用待删（先 grep 引用再删文件）。</p>
 
 <h2>5 保留与舍弃清单</h2>
 <table>
