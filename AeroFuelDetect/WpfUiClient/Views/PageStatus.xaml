@@ -1,108 +1,284 @@
 <Page x:Class="WpfAppUI.Views.PageStatus"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      Title="状态监视">
-    <!-- 本页原先没有外边距，卡片直接贴住左侧导航和顶栏；
-         这里补成与其它页面一致的令牌值，别在 Frame 上做全局留白（会把已有 margin 的页面顶宽）。 -->
-    <ScrollViewer x:Name="RootScroll" Margin="{DynamicResource Space.Normal.Thickness}">
-        <StackPanel>
-            <!-- 通讯链路：现场"数不动了"第一眼看这里，分清是 PLC 断还是 Modbus 断，不用翻日志。
-                 温度/压力/流量这些采集值别的页面已经显示，本页不再重复。 -->
-            <GroupBox Header="通讯链路">
-                <Grid Margin="{DynamicResource Space.Normal.Thickness}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="170"/>
-                        <ColumnDefinition Width="240"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
+      Title="通讯诊断">
 
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="COM2｜欧姆龙 PLC：" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Status.DeviceState}" Margin="0,3"
-                               FontSize="{DynamicResource Font.Subtitle.Size}"
-                               Foreground="{DynamicResource Primary.Accent.Brush}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="0" Grid.Column="2" Margin="0,3" VerticalAlignment="Center"
-                               TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}"
-                               Foreground="{DynamicResource Gray.Text.Brush}"
-                               Text="三态：PLC 启动中（N s）→ 在线·PLC 通讯正常 → PLC 无应答。启动中只是等上电就绪，不弹故障、不记通信中断。"/>
+    <!-- 版式对齐原型 diag：
+         ① 三张链路卡并排（PLC / Modbus 油站 / RS485 预留），每卡 LED + 标题 + 在线标签 + 地址 + 备注；
+         ② 两张卡并排：当前应答帧（原始帧 + 解析区间）/ PLC 配置；
+         ③ 运行日志卡：表头 时间 / 级别 / 来源 / 内容，行区只保留最近若干行。
+         语言与主题切换已从本页移走（入口统一放设置页），本页只读，不发指令、不写寄存器。 -->
+    <Page.Resources>
+        <Style x:Key="DiagCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style x:Key="DiagTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="DiagSub" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="DiagAddr" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Margin" Value="0,8,0,0"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="DiagNote" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Margin" Value="0,8,0,0"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="DiagKvK" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="DiagKvV" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="DiagTh" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Page.Resources>
 
-                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Modbus TCP：" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,3" VerticalAlignment="Center"
-                               FontSize="{DynamicResource Font.Subtitle.Size}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Text" Value="离线"/>
-                                <Setter Property="Foreground" Value="{DynamicResource Warn.State.Brush}"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Status.ModbusOk}" Value="True">
-                                        <Setter Property="Text" Value="在线"/>
-                                        <Setter Property="Foreground" Value="{DynamicResource Primary.Accent.Brush}"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,3" VerticalAlignment="Center"
-                               Text="{Binding Status.ModbusSimulateText}" FontWeight="SemiBold"
-                               Foreground="{DynamicResource Warn.State.Brush}" TextWrapping="Wrap"/>
+    <ScrollViewer x:Name="RootScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="20">
 
-                    <TextBlock Grid.Row="2" Grid.Column="0" Text="COM1｜RS485 仪表：" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="2" Grid.Column="1" Text="预留，未参与采集" Margin="0,3"
-                               Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="2" Grid.Column="2" Margin="0,3" TextWrapping="Wrap" VerticalAlignment="Center"
-                               FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}"
-                               Text="正式引擎不读 COM1，只在命令行探针里用；压力/流量走 Modbus TCP。"/>
-                </Grid>
-            </GroupBox>
+            <!-- ① 通讯链路 -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1*"/>
+                    <ColumnDefinition Width="1*"/>
+                    <ColumnDefinition Width="1*"/>
+                </Grid.ColumnDefinitions>
 
-            <!-- 界面设置：语言与主题从顶栏搬到这里，顶栏只留品牌、面包屑、设备状态与窗口按钮。 -->
-            <GroupBox Header="界面设置">
-                <StackPanel Margin="{DynamicResource Space.Normal.Thickness}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="语言：" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <ComboBox x:Name="LangBox" Width="120" VerticalAlignment="Center" SelectionChanged="LangChanged">
-                            <ComboBoxItem Content="中文" Tag="Zh"/>
-                            <ComboBoxItem Content="English" Tag="En"/>
-                        </ComboBox>
-
-                        <TextBlock Text="主题：" VerticalAlignment="Center" Margin="24,0,6,0"/>
-                        <Button x:Name="BtnLight" Content="浅色" Padding="12,3" Margin="0,0,8,0" Click="BtnLightTheme"/>
-                        <Button x:Name="BtnDark" Content="深色" Padding="12,3" Click="BtnDarkTheme"/>
-                        <TextBlock x:Name="ThemeNow" Margin="12,0,0,0" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Gray.Text.Brush}"/>
+                <Border Grid.Column="0" Style="{StaticResource DiagCard}" Margin="0,0,12,0">
+                    <StackPanel Margin="11,12">
+                        <DockPanel LastChildFill="True">
+                            <Border x:Name="PlcTagBox" DockPanel.Dock="Right" CornerRadius="999" Padding="6,1"
+                                    Background="{DynamicResource Ui.Tag.Success.Background}"
+                                    VerticalAlignment="Center">
+                                <TextBlock x:Name="PlcTagText" Text="在线" FontSize="10.5"
+                                           Foreground="{DynamicResource Ui.Success.Brush}"/>
+                            </Border>
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="LedPlc" Width="8" Height="8" VerticalAlignment="Center"
+                                         Margin="0,0,8,0" Fill="{DynamicResource Ui.Success.Brush}"/>
+                                <TextBlock Text="可编程主控（PLC）" Style="{StaticResource DiagTitle}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Text="FINS/TCP · 50 words 轮询" Style="{StaticResource DiagAddr}"/>
+                        <TextBlock Text="三态：启动中 → 在线 → 无应答。启动中只是等上电就绪，不弹故障、不记通信中断。"
+                                   Style="{StaticResource DiagNote}"/>
                     </StackPanel>
-                    <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}"
-                               Foreground="{DynamicResource Gray.Text.Brush}"
-                               Text="切换后立即生效，整机（含顶栏、日志、曲线）一起换色；语言切换同样即时生效，不需要重启。"/>
-                </StackPanel>
-            </GroupBox>
+                </Border>
 
-            <GroupBox Header="COM2｜欧姆龙 PLC Host-Link 状态">
+                <Border Grid.Column="1" Style="{StaticResource DiagCard}" Margin="0,0,12,0">
+                    <StackPanel Margin="11,12">
+                        <DockPanel LastChildFill="True">
+                            <Border DockPanel.Dock="Right" CornerRadius="999" Padding="6,1"
+                                    VerticalAlignment="Center">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource Panel.Background.Brush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Status.ModbusOk}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource Ui.Tag.Success.Background}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock FontSize="10.5">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="离线"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource Ui.Error.Brush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Status.ModbusOk}" Value="True">
+                                                    <Setter Property="Text" Value="在线"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Ui.Success.Brush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="{DynamicResource Ui.Error.Brush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Status.ModbusOk}" Value="True">
+                                                    <Setter Property="Fill" Value="{DynamicResource Ui.Success.Brush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock Text="油站采集（网口模块）" Style="{StaticResource DiagTitle}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Text="Modbus TCP · 192.168.1.11:502 · 192.168.1.12:502" Style="{StaticResource DiagAddr}"/>
+                        <TextBlock Text="{Binding Status.ModbusSimulateText}" Style="{StaticResource DiagNote}"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource DiagCard}">
+                    <StackPanel Margin="11,12">
+                        <DockPanel LastChildFill="True">
+                            <Border DockPanel.Dock="Right" CornerRadius="999" Padding="6,1"
+                                    Background="{DynamicResource Panel.Background.Brush}" VerticalAlignment="Center">
+                                <TextBlock Text="预留" FontSize="10.5" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                            </Border>
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0"
+                                         Fill="{DynamicResource Gray.Text.Brush}" Opacity="0.55"/>
+                                <TextBlock Text="RS485 仪表总线" Style="{StaticResource DiagTitle}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Text="COM1 · 9600-8N1" Style="{StaticResource DiagAddr}"/>
+                        <TextBlock Text="正式引擎不读 COM1，只在命令行探针里用；压力 / 流量走 Modbus TCP。"
+                                   Style="{StaticResource DiagNote}"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ② 当前应答帧 + PLC 配置 -->
+            <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.3*"/>
+                    <ColumnDefinition Width="1*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource DiagCard}" Margin="0,0,12,0">
+                    <StackPanel>
+                        <Border MinHeight="38" Padding="12,0" BorderThickness="0,0,0,1"
+                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                            <DockPanel LastChildFill="True">
+                                <Border DockPanel.Dock="Right" CornerRadius="999" Padding="6,1"
+                                        Background="{DynamicResource Ui.Tag.Success.Background}"
+                                        VerticalAlignment="Center">
+                                    <TextBlock FontSize="10.5" Foreground="{DynamicResource Ui.Success.Brush}">
+                                        <Run Text="结束码 "/><Run Text="{Binding Status.PlcEndCode, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </Border>
+                                <TextBlock Text="当前应答帧" Style="{StaticResource DiagTitle}"/>
+                            </DockPanel>
+                        </Border>
+                        <StackPanel Margin="12,10,12,12">
+                            <TextBox Text="{Binding Status.Label2T0}" IsReadOnly="True" MinHeight="52"
+                                     FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"
+                                     Background="Transparent" BorderThickness="0" Padding="0"
+                                     VerticalContentAlignment="Top" HorizontalScrollBarVisibility="Disabled"/>
+                            <Border Height="1" Margin="0,8" Background="{DynamicResource Divider.Line.Brush}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="86"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="解析区间" Style="{StaticResource DiagKvK}"/>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="D0000 .. D0049 · 50 words" Style="{StaticResource DiagKvV}"/>
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="寄存器值" Style="{StaticResource DiagKvK}" Margin="0,6,0,0"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Status.Label2T1}" Style="{StaticResource DiagKvV}" Margin="0,6,0,0"/>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource DiagCard}">
+                    <StackPanel>
+                        <Border MinHeight="38" Padding="12,0" BorderThickness="0,0,0,1"
+                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                            <TextBlock Text="PLC 配置" Style="{StaticResource DiagTitle}"/>
+                        </Border>
+                        <StackPanel Margin="12,10,12,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="86"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="型号" Style="{StaticResource DiagKvK}"/>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="CP1H-XA40DR-A" Style="{StaticResource DiagKvV}"/>
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="起始" Style="{StaticResource DiagKvK}" Margin="0,6,0,0"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="D0000 · 50 words" Style="{StaticResource DiagKvV}" Margin="0,6,0,0"/>
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="批量" Style="{StaticResource DiagKvK}" Margin="0,6,0,0"/>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="D006E ~ D0075 · 8 words" Style="{StaticResource DiagKvV}" Margin="0,6,0,0"/>
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="结束码" Style="{StaticResource DiagKvK}" Margin="0,6,0,0"/>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Status.PlcEndCode}" Style="{StaticResource DiagKvV}" Margin="0,6,0,0"/>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ③ 运行日志 -->
+            <Border Style="{StaticResource DiagCard}" Margin="0,12,0,0">
                 <StackPanel>
-                    <TextBlock Text="PLC 原始应答帧："/>
-                    <TextBox Text="{Binding Status.Label2T0}" IsReadOnly="True" MinHeight="60" TextWrapping="Wrap"
-                             VerticalContentAlignment="Top"/>
-                    <TextBlock Margin="0,8,0,0" Text="寄存器解析值："/>
-                    <TextBox Text="{Binding Status.Label2T1}" IsReadOnly="True" MinHeight="40" TextWrapping="Wrap"
-                             VerticalContentAlignment="Top"/>
-                    <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
-                        <TextBlock Text="结束码："/>
-                        <TextBlock Text="{Binding Status.PlcEndCode}"/>
-                    </StackPanel>
-                </StackPanel>
-            </GroupBox>
+                    <Border MinHeight="38" Padding="12,0" BorderThickness="0,0,0,1"
+                            BorderBrush="{DynamicResource Divider.Line.Brush}">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource UiBtnGhost}" Content="打开" Click="OpenLogFolder"
+                                        Margin="0,0,8,0"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="运行日志" Style="{StaticResource DiagTitle}"/>
+                                <TextBlock Text="Ui\logs\ui_YYYYMMdd.log" Style="{StaticResource DiagSub}" Margin="9,0,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
 
-            <GroupBox Header="系统运行日志">
-                <!-- 日志只追加：每次文本刷新后把光标与滚动条钉在最后一行，翻看旧行时手动上滚即可。 -->
-                <TextBox x:Name="LogBox" Text="{Binding Status.LogText}" IsReadOnly="True" MinHeight="300"
-                         VerticalContentAlignment="Top"
-                         VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"
-                         TextChanged="OnLogTextChanged" Loaded="OnLogLoaded"/>
-            </GroupBox>
+                    <Border Padding="12,7" BorderThickness="0,0,0,1"
+                            Background="{DynamicResource Panel.Background.Brush}"
+                            BorderBrush="{DynamicResource Divider.Line.Brush}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="0.8*"/>
+                                <ColumnDefinition Width="0.5*"/>
+                                <ColumnDefinition Width="0.5*"/>
+                                <ColumnDefinition Width="5*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="时间" Style="{StaticResource DiagTh}"/>
+                            <TextBlock Grid.Column="1" Text="级别" Style="{StaticResource DiagTh}"/>
+                            <TextBlock Grid.Column="2" Text="来源" Style="{StaticResource DiagTh}"/>
+                            <TextBlock Grid.Column="3" Text="内容" Style="{StaticResource DiagTh}"/>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" x:Name="LogScroll">
+                        <StackPanel x:Name="LogRows"/>
+                    </ScrollViewer>
+                    <TextBlock x:Name="LogEmpty" Margin="12,16" Style="{StaticResource DiagSub}"
+                               Text="还没有日志行。" Visibility="Collapsed"/>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>
