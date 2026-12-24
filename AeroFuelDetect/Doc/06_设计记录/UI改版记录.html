@@ -118,6 +118,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>9</td><td>试验列表换版</td><td class="mono">72ed635</td><td>见 4.3.6</td></tr>
 <tr><td>10</td><td>代码规范 + 去底层标识 + 窗口适配</td><td class="mono">cbeef13</td><td>见 4.3.7</td></tr>
 <tr><td>11</td><td>工作台换版</td><td class="mono">ce4c699</td><td>见 4.3.8</td></tr>
+<tr><td>12</td><td>新建试验换版</td><td class="mono">47e1826</td><td>见 4.3.9</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -238,10 +239,20 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <div class="note">删掉旧窗体那一套：居中大标题 <code>Aircraft Materials Fire Test</code>、四个大按钮（燃油火焰冲击/基本信息/样品测试/报告查询）、返回/退出。页面只读，不写任何运行状态（新建 <code>ViewModels\Pages\DashboardViewModel.cs</code>，10 秒补刷一次报告列表）。</div>
 
 
+<h3>4.3.9 批 2-B-8 · 新建试验按原型 new（47e1826）</h3>
+<table>
+<tr><th>区块</th><th>原型</th><th>实现</th></tr>
+<tr><td>试验类型卡</td><td>卡头「试验类型 + 单选」→ <code>.type-grid</code> 4 列、<code>.type-card</code> 高 96、圆角 9、悬停蓝边、选中蓝边 + 浅蓝底</td><td>同；6 个 <code>RadioButton</code>（<code>GroupName=TestType</code>）套一张 <code>TypeCard</code> 模板，默认选中「动力软管组件」</td></tr>
+<tr><td>按钮行卡</td><td>一张只有 <code>btn-row</code> 的卡：下一步（primary）+ 取消</td><td>同；下一步「填写基本信息」→ 信息页带 <code>item=</code>，取消 → 试验列表</td></tr>
+<tr><td>向导字段</td><td>原型这一步只选类型</td><td>同；批次、温度、时长等一律留给信息页填，<b>不在前一步重复收集</b>（用户口径）</td></tr>
+<tr><td>可用类型</td><td>原型 6 个都能点</td><td>6 个都显示、都能选；但旧工程只有「动力软管组件」有对应页面，选中其它时下一步置灰 + 卡下提示，不假装能跑</td></tr>
+</table>
+<div class="note">踩坑记录：<code>IsChecked="True"</code> 写在 XAML 上，<code>InitializeComponent</code> 期间就会触发 <code>Checked</code>，那时按钮和提示还没构造出来，直接 <code>NullReferenceException</code>（表现为状态栏「页面打开失败: PageNewTest」）。处理办法是在回调里判空跳过，<code>Loaded</code> 里再统一同步一次。</div>
+
+
 <h3>4.4 批 2 剩余（计划）</h3>
-<div class="note">信息页、定位页、运行页、结果页、试验列表、工作台六项已做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code> / <code>72ed635</code> / <code>ce4c699</code>）。剩下：</div>
+<div class="note">信息页、定位页、运行页、结果页、试验列表、工作台、新建试验七项已做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code> / <code>72ed635</code> / <code>ce4c699</code> / <code>47e1826</code>）。剩下：</div>
 <ol>
-<li>新建试验 <code>PageNewTest</code>（原型 <code>new</code>：试验类型卡片单选 + 下一步/取消）换版，当前只是改了名、版式还没动。</li>
 <li>校准两页 <code>PageTempCal</code> / <code>PageHeatCal</code>（原型 <code>calPage</code>）统一版式，<code>GatedLiveView</code> 闸门与取数口径不动。</li>
 <li>通讯诊断 <code>PageStatus</code> 与设置页（暂无页面）按同一套卡头/表格规范重排。</li>
 <li>结果页原型还有<b>温度与热流两张曲线</b>、前后校准表（<code>calPre</code> 1#~7# / <code>calPost</code> AVG-T1~T7，最右 AVG 取中间 5 项）与结论签字块，是否补回待定。</li>
