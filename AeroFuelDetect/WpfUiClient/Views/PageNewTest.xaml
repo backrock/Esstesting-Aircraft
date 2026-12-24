@@ -3,10 +3,10 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Title="新建试验">
 
-    <!-- 版式对齐原型 new（2026-12-24 批 2-B-8）：
-         卡一「试验类型（单选）」→ 类型卡片；卡二只有按钮行「下一步」+「取消」。
-         这里选的是**试验类型 = 功能模块**：样品测试 / 热电偶校准 / 热流校准，三选一。
-         样品名称（动力软管组件这类）是样品测试的样品属性，在信息页里填，不在这里选。 -->
+    <!-- 版式对齐原型 new（2026-12-24）：
+         卡一「试验样品（单选）」→ 6 张样品卡（原型 new.t1~new.t6）；卡二只有按钮行「下一步」+「取消」。
+         这里选的是**样品名称**（动力软管组件这类），选完直接填进信息页的样品名称，不再往校准页分流：
+         热电偶校准、热流校准是左侧菜单里的独立入口，不在这页建。 -->
     <Page.Resources>
         <Style x:Key="NewCard" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
@@ -67,27 +67,39 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="20">
 
-            <!-- ① 试验类型（单选）：功能模块三选一 -->
+            <!-- ① 试验样品（单选）：原型 new.t1~new.t6 六个样品 -->
             <Border Style="{StaticResource NewCard}">
                 <StackPanel>
                     <Border Style="{StaticResource NewCardHead}">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="试验类型" Style="{StaticResource NewHeadTitle}"/>
+                            <TextBlock Text="试验样品" Style="{StaticResource NewHeadTitle}"/>
                             <TextBlock Text="单选" Style="{StaticResource NewHeadSub}" Margin="9,0,0,0"/>
                         </StackPanel>
                     </Border>
-                    <UniformGrid Columns="3" Margin="12,12,2,2">
-                        <RadioButton x:Name="TSample" Style="{StaticResource TypeCard}" GroupName="TestType"
-                                     Tag="sample" Checked="OnPick" IsChecked="True">
-                            <TextBlock Text="样品测试" Style="{StaticResource TypeName}"/>
+                    <UniformGrid Columns="4" Margin="12,12,2,2">
+                        <RadioButton x:Name="TSample1" Style="{StaticResource TypeCard}" GroupName="SamplePick"
+                                     Tag="动力软管组件" Checked="OnPick" IsChecked="True">
+                            <TextBlock Text="动力软管组件" Style="{StaticResource TypeName}"/>
                         </RadioButton>
-                        <RadioButton x:Name="TTempCal" Style="{StaticResource TypeCard}" GroupName="TestType"
-                                     Tag="tempcal" Checked="OnPick">
-                            <TextBlock Text="热电偶校准" Style="{StaticResource TypeName}"/>
+                        <RadioButton x:Name="TSample2" Style="{StaticResource TypeCard}" GroupName="SamplePick"
+                                     Tag="动力火焰穿透" Checked="OnPick">
+                            <TextBlock Text="动力火焰穿透" Style="{StaticResource TypeName}"/>
                         </RadioButton>
-                        <RadioButton x:Name="THeatCal" Style="{StaticResource TypeCard}" GroupName="TestType"
-                                     Tag="heatcal" Checked="OnPick">
-                            <TextBlock Text="热流校准" Style="{StaticResource TypeName}"/>
+                        <RadioButton x:Name="TSample3" Style="{StaticResource TypeCard}" GroupName="SamplePick"
+                                     Tag="航空座椅垫" Checked="OnPick">
+                            <TextBlock Text="航空座椅垫" Style="{StaticResource TypeName}"/>
+                        </RadioButton>
+                        <RadioButton x:Name="TSample4" Style="{StaticResource TypeCard}" GroupName="SamplePick"
+                                     Tag="镁合金座椅" Checked="OnPick">
+                            <TextBlock Text="镁合金座椅" Style="{StaticResource TypeName}"/>
+                        </RadioButton>
+                        <RadioButton x:Name="TSample5" Style="{StaticResource TypeCard}" GroupName="SamplePick"
+                                     Tag="货舱衬垫" Checked="OnPick">
+                            <TextBlock Text="货舱衬垫" Style="{StaticResource TypeName}"/>
+                        </RadioButton>
+                        <RadioButton x:Name="TSample6" Style="{StaticResource TypeCard}" GroupName="SamplePick"
+                                     Tag="隔音隔热抗烧穿" Checked="OnPick">
+                            <TextBlock Text="隔音隔热抗烧穿" Style="{StaticResource TypeName}"/>
                         </RadioButton>
                     </UniformGrid>
                 </StackPanel>
@@ -97,9 +109,7 @@
             <Border Style="{StaticResource NewCard}" Margin="0,12,0,0">
                 <StackPanel Margin="12">
                     <StackPanel Orientation="Horizontal">
-                        <Button x:Name="NextBtn" Content="下一步：填写基本信息" Padding="14,6" Margin="0,0,8,0"
-                                Background="{DynamicResource Primary.Accent.Brush}"
-                                Foreground="{DynamicResource OnAccent.Text.Brush}"
+                        <Button Style="{StaticResource UiBtnPrimary}" x:Name="NextBtn" Content="下一步：填写基本信息" Padding="14,6" Margin="0,0,8,0"
                                 Click="GoNext"/>
                         <Button Content="取消" Padding="14,6" Click="Cancel"/>
                     </StackPanel>
