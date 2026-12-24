@@ -16,6 +16,12 @@
     <PlatformTarget>x64</PlatformTarget>
     <!-- 应用图标：exe 文件图标 + 任务栏/标题栏（MainWindow.xaml 里引用同一份 app.ico） -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <!-- 输出目录与平台无条件钉死：不带 -p:Platform=x64 的 dotnet build（默认 AnyCPU）不会再
+         生成 WpfUiClient\bin\Debug\net10.0-windows 这套多余产物，也不会往 ..\bin 塞一个 AnyCPU 的 exe。 -->
+    <Platform Condition="'$(Platform)' == 'AnyCPU'">x64</Platform>
+    <OutputPath>$(MSBuildThisFileDirectory)..\bin\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
