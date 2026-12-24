@@ -90,13 +90,14 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 页签：校准 ｜ 定位（批 6-4）。定位面板与定位页是同一块控件、同一份坐标，
+        <!-- 页签：定位 ｜ 校准（批 6-4；批 6-11 定位挪到前面）。定位面板与定位页是同一块控件、同一份坐标，
              切页签只切显示，校准流程本体不动。 -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="20,14,20,0">
-            <Button x:Name="TabCal" Style="{StaticResource UiBtnPrimary}" Content="校准" Height="28" FontSize="12.5" Padding="16,5"
-                    Margin="0,0,8,0" Click="TabCal_Click"/>
-            <Button x:Name="TabLoc" Style="{StaticResource UiBtnBase}" Content="定位" Height="28" FontSize="12.5" Padding="16,5" Click="TabLoc_Click"
+            <Button x:Name="TabLoc" Style="{StaticResource UiBtnGhost}" Content="定位" Height="28" FontSize="12.5" Padding="16,5"
+                    Margin="0,0,8,0" Click="TabLoc_Click" FocusVisualStyle="{x:Null}"
                     ToolTip="定位面板：温度校准 / 热流校准 / 样品测试位置，与定位页同一份坐标"/>
+            <Button x:Name="TabCal" Style="{StaticResource UiBtnPrimary}" Content="校准" Height="28" FontSize="12.5" Padding="16,5"
+                    Click="TabCal_Click" FocusVisualStyle="{x:Null}"/>
         </StackPanel>
 
         <Grid x:Name="CalBody" Grid.Row="1" Margin="20,12,20,20">
