@@ -86,6 +86,9 @@ namespace WpfAppUI.Views
                 rows.CollectionChanged -= RowsChanged;
                 rows.CollectionChanged += RowsChanged;
                 OnPageLoaded(page);
+                // TEMP-SHOT 取证钩子：AFD_CAL_TAB=loc 时直接落在「定位」页签（截图用，正常不设该变量）
+                if (FindName("LocBody") is UIElement && Environment.GetEnvironmentVariable("AFD_CAL_TAB") == "loc")
+                    SelectCalTab(true);
             };
             Unloaded += (_, _) =>
             {
@@ -303,5 +306,24 @@ namespace WpfAppUI.Views
         }
 
         protected void GoBack(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageRunList", "item=" + _item);
+
+        // ---- 页签：校准 ｜ 定位（2026-12-24 批 6-4）----
+        // 校准页顶部两个页签，切到「定位」时把校准正文收起来、露出同一块定位面板
+        // （Controls\LocationPanel，与定位页是同一个控件、同一份坐标）。流程本体一条没动。
+        protected void TabCal_Click(object s, RoutedEventArgs e) => SelectCalTab(false);
+        protected void TabLoc_Click(object s, RoutedEventArgs e) => SelectCalTab(true);
+
+        private void SelectCalTab(bool loc)
+        {
+            if (FindName("CalBody") is UIElement cal)
+                cal.Visibility = loc ? Visibility.Collapsed : Visibility.Visible;
+            if (FindName("LocBody") is UIElement panel)
+                panel.Visibility = loc ? Visibility.Visible : Visibility.Collapsed;
+            if (FindName("TabCal") is Button calTab && FindName("TabLoc") is Button locTab)
+            {
+                calTab.Style = (Style)FindResource(loc ? "UiBtnGhost" : "UiBtnPrimary");
+                locTab.Style = (Style)FindResource(loc ? "UiBtnPrimary" : "UiBtnGhost");
+            }
+        }
     }
 }
