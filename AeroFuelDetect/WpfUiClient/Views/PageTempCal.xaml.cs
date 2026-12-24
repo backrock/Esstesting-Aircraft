@@ -91,12 +91,13 @@ namespace WpfAppUI.Views
                                 live.TrendP, live.TrendPOut, live.TrendT, live.TrendTOut, live.TrendF);
             }
             _stage.ApplySnapshot(AppHost.Current.Engine.GetState(FlowId));
-            // 曲线框常显（跟原型一致：待机也留一块空的坐标系，页面版式不跳动）；
-            // 待机/预热只是没有曲线内容，控件本身照旧渲染。
-            StageChart.Visibility = _stage.ChartVisible ? Visibility.Visible : Visibility.Collapsed;
-            ChartHint.Visibility = _stage.ChartVisible ? Visibility.Collapsed : Visibility.Visible;
-            if (_stage.ChartVisible) StageChart.Render(_stage.Series, _stage.ChartUnit, _stage.BandLow, _stage.BandHigh);
+            // 曲线框常显（跟原型一致：待机也留完整空坐标系，页面版式不跳动）；
+            // 没有数据时由控件自己画“等待本段数据”，不再叠一层提示文字。
+            StageChart.Render(_stage.Series, _stage.ChartUnit, _stage.BandLow, _stage.BandHigh);
             RefreshOutputs();
+            // 头部卡的样品名称标签：样品名称是样品属性（不是试验类型），改了信息页这里跟着变。
+            var name = AppHost.Current.Env.BasicInfo.SampleName;
+            SampleTag.Text = string.IsNullOrWhiteSpace(name) ? "未填样品名称" : name;
         }
 
         /// <summary>

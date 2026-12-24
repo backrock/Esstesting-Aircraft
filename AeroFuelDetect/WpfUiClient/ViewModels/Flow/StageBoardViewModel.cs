@@ -71,6 +71,10 @@ namespace WpfAppUI.ViewModels
         private readonly List<double> _sTOut = new();
         private readonly List<double> _sFlow = new();
 
+        // 热流段两张小图的缓冲：热流速率（W）、热通量（kW/m²）——单位不同，各画一张（原型 calPage 热流校准版式）。
+        private readonly List<double> _sHeatRate = new();
+        private readonly List<double> _sHeatFlux = new();
+
         // 样品段的当前值（网口模块实时值，与曲线同源）。
         private double _livePIn = double.NaN, _livePOut = double.NaN, _liveTIn = double.NaN,
                        _liveTOut = double.NaN, _liveFlow = double.NaN;
@@ -144,6 +148,12 @@ namespace WpfAppUI.ViewModels
         /// <summary>样品段：流量单独一张图（单位 L/min，不能和压力/温度混轴）。</summary>
         public IReadOnlyList<StageSeries> FlowSeries => Single(_sFlow, "流量", Palette[4]);
 
+        /// <summary>热流段：热流速率单独一张图（W）。</summary>
+        public IReadOnlyList<StageSeries> HeatRateSeries => Single(_sHeatRate, "热流速率", Palette[2]);
+
+        /// <summary>热流段：热通量单独一张图（kW/m²）。</summary>
+        public IReadOnlyList<StageSeries> HeatFluxSeries => Single(_sHeatFlux, "热通量", Palette[3]);
+
         private static IReadOnlyList<StageSeries> Pair(List<double> a, List<double> b,
                                                        string na, string nb, Brush ba, Brush bb)
             => new[]
@@ -182,6 +192,8 @@ namespace WpfAppUI.ViewModels
                 OnPropertyChanged(nameof(PressureSeries));
                 OnPropertyChanged(nameof(TempSeries));
                 OnPropertyChanged(nameof(FlowSeries));
+                OnPropertyChanged(nameof(HeatRateSeries));
+                OnPropertyChanged(nameof(HeatFluxSeries));
                 OnPropertyChanged(nameof(ChartUnit));
                 OnPropertyChanged(nameof(BandLow));
                 OnPropertyChanged(nameof(BandHigh));
@@ -211,6 +223,8 @@ namespace WpfAppUI.ViewModels
             OnPropertyChanged(nameof(PressureSeries));
             OnPropertyChanged(nameof(TempSeries));
             OnPropertyChanged(nameof(FlowSeries));
+            OnPropertyChanged(nameof(HeatRateSeries));
+            OnPropertyChanged(nameof(HeatFluxSeries));
             OnPropertyChanged(nameof(ChartUnit));
             OnPropertyChanged(nameof(BandLow));
             OnPropertyChanged(nameof(BandHigh));
@@ -273,6 +287,10 @@ namespace WpfAppUI.ViewModels
                     _lastHeatRate = r.HeatRate;
                     _lastHeatFlux = r.HeatFlux;
                     _lastWaterRate = r.WaterRate;
+                    // 热流页两张图：热流速率、热通量（缺值留空不连线，跟表格口径一致）；
+                    // 进水/出水仍进主缓冲，样品测试页热流段那张图照旧可用。
+                    if (double.IsFinite(r.HeatRate)) _sHeatRate.Add(r.HeatRate);
+                    if (double.IsFinite(r.HeatFlux)) _sHeatFlux.Add(r.HeatFlux);
                     Append(new[] { r.WaterIn, r.WaterOut });
                     Values = CurrentValues();
                     break;
@@ -387,6 +405,8 @@ namespace WpfAppUI.ViewModels
                 OnPropertyChanged(nameof(PressureSeries));
                 OnPropertyChanged(nameof(TempSeries));
                 OnPropertyChanged(nameof(FlowSeries));
+                OnPropertyChanged(nameof(HeatRateSeries));
+                OnPropertyChanged(nameof(HeatFluxSeries));
             }
             Values = CurrentValues();
         }
