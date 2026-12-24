@@ -413,6 +413,74 @@ namespace WpfAppUI.Services
         public static string RawPath(string runId) => Path.Combine(RunDir(runId), "raw.jsonl");
         public static string JsonPath(string runId) => Path.Combine(RunDir(runId), "run.json");
 
+        /// <summary>
+        /// 把某条实例的过程数据读回内存行（结果页 / 导出用）。只读、不驱动引擎；
+        /// 返回前 total 给出行数，take 控制最多读多少行（结果页首屏只读 200 行）。
+        /// 文件格式是 RunStore 自己的事，外部页面不直接解析 JSONL。
+        /// </summary>
+        public List<SampleRow> ReadRawRows(string runId, int take, out int total)
+        {
+            total = 0;
+            var rows = new List<SampleRow>();
+            var path = RawPath(runId);
+            if (!File.Exists(path)) return rows;
+            try
+            {
+                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var sr = new StreamReader(fs, Encoding.UTF8);
+                string? line;
+                while ((line = sr.ReadLine()) is not null)
+                {
+                    if (line.Length == 0) continue;
+                    total++;
+                    if (rows.Count >= take) continue;      // 已经够了，只继续数行数
+                    if (TryParseRaw(line, out var row)) rows.Add(row);
+                }
+            }
+            catch (Exception ex)
+            {
+                _status.AppendLog($"读取过程数据失败（{runId}）：{ex.Message}");
+            }
+            return rows;
+        }
+
+        private static bool TryParseRaw(string line, out SampleRow row)
+        {
+            row = new SampleRow();
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var r = doc.RootElement;
+                row.TestSeconds = r.TryGetProperty("s", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetInt32() : 0;
+                row.Time = r.TryGetProperty("t", out var t) && t.ValueKind == JsonValueKind.String ? (t.GetString() ?? "") : "";
+                if (r.TryGetProperty("T", out var tc) && tc.ValueKind == JsonValueKind.Array)
+                {
+                    var arr = tc.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0).ToArray();
+                    row.T1 = arr.Length > 0 ? arr[0] : 0; row.T2 = arr.Length > 1 ? arr[1] : 0;
+                    row.T3 = arr.Length > 2 ? arr[2] : 0; row.T4 = arr.Length > 3 ? arr[3] : 0;
+                    row.T5 = arr.Length > 4 ? arr[4] : 0; row.T6 = arr.Length > 5 ? arr[5] : 0;
+                    row.T7 = arr.Length > 6 ? arr[6] : 0;
+                }
+                if (r.TryGetProperty("water", out var w))
+                {
+                    row.WaterIn = Num(w, "in"); row.WaterOut = Num(w, "out"); row.WaterRate = Num(w, "rate");
+                }
+                if (r.TryGetProperty("heat", out var h))
+                {
+                    row.HeatRate = Num(h, "rate"); row.HeatFlux = Num(h, "flux");
+                }
+                if (r.TryGetProperty("fluid", out var f))
+                {
+                    row.Pressure = Num(f, "p"); row.FluidTemp = Num(f, "t"); row.Flow = Num(f, "flow");
+                }
+                return true;
+            }
+            catch { return false; }
+        }
+
+        private static double Num(JsonElement parent, string name)
+            => parent.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
+
         // ==================== raw.jsonl 一行 ====================
 
         /// <summary>

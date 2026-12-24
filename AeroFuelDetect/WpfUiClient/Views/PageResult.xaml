@@ -134,6 +134,33 @@
                 <TextBlock x:Name="HintText" Style="{StaticResource ResHint}" VerticalAlignment="Center" Margin="14,0,0,0"/>
             </StackPanel>
 
+            <!-- 原始数据（这条试验实例自己的过程数据：run.json 元信息 + raw.jsonl 一秒一行，只读） -->
+            <Border Style="{StaticResource ResCard}" Margin="0,12,0,0">
+                <StackPanel>
+                    <Border Style="{StaticResource ResCardHead}">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="RawMoreBtn" Content="加载更多" Padding="10,3" Margin="0,0,8,0"
+                                        Visibility="Collapsed" Click="LoadMoreRaw"/>
+                                <Button x:Name="RawExportBtn" Content="导出原始数据" Padding="10,3" Margin="0,0,8,0"
+                                        Click="ExportRaw" ToolTip="把这条实例的 raw.jsonl 导出一份 xlsx 数据表"/>
+                                <Button x:Name="RawFolderBtn" Content="实例目录" Padding="10,3" Click="OpenRunDir"
+                                        ToolTip="打开 runs\&lt;试验编号&gt; 目录（run.json + raw.jsonl）"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="原始数据" Style="{StaticResource ResHeadTitle}"/>
+                                <TextBlock x:Name="RawSub" Text="raw.jsonl" Style="{StaticResource ResHeadSub}" Margin="9,0,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <ScrollViewer Height="210" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                  Margin="12,10,12,12">
+                        <TextBlock x:Name="RawText" Text="—" FontSize="11.5"
+                                   FontFamily="{DynamicResource Font.Mono.Family}"/>
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+
             <!-- 试验信息（只读，kv 两列） -->
             <Border Style="{StaticResource ResCard}" Margin="0,12,0,0">
                 <StackPanel>
@@ -143,6 +170,29 @@
                             <TextBlock Text="只读，改值请回基本信息页" Style="{StaticResource ResHeadSub}" Margin="9,0,0,0"/>
                         </StackPanel>
                     </Border>
+                    <!-- 实例身份条：这条试验是谁、什么状态、什么时候跑的 -->
+                    <WrapPanel Margin="12,8,12,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,20,4">
+                            <TextBlock Text="试验编号" Style="{StaticResource KvKey}"/>
+                            <TextBlock x:Name="KvRunId" Text="—" Style="{StaticResource KvVal}" FontFamily="{DynamicResource Font.Mono.Family}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,20,4">
+                            <TextBlock Text="状态" Style="{StaticResource KvKey}"/>
+                            <TextBlock x:Name="KvRunState" Text="—" Style="{StaticResource KvVal}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,20,4">
+                            <TextBlock Text="开始时间" Style="{StaticResource KvKey}"/>
+                            <TextBlock x:Name="KvRunStarted" Text="—" Style="{StaticResource KvVal}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,20,4">
+                            <TextBlock Text="时长" Style="{StaticResource KvKey}"/>
+                            <TextBlock x:Name="KvRunDuration" Text="—" Style="{StaticResource KvVal}" FontFamily="{DynamicResource Font.Mono.Family}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Text="报告" Style="{StaticResource KvKey}"/>
+                            <TextBlock x:Name="KvRunReport" Text="—" Style="{StaticResource KvVal}"/>
+                        </StackPanel>
+                    </WrapPanel>
                     <Grid Margin="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="90"/>

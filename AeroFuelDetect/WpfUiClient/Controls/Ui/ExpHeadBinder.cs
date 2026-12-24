@@ -107,7 +107,7 @@ namespace WpfAppUI.Controls.Ui
         };
 
         /// <summary>点页头页签：切到本组对应页；点自己这页不动；结果页还没做只提示。</summary>
-        public static void Navigate(Page from, string tab, string item, string selfView)
+        public static void Navigate(Page from, string tab, string item, string selfView, string? runId = null)
         {
             var view = ViewOfTab(tab);
             if (string.IsNullOrEmpty(view))
@@ -118,7 +118,8 @@ namespace WpfAppUI.Controls.Ui
                 return;
             }
             if (string.Equals(view, selfView, StringComparison.Ordinal)) return;
-            AppHost.Current.Nav.Go(from, view, "item=" + item);
+            var query = "item=" + item + (string.IsNullOrEmpty(runId) ? "" : "&run=" + runId);
+            AppHost.Current.Nav.Go(from, view, query);
         }
     }
 }
