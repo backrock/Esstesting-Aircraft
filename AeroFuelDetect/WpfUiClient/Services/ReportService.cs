@@ -46,11 +46,12 @@ namespace WpfAppUI.Services
                                                                           IReadOnlyList<double>? tcAverages = null)
         {
             // 文件名统一“名称_样品_时间”：检测报告_动力软管组件_20261219_203015.xlsx；
-            // 样品名称为空就退回“名称_时间”，旧的报告文件仍能按时间戳认出来。
+            // 只有样品测试的报告才带样品名——两个校准跟样品无关（用户 2026-12-24 口径），
+            // 校准报告文件名就是“热电偶校准报告_时间 / 热流校准报告_时间”。
             var title = mode == "heatreport" ? "热流校准报告"
                       : (mode == "cal" || mode == "thermo") ? "热电偶校准报告"
                       : "检测报告";
-            var sample = (basic?.SampleName ?? "").Trim();
+            var sample = mode == "sample" ? (basic?.SampleName ?? "").Trim() : "";
             var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
             var name = sample.Length == 0 ? title + "_" + stamp : title + "_" + sample + "_" + stamp;
             var outPath = Path.Combine(ReportDir, name + ".xlsx");

@@ -355,7 +355,21 @@ namespace WpfAppUI.Services
 
                     // ---- 报告页单元格对位（与 ps1 的 $cells 一字不差）----
                     var cells = new Dictionary<string, object?>();
-                    cells["B2"] = BasicOr("SCANSHUC1", "");       // 样品名称
+                    // 校准报告（热电偶 / 热流）跟样品无关（用户 2026-12-24 口径）：
+                    //   标题不再叫「防火试验测试报告」，A1 改成本次报告类型；
+                    //   样品名称一栏（A2 标签 + B2 值）整块清空，不显示任何样品名。
+                    // 样品测试报告照旧：A1 保留模板原文，B2 写样品名称。
+                    bool isCalRpt = mode == "cal";
+                    if (isCalRpt || isHeat)
+                    {
+                        cells["A1"] = isHeat ? "热流校准报告" : "热电偶校准报告";
+                        cells["A2"] = "";
+                        cells["B2"] = "";
+                    }
+                    else
+                    {
+                        cells["B2"] = BasicOr("SCANSHUC1", "");       // 样品名称
+                    }
                     cells["G2"] = BasicOr("SCANSHUC2", "");       // 检测依据
                     // 燃烧时长（分钟）：取末行的测试秒数
                     cells["I2"] = n > 0
