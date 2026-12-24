@@ -78,6 +78,7 @@ namespace WpfAppUI.Localization
             ["nav.grpLab"] = ("④ 临时测试（现场）", "Lab / on-site"),
             ["nav.overview"] = ("试验总览", "Test overview"),
             ["nav.hose2"] = ("动力软管组件 2", "Power hose assembly 2"),
+            ["nav.sampleType"] = ("样品测试", "Sample test"),
             ["nav.penetration"] = ("动力火焰穿透", "Power flame penetration"),
             ["nav.seat"] = ("航空座椅垫", "Aircraft seat cushion"),
             ["nav.mgSeat"] = ("镁合金座椅", "Magnesium alloy seat"),

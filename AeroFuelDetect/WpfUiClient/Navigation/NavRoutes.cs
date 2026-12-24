@@ -107,7 +107,8 @@ namespace WpfAppUI.Navigation
             var parts = new List<string>(keys.Length);
             foreach (var key in keys)
             {
-                parts.Add(key == ItemPlaceholder ? ItemLabel(item) : Lang.Key(key));
+                // 占位符显示"试验类型"（样品测试），不再显示旧工程的 item 分组名（hose2 → 动力软管组件 2）。
+                parts.Add(key == ItemPlaceholder ? Lang.Key("nav.sampleType") : Lang.Key(key));
             }
             return string.Join(CrumbSeparator, parts);
         }
