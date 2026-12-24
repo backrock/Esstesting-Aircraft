@@ -1,42 +1,69 @@
+using System;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using WpfAppUI.Navigation;
+using WpfAppUI.ViewModels;
 
 namespace WpfAppUI.Views
 {
-    /// <summary>Original AForm4: the eight category entry menu of Aircraft-Motis.</summary>
+    /// <summary>
+    /// 工作台（原型 dashboard）：当前试验 / 最近报告 / 设备健康 三张卡。
+    /// 页面只做只读呈现，不写任何运行状态；报告列表按目录扫描，进页面刷一次、之后 10 秒补刷。
+    /// </summary>
     public partial class PageDashboard : Page
     {
-        // 页面只持自己的 VM，运行时数据从 AppHost 的窄模型取，不再直接读窗口数据。
+        private readonly DashboardViewModel _vm;
+        private readonly DispatcherTimer _timer;
+
         public PageDashboard()
         {
             InitializeComponent();
+            _vm = new DashboardViewModel(AppHost.Current.Live, AppHost.Current.Status, AppHost.Current.Cond);
+            DataContext = _vm;
+            RecentHost.ItemsSource = _vm.Recent;
+            HealthHost.ItemsSource = _vm.Health;
+
+            // 报告是新文件落盘才有的，进去先刷，之后每 10 秒补一次（没有新报告不会动界面）。
+            _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+            _timer.Tick += (s, e) => Refill();
+            Loaded += (s, e) => { Refill(); _vm.Refresh(); _timer.Start(); };
+            Unloaded += (s, e) => _timer.Stop();
         }
 
-        private void GoFuelImpact(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageNewTest");
-        private void GoForm8A(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageBasicInfo", "item=hose2");
-        private void GoForm8E(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageSampleRun", "item=hose2");
-        private void GoForm8F(object s, RoutedEventArgs e)
+        private void Refill()
         {
-            // 报告查询：程序的检测报告固定写在 ReportDir（Ui\data\RYREPT2），直接开这个目录，不判断内容。
+            _vm.Refresh();
+            NoReportHint.Visibility = _vm.Recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void GoRun(object s, RoutedEventArgs e)
+            => AppHost.Current.Nav.Go(this, "PageSampleRun", "item=hose2");
+
+        private void GoRunList(object s, RoutedEventArgs e)
+            => AppHost.Current.Nav.Go(this, "PageRunList");
+
+        /// <summary>查看：直接打开这份报告 xlsx（结果页的做法一致，不在页内再画一遍报告）。</summary>
+        private void OpenReport(object s, RoutedEventArgs e)
+        {
+            if (!(s is FrameworkElement el) || !(el.DataContext is RecentReport r) || string.IsNullOrEmpty(r.Path)) return;
             try
             {
-                var ok = Services.ReportService.OpenFolder(Services.ReportService.ReportDir, out var detail);
-AppHost.Current.Status.AppendLog((ok ? "已打开检测报告目录：" : "打开检测报告目录失败：") + detail);
-                if (!ok) AppHost.Current.Nav.Host?.ShowMessage("打开检测报告目录失败：" + detail);
+                Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true });
+                AppHost.Current.Status.AppendLog("已打开报告：" + r.Path);
             }
-            catch (System.Exception ex)
+            catch (Exception ex)
             {
-                AppHost.Current.Nav.Host?.ShowMessage("打开检测报告目录失败：" + ex.Message);
+                AppHost.Current.Nav.Host?.ShowMessage("打开报告失败：" + ex.Message);
             }
         }
-        private void GoBack(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageStatus");
 
-        private void GoExit(object s, RoutedEventArgs e) => Application.Current.Shutdown();
+        /// <summary>刷新健康行：只重扫报告与在线状态，不动别的。</summary>
+        private void RefreshHealth(object s, RoutedEventArgs e)
+        {
+            _vm.Refresh();
+            AppHost.Current.Status.AppendLog("已刷新工作台报告与设备状态");
+        }
     }
 }
-
-
-
-
-

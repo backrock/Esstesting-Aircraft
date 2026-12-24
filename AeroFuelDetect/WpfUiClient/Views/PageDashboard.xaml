@@ -1,32 +1,297 @@
 <Page x:Class="WpfAppUI.Views.PageDashboard"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      Title="Aircraft Materials Fire Test">
-    <Grid Margin="{DynamicResource Space.Section.Thickness}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+      xmlns:ui="clr-namespace:WpfAppUI.Controls.Ui"
+      Title="工作台">
 
-        <TextBlock Text="Aircraft Materials Fire Test" FontSize="{DynamicResource Font.Display.Size}" FontWeight="SemiBold"
-                   HorizontalAlignment="Center" Margin="0,0,0,18"/>
+    <!-- 版式对齐原型 dashboard（2026-12-24 批 2-B-7）：
+         当前试验卡 → 最近报告卡 → 设备健康卡。
+         用户口径：原型里那块「运行中/完成/中断/待出报告」KPI 与当前试验卡、状态概览重复，
+         整行删掉不留；最近报告单独一张卡，放在设备健康前面。
+         数据全部只读：读数绑 Live，进度用 Status.ElapsedMs，报告扫 RYREPT2 文件名，健康取两路在线状态。 -->
+    <Page.Resources>
+        <Style x:Key="DashCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style x:Key="DashCardHead" TargetType="Border">
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+        <Style x:Key="DashHeadTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="DashHeadSub" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="DashTh" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="DashBtnSm" TargetType="Button">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="9,3"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="DashReadoutBox" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Panel.Background.Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,9"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+        </Style>
+        <Style x:Key="DashReadoutKey" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+        </Style>
+        <Style x:Key="DashReadoutValue" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="19"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+    </Page.Resources>
 
-        <UniformGrid Grid.Row="1" Columns="2" Rows="2" VerticalAlignment="Top">
-            <Button Content="燃油火焰冲击" FontSize="{DynamicResource Font.Title.Size}" Margin="8" MinHeight="64"
-                    Click="GoFuelImpact"/>
-            <Button Content="基本信息" FontSize="{DynamicResource Font.Title.Size}" Margin="8" MinHeight="64"
-                    Click="GoForm8A"/>
-            <Button Content="样品测试" FontSize="{DynamicResource Font.Title.Size}" Margin="8" MinHeight="64"
-                    Click="GoForm8E"/>
-            <Button Content="报告查询" FontSize="{DynamicResource Font.Title.Size}" Margin="8" MinHeight="64"
-                    Click="GoForm8F"/>
-        </UniformGrid>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="20">
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
-            <Button Content="返回" Width="120" Margin="6" Click="GoBack"/>
-            <Button Content="退出" Width="120" Margin="6" Click="GoExit"/>
+            <!-- ① 当前试验 -->
+            <Border Style="{StaticResource DashCard}">
+                <StackPanel>
+                    <Border Style="{StaticResource DashCardHead}">
+                        <DockPanel LastChildFill="True">
+                            <ui:UiTag DockPanel.Dock="Right" VerticalAlignment="Center"
+                                      Text="{Binding RunTag}" State="{Binding RunState}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="当前试验" Style="{StaticResource DashHeadTitle}"/>
+                                <TextBlock Text="{Binding SubTitle}" Style="{StaticResource DashHeadSub}" Margin="9,0,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel Margin="12,10,12,12">
+                        <UniformGrid Columns="4">
+                            <Border Style="{StaticResource DashReadoutBox}">
+                                <StackPanel>
+                                    <TextBlock Text="进水温度" Style="{StaticResource DashReadoutKey}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Live.WaterInDisplay}" Style="{StaticResource DashReadoutValue}"/>
+                                        <TextBlock Text="℃" FontSize="12" VerticalAlignment="Bottom" Margin="2,0,0,4"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource DashReadoutBox}">
+                                <StackPanel>
+                                    <TextBlock Text="出水温度" Style="{StaticResource DashReadoutKey}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Live.WaterOutDisplay}" Style="{StaticResource DashReadoutValue}"/>
+                                        <TextBlock Text="℃" FontSize="12" VerticalAlignment="Bottom" Margin="2,0,0,4"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource DashReadoutBox}">
+                                <StackPanel>
+                                    <TextBlock Text="热流" Style="{StaticResource DashReadoutKey}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Live.HeatFluxDisplay}" Style="{StaticResource DashReadoutValue}"/>
+                                        <TextBlock Text="kW/m²" FontSize="12" VerticalAlignment="Bottom" Margin="2,0,0,4"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource DashReadoutBox}">
+                                <StackPanel>
+                                    <TextBlock Text="油站压力" Style="{StaticResource DashReadoutKey}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Live.PressureDisplay}" Style="{StaticResource DashReadoutValue}"/>
+                                        <TextBlock Text="bar" FontSize="12" VerticalAlignment="Bottom" Margin="2,0,0,4"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <!-- 进度行：左边进度条，右边百分比 -->
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="试验进度" Style="{StaticResource DashHeadSub}" MinWidth="66"/>
+                            <ProgressBar Grid.Column="1" Height="6" Margin="10,0" VerticalAlignment="Center"
+                                         Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"
+                                         Background="{DynamicResource Divider.Line.Brush}"
+                                         Foreground="{DynamicResource Primary.Accent.Brush}"/>
+                            <TextBlock Grid.Column="2" Text="{Binding ProgressPercent, StringFormat={}{0:F0}%}"
+                                       FontFamily="Consolas" FontSize="11.5"
+                                       Foreground="{DynamicResource Gray.Text.Brush}"/>
+                        </Grid>
+
+                        <!-- 按钮行：进入试验 + 右侧用时 -->
+                        <DockPanel Margin="0,12,0,0">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressLabel}" VerticalAlignment="Center"
+                                       Style="{StaticResource DashHeadSub}"/>
+                            <Button Content="进入试验" Padding="14,4" HorizontalAlignment="Left"
+                                    Background="{DynamicResource Primary.Accent.Brush}"
+                                    Foreground="{DynamicResource OnAccent.Text.Brush}"
+                                    Click="GoRun"/>
+                        </DockPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ② 最近报告 -->
+            <Border Style="{StaticResource DashCard}" Margin="0,12,0,0">
+                <StackPanel>
+                    <Border Style="{StaticResource DashCardHead}">
+                        <DockPanel LastChildFill="True">
+                            <Button DockPanel.Dock="Right" Content="全部 →" Style="{StaticResource DashBtnSm}"
+                                    Click="GoRunList"/>
+                            <TextBlock Text="最近报告" Style="{StaticResource DashHeadTitle}"/>
+                        </DockPanel>
+                    </Border>
+                    <StackPanel>
+                        <Border Padding="12,7" BorderThickness="0,0,0,1"
+                                Background="{DynamicResource Panel.Background.Brush}"
+                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.3*"/>
+                                    <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="0.6*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="报告编号" Style="{StaticResource DashTh}"/>
+                                <TextBlock Grid.Column="1" Text="试验类型" Style="{StaticResource DashTh}"/>
+                                <TextBlock Grid.Column="2" Text="生成时间" Style="{StaticResource DashTh}"/>
+                            </Grid>
+                        </Border>
+                        <ItemsControl x:Name="RecentHost">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Padding="12,7" BorderThickness="0,0,0,1"
+                                            BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.3*"/>
+                                                <ColumnDefinition Width="1*"/>
+                                                <ColumnDefinition Width="1*"/>
+                                                <ColumnDefinition Width="0.6*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding No}" FontFamily="Consolas"
+                                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Kind}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Created}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Gray.Text.Brush}"/>
+                                            <Button Grid.Column="3" Content="查看" Style="{StaticResource DashBtnSm}"
+                                                    HorizontalAlignment="Left" Click="OpenReport"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="NoReportHint" Margin="12,16" Style="{StaticResource DashHeadSub}"
+                                   Text="还没有生成过报告。" Visibility="Collapsed"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ③ 设备健康 -->
+            <Border Style="{StaticResource DashCard}" Margin="0,12,0,0">
+                <StackPanel>
+                    <Border Style="{StaticResource DashCardHead}">
+                        <DockPanel LastChildFill="True">
+                            <Button DockPanel.Dock="Right" Content="刷新" Style="{StaticResource DashBtnSm}"
+                                    Click="RefreshHealth"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="设备健康" Style="{StaticResource DashHeadTitle}"/>
+                                <TextBlock Text="通讯状态" Style="{StaticResource DashHeadSub}" Margin="9,0,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <StackPanel>
+                        <Border Padding="12,7" BorderThickness="0,0,0,1"
+                                Background="{DynamicResource Panel.Background.Brush}"
+                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.5*"/>
+                                    <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="0.8*"/>
+                                    <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="0.8*"/>
+                                    <ColumnDefinition Width="0.8*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="状态" Style="{StaticResource DashTh}"/>
+                                <TextBlock Grid.Column="1" Text="通讯方式" Style="{StaticResource DashTh}"/>
+                                <TextBlock Grid.Column="2" Text="在线" Style="{StaticResource DashTh}"/>
+                                <TextBlock Grid.Column="3" Text="最后一帧" Style="{StaticResource DashTh}"/>
+                                <TextBlock Grid.Column="4" Text="成功" Style="{StaticResource DashTh}"/>
+                                <TextBlock Grid.Column="5" Text="错误" Style="{StaticResource DashTh}"/>
+                            </Grid>
+                        </Border>
+                        <ItemsControl x:Name="HealthHost">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Padding="12,7" BorderThickness="0,0,0,1"
+                                            BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.5*"/>
+                                                <ColumnDefinition Width="1*"/>
+                                                <ColumnDefinition Width="0.8*"/>
+                                                <ColumnDefinition Width="1*"/>
+                                                <ColumnDefinition Width="0.8*"/>
+                                                <ColumnDefinition Width="0.8*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Fill" Value="{DynamicResource Divider.Line.Brush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Led}" Value="ok">
+                                                                    <Setter Property="Fill" Value="{DynamicResource Ui.Success.Brush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Led}" Value="warn">
+                                                                    <Setter Property="Fill" Value="{DynamicResource Ui.Error.Brush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding Addr}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Gray.Text.Brush}" FontSize="11.5"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Online}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding LastFrame}" VerticalAlignment="Center"
+                                                       FontFamily="Consolas" FontSize="11.5"/>
+                                            <TextBlock Grid.Column="4" Text="{Binding OkCount}" VerticalAlignment="Center"
+                                                       FontFamily="Consolas" FontSize="11.5" HorizontalAlignment="Right"/>
+                                            <TextBlock Grid.Column="5" Text="{Binding ErrCount}" VerticalAlignment="Center"
+                                                       FontFamily="Consolas" FontSize="11.5" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Margin="0,12,0,0" Style="{StaticResource DashHeadSub}"
+                       Text="最近报告来自 Ui\data\RYREPT2，一个报告一个文件。最后一帧与通讯计数由主站进程统计，界面本期留空。"/>
         </StackPanel>
-    </Grid>
+    </ScrollViewer>
 </Page>
-
