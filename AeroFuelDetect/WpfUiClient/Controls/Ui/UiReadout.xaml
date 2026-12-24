@@ -1,0 +1,33 @@
+<UserControl x:Class="WpfAppUI.Controls.Ui.UiReadout"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <!-- 读数卡：小圆点 + 标签 + 大数字 + 单位，对应原型的 tc-grid 单格。
+         页面里按单位分图时，同一组的读数卡给同一个 Accent 颜色。 -->
+    <Border Background="{DynamicResource Card}"
+            BorderBrush="{DynamicResource Divider.Line.Brush}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource Ui.Card.Radius}"
+            Padding="12,8">
+        <StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                         Fill="{Binding Accent, ElementName=Root}" />
+                <TextBlock Text="{Binding Label, ElementName=Root}"
+                           FontSize="{DynamicResource Font.Caption.Size}"
+                           Foreground="{DynamicResource Gray.Text.Brush}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                <TextBlock Text="{Binding Value, ElementName=Root}"
+                           FontFamily="{DynamicResource Font.Mono.Family}"
+                           FontSize="{DynamicResource Font.Display.Size}"
+                           FontWeight="SemiBold"
+                           Foreground="{Binding Accent, ElementName=Root}" />
+                <TextBlock Text="{Binding Unit, ElementName=Root}"
+                           Margin="4,0,0,2" VerticalAlignment="Bottom"
+                           FontSize="{DynamicResource Font.Caption.Size}"
+                           Foreground="{DynamicResource Gray.Text.Brush}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

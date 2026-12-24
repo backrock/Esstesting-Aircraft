@@ -1,0 +1,38 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        UI 改版补充令牌（浅色）。Hmi.Themes 已有颜色/字号/间距令牌，这里只补
+        原型版式需要、库里没有的两类东西：
+          1) 状态色（成功/错误/信息）与标签、提示条的浅底色；
+          2) 卡片几何（圆角、内边距、分区间距）与读数卡字号。
+        命名统一 Ui. 前缀，避免和 Hmi.Themes 的键撞名。
+        页面里一律 DynamicResource 引用，切主题时整棵树自动重解析。
+    -->
+    <SolidColorBrush x:Key="Ui.Success.Brush" Color="#2E7D32" />
+    <SolidColorBrush x:Key="Ui.Error.Brush" Color="#C62828" />
+    <SolidColorBrush x:Key="Ui.Info.Brush" Color="#1565C0" />
+
+    <SolidColorBrush x:Key="Ui.Tag.Success.Background" Color="#E8F5E9" />
+    <SolidColorBrush x:Key="Ui.Tag.Warn.Background" Color="#FFF4E5" />
+    <SolidColorBrush x:Key="Ui.Tag.Error.Background" Color="#FDECEA" />
+    <SolidColorBrush x:Key="Ui.Tag.Accent.Background" Color="#E8F0FE" />
+
+    <SolidColorBrush x:Key="Ui.Callout.Info.Background" Color="#F1F6FE" />
+    <SolidColorBrush x:Key="Ui.Callout.Warn.Background" Color="#FFF8EC" />
+
+    <SolidColorBrush x:Key="Ui.Chart.Axis.Brush" Color="#9AA0A6" />
+    <SolidColorBrush x:Key="Ui.Chart.Grid.Brush" Color="#E6E9EE" />
+    <SolidColorBrush x:Key="Ui.Chart.Band.Brush" Color="#FDECEA" />
+
+    <CornerRadius x:Key="Ui.Card.Radius">8</CornerRadius>
+    <CornerRadius x:Key="Ui.Pill.Radius">10</CornerRadius>
+    <CornerRadius x:Key="Ui.Input.Radius">4</CornerRadius>
+
+    <Thickness x:Key="Ui.Card.Padding">14</Thickness>
+    <Thickness x:Key="Ui.Card.Header.Padding">14,10,14,10</Thickness>
+    <Thickness x:Key="Ui.Tag.Padding">8,2,8,2</Thickness>
+    <Thickness x:Key="Ui.Callout.Padding">10,8,10,8</Thickness>
+    <Thickness x:Key="Ui.Grid.Gap">12</Thickness>
+</ResourceDictionary>

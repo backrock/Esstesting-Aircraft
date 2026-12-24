@@ -1,0 +1,59 @@
+<UserControl x:Class="WpfAppUI.Controls.Ui.UiTag"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <!-- 状态标签（胶囊）。State: none / ok / warn / err / acc，对应原型的 tag 五种外观。
+         只做一像素描边 + 浅底，避免像按钮那样带投影而被误认为可点。 -->
+    <Border Padding="{DynamicResource Ui.Tag.Padding}"
+            CornerRadius="{DynamicResource Ui.Pill.Radius}"
+            BorderThickness="1">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding State, ElementName=Root}" Value="ok">
+                        <Setter Property="Background" Value="{DynamicResource Ui.Tag.Success.Background}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Ui.Success.Brush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding State, ElementName=Root}" Value="warn">
+                        <Setter Property="Background" Value="{DynamicResource Ui.Tag.Warn.Background}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Warn.State.Brush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding State, ElementName=Root}" Value="err">
+                        <Setter Property="Background" Value="{DynamicResource Ui.Tag.Error.Background}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Ui.Error.Brush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding State, ElementName=Root}" Value="acc">
+                        <Setter Property="Background" Value="{DynamicResource Ui.Tag.Accent.Background}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Primary.Accent.Brush}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+
+        <TextBlock Text="{Binding Text, ElementName=Root}"
+                   FontSize="{DynamicResource Font.Caption.Size}"
+                   VerticalAlignment="Center">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding State, ElementName=Root}" Value="ok">
+                            <Setter Property="Foreground" Value="{DynamicResource Ui.Success.Brush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State, ElementName=Root}" Value="warn">
+                            <Setter Property="Foreground" Value="{DynamicResource Warn.State.Brush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State, ElementName=Root}" Value="err">
+                            <Setter Property="Foreground" Value="{DynamicResource Ui.Error.Brush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State, ElementName=Root}" Value="acc">
+                            <Setter Property="Foreground" Value="{DynamicResource Primary.Accent.Brush}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </Border>
+</UserControl>

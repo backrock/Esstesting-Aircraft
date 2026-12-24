@@ -1,0 +1,62 @@
+<UserControl x:Class="WpfAppUI.Controls.Ui.UiCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <!-- 卡片：标题行（Title / Subtitle / HeaderRight）+ 内容。
+         Title 为空时整行标题自动收起，内容区直接顶到卡片内边距，不占一条空带。
+         全部颜色/圆角/内边距走 DynamicResource，深浅两套主题自动跟随。 -->
+    <Border Background="{DynamicResource Card}"
+            BorderBrush="{DynamicResource Divider.Line.Brush}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource Ui.Card.Radius}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border x:Name="HeaderRow" Grid.Row="0"
+                    Padding="{DynamicResource Ui.Card.Header.Padding}"
+                    BorderBrush="{DynamicResource Divider.Line.Brush}"
+                    BorderThickness="0,0,0,1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Title, ElementName=Root}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Title, ElementName=Root}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title, ElementName=Root}"
+                                   FontWeight="SemiBold"
+                                   FontSize="{DynamicResource Font.Body.Size}"
+                                   Foreground="{DynamicResource Primary.Text.Brush}" />
+                        <TextBlock Text="{Binding Subtitle, ElementName=Root}"
+                                   Margin="10,0,0,0" VerticalAlignment="Center"
+                                   FontSize="{DynamicResource Font.Caption.Size}"
+                                   Foreground="{DynamicResource Gray.Text.Brush}" />
+                    </StackPanel>
+
+                    <ContentPresenter Grid.Column="1" VerticalAlignment="Center"
+                                      Content="{Binding HeaderRight, ElementName=Root}" />
+                </Grid>
+            </Border>
+
+            <ContentPresenter Grid.Row="1"
+                              Margin="{DynamicResource Ui.Card.Padding}"
+                              Content="{Binding Content, ElementName=Root}" />
+        </Grid>
+    </Border>
+</UserControl>

@@ -1,0 +1,29 @@
+<UserControl x:Class="WpfAppUI.Controls.Ui.UiKpi"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <!-- KPI：一行标签 + 一行大数值（可带单位/后缀）。工作台与结果页顶部用。
+         注意信息架构：KPI 不得与紧邻的当前试验卡、状态概览重复指标。 -->
+    <StackPanel>
+        <TextBlock Text="{Binding Label, ElementName=Root}"
+                   FontSize="{DynamicResource Font.Caption.Size}"
+                   Foreground="{DynamicResource Gray.Text.Brush}"
+                   TextTrimming="CharacterEllipsis" />
+        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+            <TextBlock Text="{Binding Value, ElementName=Root}"
+                       FontFamily="{DynamicResource Font.Mono.Family}"
+                       FontSize="{DynamicResource Font.Display.Size}"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource Primary.Text.Brush}" />
+            <TextBlock Text="{Binding Unit, ElementName=Root}"
+                       Margin="4,0,0,2" VerticalAlignment="Bottom"
+                       FontSize="{DynamicResource Font.Caption.Size}"
+                       Foreground="{DynamicResource Gray.Text.Brush}" />
+        </StackPanel>
+        <TextBlock Text="{Binding Note, ElementName=Root}"
+                   Margin="0,2,0,0"
+                   FontSize="{DynamicResource Font.Caption.Size}"
+                   Foreground="{DynamicResource Gray.Text.Brush}"
+                   TextTrimming="CharacterEllipsis" />
+    </StackPanel>
+</UserControl>

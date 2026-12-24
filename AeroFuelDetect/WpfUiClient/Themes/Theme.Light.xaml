@@ -53,6 +53,10 @@
         <ResourceDictionary Source="/Hmi.Themes;component/Controls/Steps.xaml" />
 
         <ResourceDictionary Source="/Hmi.Themes;component/Controls/Validation.xaml" />
+
+        <!-- UI 改版补充令牌（Ui.* 前缀）：状态色 + 卡片几何，后加入优先。
+             用同目录相对路径，不写程序集名（程序集名是中文 exe 名，不是 WpfAppUI）。 -->
+        <ResourceDictionary Source="Tokens.Light.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
 </ResourceDictionary>
