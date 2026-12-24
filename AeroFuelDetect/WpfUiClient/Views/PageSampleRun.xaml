@@ -210,11 +210,17 @@
                         <TextBlock>
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource CapMeta}">
+                                    <!-- 待机时三段都写「待开始」；只有流程真在跑，当前段才写「进行中」 -->
+                                    <Setter Property="Text" Value="待开始"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="0">
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding Stage.StageIndex}" Value="0"/>
+                                                <Condition Binding="{Binding Stage.IsRunning}" Value="True"/>
+                                            </MultiDataTrigger.Conditions>
                                             <Setter Property="Text" Value="进行中"/>
                                             <Setter Property="Foreground" Value="{DynamicResource Primary.Accent.Brush}"/>
-                                        </DataTrigger>
+                                        </MultiDataTrigger>
                                         <DataTrigger Binding="{Binding Stage.StageIndex}" Value="1">
                                             <Setter Property="Text" Value="已完成"/>
                                         </DataTrigger>
@@ -283,11 +289,16 @@
                         <TextBlock>
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource CapMeta}">
+                                    <Setter Property="Text" Value="待开始"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="1">
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding Stage.StageIndex}" Value="1"/>
+                                                <Condition Binding="{Binding Stage.IsRunning}" Value="True"/>
+                                            </MultiDataTrigger.Conditions>
                                             <Setter Property="Text" Value="进行中"/>
                                             <Setter Property="Foreground" Value="{DynamicResource Primary.Accent.Brush}"/>
-                                        </DataTrigger>
+                                        </MultiDataTrigger>
                                         <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
                                             <Setter Property="Text" Value="已完成"/>
                                         </DataTrigger>
@@ -344,11 +355,16 @@
                         <TextBlock>
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource CapMeta}">
+                                    <Setter Property="Text" Value="待开始"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding Stage.StageIndex}" Value="2"/>
+                                                <Condition Binding="{Binding Stage.IsRunning}" Value="True"/>
+                                            </MultiDataTrigger.Conditions>
                                             <Setter Property="Text" Value="进行中"/>
                                             <Setter Property="Foreground" Value="{DynamicResource Primary.Accent.Brush}"/>
-                                        </DataTrigger>
+                                        </MultiDataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </TextBlock.Style>

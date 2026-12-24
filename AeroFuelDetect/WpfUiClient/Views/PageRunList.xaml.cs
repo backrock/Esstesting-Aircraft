@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using WpfAppUI.Localization;
 using WpfAppUI.Services;
@@ -255,14 +256,23 @@ namespace WpfAppUI.Views
             Grid.SetColumn(open, 6);
             grid.Children.Add(open);
 
-            return new Border
+            // 整行可点（用户口径 2026-12-24）：鼠标变手形、悬停给一层浅底，
+            // 点行头和点「打开」按钮是同一个动作；按钮自己吃掉点击，不会连跳两次。
+            var row = new Border
             {
                 Padding = new Thickness(12, 0, 12, 0),
                 Height = 36,
                 BorderThickness = new Thickness(0, 0, 0, 1),
                 BorderBrush = BrushOr("Divider.Line.Brush", Color.FromRgb(0xE5, 0xE7, 0xEB)),
-                Child = grid
+                Child = grid,
+                Background = Brushes.Transparent,
+                Cursor = Cursors.Hand
             };
+            var hover = BrushOr("Panel.Background.Brush", Color.FromRgb(0xF3, 0xF4, 0xF6));
+            row.MouseEnter += (_, _) => row.Background = hover;
+            row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
+            row.MouseLeftButtonUp += (_, e) => { GoRun(r); e.Handled = true; };
+            return row;
         }
 
         /// <summary>行「打开」：有报告的进结果页，没有的进样品测试页（原型 data-act=open-run）。</summary>

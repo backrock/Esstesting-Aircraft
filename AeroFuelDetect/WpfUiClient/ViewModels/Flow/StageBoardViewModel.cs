@@ -94,14 +94,20 @@ namespace WpfAppUI.ViewModels
         /// <summary>样品段：三张小图（两条压力 / 两条温度 / 一条流量）。</summary>
         public bool SampleChartsVisible => _kind == Kind.Sample;
 
-        /// <summary>三段里的第几段（0 温度段 / 1 热流段 / 2 样品段），只给运行页顶部的阶段胶囊着色用。</summary>
+        /// <summary>三段里的第几段（0 温度段 / 1 热流段 / 2 样品段），只给运行页顶部的阶段胶囊着色用。
+        /// 待机（还没进任何段）返回 -1：胶囊不高亮，三段都显示「待开始」。</summary>
         public int StageIndex => _kind switch
         {
             Kind.Heat => 1,
             Kind.Sample => 2,
             Kind.Result => 2,
+            Kind.None => -1,
             _ => 0
         };
+
+        private bool _isRunning;
+        /// <summary>流程是否正在跑（含收尾中）。胶囊的「进行中」只在为真时显示，待机一律「待开始」。</summary>
+        public bool IsRunning { get => _isRunning; private set => Set(ref _isRunning, value); }
 
         /// <summary>本段曲线的单位（三个段都是温度，统一 ℃）。</summary>
         public string ChartUnit => "℃";
@@ -203,6 +209,7 @@ namespace WpfAppUI.ViewModels
             Title = TitleOf(_kind);
             Hint = HintOf(s);
             Values = _kind == Kind.Result ? ResultValues() : CurrentValues();
+            IsRunning = s.Phase == TestFlowPhase.Running || s.Phase == TestFlowPhase.Stopping;
         }
 
         /// <summary>
@@ -217,6 +224,7 @@ namespace WpfAppUI.ViewModels
             Title = TitleOf(Kind.None);
             Hint = "";
             Values = CurrentValues();
+            IsRunning = false;
             OnPropertyChanged(nameof(ChartVisible));
             OnPropertyChanged(nameof(SampleChartsVisible));
             OnPropertyChanged(nameof(Series));
