@@ -1,0 +1,85 @@
+<UserControl x:Class="WpfAppUI.Controls.Ui.UiExpHead"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:WpfAppUI.Controls.Ui"
+             x:Name="Root">
+    <!-- 试验页头卡（原型 expHead）：一张卡里装两行。
+         上行：样品号 + 试样类型标签 + 副标题，右侧是 状态 / 已用时 / 剩余；
+         下行：信息 / 定位 / 运行 / 结果 四个 Tab，当前页由 ActiveTab 高亮。
+         纯视图控件：只吃属性、点击只往外抛 TabClicked，不做导航、不读业务状态。 -->
+    <Border Background="{DynamicResource Card}"
+            BorderBrush="{DynamicResource Divider.Line.Brush}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource Ui.Card.Radius}">
+        <StackPanel>
+
+            <Grid Margin="14,12,14,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding SampleNo, ElementName=Root}" FontSize="15" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Primary.Text.Brush}" />
+                        <ui:UiTag x:Name="TypeTag" Margin="8,0,0,0" VerticalAlignment="Center"
+                                  Text="{Binding TypeName, ElementName=Root}"
+                                  State="{Binding TypeKind, ElementName=Root}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding SubTitle, ElementName=Root}" Margin="0,3,0,0"
+                               FontSize="{DynamicResource Font.Caption.Size}"
+                               Foreground="{DynamicResource Gray.Text.Brush}"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,18,0">
+                        <TextBlock x:Name="LblState" FontSize="{DynamicResource Font.Caption.Size}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Gray.Text.Brush}" />
+                        <ui:UiTag x:Name="StateTag" Margin="6,0,0,0" VerticalAlignment="Center"
+                                  Text="{Binding StateText, ElementName=Root}"
+                                  State="{Binding StateKind, ElementName=Root}" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,18,0">
+                        <TextBlock x:Name="LblElapsed" FontSize="{DynamicResource Font.Caption.Size}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Gray.Text.Brush}" />
+                        <TextBlock Text="{Binding Elapsed, ElementName=Root}" Margin="6,0,0,0"
+                                   FontFamily="Consolas" FontSize="12" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Primary.Text.Brush}" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="LblRemain" FontSize="{DynamicResource Font.Caption.Size}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Gray.Text.Brush}" />
+                        <TextBlock Text="{Binding Remain, ElementName=Root}" Margin="6,0,0,0"
+                                   FontFamily="Consolas" FontSize="12" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Primary.Text.Brush}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Orientation="Horizontal" Margin="10,0,10,6">
+                <Button x:Name="TabInfo" Tag="info" Click="Tab_Click" Height="28" Padding="12,0" Margin="0,0,4,0">
+                    <TextBlock x:Name="TxtTabInfo" FontSize="12.5" />
+                </Button>
+                <Button x:Name="TabLoc" Tag="loc" Click="Tab_Click" Height="28" Padding="12,0" Margin="0,0,4,0">
+                    <TextBlock x:Name="TxtTabLoc" FontSize="12.5" />
+                </Button>
+                <Button x:Name="TabRun" Tag="run" Click="Tab_Click" Height="28" Padding="12,0" Margin="0,0,4,0">
+                    <TextBlock x:Name="TxtTabRun" FontSize="12.5" />
+                </Button>
+                <Button x:Name="TabResult" Tag="result" Click="Tab_Click" Height="28" Padding="12,0">
+                    <TextBlock x:Name="TxtTabResult" FontSize="12.5" />
+                </Button>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>
