@@ -1,18 +1,20 @@
 // =============================================================================
-// NavRoutes：导航树与面包屑的唯一数据源
+// NavRoutes：左侧菜单与面包屑的唯一数据源
 //
-// 之前这两份东西分散在 Nav.Tree()（写死的节点构造）和 Nav.Crumb()（一个 12 分支
-// 的 switch）里，加一个页面要改两处、还容易漏。现在收成一张表：
-//   - 每行一个 NavSpec，只存 Lang 键、路由名、query、面包屑键链；
-//   - 表与语言无关，切语言时由 Render() 现场取 Lang.Key(...) 生成 NavNode；
-//   - 面包屑里写 "@item" 的位置就是当前试验类型（hose2 / insulation …），
-//     由 query 的 item 参数决定，和旧实现输出逐字一致。
+// 2026-12-24：左菜单按定型原型（productdesign\prototype\index.html 的 NAV 表）
+// 改成扁平结构：工作台（无分组标题）+ 试验 / 校准 / 数据 / 设备四个分组，
+// 每项带一个单字符图标，试验列表带右侧数字角标。层级、展开三角、"① 试验业务"
+// 这类序号全部去掉。
+//
+// 表里仍保留三类"不进菜单"的行（InNav=false），只用于路由与面包屑：
+//   PageBasicInfo / PageLocation / PageSampleRun —— 试验流程三页，
+//   入口改由「试验列表」+ 试验页头卡的四个页签提供。
 //
 // 维护约定：
-//   1) 新增页面时在 Build() 里加一行，同时在 Nav.Create() 里加一个 case，
-//      不一致时页面打不开（Nav 只会在状态栏报一句，不会崩）；
-//   2) 面包屑要改文案只改 CrumbKeys，不要回到 switch 写法；
-//   3) --smoke 会逐页走一遍并比对面包屑，改动后跑一次即可验证。
+//   1) 新增菜单项在 Build() 里加一行（给 label 键、view、query、图标、分组键、面包屑键链）；
+//   2) 新增页面同时在 Nav.Create() 里加 case，不一致时页面打不开（只报一句，不崩）；
+//   3) 面包屑里写 "@item" 的位置就是当前试验类型（hose2 …），由 query 的 item 参数决定；
+//   4) --smoke 会逐页走一遍并把面包屑写进报告，改动后跑一次即可验证。
 // =============================================================================
 using System;
 using System.Collections.Generic;
@@ -26,15 +28,39 @@ namespace WpfAppUI.Navigation
         public string LabelKey = "";
         public string View = "";
         public string Query = "";
+        /// <summary>菜单图标（原型每个条目前面的单字符图标，如 ▦ ＋ ≡ ⎙ ◇ ◆ ∿ ⌗ ◎ ⚙）。</summary>
+        public string Icon = "";
+        /// <summary>分组小标题键；空串表示这一项上方不显示标题（工作台）。</summary>
+        public string GrpKey = "";
+        /// <summary>右侧数字角标：试验列表显示已落盘的试验数据文件数。</summary>
+        public bool BadgeCount = false;
+        /// <summary>点这一项不是切页面，而是做一件事：openReports = 打开检测报告目录。</summary>
+        public string Action = "";
+        /// <summary>false = 只留在路由/面包屑表里，不进左菜单（试验流程的信息 / 定位 / 运行三页）。</summary>
+        public bool InNav = true;
         public bool Enabled = true;
         public string[] CrumbKeys = Array.Empty<string>();
-        public List<NavSpec> Children = new();
+    }
+
+    /// <summary>左菜单的一项（已按当前语言渲染，可显示）。</summary>
+    public sealed class NavMenuItem
+    {
+        public string Label = "";
+        public string View = "";
+        public string Query = "";
+        public string Icon = "";
+        public bool BadgeCount = false;
+        public string Action = "";
+        public bool Enabled = true;
     }
 
     public static class NavRoutes
     {
         /// <summary>面包屑里代表"当前试验类型"的占位符。</summary>
         public const string ItemPlaceholder = "@item";
+
+        /// <summary>面包屑分段分隔符：与原型 .crumb 的 "/" 一致。</summary>
+        public const string CrumbSeparator = " / ";
 
         private static readonly List<NavSpec> Specs = Build();
         private static readonly Dictionary<string, NavSpec> ByView = Index(Specs);
@@ -48,39 +74,42 @@ namespace WpfAppUI.Navigation
             }
         }
 
-        /// <summary>按当前语言渲染整棵树（切语言时重建，节点都是新对象）。</summary>
-        public static List<NavNode> Render()
+        /// <summary>
+        /// 左菜单：按表中顺序返回"分组标题键 + 条目"的平铺序列。
+        /// 控制器按 GrpKey 变化处插一条小标题，GrpKey 为空串的条目（工作台）上方无标题。
+        /// </summary>
+        public static List<(string GrpKey, NavMenuItem Item)> Menu()
         {
-            var list = new List<NavNode>(Specs.Count);
-            foreach (var spec in Specs) list.Add(RenderNode(spec));
+            var list = new List<(string, NavMenuItem)>();
+            foreach (var spec in Specs)
+            {
+                if (!spec.InNav) continue;
+                list.Add((spec.GrpKey, new NavMenuItem
+                {
+                    Label = Lang.Key(spec.LabelKey),
+                    View = spec.View,
+                    Query = spec.Query,
+                    Icon = spec.Icon,
+                    BadgeCount = spec.BadgeCount,
+                    Action = spec.Action,
+                    Enabled = spec.Enabled
+                }));
+            }
             return list;
         }
 
-        private static NavNode RenderNode(NavSpec spec)
-        {
-            var node = new NavNode(
-                string.IsNullOrEmpty(spec.LabelKey) ? "" : Lang.Key(spec.LabelKey),
-                spec.View,
-                spec.Query)
-            {
-                Enabled = spec.Enabled
-            };
-            foreach (var child in spec.Children) node.Children.Add(RenderNode(child));
-            return node;
-        }
-
-        /// <summary>当前页面的面包屑文本；未知页面退回"主菜单"。</summary>
+        /// <summary>当前页面的面包屑文本；未知页面退回"工作台"。</summary>
         public static string Crumb(string view, string item)
         {
             var spec = Find(view);
-            var keys = spec?.CrumbKeys ?? new[] { "nav.root" };
+            var keys = spec?.CrumbKeys ?? new[] { "nav.dashboard" };
 
             var parts = new List<string>(keys.Length);
             foreach (var key in keys)
             {
                 parts.Add(key == ItemPlaceholder ? ItemLabel(item) : Lang.Key(key));
             }
-            return string.Join("  ›  ", parts);
+            return string.Join(CrumbSeparator, parts);
         }
 
         public static NavSpec? Find(string view)
@@ -89,66 +118,70 @@ namespace WpfAppUI.Navigation
         // ---------------- 表内容 ----------------
         private static List<NavSpec> Build()
         {
-            // ① 试验业务：旧工程原样，命名与旧窗体一致。
-            //    报告查询已改成"直接打开检测报告文件夹"，不再需要旧 Form8 宿主页。
-            var hose2 = Page("nav.hose2", "PageForm1A", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder);
-            hose2.Children.Add(Page("nav.basic", "PageBasicInfo", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder, "nav.basic"));
-            hose2.Children.Add(Page("nav.position", "PageLocation", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder, "nav.position"));
-            hose2.Children.Add(Page("nav.sample", "PageSampleRun", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder, "nav.sample"));
-            hose2.Children.Add(Page("nav.thermoCal", "PageTempCal", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder, "nav.thermoCal"));
-            hose2.Children.Add(Page("nav.heatCal", "PageHeatCal", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder, "nav.heatCal"));
-
-            // 旧工程 Form6 只有"动力软管组件 2"一个真实入口；其余 5 个试验类型
-            // 在旧工程里没有任何 Show 调用，永远点不到，不再保留入口。
-            var flame = Page("nav.flame", "PageForm6", "", "nav.root", "nav.flame");
-            flame.Children.Add(hose2);
-
-            var testGroup = Page("nav.grpTest", "", "");
-            testGroup.Children.Add(flame);
-            // 旧 form2/Form3（气体分析）只能从 Form1 进入，而 Form1 无任何入口，
-            // 属永久不可达页面，已随页面一起删除。
-            testGroup.Children.Add(Page("nav.status", "PageStatus", "", "nav.status"));
-
-            // ② 曲线与采集：曲线是观测窗口，采集参数决定它画什么/怎么换算，两者必须挨着。
-            var curveGroup = Page("nav.grpCurve", "", "");
-            curveGroup.Children.Add(Page("nav.trend", "PageTrend", "", "nav.root", "nav.grpCurve", "nav.trend"));
-            curveGroup.Children.Add(Page("nav.acqParams", "PageAcqParams", "", "nav.root", "nav.grpCurve", "nav.acqParams"));
-
-            // ④ 临时测试：探针台（CLI --probe* 的按钮版，行为完全一致）。
-            var labGroup = Page("nav.grpLab", "", "");
-            labGroup.Children.Add(Page("nav.probe", "PageProbeConsole", "", "nav.grpLab", "nav.probe"));
-
-            // 总览放在最上面，作为根页；原来 PageAForm4 就是根节点页。
             return new List<NavSpec>
             {
-                Page("nav.overview", "PageAForm4", "", "nav.root"),
-                testGroup,
-                curveGroup,
-                labGroup
+                // 原型第一项：工作台，没有分组小标题
+                Item("nav.dashboard", "PageAForm4", "", "▦", "", crumb: new[] { "nav.dashboard" }),
+
+                // 分组：试验
+                Item("nav.newtest", "PageForm6", "", "＋", "nav.grp.work", crumb: new[] { "nav.newtest" }),
+                Item("nav.tests", "PageForm1A", "item=hose2", "≡", "nav.grp.work", badge: true, crumb: new[] { "nav.tests" }),
+                Item("nav.reports", "", "", "⎙", "nav.grp.work", action: "openReports", crumb: new[] { "nav.reports" }),
+
+                // 分组：校准（两页仍走 item=hose2，页面内容不变）
+                Item("nav.thermoCal", "PageTempCal", "item=hose2", "◇", "nav.grp.cal", crumb: new[] { "nav.thermoCal" }),
+                Item("nav.heatCal", "PageHeatCal", "item=hose2", "◆", "nav.grp.cal", crumb: new[] { "nav.heatCal" }),
+
+                // 分组：数据
+                Item("nav.trend", "PageTrend", "", "∿", "nav.grp.data", crumb: new[] { "nav.trend" }),
+                Item("nav.acq", "PageAcqParams", "", "⌗", "nav.grp.data", crumb: new[] { "nav.acq" }),
+
+                // 分组：设备
+                Item("nav.diag", "PageStatus", "", "◎", "nav.grp.dev", crumb: new[] { "nav.diag" }),
+                Item("nav.settings", "", "", "⚙", "nav.grp.dev", crumb: new[] { "nav.settings" }),
+
+                // 不进菜单，只留路由与面包屑（从「试验列表」+ 页头卡页签进入）
+                Hidden("nav.basic", "PageBasicInfo", "item=hose2", "nav.tests", ItemPlaceholder, "nav.basic"),
+                Hidden("nav.position", "PageLocation", "item=hose2", "nav.tests", ItemPlaceholder, "nav.position"),
+                Hidden("nav.sample", "PageSampleRun", "item=hose2", "nav.tests", ItemPlaceholder, "nav.sample")
             };
         }
 
-        /// <summary>建一行：labelKey + view + query + 面包屑键链（子节点后加）。</summary>
-        private static NavSpec Page(string labelKey, string view, string query, params string[] crumbKeys)
+        /// <summary>建一条菜单行。</summary>
+        private static NavSpec Item(string labelKey, string view, string query, string icon, string grpKey,
+                                    bool badge = false, string action = "", string[]? crumb = null)
         {
             return new NavSpec
             {
                 LabelKey = labelKey,
                 View = view,
                 Query = query,
-                CrumbKeys = crumbKeys.Length == 0 ? Array.Empty<string>() : crumbKeys
+                Icon = icon,
+                GrpKey = grpKey,
+                BadgeCount = badge,
+                Action = action,
+                CrumbKeys = crumb ?? Array.Empty<string>()
+            };
+        }
+
+        /// <summary>建一条"不进菜单"的路由行（只给面包屑用）。</summary>
+        private static NavSpec Hidden(string labelKey, string view, string query, params string[] crumbKeys)
+        {
+            return new NavSpec
+            {
+                LabelKey = labelKey,
+                View = view,
+                Query = query,
+                InNav = false,
+                CrumbKeys = crumbKeys
             };
         }
 
         private static Dictionary<string, NavSpec> Index(List<NavSpec> specs)
         {
             var map = new Dictionary<string, NavSpec>(StringComparer.Ordinal);
-            void Walk(NavSpec spec)
-            {
+            foreach (var spec in specs)
                 if (!string.IsNullOrEmpty(spec.View)) map[spec.View] = spec;
-                foreach (var child in spec.Children) Walk(child);
-            }
-            foreach (var spec in specs) Walk(spec);
             return map;
         }
 

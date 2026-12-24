@@ -5,120 +5,15 @@
              UseLayoutRounding="True" SnapsToDevicePixels="True"
              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
 
-    <!-- 导航样式（批 1-B）：对齐原型 .nav / .nav-item / .nav-item.on。
-         只覆盖 TreeView 与 TreeViewItem 两个隐式样式，树的数据、选中回调、展开逻辑都不动
-         （NavTreeController 仍然自己建节点、自己同步选中）。 -->
-    <UserControl.Resources>
-
-        <!-- 展开/收起三角：两个矢量箭头切显隐，不依赖字体字形 -->
-        <Style x:Key="NavExpanderStyle" TargetType="{x:Type ToggleButton}">
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Width" Value="14"/>
-            <Setter Property="Height" Value="14"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type ToggleButton}">
-                        <Border Background="Transparent">
-                            <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Path x:Name="ArrowRight" Width="4" Height="8" Stretch="Uniform"
-                                      Data="M 0,0 L 4,4 L 0,8"
-                                      Stroke="{DynamicResource Gray.Text.Brush}" StrokeThickness="1.2"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                <Path x:Name="ArrowDown" Width="8" Height="4" Stretch="Uniform" Visibility="Collapsed"
-                                      Data="M 0,0 L 8,0 L 4,4"
-                                      Stroke="{DynamicResource Gray.Text.Brush}" StrokeThickness="1.2"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="ArrowRight" Property="Visibility" Value="Collapsed"/>
-                                <Setter TargetName="ArrowDown" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- 导航项：30 高圆角行，悬停浅灰、选中浅蓝底 + 蓝字加粗（原型 nav-item / nav-item.on） -->
-        <Style x:Key="NavItemStyle" TargetType="{x:Type TreeViewItem}">
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type TreeViewItem}">
-                        <StackPanel>
-                            <Border x:Name="Row" Height="30" CornerRadius="6" Background="Transparent"
-                                    Margin="8,1,8,1" Padding="7,0">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="14"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ToggleButton x:Name="Expander" Style="{StaticResource NavExpanderStyle}"
-                                                  VerticalAlignment="Center"
-                                                  IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
-                                    <TextBlock x:Name="Txt" Grid.Column="1" Text="{TemplateBinding Header}"
-                                               VerticalAlignment="Center" Margin="2,0,0,0" FontSize="13"
-                                               TextTrimming="CharacterEllipsis"
-                                               Foreground="{DynamicResource Gray.Text.Brush}"/>
-                                </Grid>
-                            </Border>
-                            <ItemsPresenter x:Name="ItemsHost" Margin="12,0,0,0"/>
-                        </StackPanel>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="HasItems" Value="False">
-                                <Setter TargetName="Expander" Property="Visibility" Value="Hidden"/>
-                            </Trigger>
-                            <Trigger Property="IsExpanded" Value="False">
-                                <Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Ui.Nav.Item.Hover.Background}"/>
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Ui.Nav.Item.Selected.Background}"/>
-                                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource Primary.Accent.Brush}"/>
-                                <Setter TargetName="Txt" Property="FontWeight" Value="SemiBold"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Row" Property="Opacity" Value="0.45"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- 树本体：透明底、无边框、只竖向滚动（原型 .nav 无横向滚动） -->
-        <Style x:Key="NavTreeStyle" TargetType="{x:Type TreeView}">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0,4,0,10"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type TreeView}">
-                        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                            <ScrollViewer Focusable="False" CanContentScroll="False"
-                                          HorizontalScrollBarVisibility="Disabled"
-                                          VerticalScrollBarVisibility="Auto">
-                                <ItemsPresenter/>
-                            </ScrollViewer>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </UserControl.Resources>
-
     <!-- 应用外壳：顶栏（兼窗口标题栏）/ 左导航 + 页面宿主 / 状态栏。
          纯结构层，不含任何业务；MainWindow 只负责窗口生命周期与采样泵。
 
-         批 1 版式对齐原型 index.html：
-           顶栏 52 高（与 WindowChrome.CaptionHeight 一致），面包屑靠左、末段加粗；
-           左栏 216 宽，顶部 52 高品牌块（AF 方块 + AFFIT + 副标题），导航在上、版本在底；
-           内容区底色改用内容区令牌（原型里是最外层窗口底色）；状态栏 30 高、与顶栏同底色。
-         原型顶栏的语言分段与主题分段本期不做（语言延后、主题单独迭代），
+         批 1 对齐原型 index.html：顶栏 52 高（与 WindowChrome.CaptionHeight 一致），
+           面包屑靠左、末段加粗；左栏 216 宽，顶部 52 高品牌块，导航在上、版本在底；
+           内容区底色走内容区令牌；状态栏 30 高、与顶栏同底色。
+         批 2-C 左菜单按原型扁平化：分组小标题 + 32 高条目 + 单字符图标 + badge，
+           由 Shell\NavListController 按 NavRoutes.Menu() 自绘（这里只留空容器）。
+         顶栏的语言分段与主题分段本期不做（语言延后、主题单独迭代），
          所以顶栏右侧只有设备状态胶囊与三个窗口按钮。 -->
     <Grid>
         <Grid.RowDefinitions>
@@ -231,12 +126,7 @@
                         </Grid>
                     </Border>
 
-                    <!-- 分组小标题（原顶栏下方的“功能菜单”）：字号与颜色同原型 .nav-grp -->
-                    <TextBlock x:Name="MenuTitle" DockPanel.Dock="Top" FontSize="11" FontWeight="Normal"
-                               Foreground="{DynamicResource Gray.Text.Brush}"
-                               Margin="14,12,14,4"/>
-
-                    <!-- 版本行固定在侧栏底部 -->
+                    <!-- 版本行固定在侧栏底部（原型 .side-foot） -->
                     <Border DockPanel.Dock="Bottom" Padding="14,9"
                             BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,1,0,0">
                         <Grid>
@@ -244,16 +134,18 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Aircraft Materials Fire Test" FontSize="11"
+                            <TextBlock Text="Aircraft Materials Fire Test" FontSize="10.5"
                                        Foreground="{DynamicResource Gray.Text.Brush}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Grid.Column="1" Text="v2.0" FontSize="11" Margin="8,0,0,0"
+                            <TextBlock Grid.Column="1" Text="v2.0" FontSize="10.5" Margin="8,0,0,0"
                                        Foreground="{DynamicResource Gray.Text.Brush}"/>
                         </Grid>
                     </Border>
 
-                    <TreeView x:Name="NavTree" Style="{StaticResource NavTreeStyle}"
-                              ItemContainerStyle="{StaticResource NavItemStyle}"
-                              SelectedItemChanged="TreeSelected"/>
+                    <!-- 导航容器：分组小标题 + 平铺条目由 NavListController 在代码里建 -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  Focusable="False">
+                        <StackPanel x:Name="NavList" Margin="0,8,0,12"/>
+                    </ScrollViewer>
                 </DockPanel>
             </Border>
 

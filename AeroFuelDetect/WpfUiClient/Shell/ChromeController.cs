@@ -12,6 +12,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Threading;
 using WpfAppUI.Localization;
+using WpfAppUI.Navigation;
 using WpfAppUI.ViewModels;
 
 namespace WpfAppUI.Shell
@@ -20,25 +21,23 @@ namespace WpfAppUI.Shell
     {
         private readonly Window _window;
         private readonly TextBlock _brandSub;
-        private readonly TextBlock _menuTitle;
         private readonly Button _btnBack;
         private readonly TextBlock _statusMsg;
         private readonly TextBlock _crumb;
-        private readonly NavTreeController _tree;
+        private readonly NavListController _menu;
         private readonly DispatcherTimer _msgTimer;
         private string _message = string.Empty;
 
-        public ChromeController(Window window, TextBlock brandSub, TextBlock menuTitle,
+        public ChromeController(Window window, TextBlock brandSub,
                                 Button btnBack, TextBlock statusMsg,
-                                TextBlock crumb, NavTreeController tree)
+                                TextBlock crumb, NavListController menu)
         {
             _window = window;
             _brandSub = brandSub;
-            _menuTitle = menuTitle;
             _btnBack = btnBack;
             _statusMsg = statusMsg;
             _crumb = crumb;
-            _tree = tree;
+            _menu = menu;
 
             _msgTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             _msgTimer.Tick += (_, _) =>
@@ -55,19 +54,18 @@ namespace WpfAppUI.Shell
                 ? "Aircraft Materials Fire Test 2.0"
                 : "燃烧试验上位机 - 航空器材料燃烧测试方法 2.0";
             _brandSub.Text = Lang.Key("app.sub");
-            _menuTitle.Text = Lang.Key("app.menu");
             _btnBack.ToolTip = Lang.Key("app.back");
             // 返回按钮的箭头由 XAML 里的矢量 Path 提供，这里不改 Content，只换提示语
             _statusMsg.Text = _message;              // 只有临时消息，空闲为空串
 
-            _tree.Rebuild();
+            _menu.Rebuild();
             UpdateCrumb();
-            _tree.SyncSelection();
+            _menu.SyncSelection();
         }
 
         /// <summary>
-        /// 面包屑：按 NavRoutes.Crumb() 的“›”分段渲染，最后一段加粗放大（原型 .crumb b）。
-        /// 各段原样保留前后空格，拼回去的纯文本与原串逐字一致，自检比对不受影响。
+        /// 面包屑：按 NavRoutes.CrumbSeparator（" / "）分段渲染，最后一段加粗放大（原型 .crumb b）。
+        /// 分隔符原样保留为独立片段，拼回去的纯文本与原串逐字一致，自检比对不受影响。
         /// </summary>
         public void UpdateCrumb()
         {
@@ -75,11 +73,12 @@ namespace WpfAppUI.Shell
             _crumb.Inlines.Clear();
             if (string.IsNullOrEmpty(text)) return;
 
-            var parts = text.Split('›');
+            var sep = NavRoutes.CrumbSeparator.Trim();     // " / " → "/"
+            var parts = text.Split(sep);
             for (var i = 0; i < parts.Length; i++)
             {
                 var isLast = i == parts.Length - 1;
-                if (i > 0) AddRun("›", false);
+                if (i > 0) AddRun(sep, false);
                 AddRun(parts[i], isLast);
             }
         }
@@ -109,7 +108,7 @@ namespace WpfAppUI.Shell
         public void GoBack(Frame frame)
         {
             if (frame.CanGoBack) frame.GoBack();
-            else AppHost.Current.Nav.Go(null, "PageStatus");
+            else AppHost.Current.Nav.Go(null, "PageAForm4");
         }
 
         /// <summary>

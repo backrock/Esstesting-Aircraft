@@ -11,30 +11,10 @@ using WpfAppUI.Views;
 namespace WpfAppUI.Navigation
 {
     /// <summary>
-    /// One entry of the left navigation tree.
-    /// </summary>
-    public sealed class NavNode
-    {
-        public string Label = "";
-        public string View = "";
-        public string Query = "";
-        // 旧工程里点进去是空页的入口：菜单保留但置灰，点不动。
-        public bool Enabled = true;
-        public List<NavNode> Children = new();
-
-        public NavNode(string label, string view = "", string query = "")
-        {
-            Label = label;
-            View = view;
-            Query = query;
-        }
-    }
-
-    /// <summary>
     /// 全程序唯一导航入口。要点：
     ///   1) 页面对象直接 new 出来（不走相对 Resource URI），页面缺失或构造异常
     ///      只会在状态栏报一句，绝不会把整个程序打崩；
-    ///   2) 树结构与面包屑都来自 Navigation\NavRoutes 一张数据表，
+    ///   2) 菜单与面包屑都来自 Navigation\NavRoutes 一张数据表，
     ///      这里只负责"建页面 / 缓存 / 切页"，不再写死任何节点或文案；
     ///   3) NavRoutes 的 View 与 Create() 的 case 必须一一对应，
     ///      --smoke 会逐页走一遍，漏了就报 MISS。
@@ -164,7 +144,7 @@ namespace WpfAppUI.Navigation
         /// <summary>Breadcrumb for the current view, e.g. 主菜单 › 燃油火焰冲击 › 动力软管组件 › 样品测试.</summary>
         public string Crumb() => NavRoutes.Crumb(_view, Get("item"));
 
-        /// <summary>The full left hand menu, rebuilt whenever the language changes.</summary>
-        public List<NavNode> Tree() => NavRoutes.Render();
+        /// <summary>左菜单（扁平：分组标题键 + 条目），切语言时重建。</summary>
+        public List<(string GrpKey, NavMenuItem Item)> Menu() => NavRoutes.Menu();
     }
 }

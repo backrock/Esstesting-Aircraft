@@ -22,7 +22,7 @@ namespace WpfAppUI.Shell
     public partial class AppShell : UserControl
     {
         private Window? _owner;
-        private NavTreeController? _navTree;
+        private NavListController? _navList;
         private ChromeController? _chrome;
 
         public AppShell()
@@ -30,8 +30,8 @@ namespace WpfAppUI.Shell
             InitializeComponent();
         }
 
-        /// <summary>导航树控制器（语言切换、导航后高亮同步由它负责）。</summary>
-        public NavTreeController NavTreeController => _navTree ?? throw new InvalidOperationException("AppShell.Init 未调用");
+        /// <summary>左菜单控制器（语言切换、导航后高亮同步由它负责）。</summary>
+        public NavListController NavListController => _navList ?? throw new InvalidOperationException("AppShell.Init 未调用");
 
         /// <summary>外壳外观控制器（顶栏文字、面包屑、状态栏提示、返回）。</summary>
         public ChromeController Chrome => _chrome ?? throw new InvalidOperationException("AppShell.Init 未调用");
@@ -47,9 +47,9 @@ namespace WpfAppUI.Shell
         {
             _owner = owner;
 
-            _navTree = new NavTreeController(NavTree);
-            _chrome = new ChromeController(owner, BrandSub, MenuTitle,
-                                           BtnBack, StatusMsg, Crumb, _navTree);
+            _navList = new NavListController(NavList);
+            _chrome = new ChromeController(owner, BrandSub,
+                                           BtnBack, StatusMsg, Crumb, _navList);
 
             Lang.Changed += (_, _) =>
             {
@@ -62,13 +62,10 @@ namespace WpfAppUI.Shell
 
             SyncCaptionGlyphs();   // 构造期窗口就可能已经是最大化
             _chrome.Update();
-            AppHost.Current.Nav.Go(null, "PageStatus");
+            AppHost.Current.Nav.Go(null, "PageAForm4");   // 原型默认落在「工作台」
         }
 
         // ---------------- XAML 事件转发 ----------------
-        private void TreeSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
-            => _navTree?.OnSelected(e.NewValue);
-
         private void BtnBack_Click(object sender, RoutedEventArgs e)
         {
             if (_chrome != null) _chrome.GoBack(ContentFrame);
@@ -97,11 +94,11 @@ namespace WpfAppUI.Shell
         }
 
         // ---------------- 对外（MainWindow / Nav 转发用） ----------------
-        /// <summary>导航完成后同步面包屑与树高亮。</summary>
+        /// <summary>导航完成后同步面包屑与菜单高亮。</summary>
         public void Reflect()
         {
             _chrome?.UpdateCrumb();
-            _navTree?.SyncSelection();
+            _navList?.SyncSelection();
         }
 
         public void ShowMessage(string message) => _chrome?.ShowMessage(message);
