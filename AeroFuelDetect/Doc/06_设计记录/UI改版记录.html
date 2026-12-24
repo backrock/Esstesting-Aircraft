@@ -133,7 +133,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>24</td><td>运行页胶囊待机不再写「进行中」；试验列表整行可点</td><td class="mono">4752613</td><td>见 4.3.20</td></tr>
 <tr><td>25</td><td>窗口默认 1280×820 不再强制撑大；运行页/定位页小窗口适配</td><td class="mono">26e7313</td><td>见 4.3.21</td></tr>
 <tr><td>26</td><td>热电偶校准页实时读数精简、两校准页头部冗余说明删除</td><td class="mono">c0efc72</td><td>见 4.3.22</td></tr>
-<tr><td>27</td><td>定位页点「定位」后把该行高度/距离回填到「目标位置」</td><td class="mono">PHID</td><td>见 4.3.23</td></tr>
+<tr><td>27</td><td>定位页点「定位」后把该行高度/距离回填到「目标位置」</td><td class="mono">93bde60</td><td>见 4.3.23</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -392,7 +392,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <li><b>两页头部卡的「一段流程：预燃 → 定位到位 → 燃烧计时 → 结束（不回原点）」说明删除</b>：这段文字与右栏「段内步骤」列出的 6 步完全重复；窄窗口（1100 宽）下它只剩几个字，<code>TextTrimming</code> 在右对齐 + 列宽不足时还会从左边裁字，越修越难看，索性删掉。删后头部卡只留「标题 + 样品名称标签 + 预燃等待 / 燃烧 时长 + 保存」与右侧四个动作按钮，窄窗口不再挤压。</li>
 </ul>
 <div class="note"><b>验证：</b><code>1100×700</code> 与 <code>1280×820</code> 两档截图：热电偶校准页读数卡两行 8 格、曲线卡铺满剩余高度；热流校准页 8 格与双曲线卡版式未变、头部不再挤压。编译 0 错、自检 <code>107/109</code> 基线。（<code>tempcal_b62</code> / <code>heatcal_b62</code>）</div>
-<h3>4.3.23 批 2-B-22 · 定位页点「定位」把该行坐标回填「目标位置」（<span class="mono">PHID</span>）</h3>
+<h3>4.3.23 批 2-B-22 · 定位页点「定位」把该行坐标回填「目标位置」（<span class="mono">93bde60</span>）</h3>
 <p>用户口径：<b>「点击 定位 后 坐标要显示到 目标 坐标」</b>（截图里点「定位」后右栏目标位置两格还是 <code>--</code>）。原型 <code>locPage</code> 是点定位就把该行 <code>lc.target.h / lc.target.d</code> 写进目标位置两格，所以按原型对齐。</p>
 <ul>
 <li><b>目标位置两格改口径</b>：原来第二格是「与实到距离之差」（数据源 PLC 回读的 0074 减 A 区实到距离），改成原型的「高度坐标 / 距离坐标」，分别绑 <code>Env.TargetHeightText</code> / <code>Env.TargetDistText</code>，待机仍是 <code>--</code>。</li>
@@ -478,7 +478,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 2-B-19</td><td>运行页胶囊待机状态修正（StageIndex 待机 -1 + IsRunning + XAML MultiDataTrigger，三段默认「待开始」）；试验列表整行可点（Transparent 命中 + 手形光标 + 悬停浅底 + 同一跳转）</td><td class="mono">4752613</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>run_b52</code> / <code>runlist_b52</code></td><td><code>git revert 4752613</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-20</td><td>窗口默认 1280×820、不再强制撑大到 1680×1000（去掉 Maximized）；运行页整页 ScrollViewer + 输出控制按钮 WrapPanel + 曲线最小高下调；定位页三读数改 WrapPanel；截图钩子支持 AFD_WIN_W/H</td><td class="mono">26e7313</td><td>编译 0 错；自检 107/109；冒烟全 OK；12 页 1100×700 截图 + 1500×900 回归</td><td><code>git revert 26e7313</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-21</td><td>热电偶校准页实时读数只留 1#~7# + 热电偶平均值（删水流 / 水温 / 热流 / 压力 / 流量 8 格）；两校准页头部「一段流程」冗余说明删除</td><td class="mono">c0efc72</td><td>编译 0 错；自检 107/109；<code>tempcal_b62</code> / <code>heatcal_b62</code></td><td><code>git revert c0efc72</code></td></tr>
-<tr><td>2026-12-24</td><td>批 2-B-22</td><td>定位页点「定位」回填目标位置（高度/距离两格改绑 Env.Target*，下发成功才回填；差值移到距离格 ToolTip）</td><td class="mono">PHID</td><td>编译 0 错；自检 107/109；冒烟 OK；<code>loc_b64t</code> / <code>loc_b64w</code></td><td><code>git revert PHID</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-22</td><td>定位页点「定位」回填目标位置（高度/距离两格改绑 Env.Target*，下发成功才回填；差值移到距离格 ToolTip）</td><td class="mono">93bde60</td><td>编译 0 错；自检 107/109；冒烟 OK；<code>loc_b64t</code> / <code>loc_b64w</code></td><td><code>git revert 93bde60</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 
