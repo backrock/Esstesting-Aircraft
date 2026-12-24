@@ -135,6 +135,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>26</td><td>热电偶校准页实时读数精简、两校准页头部冗余说明删除</td><td class="mono">c0efc72</td><td>见 4.3.22</td></tr>
 <tr><td>27</td><td>定位页点「定位」后把该行高度/距离回填到「目标位置」</td><td class="mono">93bde60</td><td>见 4.3.23</td></tr>
 <tr><td>28</td><td>校准报告标题改「热电偶/热流校准报告」，两类校准报告不显示样品名称</td><td class="mono">6f07bbf</td><td>见 4.3.24</td></tr>
+<tr><td>29</td><td>试验对象化批 0：新增 TestRun / RunStore（run.json + raw.jsonl、草稿与存档、状态机），引擎/CoreBridge/Saver 接线，runs 目录不入 git</td><td class="mono"><span class="mono">PHID</span></td><td>见 4.3.25</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -417,6 +418,19 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>样品测试</td><td class="mono">检测报告_动力软管组件_20261224_145528.xlsx</td><td>防火试验测试报告</td><td>样品名称 / 动力软管组件</td></tr>
 </table>
 <div class="note"><b>验证：</b>临时用 <code>--reportprobe</code>（200 行假数据）出了三份真实 xlsx，再用 Excel 读 A1/A2/B2 对上表逐格核对；探针验完即删，重编译 0 错、自检 <code>107/109</code>、<code>--smoke</code> 末行 <code>SMOKE DONE</code>。</div>
+
+<h3>4.3.25 批 6 · 试验对象化 批 0：试验实例模型与过程数据落盘（<span class="mono">PHID</span>）</h3>
+<p>用户口径（2026-12-24）：<b>「试验现在是一个对象，新建试验是一个新实例，试验绑定自己的数据；二进制/JSON 都行，以后会考虑 sqlite；校准不算试验、不进试验列表；过程数据不入 git」</b>。本批只做模型层与落盘，界面仍是老样子，后续批 1~4 再换页面。</p>
+<ul>
+<li><b>TestRun</b>（<code>Services\TestRun.cs</code>）：一个实例一份元数据。字段 <code>schema=1 / runId（yyyyMMdd_HHmmss）/ kind=sample / sample / state / draft / createdAt·startedAt·endedAt·archivedAt / durationSec / basic（SCANSHUC1..9+40 快照）/ data{format,file,rows,bytes} / report / log[]</code>。状态词表固定五个：<code>new 未开始 / running 进行中 / completed 已完成 / aborted 已中止 / interrupted 已中断</code>，只加枚举不改结构。</li>
+<li><b>草稿与存档分开</b>：同一时刻只有一条 <code>draft=true</code>；点「开始」即自动存档（draft 转 false），未开始的草稿可在信息页手动存档，存档后状态仍是「未开始」。丢弃（=覆盖）只允许丢草稿，删整个实例目录（批 2 接新建试验的三选弹窗时用）。</li>
+<li><b>RunStore</b>（<code>Services\RunStore.cs</code>）是唯一读写入口：<code>Load()</code> 冷启动扫一次恢复历史（残留 running 判 interrupted 并落盘），运行期全部走 <code>CreateDraft / Archive / Discard / BeginIfSample / NotifyFlowFinished / AttachReport</code>，改完抛 <code>Changed</code> 事件——<b>内存为真源 + 通知，不每秒扫盘</b>。</li>
+<li><b>目录</b>：<code>bin\Ui\data\runs\&lt;runId&gt;\run.json</code>（原子写：.tmp + rename 覆盖）+ <code>raw.jsonl</code>（一秒一行、只追加、<code>FileShare.ReadWrite</code> 允许外部只读）。<code>raw.jsonl</code> 一行：<code>{"s":秒,"t":"hh:mm:ss.fff","T":[7 路],"water":{in,out,rate},"heat":{rate,flux},"fluid":{p,t,flow}}</code>。</li>
+<li><b>接线（三个口子）</b>：<code>FlowTable.AppendRaw</code> 新增 <code>RawRowAppended</code> 事件（RunStore 只挂 MAIN 那张表）；<code>TestFlowEngine.FlowStarted</code> 广播启动成功（RunStore 只认 MAIN，校准不建实例）；<code>CoreBridge.RequestExport</code> 两个分支在 Saver 之前先调 <code>Runs.NotifyFlowFinished(reason)</code>（关火那次流程还在跑，RunStore 判 <code>Engine.IsBusy</code> 跳过，等真正收尾再落终态）。样品测试报告落盘后由 Saver 回填 <code>run.report</code>。</li>
+<li><b>不入 git</b>：<code>.gitignore</code> 增 <code>AeroFuelDetect/bin/Ui/data/runs/</code>（run.json 与 raw.jsonl 都不跟踪）。</li>
+</ul>
+<div class="note"><b>验证：</b>临时探针 <code>--runprobe</code> 驱动 RunStore 走完整生命周期，<b>23 项全 PASS</b>（新建草稿 / 存档 / 再建草稿 / 开始自动存档 / raw.jsonl 3 行 / 收口完成 / durationSec 与 data.rows·bytes 对得上），探针验完即删；重编译 0 错、<code>--smoke</code> 末行 <code>SMOKE DONE</code>。</div>
+
 <h3>4.4 批 2 剩余（计划）</h3>
 <div class="note">信息页、定位页、运行页、结果页、试验列表、工作台、新建试验七项已做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code> / <code>72ed635</code> / <code>ce4c699</code> / <code>47e1826</code>）。剩下：</div>
 <ol>
@@ -496,6 +510,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 2-B-21</td><td>热电偶校准页实时读数只留 1#~7# + 热电偶平均值（删水流 / 水温 / 热流 / 压力 / 流量 8 格）；两校准页头部「一段流程」冗余说明删除</td><td class="mono">c0efc72</td><td>编译 0 错；自检 107/109；<code>tempcal_b62</code> / <code>heatcal_b62</code></td><td><code>git revert c0efc72</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-22</td><td>定位页点「定位」回填目标位置（高度/距离两格改绑 Env.Target*，下发成功才回填；差值移到距离格 ToolTip）</td><td class="mono">93bde60</td><td>编译 0 错；自检 107/109；冒烟 OK；<code>loc_b64t</code> / <code>loc_b64w</code></td><td><code>git revert 93bde60</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-23</td><td>校准报告 A1 改「热电偶/热流校准报告」、A2/B2 样品名称清空；校准报告文件名不再带样品名（只有样品测试报告带）</td><td class="mono">6f07bbf</td><td>编译 0 错；自检 107/109；冒烟 OK；三份真实 xlsx 逐格核对</td><td><code>git revert 6f07bbf</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-0</td><td>试验对象化批 0：TestRun / RunStore（run.json + raw.jsonl、草稿与存档、五状态机、启动恢复判中断）；FlowTable.RawRowAppended / Engine.FlowStarted / CoreBridge 收尾三处接线；报告路径回填实例；runs 目录不入 git</td><td class="mono">PHID</td><td>编译 0 错；<code>--smoke</code> SMOKE DONE；<code>--runprobe</code> 23/23 PASS（验完即删）</td><td><code>git revert PHID</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 

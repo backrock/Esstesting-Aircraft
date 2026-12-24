@@ -59,6 +59,12 @@ namespace WpfAppUI.Services
         /// </summary>
         public FlowTable? CurrentTable => _state.TableOrNull;
 
+        /// <summary>
+        /// 流程启动成功（flowId）。只做广播，不参与流程：试验实例（RunStore）据此把该次实例转「进行中」，
+        /// 校准两条流程不建实例，订阅方自己按 flowId 过滤。
+        /// </summary>
+        public event Action<string>? FlowStarted;
+
         public TestFlowDefinition? Find(string flowId) => FlowDefinitions.Find(flowId);
 
         public TestFlowSnapshot GetState(string flowId) => _state.Snapshot(flowId, _cond);
@@ -127,6 +133,7 @@ namespace WpfAppUI.Services
             _state.BeginRun(def, _flows.TableFor(def.Id));
             _state.Cts = cts;
             _state.Task = Task.Run(() => worker!.Run(def, cts.Token));
+            FlowStarted?.Invoke(def.Id);
             return true;
         }
 

@@ -154,6 +154,8 @@ namespace WpfAppUI.Services
                 var report = await Task.Run(() => ReportService.GenerateReport(
                     reportRows, _env.BasicInfo, BuildTestInfo(), mode, tcAvg));
                 _status.AppendLog(report.Ok ? "检测报告已生成：" + report.Path : "检测报告生成失败：" + report.Error);
+                // 报告归属该次试验实例（只有样品测试报告带样品名，也只回填样品测试的实例）。
+                if (report.Ok && mode == "sample") AppHost.Current.Runs.AttachReport(report.Path);
             }
             catch (Exception ex)
             {

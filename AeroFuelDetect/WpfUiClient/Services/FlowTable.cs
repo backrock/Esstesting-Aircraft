@@ -44,11 +44,18 @@ namespace WpfAppUI.Services
         /// <summary>全过程行上限，防止超长流程把内存吃满（5 段 × 5 分钟 ≈ 1500 行，够用）。</summary>
         public const int RawCapacity = 20000;
 
+        /// <summary>
+        /// 每秒一条全过程行追加进来时同步抛一次（UI 线程）。试验实例（RunStore）挂在 MAIN 这张表上，
+        /// 把行原样追加进该次试验的 raw.jsonl；界面看板另走 CoreBridge.RowTap，互不占用。
+        /// </summary>
+        public event System.Action<SampleRow>? RawRowAppended;
+
         /// <summary>追加一行全过程数据（不进界面表格）。</summary>
         public void AppendRaw(SampleRow row)
         {
             RawRows.Add(row);
             while (RawRows.Count > RawCapacity) RawRows.RemoveAt(0);
+            RawRowAppended?.Invoke(row);
         }
 
         /// 下一行的序号（表里已有多少行 + 1）。

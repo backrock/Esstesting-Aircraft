@@ -81,3 +81,6 @@ AeroFuelDetect/**/logs/
 
 # Office 临时锁文件
 ~$*
+
+# ---- 2026-12-24 试验实例过程数据（run.json / raw.jsonl 都不入库）----
+AeroFuelDetect/bin/Ui/data/runs/

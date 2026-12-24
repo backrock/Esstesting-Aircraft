@@ -583,6 +583,8 @@ namespace WpfAppUI.Interop
                 DrainToUi();
                 _runSettled = true;
                 _runOnlyData = !withReport;
+                // 试验实例先收口（判状态/算时长/关数据文件），再导出 Excel：报告路径回填时实例已在终态。
+                AppHost.Current.Runs.NotifyFlowFinished(reason);
                 AppHost.Current.Saver.OnRunStopped(reason, withReport);
                 return;
             }
@@ -594,6 +596,8 @@ namespace WpfAppUI.Interop
                 DrainToUi();
                 _runSettled = true;
                 _runOnlyData = !withReport;
+                // 与无窗口分支同一顺序：实例先收口，再让 Saver 出 Excel/报告。
+                AppHost.Current.Runs.NotifyFlowFinished(reason);
                 AppHost.Current.Saver.OnRunStopped(reason, withReport);
             }));
         }
