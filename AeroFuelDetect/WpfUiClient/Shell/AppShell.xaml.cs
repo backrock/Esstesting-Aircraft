@@ -60,16 +60,25 @@ namespace WpfAppUI.Shell
             ContentFrame.Navigated += FrameNavigated;
             owner.StateChanged += (_, _) => SyncCaptionGlyphs();
 
-            // 默认窗口大一些（用户 2026-12-24）：正常屏给 1680×1000，屏幕本身不够就先夹到工作区，
-            // 免得窗口超出屏幕导致右侧被裁。用 DIP 比较，缩放下同样成立。
+            // 窗口尺寸（用户 2026-12-24 口径）：默认 1280×820 普通窗口，用户想最大化自己点；
+            // 页面必须随窗口缩小自适应，所以这里绝不再把窗口「撑大」到 1680×1000。
+            // 仅当屏幕工作区比默认尺寸还小时夹进工作区，免得窗口超出屏幕。截图钩子可用 AFD_WIN_W/H 指定尺寸。
             if (owner.WindowState != WindowState.Maximized)
             {
                 var wa = SystemParameters.WorkArea;
+                var ww = owner.Width > 0 ? owner.Width : 1280;
+                var wh = owner.Height > 0 ? owner.Height : 820;
+                var envW = Environment.GetEnvironmentVariable("AFD_WIN_W");
+                var envH = Environment.GetEnvironmentVariable("AFD_WIN_H");
+                if (int.TryParse(envW, out var pw) && pw > 0) ww = pw;
+                if (int.TryParse(envH, out var ph) && ph > 0) wh = ph;
                 if (wa.Width > 0 && wa.Height > 0)
                 {
-                    owner.Width = Math.Min(owner.Width > 0 ? Math.Max(owner.Width, 1680) : 1680, wa.Width);
-                    owner.Height = Math.Min(owner.Height > 0 ? Math.Max(owner.Height, 1000) : 1000, wa.Height);
+                    ww = Math.Min(ww, Math.Max(wa.Width, 960));
+                    wh = Math.Min(wh, Math.Max(wa.Height, 600));
                 }
+                owner.Width = ww;
+                owner.Height = wh;
             }
 
             SyncCaptionGlyphs();   // 构造期窗口就可能已经是最大化

@@ -256,31 +256,27 @@
                     </Border>
 
                     <StackPanel Grid.Row="1" Margin="12,12,12,12">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Style="{StaticResource LocReadoutBox}" Margin="0,0,4,0">
+                        <!-- 三个读数用 WrapPanel：窗口窄时自动折行，读数不再被右边界裁掉 -->
+                        <WrapPanel Orientation="Horizontal">
+                            <Border Style="{StaticResource LocReadoutBox}" MinWidth="78" Margin="0,0,6,6">
                                 <StackPanel>
                                     <TextBlock Text="高度坐标" Style="{StaticResource LocReadoutK}"/>
                                     <TextBlock Text="{Binding ArHeightDisplay}" Style="{StaticResource LocReadoutV}"/>
                                 </StackPanel>
                             </Border>
-                            <Border Grid.Column="1" Style="{StaticResource LocReadoutBox}" Margin="4,0">
+                            <Border Style="{StaticResource LocReadoutBox}" MinWidth="78" Margin="0,0,6,6">
                                 <StackPanel>
                                     <TextBlock Text="距离坐标" Style="{StaticResource LocReadoutK}"/>
                                     <TextBlock Text="{Binding ArDistDisplay}" Style="{StaticResource LocReadoutV}"/>
                                 </StackPanel>
                             </Border>
-                            <Border Grid.Column="2" Style="{StaticResource LocReadoutBox}" Margin="4,0,0,0">
+                            <Border Style="{StaticResource LocReadoutBox}" MinWidth="78" Margin="0,0,6,6">
                                 <StackPanel>
                                     <TextBlock Text="旋转" Style="{StaticResource LocReadoutK}"/>
                                     <TextBlock Text="{Binding ArRotDisplay}" Style="{StaticResource LocReadoutV}"/>
                                 </StackPanel>
                             </Border>
-                        </Grid>
+                        </WrapPanel>
 
                         <!-- 卡内第二段：目标位置 -->
                         <TextBlock Text="目标位置" Style="{StaticResource LocReadoutK}" Margin="0,12,0,6"/>

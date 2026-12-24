@@ -131,6 +131,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>22</td><td>页头去掉 item 类型标签（「动力软管组件 2」）</td><td class="mono">337e6bf</td><td>见 4.3.18</td></tr>
 <tr><td>23</td><td>样品测试「段内步骤」按段显示（1 / 3），后台仍是一条流程</td><td class="mono">680a6ed</td><td>见 4.3.19</td></tr>
 <tr><td>24</td><td>运行页胶囊待机不再写「进行中」；试验列表整行可点</td><td class="mono">4752613</td><td>见 4.3.20</td></tr>
+<tr><td>25</td><td>窗口默认 1280×820 不再强制撑大；运行页/定位页小窗口适配</td><td class="mono">>PH<</td><td>见 4.3.21</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -368,6 +369,17 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <li><code>Views\PageRunList.xaml.cs</code>：行 <code>Border</code> 加透明背景（让命中测试覆盖整行）、手形光标、悬停浅底，<code>MouseLeftButtonUp</code> 调同一个 <code>GoRun</code>（有报告进结果页、无报告进执行页，与原「打开」口径一致）；「打开」按钮保留，按钮自己吃掉点击，不会连跳两次。</li>
 </ul>
 <div class="note"><b>验证：</b>编译 0 错；自检 <code>107/109</code> 基线；<code>--smoke</code> 末行 <code>SMOKE DONE</code>、无 FAIL；截图 <code>run_b52.png</code>：待机时三段全部「待开始」、无蓝框；<code>runlist_b52.png</code>：列表版式不变。</div>
+<h3>4.3.21 批 2-B-20 · 窗口不再强制撑大 + 小窗口逐页验证（<span class="mono">>PH<</span>）</h3>
+<p>用户口径：<b>「缩小窗口一样显示正常，这就是适配，你为啥非得窗口拉那么大」</b>。也就是要求验证一律在小窗口下做，而不是每次都把窗口拉成 1680 宽截图。</p>
+<ul>
+<li><b>根因</b>：<code>Shell\AppShell.xaml.cs</code> 在 <code>Init</code> 里把窗口强撑到 1680×1000（<code>Math.Max(owner.Width, 1680)</code>），且 <code>MainWindow.xaml</code> 写死 <code>WindowState="Maximized"</code>，所以窗口永远大、窄窗口状态从来没被验证过。</li>
+<li><code>MainWindow.xaml</code>：<code>Width=1280 Height=820 WindowState="Normal"</code>，加 <code>MinWidth=960 MinHeight=600</code>；最大化由用户自己点。</li>
+<li><code>Shell\AppShell.xaml.cs</code>：删掉撑大逻辑，默认 1280×820，只在工作区更小时往回收；新增截图钩子环境变量 <code>AFD_WIN_W</code> / <code>AFD_WIN_H</code>，取证脚本可指定窗口尺寸。</li>
+<li><code>Views\PageSampleRun.xaml</code>：整页包进 <code>ScrollViewer</code>（<code>RunScroll</code>），窗口够高时无滚动条、<code>*</code> 行照常铺满；<code>FitViewport()</code> 按视口高度回填 <code>MainGrid.MinHeight</code>（下限 520），窗口变矮改滚动而不裁内容。输出控制卡的操作按钮组由 <code>StackPanel</code> 改 <code>WrapPanel</code>（窄窗口折行，不再被右边界裁掉），按钮 Padding 14,5→12,4、间距 10→8/6。</li>
+<li>曲线最小高度下调（主曲线 170→110，样品段三小图 140→100），小窗口优先保证「输出控制 + 实时读数 + 曲线」都能进一屏。</li>
+<li><code>Views\PageLocation.xaml</code>：当前位置的三个读数（高度 / 距离 / 旋转）由三列等分 <code>Grid</code> 改 <code>WrapPanel</code>（每格 <code>MinWidth=78</code>），窄窗口折成两行、读数不再被裁；宽窗口仍是一行三格。</li>
+</ul>
+<div class="note"><b>验证（全部在 <code>1100×700</code> 小窗口下取证）：</b>运行页 / 信息页 / 定位页 / 试验列表 / 工作台 / 报告 / 新建试验 / 热电偶校准 / 热流校准 / 通讯诊断 / 设置 / 结果页 12 页逐张截图过；输出控制 8 个按钮全可见、定位页三个读数完整、表格与卡片无横向裁切；内容比视口高的页（信息 / 工作台 / 结果）由页面自己的滚动区承接到视口外。<b>大窗口回归：</b><code>1500×900</code> 下运行页按钮回到一行靠右、定位页三读数回到一行三格，版式未退化。编译 0 错、自检 <code>107/109</code> 基线、<code>--smoke</code> 末行 <code>SMOKE DONE</code>。</div>
 <h3>4.4 批 2 剩余（计划）</h3>
 <div class="note">信息页、定位页、运行页、结果页、试验列表、工作台、新建试验七项已做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code> / <code>72ed635</code> / <code>ce4c699</code> / <code>47e1826</code>）。剩下：</div>
 <ol>
@@ -443,6 +455,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 2-B-17</td><td>页头删 item 类型标签（UiExpHead 去 UiTag、删 TypeName/TypeKind 属性、Binder 不再赋 ItemLabel）；轮询 1.5s → 1.0s</td><td class="mono">337e6bf</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>basic_b47</code></td><td><code>git revert 337e6bf</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-18</td><td>段内步骤按段显示：FlowDefinitions 加 Segments（MAIN 三段 / TEMP·HEAT 单段）、FlowProgressView 只渲染当前段并按段内计数、卡头显示 SegmentLabel；待执行行不再写状态字</td><td class="mono">680a6ed</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>run_b51</code></td><td><code>git revert 680a6ed</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-19</td><td>运行页胶囊待机状态修正（StageIndex 待机 -1 + IsRunning + XAML MultiDataTrigger，三段默认「待开始」）；试验列表整行可点（Transparent 命中 + 手形光标 + 悬停浅底 + 同一跳转）</td><td class="mono">4752613</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>run_b52</code> / <code>runlist_b52</code></td><td><code>git revert 4752613</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-20</td><td>窗口默认 1280×820、不再强制撑大到 1680×1000（去掉 Maximized）；运行页整页 ScrollViewer + 输出控制按钮 WrapPanel + 曲线最小高下调；定位页三读数改 WrapPanel；截图钩子支持 AFD_WIN_W/H</td><td class="mono">>PH<</td><td>编译 0 错；自检 107/109；冒烟全 OK；12 页 1100×700 截图 + 1500×900 回归</td><td><code>git revert PH2</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 

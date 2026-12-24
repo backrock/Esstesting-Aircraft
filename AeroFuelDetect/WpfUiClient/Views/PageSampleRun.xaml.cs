@@ -43,6 +43,19 @@ namespace WpfAppUI.Views
         private ExpHeadBinder? _expHead;
         private string _expItem = "hose";
 
+        /// <summary>页面内容最小高度（小于这个数就滚动）：页头 + 胶囊 + 输出控制 + 读数 + 曲线最小高之和的下限。</summary>
+        private const double MinContentHeight = 520;
+
+        /// <summary>把主 Grid 的最小高度对齐到视口（减 20,20 外边距），窗口矮时不挤压、改滚动。</summary>
+        private void FitViewport()
+        {
+            if (MainGrid == null || RunScroll == null) return;
+            var vh = RunScroll.ViewportHeight;
+            if (double.IsNaN(vh) || vh <= 0) return;
+            var want = Math.Max(MinContentHeight, vh - 40);
+            if (Math.Abs(MainGrid.MinHeight - want) > 0.5) MainGrid.MinHeight = want;
+        }
+
         public PageSampleRun()
         {
             InitializeComponent();
@@ -54,8 +67,12 @@ namespace WpfAppUI.Views
             };
             HookPageLifecycle();
 
+            // 小窗口适配（用户 2026-12-24）：Grid 至少占满视口，"*" 行照常铺满；
+            // 窗口小于内容最小需求时由 ScrollViewer 出滚动条，不裁曲线和按钮。
+            RunScroll.SizeChanged += (_, _) => FitViewport();
             Loaded += (_, _) =>
             {
+                FitViewport();
                 AppHost.Current.Bridge.RowTap = OnRowOfMain;
                 RefreshOutputs();
                 Tick(null, EventArgs.Empty);

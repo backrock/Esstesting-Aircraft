@@ -125,7 +125,10 @@
         </Style>
     </views:FlowTestPageBase.Resources>
 
-    <Grid Margin="20">
+    <!-- 小窗口适配（用户 2026-12-24）：整页放进 ScrollViewer，窗口够高时无滚动条、内容照常铺满；
+         窗口变矮/变窄时出滚动条而不是把曲线和按钮裁掉。MinHeight 由 code-behind 按视口高度回填。 -->
+    <ScrollViewer x:Name="RunScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Grid Margin="20" x:Name="MainGrid">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -396,27 +399,28 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Button x:Name="GasBtn" Grid.Column="0" Style="{StaticResource ToggleBtn}" Content="供气"
-                                Margin="0,0,10,0" Click="GasToggle"
+                                Margin="0,0,6,0" Click="GasToggle"
                                 ToolTip="点一下切换：回读是开就发关，回读是关就发开"/>
                         <Button x:Name="IgniteBtn" Grid.Column="1" Style="{StaticResource ToggleBtn}" Content="点火"
-                                Margin="0,0,10,0" Click="IgniteToggle"
+                                Margin="0,0,6,0" Click="IgniteToggle"
                                 ToolTip="点一下切换：回读是开就发关，回读是关就发开"/>
                         <Button x:Name="OilBtn" Grid.Column="2" Style="{StaticResource ToggleBtn}" Content="喷油"
-                                Margin="0,0,10,0" Click="OilToggle"
+                                Margin="0,0,6,0" Click="OilToggle"
                                 ToolTip="点一下切换：回读是开就发关，回读是关就发开"/>
 
-                        <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button Style="{StaticResource UiBtnPrimary}" Content="▶ 开始试验" Padding="14,5" Click="StartTest" Margin="0,0,8,0"/>
-                            <Button Style="{StaticResource UiBtnDanger}" Content="■ 停止" Padding="14,5" Click="StopTest" Margin="0,0,8,0"
+                        <!-- 操作按钮组：窗口变窄时按行折（WrapPanel），不再被右边界裁掉 -->
+                        <WrapPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Style="{StaticResource UiBtnPrimary}" Content="▶ 开始试验" Padding="12,4" Click="StartTest" Margin="0,0,6,0"/>
+                            <Button Style="{StaticResource UiBtnDanger}" Content="■ 停止" Padding="12,4" Click="StopTest" Margin="0,0,6,0"
                                     ToolTip="只终止本页自动流程，不下发任何 PLC 指令（设备停在原地）"/>
-                            <Button x:Name="RestartBtn" Content="↺ 重新开始" Padding="14,5" Click="RestartUi"
-                                    Margin="0,0,8,0" IsEnabled="False"
+                            <Button x:Name="RestartBtn" Content="↺ 重新开始" Padding="12,4" Click="RestartUi"
+                                    Margin="0,0,6,0" IsEnabled="False"
                                     ToolTip="流程停止或结束后才可点：只把阶段与步骤归位，不清试验数据、不发 PLC"/>
-                            <Button Content="⌂ 设备归位" Padding="14,5" Click="Origin" Margin="0,0,8,0"
+                            <Button Content="⌂ 设备归位" Padding="12,4" Click="Origin" Margin="0,0,6,0"
                                     ToolTip="流程在跑先停流程；没跑就发 STOP_TEST（安全队列）"/>
-                            <Button Content="⎙ 报告" Padding="14,5" Click="OpenReport"
+                            <Button Content="⎙ 报告" Padding="12,4" Click="OpenReport"
                                     ToolTip="导出是自动的（试验结束就落盘）：点击打开报告与数据表所在目录。" />
-                        </StackPanel>
+                        </WrapPanel>
                     </Grid>
                 </StackPanel>
             </Border>
@@ -471,7 +475,7 @@
             <Grid Grid.Row="2" Margin="0,12,0,0">
                 <Border x:Name="ChartBox" Style="{StaticResource RunCard}" Padding="8"
                         BorderBrush="{DynamicResource Divider.Line.Brush}">
-                    <controls:StageChartView x:Name="StageChart" MinHeight="170"/>
+                    <controls:StageChartView x:Name="StageChart" MinHeight="110"/>
                 </Border>
 
                 <Grid x:Name="SampleCharts" Visibility="Collapsed">
@@ -490,7 +494,7 @@
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="压力（进口 / 出口）  bar"
                                        FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}"/>
-                            <controls:StageChartView x:Name="PressureChart" MinHeight="140"/>
+                            <controls:StageChartView x:Name="PressureChart" MinHeight="100"/>
                         </DockPanel>
                     </Border>
 
@@ -500,7 +504,7 @@
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="温度（进口 / 出口）  ℃"
                                        FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}"/>
-                            <controls:StageChartView x:Name="TempChart" MinHeight="140"/>
+                            <controls:StageChartView x:Name="TempChart" MinHeight="100"/>
                         </DockPanel>
                     </Border>
 
@@ -510,7 +514,7 @@
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="流量（油管）  L/min"
                                        FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}"/>
-                            <controls:StageChartView x:Name="FlowChart" MinHeight="140"/>
+                            <controls:StageChartView x:Name="FlowChart" MinHeight="100"/>
                         </DockPanel>
                     </Border>
                 </Grid>
@@ -565,5 +569,6 @@
              这里只留一个隐藏的占位，保证基类接口不变、也不占布局。 -->
         <TextBlock x:Name="CondResult" Visibility="Collapsed" Grid.Row="2" Grid.Column="1"/>
     </Grid>
+    </ScrollViewer>
 </views:FlowTestPageBase>
 
