@@ -127,6 +127,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>18</td><td>通讯诊断页按原型 diag 重排</td><td class="mono">ee491c4</td><td>见 4.3.14</td></tr>
 <tr><td>19</td><td>新增设置页（语言 / 主题入口迁入）</td><td class="mono">51d8085</td><td>见 4.3.15</td></tr>
 <tr><td>20</td><td>删除探针台页面</td><td class="mono">7d66c66</td><td>见 4.3.16</td></tr>
+<tr><td>21</td><td>信息页 / 定位页底部流程按钮改为「下一步 → 定位 / 下一步 → 执行」</td><td class="mono">PH</td><td>见 4.3.17</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -329,6 +330,14 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <h3>4.3.16 批 2-B-15 · 删除探针台页面（7d66c66）</h3>
 <p>探针台入口此前已从导航移除（用户明确以后不用），本轮把代码一起清掉：<code>Views\PageProbeConsole.xaml</code> / <code>.xaml.cs</code> 两个文件删除，<code>Nav.Create</code> 去掉 <code>"PageProbeConsole"</code> 分支；全工程再无 <code>PageProbeConsole</code> 引用。编译 0 错，自检 107/109 基线，冒烟全 OK。</p>
 <div class="note"><b>格窗口截图仍靠 TEMP-SHOT 钩子：</b><code>Shell\AppShell.xaml.cs</code> 里的 <code>AFD_START_VIEW</code> / <code>AFD_SHOT</code> / <code>dpi.txt</code> 临时钩子还在用（截图唯一可靠通道），全部页面改版验完、交付前统一删并重编译。</div>
+<h3>4.3.17 批 2-B-16 · 流程「下一步」按钮（<span class="mono">PH</span>）</h3>
+<p>用户口径：把流程跳转按钮的名字统一成「下一步 → 目标页」，而不是只写目标页名。改动两处，协议 / 流程逻辑一律不动：</p>
+<ul>
+<li><b>信息页</b> <code>Views\PageBasicInfo.xaml</code>：底部按钮文案 <code>定位 →</code> 改为 <code>下一步 → 定位</code>，<code>Click="GoLoc"</code> 与跳转目标（<code>PageLocation</code> + <code>item=</code> 本试验）不变；<code>ToolTip</code> 同步改为「下一步：进本试验的定位页（位置定位）」。</li>
+<li><b>定位页</b> <code>Views\PageLocation.xaml</code>：在最外层 Grid 的 <code>Row="4"</code>（原有空行）加一行按钮 <code>下一步 → 执行</code>，<code>ColumnSpan="2"</code>、左对齐、<code>Margin="0,12,0,0"</code>，落在「尚未下发。」结果提示下方；<code>PageLocation.xaml.cs</code> 新增 <code>GoRun</code>：<code>Nav.Go(this, "PageSampleRun", "item=" + _item)</code>，直接进本试验的执行页。</li>
+<li>两页按钮都走隐式 <code>UiBtnBase</code> 白底样式（与用户截图里那个白底细边按钮一致），只有信息页的「保存」仍是 <code>UiBtnPrimary</code>。</li>
+</ul>
+<div class="note"><b>验证：</b>编译 <code>已成功生成。 / 0 个错误</code>；自检 <code>107/109</code> 基线（PT100 断线哨兵既有 2 项）；<code>--smoke</code> 末行 <code>SMOKE DONE</code>、无 FAIL；截图 <code>basic_b45.png</code>（按钮显示「下一步 → 定位」）、<code>loc_b45.png</code>（底部新增「下一步 → 执行」）。</div>
 <h3>4.4 批 2 剩余（计划）</h3>
 <div class="note">信息页、定位页、运行页、结果页、试验列表、工作台、新建试验七项已做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code> / <code>72ed635</code> / <code>ce4c699</code> / <code>47e1826</code>）。剩下：</div>
 <ol>
@@ -400,6 +409,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 2-B-13</td><td>通讯诊断页按原型 <code>diag</code> 重排（三链路卡 + 应答帧/PLC 配置 + 日志表）</td><td class="mono">ee491c4</td><td>编译 0 错；自检 107/109；<code>diag_b41</code></td><td><code>git revert ee491c4</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-14</td><td>新增设置页（主题 浅色/深蓝、语言 中文/English 置灰、路径、关于），左菜单「设置」改为路由进本页</td><td class="mono">51d8085</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>settings_b43</code></td><td><code>git revert 51d8085</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-15</td><td>删除探针台页面 <code>PageProbeConsole</code>（文件 + 路由分支）</td><td class="mono">7d66c66</td><td>编译 0 错；自检 107/109；冒烟全 OK</td><td><code>git revert 7d66c66</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-16</td><td>信息页「定位 →」改「下一步 → 定位」；定位页底部加「下一步 → 执行」（新增 <code>GoRun</code> 跳执行页）</td><td class="mono">PH</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>basic_b45</code> / <code>loc_b45</code></td><td><code>git revert PH</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 

@@ -394,6 +394,9 @@ namespace WpfAppUI.Views
         }
 
         private void GoBack(object sender, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageRunList", "item=" + _item);
+
+        /// <summary>底部「下一步 → 执行」：直接进本试验的执行页（样品测试运行）。</summary>
+        private void GoRun(object sender, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageSampleRun", "item=" + _item);
     }
 }
 
