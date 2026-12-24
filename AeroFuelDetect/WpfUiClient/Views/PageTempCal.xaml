@@ -138,9 +138,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <TextBlock Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0"
-                           Style="{StaticResource CalHeadSub}"
-                           Text="一段流程：预燃 → 定位到位 → 热电偶燃烧计时 → 结束（不回原点）"/>
+            <!-- 流程说明与右栏「段内步骤」重复，窄窗口下还会挤按钮，直接删除（用户 2026-12-24） -->
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource UiBtnPrimary}" Content="▶ 开始" Padding="14,5" Margin="0,0,8,0" Click="StartTest"/>
@@ -186,7 +184,7 @@
 
                     <StackPanel Margin="12,10,12,2">
                         <!-- 七路热电偶 + 平均值（与运行页同一套阶段值，Gated 闸门在 VM 里） -->
-                                                <!-- 十二项读数：七路热电偶 + 水流 / 热流，全部取现场实时值（与运行页同一口径） -->
+                        <!-- 只留七路热电偶 + 平均值（AVG）：水流 / 热流那些项热电偶校准用不上（用户 2026-12-24 口径） -->
                         <UniformGrid Columns="4">
                             <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="1# 热电偶 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.T1Display}" Style="{StaticResource CalValue}"/></StackPanel></Border>
                             <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="2# 热电偶 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.T2Display}" Style="{StaticResource CalValue}"/></StackPanel></Border>
@@ -196,14 +194,6 @@
                             <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="6# 热电偶 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.T6Display}" Style="{StaticResource CalValue}"/></StackPanel></Border>
                             <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="7# 热电偶 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.T7Display}" Style="{StaticResource CalValue}"/></StackPanel></Border>
                             <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="热电偶平均值 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Avg.AvgFiveDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="水流速率 L/min" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Top.WaterRateDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="进水口温度 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Top.WaterInDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="出水口温度 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Top.WaterOutDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="热流速率 W" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Top.HeatRateDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="热通量 kW/m²" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Top.HeatFluxDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="流体压力 bar" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.PressureDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="流体温度 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.FluidTempDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="流体流量 L/min" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.FlowDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
                         </UniformGrid>
                     </StackPanel>
                 </StackPanel>

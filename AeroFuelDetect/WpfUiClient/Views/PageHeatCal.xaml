@@ -138,9 +138,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <TextBlock Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0"
-                           Style="{StaticResource CalHeadSub}"
-                           Text="一段流程：预燃 → 定位到位 → 热流燃烧计时 → 结束（不回原点）"/>
+            <!-- 流程说明与右栏「段内步骤」重复，窄窗口下还会挤按钮，直接删除（用户 2026-12-24） -->
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource UiBtnPrimary}" Content="▶ 开始" Padding="14,5" Margin="0,0,8,0" Click="StartTest"/>

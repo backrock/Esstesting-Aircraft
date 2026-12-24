@@ -132,6 +132,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>23</td><td>样品测试「段内步骤」按段显示（1 / 3），后台仍是一条流程</td><td class="mono">680a6ed</td><td>见 4.3.19</td></tr>
 <tr><td>24</td><td>运行页胶囊待机不再写「进行中」；试验列表整行可点</td><td class="mono">4752613</td><td>见 4.3.20</td></tr>
 <tr><td>25</td><td>窗口默认 1280×820 不再强制撑大；运行页/定位页小窗口适配</td><td class="mono">26e7313</td><td>见 4.3.21</td></tr>
+<tr><td>26</td><td>热电偶校准页实时读数精简、两校准页头部冗余说明删除</td><td class="mono">PHID</td><td>见 4.3.22</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -380,6 +381,16 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <li><code>Views\PageLocation.xaml</code>：当前位置的三个读数（高度 / 距离 / 旋转）由三列等分 <code>Grid</code> 改 <code>WrapPanel</code>（每格 <code>MinWidth=78</code>），窄窗口折成两行、读数不再被裁；宽窗口仍是一行三格。</li>
 </ul>
 <div class="note"><b>验证（全部在 <code>1100×700</code> 小窗口下取证）：</b>运行页 / 信息页 / 定位页 / 试验列表 / 工作台 / 报告 / 新建试验 / 热电偶校准 / 热流校准 / 通讯诊断 / 设置 / 结果页 12 页逐张截图过；输出控制 8 个按钮全可见、定位页三个读数完整、表格与卡片无横向裁切；内容比视口高的页（信息 / 工作台 / 结果）由页面自己的滚动区承接到视口外。<b>大窗口回归：</b><code>1500×900</code> 下运行页按钮回到一行靠右、定位页三读数回到一行三格，版式未退化。编译 0 错、自检 <code>107/109</code> 基线、<code>--smoke</code> 末行 <code>SMOKE DONE</code>。</div>
+<h3>4.3.22 批 2-B-21 · 热电偶校准页只留七路热电偶 + AVG，头部冗余说明删除（<span class="mono">PHID</span>）</h3>
+<p>用户口径：<b>「热电偶校准页把 这些字段删掉吧。只留热电偶和AVG」</b>。</p>
+<ul>
+<li><b>删掉的 8 项</b>：水流速率 L/min、进水口温度 ℃、出水口温度 ℃、热流速率 W、热通量 kW/m²、流体压力 bar、流体温度 ℃、流体流量 L/min。热电偶校准只看七路热电偶，进/出水与热流这组读数在本页没有用（要看这些量就是热流校准页）。</li>
+<li><b>保留的 8 格</b>：1#~7# 热电偶 ℃ + 热电偶平均值 ℃（<code>Avg.AvgFiveDisplay</code>，中间 5 项均值）。读数卡由 <code>UniformGrid Columns="4"</code> 的 16 格 4 行收成 8 格 2 行，左边卡片矮下来，曲线卡所在的 <code>*</code> 行自动吃掉多出来的高度。</li>
+<li><b>数据侧一行没动</b>：<code>StageBoardViewModel</code> 的取数闸门、瞬时值表、报告计算段与平均值结算口径全部不变，只是界面不再显示这几格，数据表与报告照旧。</li>
+<li><b>热流校准页不动</b>：<code>PageHeatCal</code> 的进水/出水温度、水流量、热流速率、热通量 8 格照旧保留，该页就是要看这些量。</li>
+<li><b>两页头部卡的「一段流程：预燃 → 定位到位 → 燃烧计时 → 结束（不回原点）」说明删除</b>：这段文字与右栏「段内步骤」列出的 6 步完全重复；窄窗口（1100 宽）下它只剩几个字，<code>TextTrimming</code> 在右对齐 + 列宽不足时还会从左边裁字，越修越难看，索性删掉。删后头部卡只留「标题 + 样品名称标签 + 预燃等待 / 燃烧 时长 + 保存」与右侧四个动作按钮，窄窗口不再挤压。</li>
+</ul>
+<div class="note"><b>验证：</b><code>1100×700</code> 与 <code>1280×820</code> 两档截图：热电偶校准页读数卡两行 8 格、曲线卡铺满剩余高度；热流校准页 8 格与双曲线卡版式未变、头部不再挤压。编译 0 错、自检 <code>107/109</code> 基线。（<code>tempcal_b62</code> / <code>heatcal_b62</code>）</div>
 <h3>4.4 批 2 剩余（计划）</h3>
 <div class="note">信息页、定位页、运行页、结果页、试验列表、工作台、新建试验七项已做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code> / <code>72ed635</code> / <code>ce4c699</code> / <code>47e1826</code>）。剩下：</div>
 <ol>
@@ -456,6 +467,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 2-B-18</td><td>段内步骤按段显示：FlowDefinitions 加 Segments（MAIN 三段 / TEMP·HEAT 单段）、FlowProgressView 只渲染当前段并按段内计数、卡头显示 SegmentLabel；待执行行不再写状态字</td><td class="mono">680a6ed</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>run_b51</code></td><td><code>git revert 680a6ed</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-19</td><td>运行页胶囊待机状态修正（StageIndex 待机 -1 + IsRunning + XAML MultiDataTrigger，三段默认「待开始」）；试验列表整行可点（Transparent 命中 + 手形光标 + 悬停浅底 + 同一跳转）</td><td class="mono">4752613</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>run_b52</code> / <code>runlist_b52</code></td><td><code>git revert 4752613</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-20</td><td>窗口默认 1280×820、不再强制撑大到 1680×1000（去掉 Maximized）；运行页整页 ScrollViewer + 输出控制按钮 WrapPanel + 曲线最小高下调；定位页三读数改 WrapPanel；截图钩子支持 AFD_WIN_W/H</td><td class="mono">26e7313</td><td>编译 0 错；自检 107/109；冒烟全 OK；12 页 1100×700 截图 + 1500×900 回归</td><td><code>git revert 26e7313</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-21</td><td>热电偶校准页实时读数只留 1#~7# + 热电偶平均值（删水流 / 水温 / 热流 / 压力 / 流量 8 格）；两校准页头部「一段流程」冗余说明删除</td><td class="mono">PHID</td><td>编译 0 错；自检 107/109；<code>tempcal_b62</code> / <code>heatcal_b62</code></td><td><code>git revert PHID</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 
