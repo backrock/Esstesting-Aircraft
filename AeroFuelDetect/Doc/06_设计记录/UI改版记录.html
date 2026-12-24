@@ -522,6 +522,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 6-9</td><td>校准/定位页签去掉 WPF 默认虚线焦点框（UiBtnBase 统一 FocusVisualStyle=Null），两个页签固定同高 28、同字号 12.5，切换不再跳尺寸</td><td class="mono">9a18b5b</td><td>编译 0 错；--smoke SMOKE DONE；1100×700 下连切 5 次两页均无虚线框、无尺寸跳动</td><td><code>git revert 9a18b5b</code></td></tr>
 <tr><td>2026-12-24</td><td>批 6-10</td><td>构建产物收敛：WpfAppUI.csproj 把 Platform（AnyCPU→x64）与 OutputPath 无条件钉到 ..\bin，不带 -p:Platform=x64 的 dotnet build 不再生成 WpfUiClient\bin\Debug\net10.0-windows，.gitignore 补 WpfUiClient/bin/</td><td class="mono">73fe74e</td><td>删掉多余目录后分两种方式编译：均只有 ..\bin 产物，WpfUiClient\bin 不存在；--smoke SMOKE DONE</td><td><code>git revert 73fe74e</code></td></tr>
 <tr><td>2026-12-24</td><td>批 6-11</td><td>校准两页页签顺序改为「定位 ｜ 校准」，默认仍停在校准正文；两个页签显式 FocusVisualStyle=Null</td><td class="mono">ce37f15</td><td>编译 0 错；实机鼠标点切：定位在前、切换正常、点过无虚线框</td><td><code>git revert ce37f15</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-12</td><td>草稿冲突三选框按钮文字被裁（按钮遮挡）：DialogButton() 改 Height=28、竖直内边距归零，原 UiBtnGhost 仅 24 高再吃 5+5 内边距只剩 14，装不下 12.5 号字</td><td class="mono">e059ec9</td><td>编译 0 错、冒烟 OK；实机弹框截图核对三个按钮文字完整、不再被按钮框切头切尾</td><td><code>git revert e059ec9</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 
