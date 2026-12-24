@@ -32,11 +32,26 @@ namespace WpfAppUI.Services
         public string Name { get; init; } = "";
     }
 
+    /// <summary>
+    /// 一条流程按“段”切分，只管显示：段内步骤卡一次只显示一段（卡头标「1 / 3」），
+    /// 后台仍是一条从头跑到尾的流程，引擎、步号、报告口径都不变（2026-12-24 用户口径）。
+    /// 步号与 Steps 一一对应（1-based，含首尾），改 Steps 必须同步改这里。
+    /// </summary>
+    public sealed class TestFlowSegment
+    {
+        public string Name { get; init; } = "";
+        public int FromStep { get; init; } = 1;
+        public int ToStep { get; init; } = 1;
+    }
+
     public sealed class TestFlowDefinition
     {
         public string Id { get; init; } = "";
         public string Title { get; init; } = "";
         public IReadOnlyList<TestFlowStep> Steps { get; init; } = Array.Empty<TestFlowStep>();
+
+        /// <summary>显示分段；空 = 不分段（整条流程一次显示）。</summary>
+        public IReadOnlyList<TestFlowSegment> Segments { get; init; } = Array.Empty<TestFlowSegment>();
     }
 
     public sealed class TestFlowSnapshot
@@ -73,6 +88,20 @@ namespace WpfAppUI.Services
         {
             if (def is null || step < 1 || step > def.Steps.Count) return "—";
             return def.Steps[step - 1].Name;
+        }
+
+        /// <summary>步号落在第几段（1-based，段对象一起返回）；没定义分段时返回 (0, null)。</summary>
+        public static (int Index, TestFlowSegment? Segment) SegmentOf(TestFlowDefinition? def, int step)
+        {
+            if (def is null || def.Segments.Count == 0) return (0, null);
+            var total = Math.Max(1, def.Steps.Count);
+            var s = Math.Clamp(step, 1, total);
+            for (var i = 0; i < def.Segments.Count; i++)
+            {
+                var seg = def.Segments[i];
+                if (s >= seg.FromStep && s <= seg.ToStep) return (i + 1, seg);
+            }
+            return (def.Segments.Count, def.Segments[^1]);
         }
 
         /// <summary>把“（页面配置）/（按试验时长）”这类占位换成页面里真实填的值；两页各用自己那套。</summary>
@@ -127,6 +156,13 @@ namespace WpfAppUI.Services
                         Name("等 DM0018 十位（温度到位）"),
                         Name("温度段（页面设定）"),
                         Name("流程结束（不回原点）")
+                    },
+                    // 三段：预热 + 温度段 / 热流段 / 样品段（样品段含最后的回位与结束）。
+                    Segments = new[]
+                    {
+                        new TestFlowSegment { Name = "预热 + 温度段", FromStep = 1, ToStep = 5 },
+                        new TestFlowSegment { Name = "热流段", FromStep = 6, ToStep = 8 },
+                        new TestFlowSegment { Name = "样品段", FromStep = 9, ToStep = 18 }
                     }
                 },
                 // 2026-12-18：热电偶校准与热流校准拆成两条独立流程、两页两张表；
@@ -143,7 +179,8 @@ namespace WpfAppUI.Services
                         Name("等 DM0018 十位（温度到位）"),
                         Name("燃烧计时（热电偶，页面配置）"),
                         Name("流程结束（不回原点）")
-                    }
+                    },
+                    Segments = new[] { new TestFlowSegment { Name = "热电偶校准", FromStep = 1, ToStep = 6 } }
                 },
                 ["HEAT"] = new TestFlowDefinition
                 {
@@ -157,7 +194,8 @@ namespace WpfAppUI.Services
                         Name("等 DM0018 百位（热流到位）"),
                         Name("燃烧计时（热流，页面配置）"),
                         Name("流程结束（不回原点）")
-                    }
+                    },
+                    Segments = new[] { new TestFlowSegment { Name = "热流校准", FromStep = 1, ToStep = 6 } }
                 }
             };
 

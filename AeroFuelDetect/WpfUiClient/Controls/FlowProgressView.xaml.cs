@@ -86,6 +86,17 @@ namespace WpfAppUI.Controls
             set => SetValue(ShowHeaderProperty, value);
         }
 
+        /// <summary>分段显示标签（「1 / 3」）。只有多段流程才非空，页面卡头右上角用它。</summary>
+        public static readonly DependencyProperty SegmentLabelProperty =
+            DependencyProperty.Register(nameof(SegmentLabel), typeof(string), typeof(FlowProgressView),
+                new PropertyMetadata(""));
+
+        public string SegmentLabel
+        {
+            get => (string)GetValue(SegmentLabelProperty);
+            set => SetValue(SegmentLabelProperty, value);
+        }
+
         private void ApplyShowHeader()
             => HeaderHost.Visibility = ShowHeader ? Visibility.Visible : Visibility.Collapsed;
 
@@ -251,9 +262,22 @@ namespace WpfAppUI.Controls
                 var cText = Token("Primary.Text.Brush");
 
                 var rows = new List<StepItem>();
-                for (var i = 0; i < names.Count; i++)
+
+                // 分段显示（2026-12-24 用户口径）：后台仍是一条完整流程，界面一次只画当前段。
+                // 段边界在 Services\FlowDefinitions 的 Segments 里，没定义分段的流程照旧整条显示。
+                var def = FlowDefinitions.Find(FlowId);
+                var (segIndex, seg) = FlowDefinitions.SegmentOf(def, state.Step);
+                var multi = def is not null && def.Segments.Count > 1;
+                var fromStep = multi && seg is not null ? seg.FromStep : 1;
+                var toStep = multi && seg is not null ? Math.Min(seg.ToStep, names.Count) : names.Count;
+                if (fromStep < 1) fromStep = 1;
+                if (toStep < fromStep) toStep = fromStep;
+                SegmentLabel = multi && seg is not null ? $"{segIndex} / {def!.Segments.Count}" : "";
+
+                for (var i = fromStep - 1; i < toStep && i < names.Count; i++)
                 {
-                    var idx = i + 1;
+                    var idx = i + 1;                       // 全程步号（判状态用）
+                    var local = idx - fromStep + 1;        // 段内序号（显示用，和原型一样从 1 数）
                     var completed = done || (state.Step > 0 && idx < state.Step);
                     var isCurrent = !done && idx == state.Step && (running || stopped);
 
@@ -307,13 +331,14 @@ namespace WpfAppUI.Controls
                     }
                     else
                     {
-                        status = en ? "Pending" : "待执行";
+                        // 还没轮到的步不写状态字：和原型一样只留「序号 + 步骤名」一行，少一片“待执行”噪声。
+                        status = "";
                         accent = cGray;
                     }
 
                     rows.Add(new StepItem
                     {
-                        Index = idx.ToString(),
+                        Index = local.ToString(),
                         Name = StepNameText(ShownName(names[i])),
                         Status = status,
                         Accent = accent,
@@ -329,10 +354,12 @@ namespace WpfAppUI.Controls
                 FlowTitle.Visibility = string.IsNullOrWhiteSpace(state.Title) ? Visibility.Collapsed : Visibility.Visible;
                 FlowTitle.Text = FlowTitleText(state.Title);
 
+                // 进度条与「第 x/y 步」都按段内算：一次只演示当前这一段走了多少。
                 var max = Math.Max(1, rows.Count);
+                var completedCount = done ? rows.Count : Math.Max(0, Math.Min(rows.Count, state.Step - fromStep));
                 StepBar.Maximum = max;
-                var completedCount = done ? rows.Count : Math.Max(0, state.Step - 1);
                 StepBar.Value = Math.Min(completedCount, max);
+                var localStep = Math.Min(rows.Count, Math.Max(1, state.Step - fromStep + 1));
 
                 BtnArrived.Visibility = state.ManualGate ? Visibility.Visible : Visibility.Collapsed;
 
@@ -340,8 +367,8 @@ namespace WpfAppUI.Controls
                 {
                     var percent = (int)Math.Round(completedCount * 100.0 / max);
                     Headline.Text = en
-                        ? $"Step {state.Step}/{rows.Count} · {StepNameText(ShownName(state.StepName))}"
-                        : $"第 {state.Step}/{rows.Count} 步 · {ShownName(state.StepName)}";
+                        ? $"Step {localStep}/{rows.Count} · {StepNameText(ShownName(state.StepName))}"
+                        : $"第 {localStep}/{rows.Count} 步 · {ShownName(state.StepName)}";
                     Headline.Foreground = state.ManualGate ? cWarn : cAccent;
                     Subline.Text = en
                         ? $"Elapsed {Elapsed(state.ElapsedMs)} · {completedCount}/{rows.Count} steps done ({percent}%)"
@@ -349,7 +376,7 @@ namespace WpfAppUI.Controls
                 }
                 else if (done)
                 {
-                    Headline.Text = en ? $"All done · {rows.Count} steps" : $"全部完成 · 共 {rows.Count} 步";
+                    Headline.Text = en ? $"All done · {rows.Count} steps" : $"全部完成 · 本段 {rows.Count} 步";
                     Headline.Foreground = cOk;
                     Subline.Text = en ? $"Elapsed {Elapsed(state.ElapsedMs)}" : $"已用 {Elapsed(state.ElapsedMs)}";
                 }
@@ -362,19 +389,19 @@ namespace WpfAppUI.Controls
                     if (string.IsNullOrWhiteSpace(state.Reason))
                     {
                         Subline.Text = en
-                            ? $"Stopped at step {state.Step}/{rows.Count} · elapsed {Elapsed(state.ElapsedMs)}"
-                            : $"停在第 {state.Step}/{rows.Count} 步 · 已用 {Elapsed(state.ElapsedMs)}";
+                            ? $"Stopped at step {localStep}/{rows.Count} · elapsed {Elapsed(state.ElapsedMs)}"
+                            : $"停在第 {localStep}/{rows.Count} 步 · 已用 {Elapsed(state.ElapsedMs)}";
                     }
                     else
                     {
                         Subline.Text = en
-                            ? $"Stopped at step {state.Step}/{rows.Count} · {Localization.Lang.Translate(state.Reason)}"
-                            : $"停在第 {state.Step}/{rows.Count} 步 · {state.Reason}";
+                            ? $"Stopped at step {localStep}/{rows.Count} · {Localization.Lang.Translate(state.Reason)}"
+                            : $"停在第 {localStep}/{rows.Count} 步 · {state.Reason}";
                     }
                 }
                 else
                 {
-                    Headline.Text = en ? $"Not started · {rows.Count} steps" : $"未开始 · 共 {rows.Count} 步";
+                    Headline.Text = en ? $"Not started · {rows.Count} steps" : $"未开始 · 本段 {rows.Count} 步";
                     Headline.Foreground = cGray;
                     Subline.Text = en
                         ? "Press “Start test” to run the steps automatically"
@@ -398,6 +425,7 @@ namespace WpfAppUI.Controls
         private void RenderMissing(string text)
         {
             Steps.ItemsSource = null;
+            SegmentLabel = "";
             Body.Visibility = Visibility.Collapsed;
             Empty.Visibility = Visibility.Visible;
             Empty.Text = text;

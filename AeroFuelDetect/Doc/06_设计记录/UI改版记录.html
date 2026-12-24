@@ -129,6 +129,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>20</td><td>删除探针台页面</td><td class="mono">7d66c66</td><td>见 4.3.16</td></tr>
 <tr><td>21</td><td>信息页 / 定位页底部流程按钮改为「下一步 → 定位 / 下一步 → 执行」</td><td class="mono">5b4da7c</td><td>见 4.3.17</td></tr>
 <tr><td>22</td><td>页头去掉 item 类型标签（「动力软管组件 2」）</td><td class="mono">337e6bf</td><td>见 4.3.18</td></tr>
+<tr><td>23</td><td>样品测试「段内步骤」按段显示（1 / 3），后台仍是一条流程</td><td class="mono">PH</td><td>见 4.3.19</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -348,6 +349,15 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <li>顺带把页头轮询从 1.5 s 改成 1.0 s：<code>b46</code> 截图里页头显示「（未填样品名称）」而下方输入框已有值，是取样时机偏早的竞态；1 s 轮询后 <code>b47</code> 正常显示 <code>CWN570-001</code>。</li>
 </ul>
 <div class="note"><b>验证：</b>编译 0 错；自检 <code>107/109</code> 基线；<code>--smoke</code> 末行 <code>SMOKE DONE</code>、无 FAIL；截图 <code>basic_b47.png</code>：页头只剩「CWN570-001 / GB/T 29592-2013 · 2026.11」。<br><b>留下的同类残留：</b>面包屑与试验列表里的 item 名（如「试验列表 / 动力软管组件 2 / 基本信息」）还在，等用户确认是否一起改。</div>
+<h3>4.3.19 批 2-B-18 · 段内步骤按段显示（<span class="mono">PH</span>）</h3>
+<p>用户口径（两张截图对比：原型一张卡只列本段 6 步、卡头标「1 / 3」；我们一张卡把整条 18 步全列出来）：<b>「风格改成一样，只是显示分段，流程后台还是一个」</b>。也就是只改显示层，引擎、步号、报告口径一条都不动。</p>
+<ul>
+<li><code>Services\FlowDefinitions.cs</code>：新增 <code>TestFlowSegment</code>（段名 + 起止步号，1-based 含首尾），<code>TestFlowDefinition</code> 加 <code>Segments</code> 属性；MAIN 分三段——段 1 步 1~5（预热 + 温度段）、段 2 步 6~8（热流段）、段 3 步 9~18（样品段，含最后的回位与结束）；TEMP / HEAT 各一段。新增 <code>SegmentOf(def, step)</code> 返回「第几段 + 段对象」。</li>
+<li><code>Controls\FlowProgressView.xaml.cs</code>：刷新时按当前步所在段只渲染该段步骤，序号用段内 1..k（和原型一致），进度条、<code>第 x/y 步</code>、停止时的 <code>停在第 x/y 步</code> 全部按段内计数；新增只读依赖属性 <code>SegmentLabel</code>（<code>1 / 3</code>），没分段或单段流程为空串。</li>
+<li>顺带把「还没轮到的步」的「待执行」副行去掉（原型一行只有序号 + 步骤名），只在当前步显示进行中/剩余时间、已过的步显示已完成。</li>
+<li><code>Views\PageSampleRun.xaml</code>：右栏卡头右上角原来写死的「三段流程」改成绑定 <code>Progress.SegmentLabel</code>，空串时整块胶囊隐藏。</li>
+</ul>
+<div class="note"><b>验证：</b>编译 0 错；自检 <code>107/109</code> 基线；<code>--smoke</code> 末行 <code>SMOKE DONE</code>、无 FAIL；截图 <code>run_b51.png</code>：卡头「段内步骤 1 / 3」，只列第 1 段 5 步（开始试验 / 预热 3 秒 / 切到温度校准 / 等设备温度位到位 / 温度段保温 10 秒），待执行行只剩序号 + 步名。</div>
 <h3>4.4 批 2 剩余（计划）</h3>
 <div class="note">信息页、定位页、运行页、结果页、试验列表、工作台、新建试验七项已做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code> / <code>72ed635</code> / <code>ce4c699</code> / <code>47e1826</code>）。剩下：</div>
 <ol>
@@ -421,6 +431,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 2-B-15</td><td>删除探针台页面 <code>PageProbeConsole</code>（文件 + 路由分支）</td><td class="mono">7d66c66</td><td>编译 0 错；自检 107/109；冒烟全 OK</td><td><code>git revert 7d66c66</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-16</td><td>信息页「定位 →」改「下一步 → 定位」；定位页底部加「下一步 → 执行」（新增 <code>GoRun</code> 跳执行页）</td><td class="mono">5b4da7c</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>basic_b45</code> / <code>loc_b45</code></td><td><code>git revert PH</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-17</td><td>页头删 item 类型标签（UiExpHead 去 UiTag、删 TypeName/TypeKind 属性、Binder 不再赋 ItemLabel）；轮询 1.5s → 1.0s</td><td class="mono">337e6bf</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>basic_b47</code></td><td><code>git revert PH</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-18</td><td>段内步骤按段显示：FlowDefinitions 加 Segments（MAIN 三段 / TEMP·HEAT 单段）、FlowProgressView 只渲染当前段并按段内计数、卡头显示 SegmentLabel；待执行行不再写状态字</td><td class="mono">PH</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>run_b51</code></td><td><code>git revert PH</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 
