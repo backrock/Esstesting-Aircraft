@@ -22,6 +22,8 @@ namespace WpfAppUI.ViewModels
     {
         public string No { get; init; } = "";
         public string Kind { get; init; } = "";
+        /// <summary>样品名称（测试报告要带上；旧报告文件名里没有就显示占位横杠）。</summary>
+        public string Sample { get; init; } = "—";
         public string Created { get; init; } = "";
         public string Path { get; init; } = "";
     }
@@ -108,13 +110,19 @@ namespace WpfAppUI.ViewModels
                         .ToList();
                     foreach (var f in files)
                     {
-                        // 报告文件名口径：标题_yyyyMMdd_HHmmss.xlsx（标题里可能自带下划线，所以从尾部认两段时间戳）。
+                        // 报告文件名口径：报告类型_样品名称_yyyyMMdd_HHmmss.xlsx（旧文件没有样品名称这一段）。
+                        // 只按尾部两段时间戳切，中段有样品名称就带上，没有就显示占位横杠。
                         var stem = Path.GetFileNameWithoutExtension(f.Name);
                         var m = System.Text.RegularExpressions.Regex.Match(stem, @"^(.*?)(\d{8})_(\d{6})$");
+                        var head = m.Success ? m.Groups[1].Value.TrimEnd('_') : stem;
+                        var cut = head.IndexOf('_');
+                        var kind = cut > 0 ? head.Substring(0, cut) : head;
+                        var sample = cut > 0 && cut < head.Length - 1 ? head.Substring(cut + 1).Trim() : "—";
                         Recent.Add(new RecentReport
                         {
                             No = m.Success ? $"{m.Groups[2].Value}_{m.Groups[3].Value}" : stem,
-                            Kind = m.Success ? KindName(m.Groups[1].Value.TrimEnd('_')) : "检测报告",
+                            Kind = KindName(kind),
+                            Sample = sample.Length == 0 ? "—" : sample,
                             Created = f.LastWriteTime.ToString("yyyy-MM-dd HH:mm"),
                             Path = f.FullName
                         });

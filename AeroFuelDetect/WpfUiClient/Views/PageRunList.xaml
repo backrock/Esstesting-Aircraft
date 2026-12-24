@@ -66,18 +66,20 @@
                                 BorderBrush="{DynamicResource Divider.Line.Brush}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1.15*"/>
+                                    <ColumnDefinition Width="1.1*"/>
                                     <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="1.1*"/>
                                     <ColumnDefinition Width="1.05*"/>
+                                    <ColumnDefinition Width="0.65*"/>
                                     <ColumnDefinition Width="0.9*"/>
-                                    <ColumnDefinition Width="0.85*"/>
                                     <ColumnDefinition Width="0.6*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="ThNo" Grid.Column="0" Style="{StaticResource RunTh}" Text="试验编号"/>
                                 <TextBlock x:Name="ThKind" Grid.Column="1" Style="{StaticResource RunTh}" Text="试验类型"/>
-                                <TextBlock x:Name="ThStarted" Grid.Column="2" Style="{StaticResource RunTh}" Text="开始时间"/>
-                                <TextBlock x:Name="ThReport" Grid.Column="3" Style="{StaticResource RunTh}" Text="报告"/>
-                                <TextBlock x:Name="ThStatus" Grid.Column="4" Style="{StaticResource RunTh}" Text="状态"/>
+                                <TextBlock x:Name="ThSample" Grid.Column="2" Style="{StaticResource RunTh}" Text="样品名称"/>
+                                <TextBlock x:Name="ThStarted" Grid.Column="3" Style="{StaticResource RunTh}" Text="开始时间"/>
+                                <TextBlock x:Name="ThReport" Grid.Column="4" Style="{StaticResource RunTh}" Text="报告"/>
+                                <TextBlock x:Name="ThStatus" Grid.Column="5" Style="{StaticResource RunTh}" Text="状态"/>
                             </Grid>
                         </Border>
 

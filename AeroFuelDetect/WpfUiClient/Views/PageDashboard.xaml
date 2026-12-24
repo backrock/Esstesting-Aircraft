@@ -162,14 +162,16 @@
                                 BorderBrush="{DynamicResource Divider.Line.Brush}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1.3*"/>
+                                    <ColumnDefinition Width="1.2*"/>
                                     <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="1.1*"/>
                                     <ColumnDefinition Width="1*"/>
                                     <ColumnDefinition Width="0.6*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="报告编号" Style="{StaticResource DashTh}"/>
                                 <TextBlock Grid.Column="1" Text="试验类型" Style="{StaticResource DashTh}"/>
-                                <TextBlock Grid.Column="2" Text="生成时间" Style="{StaticResource DashTh}"/>
+                                <TextBlock Grid.Column="2" Text="样品名称" Style="{StaticResource DashTh}"/>
+                                <TextBlock Grid.Column="3" Text="生成时间" Style="{StaticResource DashTh}"/>
                             </Grid>
                         </Border>
                         <ItemsControl x:Name="RecentHost">
@@ -179,17 +181,19 @@
                                             BorderBrush="{DynamicResource Divider.Line.Brush}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="1.3*"/>
+                                                <ColumnDefinition Width="1.2*"/>
                                                 <ColumnDefinition Width="1*"/>
+                                                <ColumnDefinition Width="1.1*"/>
                                                 <ColumnDefinition Width="1*"/>
                                                 <ColumnDefinition Width="0.6*"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Grid.Column="0" Text="{Binding No}" FontFamily="Consolas"
                                                        FontWeight="SemiBold" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="1" Text="{Binding Kind}" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Column="2" Text="{Binding Created}" VerticalAlignment="Center"
+                                            <TextBlock Grid.Column="2" Text="{Binding Sample}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding Created}" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource Gray.Text.Brush}"/>
-                                            <Button Grid.Column="3" Content="查看" Style="{StaticResource DashBtnSm}"
+                                            <Button Grid.Column="4" Content="查看" Style="{StaticResource DashBtnSm}"
                                                     HorizontalAlignment="Left" Click="OpenReport"/>
                                         </Grid>
                                     </Border>

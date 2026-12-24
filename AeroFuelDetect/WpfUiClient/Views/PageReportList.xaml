@@ -1,0 +1,92 @@
+<Page x:Class="WpfAppUI.Views.PageReportList"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="报告">
+
+    <!-- 版式对齐原型 reports：
+         一张卡 → 卡头（标题 + 搜索 + 刷新）→ 平铺表（一样品一报告一行，统一表头）→ 页脚命名说明。
+         数据只扫 Ui\data\RYREPT2 的 *.xlsx 文件名，不建索引：
+         文件名“报告类型_样品名称_yyyyMMdd_HHmmss.xlsx”，缺样品名的旧文件照样能列出来。 -->
+    <Page.Resources>
+        <Style x:Key="RepCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style x:Key="RepTh" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="RepHint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="20">
+
+            <Border Style="{StaticResource RepCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 卡头 38 高、12 内距、下边线（原型 .card-hd） -->
+                    <Border Grid.Row="0" MinHeight="38" Padding="12,0"
+                            BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Divider.Line.Brush}">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBox x:Name="SearchBox" Width="190" Height="28" Margin="0,0,8,0"
+                                         Padding="8,0" VerticalContentAlignment="Center" FontSize="12"
+                                         ToolTip="按样品名称、报告类型、报告编号搜索"
+                                         TextChanged="OnFilterChanged"/>
+                                <Button Style="{StaticResource UiBtnSm}" Content="刷新" Click="Reload"/>
+                            </StackPanel>
+                            <TextBlock Text="报告列表" FontSize="12.5" FontWeight="SemiBold"
+                                       VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel Grid.Row="1">
+                        <!-- 表头：七列按比例分（1.3 / 1.1 / 1 / 1.1 / .55 / .6 / .75），.cs 里 BuildRow 用同一组比例 -->
+                        <Border Padding="12,7" BorderThickness="0,0,0,1"
+                                Background="{DynamicResource Panel.Background.Brush}"
+                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.3*"/>
+                                    <ColumnDefinition Width="1.1*"/>
+                                    <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="1.1*"/>
+                                    <ColumnDefinition Width="0.55*"/>
+                                    <ColumnDefinition Width="0.6*"/>
+                                    <ColumnDefinition Width="0.75*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Style="{StaticResource RepTh}" Text="样品名称"/>
+                                <TextBlock Grid.Column="1" Style="{StaticResource RepTh}" Text="报告类型"/>
+                                <TextBlock Grid.Column="2" Style="{StaticResource RepTh}" Text="报告编号"/>
+                                <TextBlock Grid.Column="3" Style="{StaticResource RepTh}" Text="生成时间"/>
+                                <TextBlock Grid.Column="4" Style="{StaticResource RepTh}" Text="格式"/>
+                                <TextBlock Grid.Column="5" Style="{StaticResource RepTh}" Text="状态"/>
+                                <TextBlock Grid.Column="6" Style="{StaticResource RepTh}" Text="操作"/>
+                            </Grid>
+                        </Border>
+
+                        <StackPanel x:Name="RowHost"/>
+                        <TextBlock x:Name="EmptyHint" Margin="12,18" Style="{StaticResource RepHint}"
+                                   Text="没有匹配的报告文件。" Visibility="Collapsed"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <TextBlock x:Name="FootHint" Margin="0,12,0,0" Style="{StaticResource RepHint}"
+                       Text="报告来自 Ui\data\RYREPT2，一个文件一行；文件名格式「报告类型_样品名称_日期_时间」，旧文件没有样品名称时该列显示占位横杠。"/>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

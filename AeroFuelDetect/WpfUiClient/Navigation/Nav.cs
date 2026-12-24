@@ -110,6 +110,7 @@ namespace WpfAppUI.Navigation
             "PageDashboard" => new PageDashboard(),
             "PageNewTest" => new PageNewTest(),
             "PageRunList" => new PageRunList(),
+            "PageReportList" => new PageReportList(),
             "PageBasicInfo" => new PageBasicInfo(),
             "PageSampleRun" => new PageSampleRun(),
             "PageTempCal" => new PageTempCal(),

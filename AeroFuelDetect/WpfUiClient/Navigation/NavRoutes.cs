@@ -126,7 +126,7 @@ namespace WpfAppUI.Navigation
                 // 分组：试验
                 Item("nav.newtest", "PageNewTest", "", "＋", "nav.grp.work", crumb: new[] { "nav.newtest" }),
                 Item("nav.tests", "PageRunList", "item=hose2", "≡", "nav.grp.work", badge: true, crumb: new[] { "nav.tests" }),
-                Item("nav.reports", "", "", "⎙", "nav.grp.work", action: "openReports", crumb: new[] { "nav.reports" }),
+                Item("nav.reports", "PageReportList", "", "⎙", "nav.grp.work", crumb: new[] { "nav.reports" }),
 
                 // 分组：校准（两页仍走 item=hose2，页面内容不变）
                 Item("nav.thermoCal", "PageTempCal", "item=hose2", "◇", "nav.grp.cal", crumb: new[] { "nav.thermoCal" }),

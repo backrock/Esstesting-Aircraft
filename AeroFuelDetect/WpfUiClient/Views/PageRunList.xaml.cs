@@ -29,6 +29,7 @@ namespace WpfAppUI.Views
         {
             public string No = "";          // 20261223_162326
             public string Kind = "";        // 热流校准 / 热电偶校准 / 数据 …
+            public string Sample = "—";     // 样品名称（从同一时间戳的报告文件名里取；没有就是占位横杠）
             public DateTime At = DateTime.MinValue;
             public string Started = "";
             public bool HasReport;
@@ -64,6 +65,7 @@ namespace WpfAppUI.Views
             CardTitle.Text = T("试验列表", "Test Runs");
             ThNo.Text = T("试验编号", "Run No.");
             ThKind.Text = T("试验类型", "Test Type");
+            ThSample.Text = T("样品名称", "Sample");
             ThStarted.Text = T("开始时间", "Started");
             ThReport.Text = T("报告", "Report");
             ThStatus.Text = T("状态", "Status");
@@ -85,12 +87,20 @@ namespace WpfAppUI.Views
             _rows.Clear();
 
             var reportStamps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var reportSamples = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             try
             {
                 foreach (var p in Directory.GetFiles(ReportService.ReportDir, "*.xlsx"))
                 {
-                    var st = StampOf(Path.GetFileNameWithoutExtension(p));
-                    if (st.Length > 0) reportStamps.Add(st);
+                    if (Path.GetFileName(p).StartsWith("~$", StringComparison.Ordinal)) continue;
+                    var stem = Path.GetFileNameWithoutExtension(p);
+                    var st = StampOf(stem);
+                    if (st.Length == 0) continue;
+                    reportStamps.Add(st);
+                    // 报告文件名：报告类型_样品名称_时间戳 → 中段就是样品名称（旧文件没有这一段）
+                    var head = stem.Substring(0, stem.IndexOf(st, StringComparison.Ordinal)).TrimEnd('_');
+                    var cut = head.IndexOf('_');
+                    if (cut > 0 && cut < head.Length - 1) reportSamples[st] = head.Substring(cut + 1).Trim();
                 }
             }
             catch (Exception)
@@ -113,6 +123,7 @@ namespace WpfAppUI.Views
                         At = at,
                         Started = at.ToString("yyyy-MM-dd HH:mm"),
                         HasReport = reportStamps.Contains(stamp),
+                        Sample = reportSamples.TryGetValue(stamp, out var sn) && sn.Length > 0 ? sn : "—",
                         DataPath = p
                     });
                 }
@@ -136,7 +147,8 @@ namespace WpfAppUI.Views
             var shown = _rows.Where(r =>
                     (key.Length == 0
                      || r.No.Contains(key, StringComparison.OrdinalIgnoreCase)
-                     || r.Kind.Contains(key, StringComparison.OrdinalIgnoreCase))
+                     || r.Kind.Contains(key, StringComparison.OrdinalIgnoreCase)
+                     || r.Sample.Contains(key, StringComparison.OrdinalIgnoreCase))
                     && (st == 0 || (st == 1 && r.HasReport) || (st == 2 && !r.HasReport)))
                 .ToList();
 
@@ -147,14 +159,14 @@ namespace WpfAppUI.Views
             _ready = true;
         }
 
-        /// <summary>一行：编号 / 类型 / 开始时间 / 报告 / 状态 / 打开（列宽与 XAML 表头一致）。</summary>
+        /// <summary>一行：编号 / 类型 / 样品名称 / 开始时间 / 报告 / 状态 / 打开（列宽与 XAML 表头一致）。</summary>
         private FrameworkElement BuildRow(RunItem r)
         {
             var grid = new Grid();
-            var widths = new[] { 1.15, 1.0, 1.05, 0.9, 0.85, 0.6 };
+            var widths = new[] { 1.1, 1.0, 1.1, 1.05, 0.65, 0.9, 0.6 };
             foreach (var w in widths)
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w, GridUnitType.Star) });
-            // 六列全部按比例分，不留固定宽，窗口变窄时整体压缩（见 XAML 表头注释）
+            // 七列全部按比例分，不留固定宽，窗口变窄时整体压缩（见 XAML 表头注释）
 
             var no = new TextBlock
             {
@@ -178,6 +190,17 @@ namespace WpfAppUI.Views
             Grid.SetColumn(kind, 1);
             grid.Children.Add(kind);
 
+            var sample = new TextBlock
+            {
+                Text = r.Sample,
+                FontSize = 12.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 0, 6, 0)
+            };
+            Grid.SetColumn(sample, 2);
+            grid.Children.Add(sample);
+
             var started = new TextBlock
             {
                 Text = r.Started,
@@ -185,7 +208,7 @@ namespace WpfAppUI.Views
                 Foreground = BrushOr("Gray.Text.Brush", Colors.Gray),
                 VerticalAlignment = VerticalAlignment.Center
             };
-            Grid.SetColumn(started, 2);
+            Grid.SetColumn(started, 3);
             grid.Children.Add(started);
 
             var reports = new TextBlock
@@ -195,7 +218,7 @@ namespace WpfAppUI.Views
                 Foreground = r.HasReport ? BrushOr("Ui.Success.Brush", Colors.SeaGreen) : BrushOr("Gray.Text.Brush", Colors.Gray),
                 VerticalAlignment = VerticalAlignment.Center
             };
-            Grid.SetColumn(reports, 3);
+            Grid.SetColumn(reports, 4);
             grid.Children.Add(reports);
 
             var tag = new Border
@@ -216,7 +239,7 @@ namespace WpfAppUI.Views
                         : BrushOr("Gray.Text.Brush", Colors.Gray)
                 }
             };
-            Grid.SetColumn(tag, 4);
+            Grid.SetColumn(tag, 5);
             grid.Children.Add(tag);
 
             var open = new Button
@@ -229,7 +252,7 @@ namespace WpfAppUI.Views
                 Tag = r
             };
             open.Click += (_, _) => GoRun(r);
-            Grid.SetColumn(open, 5);
+            Grid.SetColumn(open, 6);
             grid.Children.Add(open);
 
             return new Border
