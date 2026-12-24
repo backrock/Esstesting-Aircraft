@@ -1,5 +1,5 @@
 // =============================================================================
-// BasicInfoPageVm：只给“基本信息”页（PageForm1B）用的两个只读引用。
+// BasicInfoPageVm：只给“基本信息”页（PageBasicInfo）用的两个只读引用。
 //
 //   为什么要有这层：1B 一页要同时绑两块内容 —— 十项测试基本信息（Env.BasicInfo）
 //   和九个试验边界条件（AppHost.Current.Cond.BC1..BC9）。原来 1B 的 DataContext

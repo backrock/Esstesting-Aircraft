@@ -31,9 +31,9 @@ namespace WpfAppUI.Views
             SubText.Text = Lang.IsEnglish ? "Form 1A - sub menu" : "Form1A - 子菜单";
         }
 
-        private void Go1B(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm1B", "item=" + _item);
+        private void Go1B(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageBasicInfo", "item=" + _item);
         private void Go1C(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageLocation", "item=" + _item);
-        private void Go1D(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm1D", "item=" + _item);
+        private void Go1D(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageSampleRun", "item=" + _item);
         private void GoThermo(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageThermoCal", "item=" + _item);
         private void Go8F(object s, RoutedEventArgs e)
         {

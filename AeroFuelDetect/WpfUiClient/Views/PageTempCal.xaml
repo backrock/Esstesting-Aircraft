@@ -19,7 +19,7 @@
             </Grid.RowDefinitions>
 
             <!-- ① 上段：本页只剩热电偶校准的两个时长（秒）：预燃等待 + 热电偶燃烧。
-                 2026-12-23：九项“试验边界条件”（SCANSHUC21..29）已移到“基本信息”页（PageForm1B），
+                 2026-12-23：九项“试验边界条件”（SCANSHUC21..29）已移到“基本信息”页（PageBasicInfo），
                  本页不再显示、也不再单独保存。 -->
             <GroupBox Grid.Row="0" Header="流程时长（秒，可编辑，保存写回 IniSetting.ini）">
                 <Grid Margin="{DynamicResource Space.Normal.Thickness}">

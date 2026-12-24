@@ -1,7 +1,7 @@
 ﻿// =============================================================================
-// 样品测试页（PageForm1D）的后台事务 —— MAIN 流程全在这里跑
+// 样品测试页（PageSampleRun）的后台事务 —— MAIN 流程全在这里跑
 //
-// 这个页面就两个文件：PageForm1D.xaml.cs（只摆控件、刷显示）＋ 本文件（后台事务）。
+// 这个页面就两个文件：PageSampleRun.xaml.cs（只摆控件、刷显示）＋ 本文件（后台事务）。
 // 凡是不要 UI 的活都在这里：取帧 → 累加 → 满 1 秒出一行 → 温度段满 120 秒算一次热电偶均值 →
 // 段末补行、关火判段、推进流程（下发动作、等到位、走倒计时）全部在这一个 while 里。
 // 界面只有 300 ms 一次 DrainToUi：把这里的结算结果插成行、刷到顶部。
@@ -27,7 +27,7 @@ using WpfAppUI.ViewModels;
 
 namespace WpfAppUI.Views
 {
-    internal sealed class PageForm1DWork : PageWorkBase
+    internal sealed class PageSampleRunWork : PageWorkBase
     {
         /// <summary>本品流程总步数（含第 1 步“开始试验”，它在 Start 里已经下发）。</summary>
         internal const int StepCount = 18;
@@ -35,7 +35,7 @@ namespace WpfAppUI.Views
         protected override string FlowId => "MAIN";
         protected override int PerStepLimit => StepCount;
 
-        internal PageForm1DWork(CoreApi core, CoreBridge bridge, ConditionsViewModel cond,
+        internal PageSampleRunWork(CoreApi core, CoreBridge bridge, ConditionsViewModel cond,
                                 FlowRowsViewModel flows, StatusBarViewModel status,
                                 ModeWatchViewModel watch, FlowState state)
             : base(core, bridge, cond, flows, status, watch, state)

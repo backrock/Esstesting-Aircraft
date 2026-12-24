@@ -2,7 +2,7 @@
 // 试验流程的唯一入口（2026-12-14 v5：FlowRunner 已经并进来，不再单独一个门面）
 //
 // 结构：
-//   页面 —— PageForm1D.xaml.cs（UI）＋ PageForm1DWork.cs（后台事务，MAIN 流程）
+//   页面 —— PageSampleRun.xaml.cs（UI）＋ PageSampleRunWork.cs（后台事务，MAIN 流程）
 //           PageThermoCal.xaml.cs（UI）＋ PageThermoCalWork.cs（后台事务，CAL 流程）
 //   公共 —— PageWorkBase（两条后台事务共用的“一拍”：取帧、累加、下发、等到位、倒计时、收口）
 //           FlowState（相位/步号/计时/Gate/选择的可变状态，一把锁）
@@ -32,7 +32,7 @@ namespace WpfAppUI.Services
         private readonly StatusBarViewModel _status;
         private readonly ModeWatchViewModel _watch;
 
-        private readonly PageForm1DWork _main;
+        private readonly PageSampleRunWork _main;
         private readonly PageTempCalWork _temp;
         private readonly PageHeatCalWork _heat;
 
@@ -45,7 +45,7 @@ namespace WpfAppUI.Services
             _status = status;
             _watch = watch;
 
-            _main = new PageForm1DWork(core, bridge, cond, flows, status, watch, _state);
+            _main = new PageSampleRunWork(core, bridge, cond, flows, status, watch, _state);
             _temp = new PageTempCalWork(core, bridge, cond, flows, status, watch, _state);
             _heat = new PageHeatCalWork(core, bridge, cond, flows, status, watch, _state);
         }

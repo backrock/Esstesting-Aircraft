@@ -44,9 +44,9 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td class="mono">dashboard 工作台</td><td>无</td><td>新增（当前试验卡 + 状态统计 + 最近报告 + 链路健康）</td><td>批 5</td></tr>
 <tr><td class="mono">tests 试验列表</td><td>无</td><td>新增：扫 <code>RYDATA</code> 文件名，一文件一行</td><td>批 5</td></tr>
 <tr><td class="mono">new 新建试验</td><td>无</td><td>新增：6 类试样选型，只做流程导航</td><td>批 5</td></tr>
-<tr><td class="mono">exp/info 基本信息</td><td><code>PageForm1B</code> + <code>ConditionsViewModel</code>（另有 <code>PageForm1A</code>/<code>PageForm6</code> 两个旧壳）</td><td>合并改造；旧壳退役出导航</td><td>批 2</td></tr>
+<tr><td class="mono">exp/info 基本信息</td><td><code>PageBasicInfo</code>（原名 <code>PageForm1B</code>）+ <code>ConditionsViewModel</code>（另有 <code>PageForm1A</code>/<code>PageForm6</code> 两个旧壳）</td><td>合并改造；旧壳退役出导航</td><td>批 2</td></tr>
 <tr><td class="mono">exp/loc 定位</td><td><code>PageLocation</code></td><td>重排：左目标表 + 右侧实时/目标两个读数卡</td><td>批 2</td></tr>
-<tr><td class="mono">exp/run 运行</td><td><code>PageForm1D</code></td><td>重排：输出开关 + 阶段胶囊 + 读数卡 + 按单位拆图 + 右侧步骤卡</td><td>批 2</td></tr>
+<tr><td class="mono">exp/run 运行</td><td><code>PageSampleRun</code>（原名 <code>PageForm1D</code>）</td><td>重排：输出开关 + 阶段胶囊 + 读数卡 + 按单位拆图 + 右侧步骤卡</td><td>批 2</td></tr>
 <tr><td class="mono">exp/result 结果</td><td>无（报告生成后只弹提示）</td><td>新增：只读关键值 + 打开报告文件</td><td>批 2</td></tr>
 <tr><td class="mono">cal/temp 热电偶校准</td><td><code>PageTempCal</code></td><td>与热流页统一成同一套 calPage 版式</td><td>批 3</td></tr>
 <tr><td class="mono">cal/heat 热流校准</td><td><code>PageHeatCal</code></td><td>同上</td><td>批 3</td></tr>
@@ -83,7 +83,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 </ol>
 
 <h3>3.3 仍待处理：宿主从 Frame 换成 ContentControl</h3>
-<div class="note"><b>约束：</b>WPF 的 <code>Page</code> 只能挂在 <code>Frame</code>/<code>NavigationWindow</code>/<code>Window</code> 下，直接塞进 <code>ContentControl</code> 会抛「Page can only be hosted by a Frame…」。所以这一步必须与页面基类改造一起做：12 个页面类从 <code>Page</code> 改成 <code>UserControl</code>，同时把 <code>Nav.Go</code> 的 <code>frame.Navigate(page)</code> 换成 <code>Content = page</code>（赋值前先 <code>Content = null</code>，避免双父级异常），并改 <code>SmokeRunner</code> 取页面的方式。<br>该步会动到 <code>PageForm1B/1D/PageTempCal/PageHeatCal</code> 四个当前有未提交改动的文件，因此排在批 1 与壳层换版一起做，避免和未完成改动混提交。</div>
+<div class="note"><b>约束：</b>WPF 的 <code>Page</code> 只能挂在 <code>Frame</code>/<code>NavigationWindow</code>/<code>Window</code> 下，直接塞进 <code>ContentControl</code> 会抛「Page can only be hosted by a Frame…」。所以这一步必须与页面基类改造一起做：12 个页面类从 <code>Page</code> 改成 <code>UserControl</code>，同时把 <code>Nav.Go</code> 的 <code>frame.Navigate(page)</code> 换成 <code>Content = page</code>（赋值前先 <code>Content = null</code>，避免双父级异常），并改 <code>SmokeRunner</code> 取页面的方式。<br>该步会动到 <code>PageBasicInfo</code>（原 PageForm1B）/ <code>PageSampleRun</code>（原 PageForm1D）/ <code>PageTempCal</code> / <code>PageHeatCal</code> 四个页面文件，因此排在批 1 与壳层换版一起做，避免和未完成改动混提交。</div>
 
 <h2>4 分批计划与改动点清单</h2>
 

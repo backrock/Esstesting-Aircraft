@@ -14,8 +14,8 @@ namespace WpfAppUI.Views
         }
 
         private void GoFuelImpact(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm6");
-        private void GoForm8A(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm1B", "item=hose2");
-        private void GoForm8E(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm1D", "item=hose2");
+        private void GoForm8A(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageBasicInfo", "item=hose2");
+        private void GoForm8E(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageSampleRun", "item=hose2");
         private void GoForm8F(object s, RoutedEventArgs e)
         {
             // 报告查询：程序的检测报告固定写在 ReportDir（Ui\data\RYREPT2），直接开这个目录，不判断内容。

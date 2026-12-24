@@ -19,7 +19,7 @@ namespace WpfAppUI.Views
     ///   - 供气 / 点火 / 喷油 六个按钮并成三个：按钮文字就是回读状态，点一下切到相反状态；
     ///   - 数据照旧：表格控件没了，SampleRows / RawRows 仍在后台累积，导出与报告完全不受影响。
     /// </summary>
-    public partial class PageForm1D : FlowTestPageBase
+    public partial class PageSampleRun : FlowTestPageBase
     {
         protected override string FlowId => "MAIN";
         protected override string ViewMode => "sample";
@@ -38,7 +38,7 @@ namespace WpfAppUI.Views
 
         private readonly DispatcherTimer _ui = new() { Interval = TimeSpan.FromSeconds(1) };
 
-        public PageForm1D()
+        public PageSampleRun()
         {
             InitializeComponent();
             // 本页只持自己的页面 VM（引用五个窄模型），不再有外壳 VM。

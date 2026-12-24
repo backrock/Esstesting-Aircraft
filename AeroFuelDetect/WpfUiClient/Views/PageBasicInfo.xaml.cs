@@ -19,14 +19,14 @@ namespace WpfAppUI.Views
     /// 数据仍是同一份实例（AppHost.Current.Env.BasicInfo / AppHost.Current.Cond），
     /// 三个试验页只是不再显示这些框，读写通道没变。
     /// </summary>
-    public partial class PageForm1B : Page
+    public partial class PageBasicInfo : Page
     {
         // 页面只持自己的 VM，运行时数据从 AppHost 的窄模型取，不再直接读窗口数据。
         
         
         private string _item = "hose";
 
-        public PageForm1B()
+        public PageBasicInfo()
         {
             InitializeComponent();
             // 页面由 Nav 缓存，状态在本页自己的 VM 里，不跨页污染。

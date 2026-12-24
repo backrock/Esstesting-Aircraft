@@ -92,9 +92,9 @@ namespace WpfAppUI.Navigation
             // ① 试验业务：旧工程原样，命名与旧窗体一致。
             //    报告查询已改成"直接打开检测报告文件夹"，不再需要旧 Form8 宿主页。
             var hose2 = Page("nav.hose2", "PageForm1A", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder);
-            hose2.Children.Add(Page("nav.basic", "PageForm1B", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder, "nav.basic"));
+            hose2.Children.Add(Page("nav.basic", "PageBasicInfo", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder, "nav.basic"));
             hose2.Children.Add(Page("nav.position", "PageLocation", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder, "nav.position"));
-            hose2.Children.Add(Page("nav.sample", "PageForm1D", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder, "nav.sample"));
+            hose2.Children.Add(Page("nav.sample", "PageSampleRun", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder, "nav.sample"));
             hose2.Children.Add(Page("nav.thermoCal", "PageTempCal", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder, "nav.thermoCal"));
             hose2.Children.Add(Page("nav.heatCal", "PageHeatCal", "item=hose2", "nav.root", "nav.flame", ItemPlaceholder, "nav.heatCal"));
 
