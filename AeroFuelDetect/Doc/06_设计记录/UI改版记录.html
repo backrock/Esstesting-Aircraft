@@ -516,7 +516,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 6-3</td><td>结果页按实例取数：run= 参数解析 → run.json 元信息 + 实例身份条（编号/状态/开始/时长/报告）、试验信息取实例 basic 快照；新增「原始数据」卡读 raw.jsonl（首屏 200 行 + 加载更多 + 导出 xlsx + 实例目录），KPI 取该实例数据；RunStore.ReadRawRows 统一解析，页面不碰 JSONL 格式</td><td class="mono">1e5f82e</td><td>编译 0 错；<code>--smoke</code> SMOKE DONE；1100×700 截图（20 行原始数据、KPI 与实例一致）</td><td><code>git revert 1e5f82e</code></td></tr>
 <tr><td>2026-12-24</td><td>批 6-4</td><td>校准页「校准｜定位」页签：定位内容抽成 <code>Controls\LocationPanel</code>（<code>PageLocation</code> 变薄壳，只留页头卡与「下一步 → 执行」），热电偶校准 / 热流校准页顶部加两页签，切页签只切显示、校准流程本体不动；定位面板只有一块、坐标只有一份，所有流程共享</td><td class="mono">51b72f3</td><td>编译 0 错；<code>--smoke</code> SMOKE DONE；1100×700 截图（校准页签、定位页签、热流校准页签、定位页外壳）</td><td><code>git revert 51b72f3</code></td></tr>
 <tr><td>2026-12-24</td><td>批 6-5</td><td>面包屑去掉旧工程 item 分组名：占位符改显示「试验类型」（样品测试），不再出现「动力软管组件 2」这类分组键</td><td class="mono">f1ca1a9</td><td>编译 0 错；<code>--smoke</code> SMOKE DONE；1100×700 截图面包屑为「试验列表 / 样品测试 / 结果」</td><td><code>git revert f1ca1a9</code></td></tr>
-<tr><td>2026-12-24</td><td>批 6-6</td><td>校准页页头去掉样品名称标签（校准与样品无关，只留功能模块名）；试验列表补「规格型号 / 操作员」两列（规格型号取 SCANSHUC3，操作员新增 SCANSHUC41 + 信息页「操作员」格），列宽重排为十列自适应</td><td class="mono">PHID</td><td>编译 0 错；1100×700 截图：列表十列、信息页操作员格、校准页无样品标签</td><td><code>git revert PHID</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-6</td><td>校准页页头去掉样品名称标签（校准与样品无关，只留功能模块名）；试验列表补「规格型号 / 操作员」两列（规格型号取 SCANSHUC3，操作员新增 SCANSHUC41 + 信息页「操作员」格），列宽重排为十列自适应</td><td class="mono">fe11e83</td><td>编译 0 错；1100×700 截图：列表十列、信息页操作员格、校准页无样品标签</td><td><code>git revert fe11e83</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 
