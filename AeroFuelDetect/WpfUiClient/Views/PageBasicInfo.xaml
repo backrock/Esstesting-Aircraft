@@ -361,10 +361,12 @@
                 </StackPanel>
             </Border>
 
-            <!-- ============ 按钮行：保存 / 下一步 → 定位 ============ -->
+            <!-- ============ 按钮行：保存 / 存档 / 下一步 → 定位 ============ -->
             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                 <Button Style="{StaticResource UiBtnPrimary}" Content="保存" Padding="14,5" Click="Save"
                         ToolTip="一次写回：十项基本信息 + 九项边界条件到 IniSetting.ini"/>
+                <Button x:Name="ArchiveBtn" Content="存档" Padding="14,5" Margin="8,0,0,0" Click="Archive"
+                        ToolTip="把这条未开始的试验存档（状态仍是未开始，不再被新建覆盖）"/>
                 <Button Content="下一步 → 定位" Padding="14,5" Margin="8,0,0,0" Click="GoLoc"
                         ToolTip="下一步：进本试验的定位页（位置定位）"/>
                 <TextBlock x:Name="SaveHint" VerticalAlignment="Center" Margin="14,0,0,0" TextWrapping="Wrap"

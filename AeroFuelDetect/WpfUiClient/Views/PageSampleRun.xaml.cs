@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -80,6 +81,9 @@ namespace WpfAppUI.Views
 
                 var it = AppHost.Current.Nav.Get("item");
                 _expItem = string.IsNullOrEmpty(it) ? "hose" : it;
+                AdoptRun();
+                AppHost.Current.Bridge.IniLoaded -= OnIniLoaded;
+                AppHost.Current.Bridge.IniLoaded += OnIniLoaded;
                 ExpHead.TabClicked += OnExpTab;
                 _expHead?.Dispose();
                 _expHead = ExpHeadBinder.Attach(ExpHead, _expItem, "run");
@@ -89,12 +93,27 @@ namespace WpfAppUI.Views
                 _ui.Stop();
                 // 只摘自己挂的那个口子，别的页面接管了就不动。
                 if (AppHost.Current.Bridge.RowTap == OnRowOfMain) AppHost.Current.Bridge.RowTap = null;
+                AppHost.Current.Bridge.IniLoaded -= OnIniLoaded;
                 ExpHead.TabClicked -= OnExpTab;
                 _expHead?.Dispose();
                 _expHead = null;
             };
             _ui.Tick += Tick;
         }
+
+        /// <summary>运行页的样品名称跟这条试验实例走（导航带了 run= 就按编号取，否则取进行中/草稿那条）。</summary>
+        private void AdoptRun()
+        {
+            var runs = AppHost.Current.Runs;
+            var runId = AppHost.Current.Nav.Get("run");
+            var run = string.IsNullOrEmpty(runId)
+                ? runs.Current
+                : runs.Items.FirstOrDefault(r => string.Equals(r.RunId, runId, StringComparison.Ordinal));
+            if (run is null || string.IsNullOrWhiteSpace(run.Sample)) return;
+            AppHost.Current.Env.BasicInfo.SampleName = run.Sample;
+        }
+
+        private void OnIniLoaded() => AdoptRun();
 
         /// <summary>页头卡四个页签：信息 / 定位 / 运行 / 结果（结果页下一批接入，本批只提示）。</summary>
         private void OnExpTab(object? sender, string tab)

@@ -1,65 +1,69 @@
+// =============================================================================
+// PageRunList：试验列表（试验实例口径，2026-12-24 批 6-2）
+//   数据源 = RunStore.Items（一条试验实例一行），不再扫 RYDATA 文件名：
+//     内存是唯一真源，RunStore.Changed 一到就重画；冷启动扫一次盘，右侧「刷新」按钮兜底。
+//   状态词表：未开始 / 进行中 / 已完成 / 已中止 / 已中断（词表可扩展，见 RunState）。
+//   点击规则（用户口径）：
+//     有试验在跑  → 点任何一行都进那条正在跑的运行页，并提示「当前有试验正在运行」；
+//     没有在跑    → 未开始进信息页（只填表），已完成/已中止/已中断进结果页（只读历史数据）。
+//   校准（热电偶/热流）不建实例，所以本表只有样品测试。
+// =============================================================================
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
+using WpfAppUI.Controls.Ui;
 using WpfAppUI.Localization;
 using WpfAppUI.Services;
 
 namespace WpfAppUI.Views
 {
-    /// <summary>
-    /// 试验列表（原 Form1A 五点按钮页，2026-12-24 批 2-B-5 按原型 tests 重排）。
-    ///
-    /// 数据口径（用户定）：扫目录文件名，一个文件一行，不建索引、不按样品去重：
-    ///   - Ui\data\RYDATA\*.xlsx  → 一行（文件名 yyyyMMdd_HHmmss_类型）；
-    ///   - Ui\data\RYREPT2\*.xlsx → 同一时间戳有报告，该行状态记「完成」，否则「仅数据」。
-    /// 行内「打开」按原型跳页：有报告的进结果页，没有的进样品测试页（都带当前 item 参数，
-    /// 四流程页入口因此不丢）。页内不读写试验数据，只做列表与跳转。
-    /// </summary>
     public partial class PageRunList : Page
     {
-        private static readonly Regex StampRe = new Regex(@"(\d{8}_\d{6})", RegexOptions.Compiled);
+        private const string DefaultItem = "hose2";
 
-        /// <summary>表里的一行（一个数据文件）。</summary>
-        private sealed class RunItem
-        {
-            public string No = "";          // 20261223_162326
-            public string Kind = "";        // 热流校准 / 热电偶校准 / 数据 …
-            public string Sample = "—";     // 样品名称（从同一时间戳的报告文件名里取；没有就是占位横杠）
-            public DateTime At = DateTime.MinValue;
-            public string Started = "";
-            public bool HasReport;
-            public string DataPath = "";
-        }
-
-        private readonly string _item;
-        private readonly List<RunItem> _rows = new List<RunItem>();
+        private readonly RunStore _runs;
+        private readonly DispatcherTimer _tick;
+        /// <summary>进行中那一行的「时长」文本块，每秒只改这一格，不整表重画。</summary>
+        private readonly Dictionary<string, TextBlock> _durationCells = new(StringComparer.Ordinal);
         private bool _ready;
+        private bool _hooked;
 
         public PageRunList()
         {
             InitializeComponent();
-            var it = AppHost.Current.Nav.Get("item");
-            _item = string.IsNullOrEmpty(it) ? "hose2" : it;
+            _runs = AppHost.Current.Runs;
 
             ApplyLang();
-            StatusFilter.SelectedIndex = 0;   // 触发一次 SelectionChanged，_ready 为 false 时只重画空表
+            StatusFilter.SelectedIndex = 0;   // 触发一次 SelectionChanged，_ready 为 false 时只记选择
+
+            // 进行中那一行的时长每秒走一格；没有在跑就什么都不做（不扫盘、不重建表）。
+            _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _tick.Tick += (_, _) => TickRunning();
 
             Loaded += (_, _) =>
             {
                 ApplyLang();
-                Scan();
+                if (!_hooked) { _runs.Changed += OnRunsChanged; _hooked = true; }
+                Rebuild();
+                _tick.Start();
                 Lang.Changed += OnLangChanged;
             };
-            Unloaded += (_, _) => Lang.Changed -= OnLangChanged;
+            Unloaded += (_, _) => { _tick.Stop(); Lang.Changed -= OnLangChanged; };
         }
 
         private void OnLangChanged(object? s, EventArgs e) => ApplyLang();
+
+        private void OnRunsChanged()
+        {
+            var app = Application.Current;
+            if (app is not null && !app.Dispatcher.CheckAccess()) { app.Dispatcher.BeginInvoke(new Action(Rebuild)); return; }
+            Rebuild();
+        }
 
         private void ApplyLang()
         {
@@ -68,110 +72,102 @@ namespace WpfAppUI.Views
             ThKind.Text = T("试验类型", "Test Type");
             ThSample.Text = T("样品名称", "Sample");
             ThStarted.Text = T("开始时间", "Started");
+            ThDuration.Text = T("时长", "Duration");
             ThReport.Text = T("报告", "Report");
             ThStatus.Text = T("状态", "Status");
             BtnNewText.Text = T("＋ 新建试验", "＋ New Test");
-            EmptyHint.Text = T("没有匹配的试验文件。", "No matching run files.");
-            FootHint.Text = T("数据来自 Ui\\data\\RYDATA，一个文件一行；同一时间戳在 RYREPT2 里有报告即记「完成」。",
-                              "Rows come from Ui\\data\\RYDATA, one row per file; a report with the same timestamp in RYREPT2 marks the run Done.");
+            RefreshBtn.Content = T("刷新", "Refresh");
+            EmptyHint.Text = T("还没有试验记录。", "No test runs yet.");
+            FootHint.Text = T("一条试验一行（Ui\\data\\runs 下每个实例一份 run.json）；校准不是试验，不进本表。",
+                              "One row per run instance (one run.json under Ui\\data\\runs); calibration is not a run and stays out of this table.");
 
             var keep = StatusFilter.SelectedIndex;
-            StatusFilter.ItemsSource = new[] { T("全部", "All"), T("完成", "Done"), T("仅数据", "Data only") };
+            StatusFilter.ItemsSource = new[]
+            {
+                T("全部", "All"),
+                T("未开始", "Not started"),
+                T("进行中", "Running"),
+                T("已完成", "Done"),
+                T("已中止", "Aborted"),
+                T("已中断", "Interrupted")
+            };
             StatusFilter.SelectedIndex = keep < 0 ? 0 : keep;
 
             Rebuild();
         }
 
-        /// <summary>扫两处目录，按文件名时间戳倒序排（一个文件一行）。</summary>
-        private void Scan()
-        {
-            _rows.Clear();
-
-            var reportStamps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var reportSamples = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            try
-            {
-                foreach (var p in Directory.GetFiles(ReportService.ReportDir, "*.xlsx"))
-                {
-                    if (Path.GetFileName(p).StartsWith("~$", StringComparison.Ordinal)) continue;
-                    var stem = Path.GetFileNameWithoutExtension(p);
-                    var st = StampOf(stem);
-                    if (st.Length == 0) continue;
-                    reportStamps.Add(st);
-                    // 报告文件名：报告类型_样品名称_时间戳 → 中段就是样品名称（旧文件没有这一段）
-                    var head = stem.Substring(0, stem.IndexOf(st, StringComparison.Ordinal)).TrimEnd('_');
-                    var cut = head.IndexOf('_');
-                    if (cut > 0 && cut < head.Length - 1) reportSamples[st] = head.Substring(cut + 1).Trim();
-                }
-            }
-            catch (Exception)
-            {
-                // 报告目录读不到只是少一列「有报告」，不影响列表其余部分。
-            }
-
-            try
-            {
-                foreach (var p in Directory.GetFiles(ReportService.DataDir, "*.xlsx"))
-                {
-                    var stem = Path.GetFileNameWithoutExtension(p);
-                    var stamp = StampOf(stem);
-                    if (stamp.Length == 0) stamp = stem;           // 名字不带时间戳也照原样列出来
-                    var at = ParseStamp(stamp) ?? File.GetLastWriteTime(p);
-                    _rows.Add(new RunItem
-                    {
-                        No = stamp,
-                        Kind = KindOf(stem, stamp),
-                        At = at,
-                        Started = at.ToString("yyyy-MM-dd HH:mm"),
-                        HasReport = reportStamps.Contains(stamp),
-                        Sample = reportSamples.TryGetValue(stamp, out var sn) && sn.Length > 0 ? sn : "—",
-                        DataPath = p
-                    });
-                }
-            }
-            catch (Exception)
-            {
-                // 数据目录不存在（全新装机）时列表为空，页面显示空提示。
-            }
-
-            _rows.Sort((a, b) => b.At.CompareTo(a.At));
-            Rebuild();
-        }
-
-        /// <summary>按搜索框与状态筛选重画表体。</summary>
+        /// <summary>按搜索框与状态筛选重画表体；进行中的那条永远置顶，其余按创建时间倒序。</summary>
         private void Rebuild()
         {
             if (RowHost == null) return;
 
+            _durationCells.Clear();
             var key = (SearchBox?.Text ?? "").Trim();
             var st = StatusFilter?.SelectedIndex ?? 0;
-            var shown = _rows.Where(r =>
-                    (key.Length == 0
-                     || r.No.Contains(key, StringComparison.OrdinalIgnoreCase)
-                     || r.Kind.Contains(key, StringComparison.OrdinalIgnoreCase)
-                     || r.Sample.Contains(key, StringComparison.OrdinalIgnoreCase))
-                    && (st == 0 || (st == 1 && r.HasReport) || (st == 2 && !r.HasReport)))
+            var wanted = st switch
+            {
+                1 => RunState.New,
+                2 => RunState.Running,
+                3 => RunState.Completed,
+                4 => RunState.Aborted,
+                5 => RunState.Interrupted,
+                _ => ""
+            };
+
+            var shown = _runs.Items
+                .Where(r => wanted.Length == 0 || r.State == wanted)
+                .Where(r => key.Length == 0
+                            || r.RunId.Contains(key, StringComparison.OrdinalIgnoreCase)
+                            || r.KindText.Contains(key, StringComparison.OrdinalIgnoreCase)
+                            || (r.Sample ?? "").Contains(key, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(r => r.State == RunState.Running)     // 进行中置顶
+                .ThenByDescending(r => CreatedAt(r))
                 .ToList();
 
             RowHost.Children.Clear();
             foreach (var r in shown) RowHost.Children.Add(BuildRow(r));
 
             EmptyHint.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            // 有试验在跑时不允许新建（用户口径：先跑完再建），按钮直接置灰。
+            var busy = _runs.Running is not null;
+            BtnNew.IsEnabled = !busy;
+            BtnNew.ToolTip = busy ? T("当前有试验正在运行，结束后再新建。", "A run is in progress; finish it before creating a new one.") : null;
+
             _ready = true;
         }
 
-        /// <summary>一行：编号 / 类型 / 样品名称 / 开始时间 / 报告 / 状态 / 打开（列宽与 XAML 表头一致）。</summary>
-        private FrameworkElement BuildRow(RunItem r)
+        private static DateTime CreatedAt(TestRun r)
+            => DateTime.TryParse(r.CreatedAt, out var at) ? at : DateTime.MinValue;
+
+        private static DateTime? StartedAt(TestRun r)
+            => DateTime.TryParse(r.StartedAt ?? r.CreatedAt, out var at) ? at : (DateTime?)null;
+
+        /// <summary>进行中那条的时长每秒重算一次（只改一格文本）。</summary>
+        private void TickRunning()
+        {
+            var run = _runs.Running;
+            if (run is null) return;
+            var cell = _durationCells.TryGetValue(run.RunId, out var t) ? t : null;
+            if (cell is null) return;
+            var started = StartedAt(run);
+            if (started is null) return;
+            var span = DateTime.Now - started.Value;
+            if (span.TotalSeconds < 0) span = TimeSpan.Zero;
+            cell.Text = span.ToString(@"hh\:mm\:ss");
+        }
+
+        /// <summary>一行：编号 / 类型 / 样品 / 开始 / 时长 / 报告 / 状态 / 打开（列宽与 XAML 表头一致）。</summary>
+        private FrameworkElement BuildRow(TestRun r)
         {
             var grid = new Grid();
-            var widths = new[] { 1.1, 1.0, 1.1, 1.05, 0.65, 0.9, 0.6 };
+            var widths = new[] { 1.1, 1.0, 1.1, 1.05, 0.7, 0.6, 0.9, 0.6 };
             foreach (var w in widths)
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w, GridUnitType.Star) });
-            // 七列全部按比例分，不留固定宽，窗口变窄时整体压缩（见 XAML 表头注释）
 
             var no = new TextBlock
             {
-                Text = r.No,
+                Text = r.RunId,
                 FontFamily = MonoFont(),
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
@@ -183,7 +179,7 @@ namespace WpfAppUI.Views
 
             var kind = new TextBlock
             {
-                Text = r.Kind,
+                Text = r.KindText,
                 FontSize = 12.5,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
@@ -193,7 +189,7 @@ namespace WpfAppUI.Views
 
             var sample = new TextBlock
             {
-                Text = r.Sample,
+                Text = string.IsNullOrWhiteSpace(r.Sample) ? "—" : r.Sample,
                 FontSize = 12.5,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -204,7 +200,7 @@ namespace WpfAppUI.Views
 
             var started = new TextBlock
             {
-                Text = r.Started,
+                Text = r.StartedText,
                 FontSize = 12,
                 Foreground = BrushOr("Gray.Text.Brush", Colors.Gray),
                 VerticalAlignment = VerticalAlignment.Center
@@ -212,35 +208,41 @@ namespace WpfAppUI.Views
             Grid.SetColumn(started, 3);
             grid.Children.Add(started);
 
+            // 时长：进行中按现在实时算（TickRunning 每秒改这一格），未开始留占位，其余用落盘的 durationSec。
+            var durationText = r.State == RunState.Running
+                ? LiveDuration(r)
+                : r.State == RunState.New ? "—" : r.DurationText;
+            var duration = new TextBlock
+            {
+                Text = durationText,
+                FontFamily = MonoFont(),
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = BrushOr("Gray.Text.Brush", Colors.Gray)
+            };
+            Grid.SetColumn(duration, 4);
+            grid.Children.Add(duration);
+            if (r.State == RunState.Running) _durationCells[r.RunId] = duration;
+
+            var hasReport = !string.IsNullOrWhiteSpace(r.Report);
             var reports = new TextBlock
             {
-                Text = r.HasReport ? T("有", "Yes") : "—",
+                Text = hasReport ? T("有", "Yes") : "—",
                 FontSize = 12,
-                Foreground = r.HasReport ? BrushOr("Ui.Success.Brush", Colors.SeaGreen) : BrushOr("Gray.Text.Brush", Colors.Gray),
+                Foreground = hasReport ? BrushOr("Ui.Success.Brush", Colors.SeaGreen) : BrushOr("Gray.Text.Brush", Colors.Gray),
                 VerticalAlignment = VerticalAlignment.Center
             };
-            Grid.SetColumn(reports, 4);
+            Grid.SetColumn(reports, 5);
             grid.Children.Add(reports);
 
-            var tag = new Border
+            var tag = new UiTag
             {
-                CornerRadius = new CornerRadius(999),
-                Padding = new Thickness(8, 2, 8, 2),
+                Text = RunState.Zh(r.State),
+                State = TagState(r.State),
                 HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Center,
-                Background = r.HasReport
-                    ? BrushOr("Ui.Tag.Success.Background", Color.FromRgb(0xE8, 0xF6, 0xEE))
-                    : BrushOr("Panel.Background.Brush", Color.FromRgb(0xF3, 0xF4, 0xF6)),
-                Child = new TextBlock
-                {
-                    Text = r.HasReport ? T("完成", "Done") : T("仅数据", "Data only"),
-                    FontSize = 11.5,
-                    Foreground = r.HasReport
-                        ? BrushOr("Ui.Success.Brush", Colors.SeaGreen)
-                        : BrushOr("Gray.Text.Brush", Colors.Gray)
-                }
+                VerticalAlignment = VerticalAlignment.Center
             };
-            Grid.SetColumn(tag, 5);
+            Grid.SetColumn(tag, 6);
             grid.Children.Add(tag);
 
             var open = new Button
@@ -249,15 +251,14 @@ namespace WpfAppUI.Views
                 FontSize = 12,
                 Padding = new Thickness(9, 3, 9, 3),
                 HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Center,
-                Tag = r
+                VerticalAlignment = VerticalAlignment.Center
             };
-            open.Click += (_, _) => GoRun(r);
-            Grid.SetColumn(open, 6);
+            open.Click += (_, _) => OpenRun(r);
+            Grid.SetColumn(open, 7);
             grid.Children.Add(open);
 
-            // 整行可点（用户口径 2026-12-24）：鼠标变手形、悬停给一层浅底，
-            // 点行头和点「打开」按钮是同一个动作；按钮自己吃掉点击，不会连跳两次。
+            // 整行可点（用户口径 2026-12-24）：鼠标变手形、悬停给一层浅底；
+            // 点行头和点「打开」按钮是同一个动作，按钮自己吃掉点击，不会连跳两次。
             var row = new Border
             {
                 Padding = new Thickness(12, 0, 12, 0),
@@ -268,22 +269,69 @@ namespace WpfAppUI.Views
                 Background = Brushes.Transparent,
                 Cursor = Cursors.Hand
             };
-            // 悬停底用原型 table.tbl tbody tr:hover 的 --panel 色（令牌 Ui.Nav.Item.Hover.Background，深浅主题自动跟随）
             var hover = BrushOr("Ui.Nav.Item.Hover.Background", Color.FromRgb(0xF7, 0xF8, 0xFA));
             row.MouseEnter += (_, _) => row.Background = hover;
             row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
-            row.MouseLeftButtonUp += (_, e) => { GoRun(r); e.Handled = true; };
+            row.MouseLeftButtonUp += (_, e) => { OpenRun(r); e.Handled = true; };
             return row;
         }
 
-        /// <summary>行「打开」：有报告的进结果页，没有的进样品测试页（原型 data-act=open-run）。</summary>
-        private void GoRun(RunItem r)
+        private string LiveDuration(TestRun r)
         {
-            var target = r.HasReport ? "PageResult" : "PageSampleRun";
-            AppHost.Current.Nav.Go(this, target, "item=" + _item);
+            var started = StartedAt(r);
+            if (started is null) return "—";
+            var span = DateTime.Now - started.Value;
+            if (span.TotalSeconds < 0) span = TimeSpan.Zero;
+            return span.ToString(@"hh\:mm\:ss");
         }
 
-        private void GoNew(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageNewTest");
+        private static string TagState(string state) => state switch
+        {
+            RunState.Running => "acc",
+            RunState.Completed => "ok",
+            RunState.Aborted => "err",
+            RunState.Interrupted => "warn",
+            _ => "none"
+        };
+
+        /// <summary>
+        /// 点击规则（用户口径）：有试验在跑时点任何一行都回那条运行页；
+        /// 没有在跑时才按状态分流：未开始 → 信息页，其余终态 → 结果页。
+        /// </summary>
+        private void OpenRun(TestRun r)
+        {
+            var running = _runs.Running;
+            if (running is not null && !string.Equals(running.RunId, r.RunId, StringComparison.Ordinal))
+            {
+                AppHost.Current.Nav.Toast(T("当前有试验正在运行，已跳到运行页。结束或停止后再看其它试验。",
+                                            "A run is in progress; jumped to its run page. Stop it before opening other runs."));
+                AppHost.Current.Nav.Go(this, "PageSampleRun", "item=" + DefaultItem + "&run=" + running.RunId);
+                return;
+            }
+
+            if (r.State == RunState.New || r.State == RunState.Running)
+                AppHost.Current.Nav.Go(this, "PageBasicInfo", "item=" + DefaultItem + "&run=" + r.RunId);
+            else
+                AppHost.Current.Nav.Go(this, "PageResult", "item=" + DefaultItem + "&run=" + r.RunId);
+        }
+
+        private void GoNew(object s, RoutedEventArgs e)
+        {
+            var running = _runs.Running;
+            if (running is not null)
+            {
+                AppHost.Current.Nav.Toast(T("当前有试验正在运行，不能新建。", "A run is in progress; cannot create a new one."));
+                return;
+            }
+            AppHost.Current.Nav.Go(this, "PageNewTest");
+        }
+
+        private void OnRefresh(object s, RoutedEventArgs e)
+        {
+            _runs.Load();          // 冷启动扫盘的兜底：手动重扫 runs 目录
+            Rebuild();
+            AppHost.Current.Status.AppendLog("试验列表已刷新（重扫 Ui\\data\\runs）");
+        }
 
         private void OnFilterChanged(object s, SelectionChangedEventArgs e)
         {
@@ -293,29 +341,6 @@ namespace WpfAppUI.Views
         private void OnFilterChanged(object s, TextChangedEventArgs e)
         {
             if (_ready) Rebuild();
-        }
-
-        // ---------------- 文件名解析 ----------------
-
-        private static string StampOf(string stem)
-        {
-            var m = StampRe.Match(stem);
-            return m.Success ? m.Groups[1].Value : "";
-        }
-
-        private static DateTime? ParseStamp(string stamp)
-            => DateTime.TryParseExact(stamp, "yyyyMMdd_HHmmss", null,
-                   System.Globalization.DateTimeStyles.None, out var at) ? at : (DateTime?)null;
-
-        /// <summary>类型名 = 去掉前缀时间戳剩下的部分；没有后缀就当「数据」。</summary>
-        private static string KindOf(string stem, string stamp)
-        {
-            if (stamp.Length > 0 && stem.StartsWith(stamp, StringComparison.Ordinal))
-            {
-                var rest = stem.Substring(stamp.Length).TrimStart('_', '-', ' ');
-                if (rest.Length > 0) return rest.Replace('_', ' ');
-            }
-            return stem.Length == 0 ? "数据" : "数据";
         }
 
         // ---------------- 资源取色 ----------------

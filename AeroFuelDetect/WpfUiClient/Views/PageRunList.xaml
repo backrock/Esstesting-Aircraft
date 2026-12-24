@@ -3,10 +3,10 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Title="试验列表">
 
-    <!-- 版式对齐原型 tests（2026-12-24 批 2-B-5）：
-         一张卡 → 卡头（标题 + 搜索 + 状态筛选 + ＋新建试验）→ 平铺表（一文件一行）→ 页脚说明。
-         数据只扫目录文件名（RYDATA 一个文件一行，RYREPT2 同时间戳视为该次试验的报告），
-         不建索引、不按样品去重（用户口径：怎么简单怎么来）。 -->
+    <!-- 版式对齐原型 tests（2026-12-24 批 2-B-5 / 批 6-2）：
+         一张卡 → 卡头（标题 + 搜索 + 状态筛选 + 刷新 + ＋新建试验）→ 平铺表（一条试验一行）→ 页脚说明。
+         数据源换成试验实例（RunStore.Items，内存为真源 + Changed 通知），不再扫 RYDATA 文件名；
+         校准（热电偶/热流）不建实例，所以本表只有样品测试。 -->
     <Page.Resources>
         <Style x:Key="RunCard" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
@@ -50,7 +50,9 @@
                                          TextChanged="OnFilterChanged"/>
                                 <ComboBox x:Name="StatusFilter" Width="108" Height="28" Margin="0,0,8,0"
                                           FontSize="12" SelectionChanged="OnFilterChanged"/>
-                                <Button Style="{StaticResource RunBtnSm}" Click="GoNew">
+                                <Button x:Name="RefreshBtn" Style="{StaticResource RunBtnSm}" Content="刷新"
+                                        Margin="0,0,8,0" Click="OnRefresh"/>
+                                <Button x:Name="BtnNew" Style="{StaticResource RunBtnSm}" Click="GoNew">
                                     <TextBlock x:Name="BtnNewText" Text="＋ 新建试验"/>
                                 </Button>
                             </StackPanel>
@@ -60,7 +62,7 @@
                     </Border>
 
                     <StackPanel Grid.Row="1">
-                        <!-- 表头：六列全按比例分（1.15 / 1 / 1.05 / .9 / .85 / .6），.cs 里 BuildRow 必须用同一组比例；不留固定宽，窗口变窄就整体压缩 -->
+                        <!-- 表头：八列全按比例分（1.1 / 1 / 1.1 / 1.05 / 0.7 / 0.6 / 0.9 / 0.6），.cs 里 BuildRow 必须用同一组比例 -->
                         <Border Padding="12,7" BorderThickness="0,0,0,1"
                                 Background="{DynamicResource Panel.Background.Brush}"
                                 BorderBrush="{DynamicResource Divider.Line.Brush}">
@@ -70,7 +72,8 @@
                                     <ColumnDefinition Width="1*"/>
                                     <ColumnDefinition Width="1.1*"/>
                                     <ColumnDefinition Width="1.05*"/>
-                                    <ColumnDefinition Width="0.65*"/>
+                                    <ColumnDefinition Width="0.7*"/>
+                                    <ColumnDefinition Width="0.6*"/>
                                     <ColumnDefinition Width="0.9*"/>
                                     <ColumnDefinition Width="0.6*"/>
                                 </Grid.ColumnDefinitions>
@@ -78,20 +81,21 @@
                                 <TextBlock x:Name="ThKind" Grid.Column="1" Style="{StaticResource RunTh}" Text="试验类型"/>
                                 <TextBlock x:Name="ThSample" Grid.Column="2" Style="{StaticResource RunTh}" Text="样品名称"/>
                                 <TextBlock x:Name="ThStarted" Grid.Column="3" Style="{StaticResource RunTh}" Text="开始时间"/>
-                                <TextBlock x:Name="ThReport" Grid.Column="4" Style="{StaticResource RunTh}" Text="报告"/>
-                                <TextBlock x:Name="ThStatus" Grid.Column="5" Style="{StaticResource RunTh}" Text="状态"/>
+                                <TextBlock x:Name="ThDuration" Grid.Column="4" Style="{StaticResource RunTh}" Text="时长"/>
+                                <TextBlock x:Name="ThReport" Grid.Column="5" Style="{StaticResource RunTh}" Text="报告"/>
+                                <TextBlock x:Name="ThStatus" Grid.Column="6" Style="{StaticResource RunTh}" Text="状态"/>
                             </Grid>
                         </Border>
 
                         <StackPanel x:Name="RowHost"/>
                         <TextBlock x:Name="EmptyHint" Margin="12,18" Style="{StaticResource RunHint}"
-                                   Text="没有匹配的试验文件。" Visibility="Collapsed"/>
+                                   Text="还没有试验记录。" Visibility="Collapsed"/>
                     </StackPanel>
                 </Grid>
             </Border>
 
             <TextBlock x:Name="FootHint" Margin="0,12,0,0" Style="{StaticResource RunHint}"
-                       Text="数据来自 Ui\data\RYDATA，一个文件一行；同一时间戳在 RYREPT2 里有报告即记「完成」。"/>
+                       Text="一条试验一行（Ui\data\runs 下每个实例一份 run.json）；校准不是试验，不进本表。"/>
         </StackPanel>
     </ScrollViewer>
 </Page>

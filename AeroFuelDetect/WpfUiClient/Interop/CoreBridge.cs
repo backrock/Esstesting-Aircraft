@@ -130,6 +130,12 @@ namespace WpfAppUI.Interop
         /// <summary>快照发布事件，按 1 秒节流；订阅者只读这份快照，不再单独取数。</summary>
         public event Action<JsonElement>? SnapshotUpdated;
 
+        /// <summary>
+        /// IniSetting.ini 载入内存完成（启动时异步，可能在页面 Loaded 之后）。
+        /// 信息页要在这一刻之后才能把「这条试验的样品名称」盖上去，否则会被 ini 冲回旧值。
+        /// </summary>
+        public event Action? IniLoaded;
+
         public bool Started => _started;
 
         public async Task StartAsync()
@@ -214,6 +220,7 @@ namespace WpfAppUI.Interop
             _live.RaiseAll(); _env.RaiseAll(); _cond.RaiseAll(); _status.RaiseAll();       // after every block, not between them
             var count = Services.IniSettingStore.Load().Count;
             _status.AppendLog($"IniSetting.ini 已由 WPF 读取：{count} 个键，样品 {_env.SampleId}，样品段时长 {_cond.SampleSeconds} 秒（SCANSHUC40）");
+            IniLoaded?.Invoke();
         }
 
         public void Stop()

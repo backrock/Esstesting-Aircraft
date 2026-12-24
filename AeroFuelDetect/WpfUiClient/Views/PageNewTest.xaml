@@ -108,8 +108,12 @@
             <!-- ② 按钮行 -->
             <Border Style="{StaticResource NewCard}" Margin="0,12,0,0">
                 <StackPanel Margin="12">
+                    <!-- 守卫提示：有试验在跑时这行会亮出来（按钮同时置灰） -->
+                    <TextBlock x:Name="GuardHint" Style="{StaticResource NewHeadSub}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Ui.Error.Brush}" Margin="0,0,0,10"
+                               Visibility="Collapsed"/>
                     <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource UiBtnPrimary}" x:Name="NextBtn" Content="下一步：填写基本信息" Padding="14,6" Margin="0,0,8,0"
+                        <Button Style="{StaticResource UiBtnPrimary}" x:Name="NextBtn" Content="下一步 → 基本信息" Padding="14,6" Margin="0,0,8,0"
                                 Click="GoNext"/>
                         <Button Content="取消" Padding="14,6" Click="Cancel"/>
                     </StackPanel>

@@ -39,12 +39,20 @@ namespace WpfAppUI.Views
             NoReportHint.Visibility = _vm.Recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        /// <summary>打开执行页：带上当前试验实例编号，运行页据此知道自己跑的是哪一条。</summary>
+        /// <summary>
+        /// 打开当前试验：进行中进运行页；未开始的草稿进信息页（只是填表，不碰引擎）。
+        /// 都带上实例编号，目标页据此知道自己对应哪一条。
+        /// </summary>
         private void GoRun(object s, RoutedEventArgs e)
         {
             var run = AppHost.Current.Runs.Current;
-            var query = run is null ? "item=hose2" : "item=hose2&run=" + run.RunId;
-            AppHost.Current.Nav.Go(this, "PageSampleRun", query);
+            if (run is null)
+            {
+                AppHost.Current.Nav.Go(this, "PageSampleRun", "item=hose2");
+                return;
+            }
+            var target = run.State == Services.RunState.Running ? "PageSampleRun" : "PageBasicInfo";
+            AppHost.Current.Nav.Go(this, target, "item=hose2&run=" + run.RunId);
         }
 
         /// <summary>空态/无实例时的「新建试验」。</summary>

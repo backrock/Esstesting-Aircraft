@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using WpfAppUI.Controls.Ui;
@@ -26,6 +27,8 @@ namespace WpfAppUI.Views
         
         
         private string _item = "hose";
+        /// <summary>当前这条试验实例编号（由导航 run= 参数带进来；没有就是没有实例）。</summary>
+        private string _runId = "";
 
         /// <summary>页头卡的接线器（只读填值 + 页签跳转），页面卸载时退订。</summary>
         private ExpHeadBinder? _expHead;
@@ -40,6 +43,13 @@ namespace WpfAppUI.Views
             {
                 var it = AppHost.Current.Nav.Get("item");
                 _item = string.IsNullOrEmpty(it) ? "hose" : it;
+                _runId = AppHost.Current.Nav.Get("run");
+                AdoptRun();
+                SyncArchiveButton();
+                if (!_runsHooked) { AppHost.Current.Runs.Changed += OnRunsChanged; _runsHooked = true; }
+                // ini 载入可能晚于本页 Loaded（启动是异步的）：载入完成后再盖一次本实例的样品名称。
+                AppHost.Current.Bridge.IniLoaded -= OnIniLoaded;
+                AppHost.Current.Bridge.IniLoaded += OnIniLoaded;
                 ExpHead.TabClicked += OnExpTab;
                 _expHead?.Dispose();
                 _expHead = ExpHeadBinder.Attach(ExpHead, _item, "info");
@@ -51,7 +61,66 @@ namespace WpfAppUI.Views
                 ExpHead.TabClicked -= OnExpTab;
                 _expHead?.Dispose();
                 _expHead = null;
+                AppHost.Current.Runs.Changed -= OnRunsChanged;
+                _runsHooked = false;
+                AppHost.Current.Bridge.IniLoaded -= OnIniLoaded;
             };
+        }
+
+        private bool _runsHooked;
+
+        private void OnRunsChanged() => SyncArchiveButton();
+
+        private void OnIniLoaded()
+        {
+            AdoptRun();
+            SyncArchiveButton();
+        }
+
+        /// <summary>当前这条实例：导航带了 run= 就按编号找，没带就回到「进行中 / 草稿」那条。</summary>
+        private TestRun? CurrentRun()
+        {
+            var runs = AppHost.Current.Runs;
+            if (!string.IsNullOrEmpty(_runId))
+                return runs.Items.FirstOrDefault(r => string.Equals(r.RunId, _runId, StringComparison.Ordinal));
+            return runs.Current;
+        }
+
+        /// <summary>打开某条实例的信息页时，把它的样品名称带进基本信息（页头/样品字段跟这条走）。</summary>
+        private void AdoptRun()
+        {
+            var run = CurrentRun();
+            if (run is null || string.IsNullOrWhiteSpace(run.Sample)) return;
+            AppHost.Current.Env.BasicInfo.SampleName = run.Sample;
+        }
+
+        /// <summary>「存档」按钮：只有未开始的草稿可点；存档后变「已存档」禁用。</summary>
+        private void SyncArchiveButton()
+        {
+            if (ArchiveBtn is null) return;
+            var run = CurrentRun();
+            var canArchive = run is not null && run.Draft;
+            ArchiveBtn.IsEnabled = canArchive;
+            ArchiveBtn.Content = run is not null && !run.Draft && run.State == RunState.New
+                ? Localization.Lang.Pick("已存档", "Archived")
+                : Localization.Lang.Pick("存档", "Archive");
+        }
+
+        private void Archive(object s, RoutedEventArgs e)
+        {
+            var run = CurrentRun();
+            if (run is null)
+            {
+                SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Gray.Text.Brush");
+                SaveHint.Text = Localization.Lang.Pick("当前没有试验实例，无需存档。", "No run instance to archive.");
+                return;
+            }
+            if (!AppHost.Current.Runs.Archive(run)) { SyncArchiveButton(); return; }
+            SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Gray.Text.Brush");
+            SaveHint.Text = Localization.Lang.Pick(
+                $"已存档：试验 {run.RunId} 状态仍是「未开始」，之后新建不会再覆盖它。",
+                $"Archived: run {run.RunId} stays Not started and will no longer be overwritten by a new test.");
+            SyncArchiveButton();
         }
 
         /// <summary>页头卡四个页签：信息 / 定位 / 运行 / 结果（结果页下一批接入，本批只提示）。</summary>
@@ -82,6 +151,8 @@ namespace WpfAppUI.Views
 
                 var basicCount = BasicInfoStore.Save(env.BasicInfo);
                 var condCount = TestConditions.Save(cond);
+                // 这条实例自己的数据也跟着更新（试验是实例，绑定自己的信息快照）。
+                AppHost.Current.Runs.UpdateBasic(CurrentRun());
                 SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Gray.Text.Brush");
                 SaveHint.Text = Localization.Lang.Pick(
                     $"已保存到 IniSetting.ini（基本信息 {basicCount} 项 + 边界条件 {condCount} 项），下次打开自动带入。",

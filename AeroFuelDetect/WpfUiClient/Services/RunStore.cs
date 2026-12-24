@@ -251,6 +251,20 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>
+        /// 信息页「保存」时把当前表单值写回这条实例（样品名称 + 基本信息快照），
+        /// 这样未开始的试验也有自己的数据，不必等到点开始才落一次。
+        /// </summary>
+        public void UpdateBasic(TestRun? run)
+        {
+            if (run is null) return;
+            run.Basic = SnapshotBasic();
+            run.Sample = CleanSample(_env.BasicInfo.SampleName);
+            run.Log.Add("信息页保存（更新基本信息）");
+            TryPersist(run);
+            Changed?.Invoke();
+        }
+
+        /// <summary>
         /// 仅供自检探针使用（Diagnostics\RunProbe，验完即删）：按给定终态收口当前进行中的实例。
         /// 生产代码不走这里——收口只有 NotifyFlowFinished 一个入口。
         /// </summary>
