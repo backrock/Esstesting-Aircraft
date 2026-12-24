@@ -38,7 +38,31 @@ namespace WpfAppUI.Shell
         /// <summary>当前高亮着的行（鼠标移出时不再刷回透明）。</summary>
         private Border? _onRow;
 
-        public NavListController(StackPanel host) => _host = host;
+        /// <summary>试验列表角标那一格（只有一条带角标的菜单行），Runs 变化时只改这一格。</summary>
+        private RowRef? _badgeRow;
+
+        public NavListController(StackPanel host)
+        {
+            _host = host;
+            // 角标跟试验实例走（不再是老的 RYDATA 文件数）：实例一增一减就刷这一格，不整份重建菜单。
+            AppHost.Current.Runs.Changed += OnRunsChanged;
+        }
+
+        private void OnRunsChanged()
+        {
+            var app = Application.Current;
+            if (app is not null && !app.Dispatcher.CheckAccess()) { app.Dispatcher.BeginInvoke(new Action(RefreshBadge)); return; }
+            RefreshBadge();
+        }
+
+        /// <summary>角标 = 试验实例数（未开始 / 进行中 / 终态都算）；0 条就不显示，不挂一个没意义的 0。</summary>
+        private void RefreshBadge()
+        {
+            if (_badgeRow is not { BadgeBox: { } box, BadgeText: { } text }) return;
+            var n = AppHost.Current.Runs.Items.Count;
+            text.Text = n.ToString();
+            box.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         /// <summary>按当前语言重建整份菜单（切语言时由 ChromeController.Update 调）。</summary>
         public void Rebuild()
@@ -46,9 +70,10 @@ namespace WpfAppUI.Shell
             _host.Children.Clear();
             _rows.Clear();
             _onRow = null;
+            _badgeRow = null;
 
             string lastGrp = "";
-            var runCount = CountRunFiles();
+            var runCount = CountRuns();
             foreach (var (grp, item) in AppHost.Current.Nav.Menu())
             {
                 if (!string.IsNullOrEmpty(grp) && !string.Equals(grp, lastGrp, StringComparison.Ordinal))
@@ -156,6 +181,8 @@ namespace WpfAppUI.Shell
 
                 rowRef.BadgeBox = badgeBox;
                 rowRef.BadgeText = badgeText;
+                badgeBox.Visibility = runCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+                _badgeRow = rowRef;
             }
 
             var row = new Border
@@ -249,18 +276,11 @@ namespace WpfAppUI.Shell
                 "Settings page is not built yet (language / theme live on the Diagnostics page)."));
         }
 
-        /// <summary>试验列表角标：已落盘的试验数据文件数（Ui\data\RYDATA\*.xlsx）。</summary>
-        private static int CountRunFiles()
+        /// <summary>试验列表角标：试验实例数（RunStore.Items，内存真源）。老的 RYDATA 文件数口径已废弃。</summary>
+        private static int CountRuns()
         {
-            try
-            {
-                var dir = System.IO.Path.Combine(AppContext.BaseDirectory, "Ui", "data", "RYDATA");
-                return System.IO.Directory.Exists(dir) ? System.IO.Directory.GetFiles(dir, "*.xlsx").Length : 0;
-            }
-            catch
-            {
-                return 0;
-            }
+            try { return AppHost.Current.Runs.Items.Count; }
+            catch { return 0; }
         }
     }
 }
