@@ -511,6 +511,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 2-B-22</td><td>定位页点「定位」回填目标位置（高度/距离两格改绑 Env.Target*，下发成功才回填；差值移到距离格 ToolTip）</td><td class="mono">93bde60</td><td>编译 0 错；自检 107/109；冒烟 OK；<code>loc_b64t</code> / <code>loc_b64w</code></td><td><code>git revert 93bde60</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-23</td><td>校准报告 A1 改「热电偶/热流校准报告」、A2/B2 样品名称清空；校准报告文件名不再带样品名（只有样品测试报告带）</td><td class="mono">6f07bbf</td><td>编译 0 错；自检 107/109；冒烟 OK；三份真实 xlsx 逐格核对</td><td><code>git revert 6f07bbf</code></td></tr>
 <tr><td>2026-12-24</td><td>批 6-0</td><td>试验对象化批 0：TestRun / RunStore（run.json + raw.jsonl、草稿与存档、五状态机、启动恢复判中断）；FlowTable.RawRowAppended / Engine.FlowStarted / CoreBridge 收尾三处接线；报告路径回填实例；runs 目录不入 git</td><td class="mono">63c0eca</td><td>编译 0 错；<code>--smoke</code> SMOKE DONE；<code>--runprobe</code> 23/23 PASS（验完即删）</td><td><code>git revert 63c0eca</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-1</td><td>工作台当前试验卡绑试验实例：类型 / 样品 / 编号 / 开始时间 / 已用 + 状态胶囊；刚建未跑显示「未开始」，进度条仅真在跑时出现；空态给「＋ 新建试验」，有实例给「打开执行页」</td><td class="mono">PHID</td><td>编译 0 错；<code>--smoke</code> SMOKE DONE；1100×700 空态 / 未开始态截图</td><td><code>git revert PHID</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 

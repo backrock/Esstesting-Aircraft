@@ -20,7 +20,8 @@ namespace WpfAppUI.Views
         public PageDashboard()
         {
             InitializeComponent();
-            _vm = new DashboardViewModel(AppHost.Current.Live, AppHost.Current.Status, AppHost.Current.Cond);
+            _vm = new DashboardViewModel(AppHost.Current.Live, AppHost.Current.Status, AppHost.Current.Cond,
+                                         AppHost.Current.Runs);
             DataContext = _vm;
             RecentHost.ItemsSource = _vm.Recent;
             HealthHost.ItemsSource = _vm.Health;
@@ -38,8 +39,17 @@ namespace WpfAppUI.Views
             NoReportHint.Visibility = _vm.Recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        /// <summary>打开执行页：带上当前试验实例编号，运行页据此知道自己跑的是哪一条。</summary>
         private void GoRun(object s, RoutedEventArgs e)
-            => AppHost.Current.Nav.Go(this, "PageSampleRun", "item=hose2");
+        {
+            var run = AppHost.Current.Runs.Current;
+            var query = run is null ? "item=hose2" : "item=hose2&run=" + run.RunId;
+            AppHost.Current.Nav.Go(this, "PageSampleRun", query);
+        }
+
+        /// <summary>空态/无实例时的「新建试验」。</summary>
+        private void GoNew(object s, RoutedEventArgs e)
+            => AppHost.Current.Nav.Go(this, "PageNewTest");
 
         private void GoRunList(object s, RoutedEventArgs e)
             => AppHost.Current.Nav.Go(this, "PageRunList");

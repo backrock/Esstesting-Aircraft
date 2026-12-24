@@ -78,6 +78,42 @@
                         </DockPanel>
                     </Border>
 
+                    <!-- 试验身份行：类型 / 样品 / 编号 / 开始时间 / 已用（试验是实例，用户 2026-12-24 口径：
+                         新建试验=新实例，未开始显示「未开始」，只有真在跑才显示「进行中」） -->
+                    <Border Padding="12,10,12,0" Visibility="{Binding RunRowVisibility}">
+                        <WrapPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,22,6">
+                                <TextBlock Text="试验类型" Style="{StaticResource DashReadoutKey}" Margin="0,0,7,0"/>
+                                <TextBlock Text="{Binding RunKindText}" FontSize="12.5" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,22,6">
+                                <TextBlock Text="样品名称" Style="{StaticResource DashReadoutKey}" Margin="0,0,7,0"/>
+                                <TextBlock Text="{Binding RunSampleText}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,22,6">
+                                <TextBlock Text="试验编号" Style="{StaticResource DashReadoutKey}" Margin="0,0,7,0"/>
+                                <TextBlock Text="{Binding RunNoText}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                           FontSize="12.5" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,22,6">
+                                <TextBlock Text="开始时间" Style="{StaticResource DashReadoutKey}" Margin="0,0,7,0"/>
+                                <TextBlock Text="{Binding RunStartedText}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                           FontSize="12" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <TextBlock Text="已用" Style="{StaticResource DashReadoutKey}" Margin="0,0,7,0"/>
+                                <TextBlock Text="{Binding RunElapsedText}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                           FontSize="12" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </WrapPanel>
+                    </Border>
+
+                    <!-- 空态：还没有任何试验实例（没有在跑的，也没有未开始的） -->
+                    <Border Padding="12,14" Visibility="{Binding EmptyRowVisibility}">
+                        <TextBlock Text="当前没有进行中的试验，也没有未开始的新试验。点下方「＋ 新建试验」开始一条。" Style="{StaticResource DashHeadSub}"/>
+                    </Border>
+
+                    <!-- 读数与进度：设备实时值，跟有没有试验无关；进度条只有真在跑时才出现 -->
                     <StackPanel Margin="12,10,12,12">
                         <UniformGrid Columns="4">
                             <Border Style="{StaticResource DashReadoutBox}">
@@ -118,8 +154,8 @@
                             </Border>
                         </UniformGrid>
 
-                        <!-- 进度行：左边进度条，右边百分比 -->
-                        <Grid Margin="0,12,0,0">
+                        <!-- 进度行：左边进度条，右边百分比（只有真在跑时才出现，未开始不画进度） -->
+                        <Grid Margin="0,12,0,0" Visibility="{Binding ProgressRowVisibility}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -135,12 +171,14 @@
                                        Foreground="{DynamicResource Gray.Text.Brush}"/>
                         </Grid>
 
-                        <!-- 按钮行：进入试验 + 右侧用时 -->
+                        <!-- 按钮行：打开运行页（有实例才有）+ 右侧用时 -->
                         <DockPanel Margin="0,12,0,0">
                             <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressLabel}" VerticalAlignment="Center"
                                        Style="{StaticResource DashHeadSub}"/>
-                            <Button Style="{StaticResource UiBtnPrimary}" Content="进入试验" Padding="14,4" HorizontalAlignment="Left"
-                                    Click="GoRun"/>
+                            <Button Style="{StaticResource UiBtnPrimary}" Content="打开执行页" Padding="14,4" HorizontalAlignment="Left"
+                                    Visibility="{Binding OpenRunVisibility}" Click="GoRun"/>
+                            <Button Style="{StaticResource UiBtnPrimary}" Content="＋ 新建试验" Padding="14,4" HorizontalAlignment="Left"
+                                    Visibility="{Binding NewRunVisibility}" Click="GoNew"/>
                         </DockPanel>
                     </StackPanel>
                 </StackPanel>

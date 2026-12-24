@@ -43,15 +43,20 @@ namespace WpfAppUI.ViewModels
     public sealed class DashboardViewModel : NotifyVm
     {
         private readonly ConditionsViewModel _cond;
+        private readonly RunStore _runs;
         private const int RecentTake = 5;
 
-        public DashboardViewModel(LiveValuesViewModel live, StatusBarViewModel status, ConditionsViewModel cond)
+        public DashboardViewModel(LiveValuesViewModel live, StatusBarViewModel status, ConditionsViewModel cond,
+                                  RunStore runs)
         {
             Live = live;
             Status = status;
             _cond = cond;
+            _runs = runs;
             // 进度条与已用/剩余跟着快照走（Status.ElapsedMs 一变就重算，别的通知不动）。
             status.PropertyChanged += OnStatusChanged;
+            // 试验实例有增删改（新建 / 开始 / 结束 / 存档）即刻重画本卡，不轮询。
+            _runs.Changed += OnRunsChanged;
             Refresh();
         }
 
@@ -70,15 +75,79 @@ namespace WpfAppUI.ViewModels
                 OnPropertyChanged(nameof(Running));
                 OnPropertyChanged(nameof(RunTag));
                 OnPropertyChanged(nameof(RunState));
+                OnPropertyChanged(nameof(RunElapsedText));
             }
         }
 
+        /// <summary>试验实例变化 → 当前试验卡整块刷新（只通知，数据仍是只读）。</summary>
+        private void OnRunsChanged()
+        {
+            var app = System.Windows.Application.Current;
+            if (app is not null && !app.Dispatcher.CheckAccess())
+            {
+                app.Dispatcher.BeginInvoke(new Action(NotifyRunChanged));
+                return;
+            }
+            NotifyRunChanged();
+        }
+
+        private void NotifyRunChanged()
+        {
+            OnPropertyChanged(nameof(CurrentRun));
+            OnPropertyChanged(nameof(HasRun));
+            OnPropertyChanged(nameof(RunKindText));
+            OnPropertyChanged(nameof(RunSampleText));
+            OnPropertyChanged(nameof(RunNoText));
+            OnPropertyChanged(nameof(RunStartedText));
+            OnPropertyChanged(nameof(RunElapsedText));
+            OnPropertyChanged(nameof(Running));
+            OnPropertyChanged(nameof(RunTag));
+            OnPropertyChanged(nameof(RunState));
+            OnPropertyChanged(nameof(ProgressPercent));
+            OnPropertyChanged(nameof(ProgressLabel));
+            OnPropertyChanged(nameof(RunRowVisibility));
+            OnPropertyChanged(nameof(EmptyRowVisibility));
+            OnPropertyChanged(nameof(ProgressRowVisibility));
+            OnPropertyChanged(nameof(OpenRunVisibility));
+            OnPropertyChanged(nameof(NewRunVisibility));
+        }
+
+        // ---------------- 当前试验（试验实例：类型 / 样品 / 编号 / 开始 / 状态） ----------------
+
+        /// <summary>当前试验：正在跑的优先，否则未开始的草稿，都没有就是 null。</summary>
+        public TestRun? CurrentRun => _runs.Current;
+
+        public bool HasRun => CurrentRun is not null;
+
+        /// <summary>真在跑才算「进行中」；刚建没跑的一律「未开始」（用户 2026-12-24 口径）。</summary>
+        public bool Running => _runs.Running is not null;
+
+        public string RunTag => Running ? "进行中" : HasRun ? "未开始" : "待机";
+
+        public string RunKindText => CurrentRun?.KindText ?? "—";
+
+        public string RunSampleText
+            => string.IsNullOrWhiteSpace(CurrentRun?.Sample) ? "—" : CurrentRun!.Sample;
+
+        public string RunNoText => string.IsNullOrWhiteSpace(CurrentRun?.RunId) ? "—" : CurrentRun!.RunId;
+
+        public string RunStartedText => CurrentRun?.StartedText ?? "—";
+
+        /// <summary>已用时长：跑起来按秒走；没跑留占位。</summary>
+        public string RunElapsedText => Running ? Status.ElapsedText : "—";
+
+        public System.Windows.Visibility RunRowVisibility => HasRun ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+
+        public System.Windows.Visibility EmptyRowVisibility => HasRun ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
+
+        public System.Windows.Visibility ProgressRowVisibility => Running ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+
+        public System.Windows.Visibility OpenRunVisibility => HasRun ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+
+        public System.Windows.Visibility NewRunVisibility => HasRun ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
+
         /// <summary>当前试验卡头的副标题：设备状态 · 试验时长。</summary>
         public string SubTitle => $"{Status.DeviceState} · 试验时长 {_cond.TestMinutes} 分钟";
-
-        public bool Running => Status.ElapsedMs > 0;
-
-        public string RunTag => Running ? "运行中" : "待机";
 
         /// <summary>UiTag 的状态串：ok = 绿胶囊，none = 灰胶囊。</summary>
         public string RunState => Running ? "ok" : "none";
