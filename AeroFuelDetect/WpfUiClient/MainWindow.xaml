@@ -1,8 +1,7 @@
 ﻿<Window x:Class="WpfAppUI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="clr-namespace:WpfAppUI.ViewModels"
-        xmlns:th="clr-namespace:Hmi.Themes;assembly=Hmi.Themes"
+        xmlns:shell="clr-namespace:WpfAppUI.Shell"
         Title="Aircraft Materials Fire Test 2.0" Height="880" Width="1440"
         WindowStartupLocation="CenterScreen" Icon="Assets/app.ico"
         Background="{DynamicResource Window.Background.Brush}"
@@ -12,11 +11,8 @@
         WindowStyle="None" ResizeMode="CanResize"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
 
-    <!-- 自绘标题栏（去掉 Windows 默认非客户区）：
-         CaptionHeight 与顶栏的 44 高对齐，顶栏整条都能拖窗口、双击最大化；
-         顶栏里的按钮/下拉框各自标 IsHitTestVisibleInChrome 才能点到；
-         最大化尺寸由 WindowChromeFix 按显示器工作区修正（Win10 不会有 8px 溢出）。
-         窗口外框那 1px 用的是令牌 Divider.Line.Brush，最大化和全屏时收掉。 -->
+    <!-- 窗口层只保留三样东西：自绘标题栏的 WindowChrome 参数、1px 外框、外壳视图。
+         顶栏/左导航/页面宿主/状态栏全部在 Shell\AppShell.xaml 里，改版只动那一层。 -->
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="44"
                       ResizeBorderThickness="6"
@@ -39,156 +35,6 @@
             </Style>
         </Border.Style>
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-
-        <!-- 顶栏同时充当窗口标题栏：高 44 与 WindowChrome.CaptionHeight 对齐。
-             这一条底色走 Header 令牌，所以标题栏颜色完全由主题决定，不再吃 Windows 默认色。 -->
-        <Border Grid.Row="0" Height="44" Background="{DynamicResource Header.Background.Brush}"
-                BorderBrush="{DynamicResource Divider.Line.Brush}"
-                BorderThickness="0,0,0,1" Padding="12,0">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
-                            WindowChrome.IsHitTestVisibleInChrome="True">
-                    <TextBlock Text="✈" FontSize="{DynamicResource Font.Title.Size}" Foreground="{DynamicResource Primary.Accent.Brush}" Margin="0,0,8,0"/>
-                    <TextBlock Text="Aircraft Materials Fire Test" FontSize="15" FontWeight="Bold"/>
-                    <TextBlock x:Name="BrandSub" Margin="10,0,0,0" VerticalAlignment="Center"
-                               Foreground="{DynamicResource Gray.Text.Brush}"/>
-                </StackPanel>
-
-                <Button x:Name="BtnBack" Grid.Column="1" Margin="16,0,10,0" Padding="10,3"
-                        WindowChrome.IsHitTestVisibleInChrome="True"
-                        Click="BtnBack_Click" Content="←"/>
-                <TextBlock x:Name="Crumb" Grid.Column="2" VerticalAlignment="Center"
-                           Foreground="{DynamicResource Primary.Accent.Brush}" FontSize="13"
-                           TextTrimming="CharacterEllipsis"/>
-
-                <Border Grid.Column="3" Margin="10,0,0,0" Padding="10,3" CornerRadius="10"
-                        WindowChrome.IsHitTestVisibleInChrome="True"
-                        BorderBrush="{DynamicResource Primary.Accent.Brush}" BorderThickness="1" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Status.DeviceState}" Foreground="{DynamicResource Primary.Accent.Brush}"/>
-                        <!-- 仿真提示：真机模式为空串，不占位 -->
-                        <TextBlock Text="{Binding Status.ModbusSimulateText}" Margin="8,0,0,0" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource Warn.State.Brush}"/>
-                    </StackPanel>
-                </Border>
-
-                <!-- 最小化 / 最大化（还原）/ 关闭：样式全部来自主题库，悬停与关闭红底也是令牌 -->
-                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,0,0,0">
-                    <Button x:Name="BtnMin" Style="{DynamicResource WindowCaptionButton}" Height="44"
-                            Click="BtnMin_Click" ToolTip="最小化">
-                        <Path Width="10" Height="1" Data="M 0,0 L 10,0"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              StrokeThickness="1" />
-                    </Button>
-                    <Button x:Name="BtnMax" Style="{DynamicResource WindowCaptionButton}" Height="44"
-                            Click="BtnMax_Click">
-                        <Grid>
-                            <Path x:Name="GlyphMax" Width="10" Height="10" Data="M 0,0 L 10,0 L 10,10 L 0,10 Z"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1" />
-                            <Path x:Name="GlyphRestore" Width="10" Height="10" Visibility="Collapsed"
-                                  Data="M 2,0 L 10,0 L 10,8 M 0,2 L 8,2 L 8,10 L 0,10 Z"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1" />
-                        </Grid>
-                    </Button>
-                    <Button x:Name="BtnClose" Style="{DynamicResource WindowCloseButton}" Height="44"
-                            Click="BtnClose_Click" ToolTip="关闭">
-                        <Path Width="10" Height="10" Stretch="Uniform"
-                              Data="{DynamicResource Icon.Close.Geometry}"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              StrokeThickness="1.4" />
-                    </Button>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- body: navigation tree | page host -->
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="256"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-
-            <Border Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,0,1,0">
-                <DockPanel>
-                    <TextBlock x:Name="MenuTitle" DockPanel.Dock="Top" FontWeight="SemiBold"
-                               Margin="14,12,14,8"/>
-                    <TreeView x:Name="NavTree" BorderThickness="0" Background="Transparent"
-                              SelectedItemChanged="TreeSelected" Padding="4"/>
-                </DockPanel>
-            </Border>
-
-            <Frame x:Name="ContentFrame" Grid.Column="1" NavigationUIVisibility="Hidden"
-                   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                   JournalOwnership="OwnsJournal"/>
-        </Grid>
-
-        <!-- status bar: hint（仅临时消息，空闲留空） | 回读条（只读） -->
-        <Border Grid.Row="2" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}"
-                BorderThickness="0,1,0,0" Padding="12,6">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock x:Name="StatusMsg" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-
-                <!-- 回读条：DM0018 的温/热/样到位灯 + DM001A 输出去回读 + 模式回读提示。
-                     全部只读显示；程序不会因为它未到位而补发任何帧。 -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"
-                            ToolTip="回读状态字（只读）：DM0018 是位置加权字，十位==1 温度到位、百位==1 热流计到位、千位==1 样品到位；DM001A 是输出侧加权字，个位==1 风机（供气）通、十位==1 点火通、百位==1 循环油门（喷油）通，其余数值（含 2）都算断。每秒刷新一次。">
-                    <TextBlock Text="{Binding Status.StatusLimitText}" FontSize="{DynamicResource Font.Caption.Size}"
-                               Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-
-                    <TextBlock Text="温" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
-                    <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding Status.AckTemp}"/>
-
-                    <TextBlock Text="热" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
-                    <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding Status.AckHeat}"/>
-
-                    <TextBlock Text="样" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
-                    <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,10,0" th:Annunciator.IsOn="{Binding Status.AckSample}"/>
-
-                    <TextBlock Text="{Binding Status.StatusOutText}" FontSize="{DynamicResource Font.Caption.Size}"
-                               Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-
-                    <!-- DM001A 三个输出回读灯，与旧工程“供气/点火/喷油”三个按钮同判据 -->
-                    <TextBlock Text="气" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="供气输出回读"/>
-                    <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding Status.Out1}"/>
-
-                    <TextBlock Text="点" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="点火输出回读"/>
-                    <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,7,0" th:Annunciator.IsOn="{Binding Status.Out2}"/>
-
-                    <TextBlock Text="油" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="喷油输出回读"/>
-                    <Ellipse Style="{DynamicResource Indicator.Dot}" Margin="0,0,10,0" th:Annunciator.IsOn="{Binding Status.Out3}"/>
-
-                    <Border Style="{DynamicResource Status.Pill}"
-                            th:PillState.State="{Binding Watch.ModeWatchState}">
-                        <TextBlock Text="{Binding Watch.ModeWatchText}" Style="{DynamicResource Status.Pill.Text}"
-                                   th:PillState.State="{Binding Watch.ModeWatchState}"/>
-                    </Border>
-                </StackPanel>
-
-            </Grid>
-        </Border>
-    </Grid>
+        <shell:AppShell x:Name="Shell"/>
     </Border>
 </Window>
-
-
