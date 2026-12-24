@@ -278,7 +278,7 @@
                             </Border>
                         </WrapPanel>
 
-                        <!-- 卡内第二段：目标位置 -->
+                        <!-- 卡内第二段：目标位置（点左侧行的「定位」后回填该行高度/距离，跟原型 lc.target 一致） -->
                         <TextBlock Text="目标位置" Style="{StaticResource LocReadoutK}" Margin="0,12,0,6"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -288,15 +288,14 @@
                             <Border Grid.Column="0" Style="{StaticResource LocReadoutBox}" Margin="0,0,4,0">
                                 <StackPanel>
                                     <TextBlock Text="高度坐标" Style="{StaticResource LocReadoutK}"/>
-                                    <TextBlock Text="{Binding Dm0074Display}" Style="{StaticResource LocReadoutV}"
-                                               Foreground="{DynamicResource Warn.State.Brush}"/>
+                                    <TextBlock Text="{Binding TargetHeightText}" Style="{StaticResource LocReadoutV}"/>
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="1" Style="{StaticResource LocReadoutBox}" Margin="4,0,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="与实到距离之差" Style="{StaticResource LocReadoutK}"/>
-                                    <TextBlock Text="{Binding Dm0074GapDisplay}" Style="{StaticResource LocReadoutV}"
-                                               ToolTip="目标距离与实到距离之差，0 表示已经走到"/>
+                                    <TextBlock Text="距离坐标" Style="{StaticResource LocReadoutK}"/>
+                                    <TextBlock Text="{Binding TargetDistText}" Style="{StaticResource LocReadoutV}"
+                                               ToolTip="{Binding TargetGapTip}"/>
                                 </StackPanel>
                             </Border>
                         </Grid>

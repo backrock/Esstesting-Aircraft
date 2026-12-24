@@ -54,8 +54,8 @@ namespace WpfAppUI.ViewModels
         // 旋转：±4348 ↔ ±90°，显示成角度；高度/距离：1 坐标 = 10 脉冲，÷10 显示。
         private int _arRot; public int ArRot { get => _arRot; set { if (Set(ref _arRot, value)) OnPropertyChanged(nameof(ArRotDisplay)); } }
         private int _arHeight; public int ArHeight { get => _arHeight; set { if (Set(ref _arHeight, value)) OnPropertyChanged(nameof(ArHeightDisplay)); } }
-        private int _arDist; public int ArDist { get => _arDist; set { if (Set(ref _arDist, value)) { OnPropertyChanged(nameof(ArDistDisplay)); OnPropertyChanged(nameof(Dm0074GapDisplay)); } } }
-        private bool _arOk; public bool ArOk { get => _arOk; set { if (Set(ref _arOk, value)) { OnPropertyChanged(nameof(ArRotDisplay)); OnPropertyChanged(nameof(ArHeightDisplay)); OnPropertyChanged(nameof(ArDistDisplay)); OnPropertyChanged(nameof(Dm0074GapDisplay)); } } }
+        private int _arDist; public int ArDist { get => _arDist; set { if (Set(ref _arDist, value)) { OnPropertyChanged(nameof(ArDistDisplay)); OnPropertyChanged(nameof(Dm0074GapDisplay)); OnPropertyChanged(nameof(TargetGapTip)); } } }
+        private bool _arOk; public bool ArOk { get => _arOk; set { if (Set(ref _arOk, value)) { OnPropertyChanged(nameof(ArRotDisplay)); OnPropertyChanged(nameof(ArHeightDisplay)); OnPropertyChanged(nameof(ArDistDisplay)); OnPropertyChanged(nameof(Dm0074GapDisplay)); OnPropertyChanged(nameof(TargetGapTip)); } } }
         // AR 两帧原始报文（TX/RX/结束码），由 C++ 快照带上来，界面原样显示，不做二次解释。
         private string _arFrameText = ""; public string ArFrameText { get => _arFrameText; set => Set(ref _arFrameText, value); }
         public string ArRotDisplay => ArOk
@@ -93,6 +93,39 @@ namespace WpfAppUI.ViewModels
                 if (!ArOk) return "--";
                 var gap = Dm0074 - ArDist;       // 同为脉冲原值（1 坐标 = 10 脉冲），直接相减
                 return gap.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        // ---- 目标位置（界面回填）----
+        // 点左侧某行的「定位」后，把该行的高度/距离写进这两格，跟原型 lc.target.h / lc.target.d 一致：
+        // 目标位置只有高度、距离两个坐标（用户 2026-12-24「点击定位后 坐标要显示到目标坐标」）。
+        // PLC 回读的 0074（Dm0074）不再占这两格，只在距离格的 ToolTip 里给出与实到之差。
+        private string _targetHeight = "--";
+        public string TargetHeightText { get => _targetHeight; set => Set(ref _targetHeight, value); }
+        private string _targetDist = "--";
+        public string TargetDistText
+        {
+            get => _targetDist;
+            set { if (Set(ref _targetDist, value)) OnPropertyChanged(nameof(TargetGapTip)); }
+        }
+
+        /// <summary>定位按钮点下后回填目标位置；空值显示 --。</summary>
+        public void SetTarget(string? heightWord, string? distWord)
+        {
+            TargetHeightText = string.IsNullOrWhiteSpace(heightWord) ? "--" : heightWord.Trim();
+            TargetDistText = string.IsNullOrWhiteSpace(distWord) ? "--" : distWord.Trim();
+            OnPropertyChanged(nameof(TargetGapTip));
+        }
+
+        /// <summary>距离格的 ToolTip：目标距离与实到距离之差（同为脉冲原值，直接相减）。</summary>
+        public string TargetGapTip
+        {
+            get
+            {
+                if (!int.TryParse(_targetDist, NumberStyles.Integer, CultureInfo.InvariantCulture, out var target))
+                    return "目标距离与实到距离之差：还没选目标（点左侧行的「定位」）";
+                if (!ArOk) return "目标距离与实到距离之差：实到值还没读回来";
+                return $"目标 {target} − 实到 {ArDist} = {target - ArDist}（0 表示已经走到）";
             }
         }
 

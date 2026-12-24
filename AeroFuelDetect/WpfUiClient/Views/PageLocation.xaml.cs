@@ -51,6 +51,17 @@ namespace WpfAppUI.Views
                 _item = string.IsNullOrEmpty(it) ? "hose" : it;
                 AppHost.Current.Bridge.SnapshotUpdated += OnSnapshotUpdated;
                 ProbeDm0024("进入页面", force: true);
+                // TEMP-SHOT 取证钩子：AFD_LOC_TARGET=1 时把「温度校准位置」行回填到目标位置，
+                // 与点「定位」成功后的回填走同一条 Env.SetTarget 路径（截图用，正常不设该变量）。
+                if (Environment.GetEnvironmentVariable("AFD_LOC_TARGET") == "1")
+                {
+                    // ini 坐标要等 CoreBridge 灌进来，故延后一点再回填（500 ms，赶在整窗截图前）
+                    _ = Task.Delay(500).ContinueWith(_ => Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        var e = AppHost.Current.Env;
+                        e.SetTarget(e.D_Data1, e.D_Data2);
+                    })));
+                }
                 ExpHead.TabClicked += OnExpTab;
                 _expHead?.Dispose();
                 _expHead = ExpHeadBinder.Attach(ExpHead, _item, "loc");
@@ -142,15 +153,29 @@ namespace WpfAppUI.Views
         }
 
         // ---- three locate buttons: one mode word each, nothing else ----
+        // 点下时顺带把该行的高度/距离回填到右栏「目标位置」（用户 2026-12-24 口径），
+        // 下发失败就不回填，避免目标位置显示一个没下发的坐标。
 
-        private async void BtnLocateTemp_Click(object sender, RoutedEventArgs e) => await LocateAsync((Button)sender, "MODE_TEMP_CAL", "温度校准定位", "D0096");
-        private async void BtnLocateHeat_Click(object sender, RoutedEventArgs e) => await LocateAsync((Button)sender, "MODE_HEAT_CAL", "热流校准定位", "D0097");
-        private async void BtnLocateSample_Click(object sender, RoutedEventArgs e) => await LocateAsync((Button)sender, "MODE_SAMPLE_TEST", "样品测试定位", "D0098");
+        private async void BtnLocateTemp_Click(object sender, RoutedEventArgs e)
+            => await LocateAsync((Button)sender, "MODE_TEMP_CAL", "温度校准定位", "D0096",
+                                 () => (Env.D_Data1, Env.D_Data2));
 
-        private Task LocateAsync(Button button, string action, string name, string register)
+        private async void BtnLocateHeat_Click(object sender, RoutedEventArgs e)
+            => await LocateAsync((Button)sender, "MODE_HEAT_CAL", "热流校准定位", "D0097",
+                                 () => (Env.D_Data3, Env.D_Data4));
+
+        private async void BtnLocateSample_Click(object sender, RoutedEventArgs e)
+            => await LocateAsync((Button)sender, "MODE_SAMPLE_TEST", "样品测试定位", "D0098",
+                                 () => (Env.D_Data5, Env.D_Data6));
+
+        private Task LocateAsync(Button button, string action, string name, string register,
+                                 Func<(string? Height, string? Dist)> target)
         {
             return AppHost.Current.Ui.RunAsync(button, AppHost.Current.Status, async () =>
             {
+                // 点击瞬间取这一行的坐标（后面下发成功再回填，中途改格子不影响这次的目标显示）
+                var (tgtHeight, tgtDist) = target();
+
                 var result = await AppHost.Current.Core.SubmitActionAsync(action, null, 15000);
                 if (!IsLoaded) return;
                 var (ok, detail) = result;
@@ -163,6 +188,9 @@ namespace WpfAppUI.Views
                 if (!ok) AppHost.Current.Nav.Host?.ShowMessage(text);
 
                 if (!ok) return;
+
+                // 下发成功：把这一行的高度/距离回填到右栏「目标位置」（原型 lc.target 同一口径）。
+                Env.SetTarget(tgtHeight, tgtDist);
 
                 // 定位动作成功了：登记“该等哪个回读灯”（DM0018 的十/百/千位）。
                 AppHost.Current.Watch.ArmModeWatch(action);
