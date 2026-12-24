@@ -2,20 +2,24 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
-        <TextBlock Text="流程进度" FontSize="{DynamicResource Font.Body.Size}" FontWeight="Normal"
-                   Foreground="{DynamicResource Gray.Text.Brush}"/>
+        <!-- 卡头区（标题 / 流程名 / 当前步骤 / 副行）：原型 exp/run 的「段内步骤」卡由页面画卡头，
+             页面用 ShowHeader=False 把这一块收起来，控件只留步骤区。 -->
+        <StackPanel x:Name="HeaderHost">
+            <TextBlock Text="流程进度" FontSize="{DynamicResource Font.Body.Size}" FontWeight="Normal"
+                       Foreground="{DynamicResource Gray.Text.Brush}"/>
 
-        <TextBlock x:Name="FlowTitle" Margin="0,4,0,0" FontSize="{DynamicResource Font.Caption.Size}"
-                   Foreground="{DynamicResource Gray.Text.Brush}"
-                   TextWrapping="Wrap" Visibility="Collapsed"/>
+            <TextBlock x:Name="FlowTitle" Margin="0,4,0,0" FontSize="{DynamicResource Font.Caption.Size}"
+                       Foreground="{DynamicResource Gray.Text.Brush}"
+                       TextWrapping="Wrap" Visibility="Collapsed"/>
 
-        <TextBlock x:Name="Headline" Margin="0,4,0,0" FontSize="{DynamicResource Font.Body.Size}" FontWeight="SemiBold"
-                   Foreground="{DynamicResource Gray.Text.Brush}"
-                   TextWrapping="Wrap" Text="未开始"/>
+            <TextBlock x:Name="Headline" Margin="0,4,0,0" FontSize="{DynamicResource Font.Body.Size}" FontWeight="SemiBold"
+                       Foreground="{DynamicResource Gray.Text.Brush}"
+                       TextWrapping="Wrap" Text="未开始"/>
 
-        <TextBlock x:Name="Subline" Margin="0,3,0,0" FontSize="{DynamicResource Font.Caption.Size}"
-                   Foreground="{DynamicResource Gray.Text.Brush}"
-                   TextWrapping="Wrap"/>
+            <TextBlock x:Name="Subline" Margin="0,3,0,0" FontSize="{DynamicResource Font.Caption.Size}"
+                       Foreground="{DynamicResource Gray.Text.Brush}"
+                       TextWrapping="Wrap"/>
+        </StackPanel>
 
         <Button x:Name="BtnArrived" Content="标记已到位" Visibility="Collapsed"
                 HorizontalAlignment="Stretch" Margin="0,6,0,2" Padding="8,4"

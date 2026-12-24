@@ -90,6 +90,15 @@ namespace WpfAppUI.ViewModels
         /// <summary>样品段：三张小图（两条压力 / 两条温度 / 一条流量）。</summary>
         public bool SampleChartsVisible => _kind == Kind.Sample;
 
+        /// <summary>三段里的第几段（0 温度段 / 1 热流段 / 2 样品段），只给运行页顶部的阶段胶囊着色用。</summary>
+        public int StageIndex => _kind switch
+        {
+            Kind.Heat => 1,
+            Kind.Sample => 2,
+            Kind.Result => 2,
+            _ => 0
+        };
+
         /// <summary>本段曲线的单位（三个段都是温度，统一 ℃）。</summary>
         public string ChartUnit => "℃";
 
@@ -176,11 +185,36 @@ namespace WpfAppUI.ViewModels
                 OnPropertyChanged(nameof(ChartUnit));
                 OnPropertyChanged(nameof(BandLow));
                 OnPropertyChanged(nameof(BandHigh));
+                OnPropertyChanged(nameof(StageIndex));
             }
 
             Title = TitleOf(_kind);
             Hint = HintOf(s);
             Values = _kind == Kind.Result ? ResultValues() : CurrentValues();
+        }
+
+        /// <summary>
+        /// 「重新开始」用：只把阶段看板回到初始（待机、曲线清空），不动数据表、不动引擎。
+        /// 用户口径（2026-12-23）：仅阶段与步骤归位。
+        /// </summary>
+        public void ResetStage()
+        {
+            _kind = Kind.None;
+            PrepareBuffers(Kind.None, false);
+            _tempSegStart = 0;
+            Title = TitleOf(Kind.None);
+            Hint = "";
+            Values = CurrentValues();
+            OnPropertyChanged(nameof(ChartVisible));
+            OnPropertyChanged(nameof(SampleChartsVisible));
+            OnPropertyChanged(nameof(Series));
+            OnPropertyChanged(nameof(PressureSeries));
+            OnPropertyChanged(nameof(TempSeries));
+            OnPropertyChanged(nameof(FlowSeries));
+            OnPropertyChanged(nameof(ChartUnit));
+            OnPropertyChanged(nameof(BandLow));
+            OnPropertyChanged(nameof(BandHigh));
+            OnPropertyChanged(nameof(StageIndex));
         }
 
         private Kind Decide(TestFlowSnapshot s)

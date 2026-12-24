@@ -4,201 +4,543 @@
       xmlns:controls="clr-namespace:WpfAppUI.Controls"
       xmlns:ui="clr-namespace:WpfAppUI.Controls.Ui"
       xmlns:views="clr-namespace:WpfAppUI.Views"
-      Title="样品测试（Form1D）">
-    <Grid Margin="14">
+      Title="样品测试">
+
+    <!-- 版式逐项对齐原型 exp/run（2026-12-24 批 2-B-3）：
+         试验页头卡 → 三段阶段胶囊 → 两栏（左 1fr：输出控制卡 / 实时读数卡 / 曲线块；
+         右 296：段内步骤卡）。
+         绑定路径、按钮事件名、流程与 PLC 口径一律不动，只换版式。
+         原型运行页没有「流程时长」块：阶段时间改在「基本信息」页的阶段时间子卡维护（同一份 ini 键）。 -->
+    <views:FlowTestPageBase.Resources>
+        <Style x:Key="RunCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style x:Key="RunCardHead" TargetType="Border">
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+        <Style x:Key="RunHeadTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="RunHeadSub" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- 输出控制三开关（原型 .toggle）：Label 静态、开关条与配色由 Tag="on"/"off" 决定。
+             按钮文字只写名称，状态读取仍走 DM001A 回读（见 PageSampleRun.xaml.cs SetOutput）。 -->
+        <Style x:Key="ToggleBtn" TargetType="Button">
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Primary.Text.Brush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="6" BorderThickness="1"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border x:Name="Track" Width="26" Height="14" CornerRadius="8"
+                                        Background="{DynamicResource Gray.Text.Brush}">
+                                    <Grid>
+                                        <Ellipse x:Name="Knob" Width="10" Height="10" Fill="White"
+                                                 HorizontalAlignment="Left" Margin="2,0,0,0"/>
+                                    </Grid>
+                                </Border>
+                                <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="on">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource Ok.State.Brush}"/>
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Knob" Property="Margin" Value="0,0,2,0"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Ok.State.Brush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Ok.State.Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 阶段胶囊：三个固定胶囊，当前段蓝、已过段绿、未到段灰（原型 .cap / .cap.now / .cap.done） -->
+        <Style x:Key="CapBox" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="14,10"/>
+        </Style>
+        <Style x:Key="CapDot" TargetType="Border">
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="CornerRadius" Value="13"/>
+            <Setter Property="Background" Value="{DynamicResource Panel.Background.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="CapDotText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="CapTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="CapMeta" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Text" Value="待开始"/>
+        </Style>
+        <Style x:Key="CapArrow" TargetType="TextBlock">
+            <Setter Property="Text" Value="›"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="8,0"/>
+        </Style>
+
+        <Style x:Key="RunHint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </views:FlowTestPageBase.Resources>
+
+    <Grid Margin="20">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="190"/>
+            <ColumnDefinition Width="296"/>
         </Grid.ColumnDefinitions>
 
-        <!-- 试验页头卡（原型 expHead）：跨两栏压在页面顶部，下面才是流程时长 + 阶段看板。 -->
-        <ui:UiExpHead x:Name="ExpHead" Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10"/>
+        <!-- 试验页头卡（原型 expHead） -->
+        <ui:UiExpHead x:Name="ExpHead" Grid.Row="0" Grid.ColumnSpan="2"/>
 
-        <Grid Grid.Row="1" Grid.Column="0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+        <!-- 阶段胶囊条：三段 -->
+        <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-            <!-- ① 上段：本页只剩流程时长（秒）。
-                 预热 = 流程第 2 步；温度 = 温度段保温（第 5、17 步）；热流 = 热流段保温（第 8、14 步）；
-                 样品 = 样品段运行时长，写 SCANSHUC40（与基本信息页的“防火时间 s”同一个值）。
-                 2026-12-23：九项“试验边界条件”（SCANSHUC21..29）已移到“基本信息”页（PageBasicInfo），
-                 本页不再显示，也不再单独保存。 -->
-            <GroupBox Grid.Row="0" Header="流程时长（秒，可编辑，保存写回 IniSetting.ini）">
-                <Grid Margin="{DynamicResource Space.Normal.Thickness}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0,0,0">
-                        <TextBlock Text="预热" VerticalAlignment="Center" Margin="2,0,8,0"/>
-                        <TextBox Width="76" TextAlignment="Center" Margin="0,0,6,0"
-                                 Text="{Binding Cond.PreheatSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="秒" VerticalAlignment="Center" Margin="0,0,28,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-                        <TextBlock Text="温度" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBox Width="76" TextAlignment="Center" Margin="0,0,6,0"
-                                 Text="{Binding Cond.TempHoldSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="秒" VerticalAlignment="Center" Margin="0,0,28,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-                        <TextBlock Text="热流" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBox Width="76" TextAlignment="Center" Margin="0,0,6,0"
-                                 Text="{Binding Cond.HeatHoldSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="秒" VerticalAlignment="Center" Margin="0,0,28,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-                        <TextBlock Text="样品" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBox Width="76" TextAlignment="Center" Margin="0,0,6,0"
-                                 Text="{Binding Cond.SampleSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="秒" VerticalAlignment="Center" Foreground="{DynamicResource Gray.Text.Brush}"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="SaveCondBtn" Content="保存" ToolTip="保存流程时长到 IniSetting.ini" Click="BtnSaveConditions_Click" Width="110" FontSize="{DynamicResource Font.Body.Size}" Padding="8,2" Margin="12,0,0,0"/>
-                        <!-- 保存结果改成气泡：贴在“保存”按钮下方弹出，不参与布局，按钮位置不会左右跳。
-                             内容仍写进 CondResult，由 FlowTestPageBase 定时收起（成功 1.8 s / 失败 3 s）。 -->
-                        <Popup x:Name="CondToast" PlacementTarget="{Binding ElementName=SaveCondBtn}" Placement="Bottom"
-                               StaysOpen="True" AllowsTransparency="True" IsHitTestVisible="False"
-                               HorizontalOffset="-60" VerticalOffset="4">
-                            <Border Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Gray.Text.Brush}"
-                                    BorderThickness="1" CornerRadius="6" Padding="10,6" MaxWidth="320" IsHitTestVisible="False">
-                                <TextBlock x:Name="CondResult" TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}"/>
-                            </Border>
-                        </Popup>
-                    </StackPanel>
-                </Grid>
-            </GroupBox>
-
-            <!-- ② 中段：阶段看板。原来的采集表和上面“读取设备数据”都并进来：
-                 一个阶段只显示这一阶段自己的量（温度段七个热电偶、热流段水温/热流、样品段平均值+热通量），
-                 换段自动清空重画。 -->
-            <Border Grid.Row="1" Margin="0,10,0,0" Padding="{DynamicResource Space.Normal.Thickness}"
-                    Background="{DynamicResource Panel.Background.Brush}"
-                    BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1" CornerRadius="6">
+            <Border Grid.Column="0">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource CapBox}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Stage.StageIndex}" Value="0">
+                                <Setter Property="BorderBrush" Value="{DynamicResource Primary.Accent.Brush}"/>
+                                <Setter Property="Background" Value="{DynamicResource Ui.Callout.Info.Background}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Stage.StageIndex}" Value="1">
+                                <Setter Property="BorderBrush" Value="{DynamicResource Ui.Tag.Success.Background}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                <Setter Property="BorderBrush" Value="{DynamicResource Ui.Tag.Success.Background}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Stage.Title}" FontSize="{DynamicResource Font.Body.Size}" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding Stage.Hint}" Margin="12,0,0,0" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Gray.Text.Brush}"/>
-                    </StackPanel>
-
-                    <!-- 当前值（现场实时 T1~T7）：大字号卡片，一行四个，跟下面的曲线分开成两块 -->
-                    <ItemsControl Grid.Row="1" Margin="0,10,0,0" ItemsSource="{Binding Stage.Values}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Columns="4"/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Margin="0,0,10,10" Padding="14,10" CornerRadius="6"
-                                        Background="{DynamicResource Panel.Background.Brush}"
-                                        BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1">
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse Width="9" Height="9" Fill="{Binding Brush}" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding Label}" Margin="7,0,0,0" VerticalAlignment="Center"
-                                                       FontSize="{DynamicResource Font.Caption.Size}"
-                                                       Foreground="{DynamicResource Gray.Text.Brush}"/>
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                            <TextBlock Text="{Binding Text}" VerticalAlignment="Bottom"
-                                                       FontSize="30" FontWeight="Bold"
-                                                       FontFamily="{DynamicResource Font.Mono.Family}"
-                                                       Foreground="{Binding Brush}"/>
-                                            <TextBlock Text="{Binding Unit}" Margin="6,0,0,4" VerticalAlignment="Bottom"
-                                                       FontSize="{DynamicResource Font.Body.Size}"
-                                                       Foreground="{DynamicResource Gray.Text.Brush}"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-
-                    <Border x:Name="ChartBox" Grid.Row="2" Margin="0,4,0,0" Padding="8" CornerRadius="6"
-                            BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1">
-                        <controls:StageChartView x:Name="StageChart" MinHeight="170"/>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource CapDot}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Stage.StageIndex}" Value="0">
+                                        <Setter Property="Background" Value="{DynamicResource Primary.Accent.Brush}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Stage.StageIndex}" Value="1">
+                                        <Setter Property="Background" Value="{DynamicResource Ok.State.Brush}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                        <Setter Property="Background" Value="{DynamicResource Ok.State.Brush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="1">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CapDotText}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="0">
+                                            <Setter Property="Foreground" Value="{DynamicResource OnAccent.Text.Brush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="1">
+                                            <Setter Property="Foreground" Value="White"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                            <Setter Property="Foreground" Value="White"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </Border>
-
-                    <!-- 样品段：三张小图（两条压力 / 两条温度 / 一条流量），单位不同不能混轴 -->
-                    <Grid x:Name="SampleCharts" Grid.Row="2" Margin="0,4,0,0" Visibility="Collapsed">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-
-                        <Border Grid.Row="0" Grid.Column="0" Margin="0,0,5,5" Padding="8" CornerRadius="6"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Text="压力（进口 / 出口）  bar"
-                                           FontSize="{DynamicResource Font.Caption.Size}"
-                                           Foreground="{DynamicResource Gray.Text.Brush}"/>
-                                <controls:StageChartView x:Name="PressureChart" MinHeight="140"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Grid.Row="0" Grid.Column="1" Margin="5,0,0,5" Padding="8" CornerRadius="6"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Text="温度（进口 / 出口）  ℃"
-                                           FontSize="{DynamicResource Font.Caption.Size}"
-                                           Foreground="{DynamicResource Gray.Text.Brush}"/>
-                                <controls:StageChartView x:Name="TempChart" MinHeight="140"/>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Grid.Row="1" Grid.Column="0" Margin="0,5,0,0" Padding="8" CornerRadius="6"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Text="流量（油管）  L/min"
-                                           FontSize="{DynamicResource Font.Caption.Size}"
-                                           Foreground="{DynamicResource Gray.Text.Brush}"/>
-                                <controls:StageChartView x:Name="FlowChart" MinHeight="140"/>
-                            </DockPanel>
-                        </Border>
-                    </Grid>
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="温度段" Style="{StaticResource CapTitle}"/>
+                        <TextBlock>
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CapMeta}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="0">
+                                            <Setter Property="Text" Value="进行中"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource Primary.Accent.Brush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="1">
+                                            <Setter Property="Text" Value="已完成"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                            <Setter Property="Text" Value="已完成"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
                 </Grid>
             </Border>
 
-            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
-                <!-- 三个动作合成一个按钮：按钮文字就是回读的当前状态，点一下切到相反状态 -->
-                <Button x:Name="GasBtn" Width="104" Margin="0,0,8,0" Click="GasToggle"
-                        ToolTip="点一下切换：现在显示“关”就开，显示“开”就关"/>
-                <Button x:Name="IgniteBtn" Width="104" Margin="0,0,8,0" Click="IgniteToggle"
-                        ToolTip="点一下切换：现在显示“关”就开，显示“开”就关"/>
-                <Button x:Name="OilBtn" Width="104" Margin="0,0,18,0" Click="OilToggle"
-                        ToolTip="点一下切换：现在显示“关”就开，显示“开”就关"/>
-                <Button Content="开始试验" Background="{DynamicResource Primary.Accent.Brush}" Foreground="{DynamicResource OnAccent.Text.Brush}" Margin="0,0,8,0" Click="StartTest"/>
-                <Button Content="停止" Margin="0,0,8,0" Click="StopTest" ToolTip="只终止本页自动流程，不下发任何 PLC 指令（设备停在原地）"/>
-                <Button Content="回原点" Margin="0,0,8,0" Click="Origin"/>
-                <Button Content="查看报告" Margin="0,0,8,0" Click="OpenReport" ToolTip="导出是自动的（试验结束就落盘）：点击打开报告与数据表所在目录。"/>
-                <Button Content="返回" Click="GoBack"/>
-            </StackPanel>
+            <TextBlock Grid.Column="1" Style="{StaticResource CapArrow}"/>
+
+            <Border Grid.Column="2">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource CapBox}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Stage.StageIndex}" Value="1">
+                                <Setter Property="BorderBrush" Value="{DynamicResource Primary.Accent.Brush}"/>
+                                <Setter Property="Background" Value="{DynamicResource Ui.Callout.Info.Background}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                <Setter Property="BorderBrush" Value="{DynamicResource Ui.Tag.Success.Background}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource CapDot}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Stage.StageIndex}" Value="1">
+                                        <Setter Property="Background" Value="{DynamicResource Primary.Accent.Brush}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                        <Setter Property="Background" Value="{DynamicResource Ok.State.Brush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="2">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CapDotText}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="1">
+                                            <Setter Property="Foreground" Value="{DynamicResource OnAccent.Text.Brush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                            <Setter Property="Foreground" Value="White"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="热流段" Style="{StaticResource CapTitle}"/>
+                        <TextBlock>
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CapMeta}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="1">
+                                            <Setter Property="Text" Value="进行中"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource Primary.Accent.Brush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                            <Setter Property="Text" Value="已完成"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <TextBlock Grid.Column="3" Style="{StaticResource CapArrow}"/>
+
+            <Border Grid.Column="4">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource CapBox}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                <Setter Property="BorderBrush" Value="{DynamicResource Primary.Accent.Brush}"/>
+                                <Setter Property="Background" Value="{DynamicResource Ui.Callout.Info.Background}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource CapDot}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                        <Setter Property="Background" Value="{DynamicResource Primary.Accent.Brush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="3">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CapDotText}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                            <Setter Property="Foreground" Value="{DynamicResource OnAccent.Text.Brush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="样品段" Style="{StaticResource CapTitle}"/>
+                        <TextBlock>
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CapMeta}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Stage.StageIndex}" Value="2">
+                                            <Setter Property="Text" Value="进行中"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource Primary.Accent.Brush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+            </Border>
         </Grid>
 
-        <!-- 右侧：只读流程进度，控制体自己轮询 auto state，不写任何 PLC。 -->
-        <Border Grid.Row="1" Grid.Column="1" Margin="8,0,0,0" Padding="{DynamicResource Space.Normal.Thickness}"
-                Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1" CornerRadius="6">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <controls:FlowProgressView FlowId="MAIN"/>
-            </ScrollViewer>
+        <!-- ================= 左栏 ================= -->
+        <Grid Grid.Row="2" Grid.Column="0" Margin="0,12,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- ① 输出控制卡（原型 run.output）：三个开关 + 右侧按钮组 -->
+            <Border Grid.Row="0" Style="{StaticResource RunCard}">
+                <StackPanel>
+                    <Border Style="{StaticResource RunCardHead}">
+                        <TextBlock Text="输出控制" Style="{StaticResource RunHeadTitle}"/>
+                    </Border>
+                    <Grid Margin="12,10,12,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="GasBtn" Grid.Column="0" Style="{StaticResource ToggleBtn}" Content="供气"
+                                Margin="0,0,10,0" Click="GasToggle"
+                                ToolTip="点一下切换：回读是开就发关，回读是关就发开"/>
+                        <Button x:Name="IgniteBtn" Grid.Column="1" Style="{StaticResource ToggleBtn}" Content="点火"
+                                Margin="0,0,10,0" Click="IgniteToggle"
+                                ToolTip="点一下切换：回读是开就发关，回读是关就发开"/>
+                        <Button x:Name="OilBtn" Grid.Column="2" Style="{StaticResource ToggleBtn}" Content="喷油"
+                                Margin="0,0,10,0" Click="OilToggle"
+                                ToolTip="点一下切换：回读是开就发关，回读是关就发开"/>
+
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="▶ 开始试验" Padding="14,5" Click="StartTest" Margin="0,0,8,0"
+                                    Background="{DynamicResource Primary.Accent.Brush}"
+                                    Foreground="{DynamicResource OnAccent.Text.Brush}"/>
+                            <Button Content="■ 停止" Padding="14,5" Click="StopTest" Margin="0,0,8,0"
+                                    Foreground="{DynamicResource Error.State.Brush}"
+                                    BorderBrush="{DynamicResource Error.State.Brush}"
+                                    ToolTip="只终止本页自动流程，不下发任何 PLC 指令（设备停在原地）"/>
+                            <Button x:Name="RestartBtn" Content="↺ 重新开始" Padding="14,5" Click="RestartUi"
+                                    Margin="0,0,8,0" IsEnabled="False"
+                                    ToolTip="流程停止或结束后才可点：只把阶段与步骤归位，不清试验数据、不发 PLC"/>
+                            <Button Content="⌂ 设备归位" Padding="14,5" Click="Origin" Margin="0,0,8,0"
+                                    ToolTip="流程在跑先停流程；没跑就发 STOP_TEST（安全队列）"/>
+                            <Button Content="⎙ 报告" Padding="14,5" Click="OpenReport"
+                                    ToolTip="导出是自动的（试验结束就落盘）：点击打开报告与数据表所在目录。" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ② 实时读数卡（原型 run.live + 阶段副标题） -->
+            <Border Grid.Row="1" Style="{StaticResource RunCard}" Margin="0,12,0,0">
+                <StackPanel>
+                    <Border Style="{StaticResource RunCardHead}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="实时读数" Style="{StaticResource RunHeadTitle}"/>
+                            <TextBlock Text="{Binding Stage.Title}" Style="{StaticResource RunHeadSub}" Margin="9,0,0,0"/>
+                            <TextBlock Text=" · 报警：正常" Style="{StaticResource RunHeadSub}"/>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Margin="12,10,12,2">
+                        <ItemsControl ItemsSource="{Binding Stage.Values}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="4"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,10,10" Padding="10,9" CornerRadius="8"
+                                            Background="{DynamicResource Panel.Background.Brush}"
+                                            BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="9" Height="9" CornerRadius="3" Background="{Binding Brush}"
+                                                        VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Label}" Margin="7,0,0,0" VerticalAlignment="Center"
+                                                           FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                                <TextBlock Text="{Binding Text}" VerticalAlignment="Bottom"
+                                                           FontSize="18" FontWeight="SemiBold"
+                                                           FontFamily="{DynamicResource Font.Mono.Family}"
+                                                           Foreground="{Binding Brush}"/>
+                                                <TextBlock Text="{Binding Unit}" Margin="6,0,0,3" VerticalAlignment="Bottom"
+                                                           FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ③ 曲线块：温度段/热流段一图；样品段三小图按单位拆 -->
+            <Grid Grid.Row="2" Margin="0,12,0,0">
+                <Border x:Name="ChartBox" Style="{StaticResource RunCard}" Padding="8"
+                        BorderBrush="{DynamicResource Divider.Line.Brush}">
+                    <controls:StageChartView x:Name="StageChart" MinHeight="170"/>
+                </Border>
+
+                <Grid x:Name="SampleCharts" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Row="0" Grid.Column="0" Margin="0,0,5,5" Padding="8" CornerRadius="8"
+                            Background="{DynamicResource Ui.Card.Background}"
+                            BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="压力（进口 / 出口）  bar"
+                                       FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                            <controls:StageChartView x:Name="PressureChart" MinHeight="140"/>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Grid.Row="0" Grid.Column="1" Margin="5,0,0,5" Padding="8" CornerRadius="8"
+                            Background="{DynamicResource Ui.Card.Background}"
+                            BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="温度（进口 / 出口）  ℃"
+                                       FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                            <controls:StageChartView x:Name="TempChart" MinHeight="140"/>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Grid.Row="1" Grid.Column="0" Margin="0,5,0,0" Padding="8" CornerRadius="8"
+                            Background="{DynamicResource Ui.Card.Background}"
+                            BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="流量（油管）  L/min"
+                                       FontSize="11" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                            <controls:StageChartView x:Name="FlowChart" MinHeight="140"/>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- ================= 右栏：段内步骤卡 ================= -->
+        <Border Grid.Row="2" Grid.Column="1" Margin="12,12,0,0" Style="{StaticResource RunCard}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource RunCardHead}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="段内步骤" Style="{StaticResource RunHeadTitle}"/>
+                        <Border Grid.Column="1" Background="{DynamicResource Ui.Callout.Info.Background}" CornerRadius="10"
+                                Padding="7,1" Height="19" VerticalAlignment="Center">
+                            <TextBlock Text="三段流程" FontSize="11" Foreground="{DynamicResource Primary.Accent.Brush}"/>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="12,10,12,0">
+                    <controls:FlowProgressView x:Name="Progress" FlowId="MAIN" ShowHeader="False"/>
+                </ScrollViewer>
+
+                <Border Grid.Row="2" Padding="12,9" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,1,0,0">
+                    <TextBlock Style="{StaticResource RunHint}" Text="流程自动推进：段结束自动出报告，无需手动完成本段。"/>
+                </Border>
+            </Grid>
         </Border>
+
+        <!-- 基类要求子类交一个“保存结果文字”控件（原流程时长保存气泡用）；本页保存入口已移到基本信息页，
+             这里只留一个隐藏的占位，保证基类接口不变、也不占布局。 -->
+        <TextBlock x:Name="CondResult" Visibility="Collapsed" Grid.Row="2" Grid.Column="1"/>
     </Grid>
 </views:FlowTestPageBase>
-
-
-
-
 

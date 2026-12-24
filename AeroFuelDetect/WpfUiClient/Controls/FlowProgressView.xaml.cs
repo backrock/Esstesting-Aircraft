@@ -74,9 +74,25 @@ namespace WpfAppUI.Controls
             set => SetValue(FlowIdProperty, value);
         }
 
+        /// <summary>是否显示控件自己的卡头（标题 / 流程名 / 当前步骤 / 副行）。
+        /// 原型 exp/run 的「段内步骤」卡头由页面画，页面传 False 只留步骤区。</summary>
+        public static readonly DependencyProperty ShowHeaderProperty =
+            DependencyProperty.Register(nameof(ShowHeader), typeof(bool), typeof(FlowProgressView),
+                new PropertyMetadata(true, (d, _) => ((FlowProgressView)d).ApplyShowHeader()));
+
+        public bool ShowHeader
+        {
+            get => (bool)GetValue(ShowHeaderProperty);
+            set => SetValue(ShowHeaderProperty, value);
+        }
+
+        private void ApplyShowHeader()
+            => HeaderHost.Visibility = ShowHeader ? Visibility.Visible : Visibility.Collapsed;
+
         public FlowProgressView()
         {
             InitializeComponent();
+            ApplyShowHeader();
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _timer.Tick += async (_, _) => await RefreshAsync();
             Loaded += async (_, _) => { _timer.Start(); await RefreshAsync(); };

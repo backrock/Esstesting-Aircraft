@@ -30,8 +30,8 @@ namespace WpfAppUI.Views
             "到位后开始按秒记录数据；结束（回原点 / 关火）后自动导出数据表 + 检测报告。";
 
         protected override TextBlock ConditionsText => CondResult;
-        // 保存结果气泡：文字在气泡里，不占行内布局，按钮不会被挤动。
-        protected override System.Windows.Controls.Primitives.Popup? ConditionsToast => CondToast;
+        // 本页已没有“保存流程时长”按钮（保存入口在基本信息页），气泡随之停用。
+        protected override System.Windows.Controls.Primitives.Popup? ConditionsToast => null;
         protected override ObservableCollection<SampleRow> RowsOf(FlowPageVm page) => page.Flows.SampleRows;
 
         /// <summary>阶段看板：本页自己的，1 秒按流程快照换段、按每秒整行喂曲线。</summary>
@@ -102,6 +102,9 @@ namespace WpfAppUI.Views
                                 live.TrendP, live.TrendPOut, live.TrendT, live.TrendTOut, live.TrendF);
             }
             _stage.ApplySnapshot(AppHost.Current.Engine.GetState(FlowId));
+            // 重新开始：只有流程停止/结束/待机时才可点（运行中用不了）。
+            var phase = AppHost.Current.Engine.GetState(FlowId).Phase;
+            RestartBtn.IsEnabled = phase is not (TestFlowPhase.Running or TestFlowPhase.Stopping);
             StageChart.Visibility = _stage.ChartVisible ? Visibility.Visible : Visibility.Collapsed;
             // 待机/预热/样品段没有单张曲线，整块曲线框一起收起来，只留上面那排大字号实时值。
             ChartBox.Visibility = StageChart.Visibility;
@@ -132,20 +135,10 @@ namespace WpfAppUI.Views
 
         private static void SetOutput(Button b, bool on, string name)
         {
-            b.Content = on ? name + " 开" : name + " 关";
-            var accent = on ? Theme("Ok.State.Brush") : null;
-            if (accent is null)
-            {
-                b.ClearValue(Control.BackgroundProperty);
-                b.ClearValue(Control.ForegroundProperty);
-                return;
-            }
-            b.Background = accent;
-            b.Foreground = Theme("OnAccent.Text.Brush") ?? Brushes.White;
+            // 原型是“开关条 + 名称”：按钮里只放名称，通/断由 Tag="on"/"off" 驱动模板换色和滑块位置。
+            b.Content = name;
+            b.Tag = on ? "on" : "off";
         }
-
-        private static Brush? Theme(string key)
-            => Application.Current?.TryFindResource(key) as Brush;
 
         protected override void OnPageLoaded(FlowPageVm page)
         {
@@ -167,6 +160,24 @@ namespace WpfAppUI.Views
         {
             var ok = ReportService.OpenFolder(ReportService.ReportDir, out var detail);
             AppHost.Current.Status.AppendLog(ok ? "已打开检测报告目录：" + detail : "打开检测报告目录失败：" + detail);
+        }
+
+        /// <summary>
+        /// 原型 exp/run 的「重新开始」：流程停止或结束后才可点。
+        /// 口径（用户 2026-12-23 定）：只把阶段与步骤归位，不清试验数据、不发任何 PLC；
+        /// 数据表与已导出的报告都不动，重开一轮由「开始试验」负责。
+        /// </summary>
+        private void RestartUi(object s, RoutedEventArgs e)
+        {
+            var phase = AppHost.Current.Engine.GetState(FlowId).Phase;
+            if (phase is TestFlowPhase.Running or TestFlowPhase.Stopping)
+            {
+                AppHost.Current.Status.AppendLog("流程运行中，重新开始不可用：先停止，再重新开始。");
+                return;
+            }
+            _stage.ResetStage();
+            Tick(null, EventArgs.Empty);
+            AppHost.Current.Status.AppendLog("界面已归位：阶段回到温度段、步骤回到第 1 步（未动试验数据、未发 PLC）。");
         }
     }
 }
