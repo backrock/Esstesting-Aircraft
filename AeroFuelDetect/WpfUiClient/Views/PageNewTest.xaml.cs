@@ -1,36 +1,45 @@
 using System.Windows;
 using System.Windows.Controls;
-using WpfAppUI.Localization;
 using WpfAppUI.Navigation;
 
 namespace WpfAppUI.Views
 {
-    /// <summary>Original Form6: the fuel flame impact category list (7 items + back).
-    /// 中文补充：旧工程 Form6 只有「动力软管组件 2」一个真实入口，其余类型没有任何
-    /// Show 调用、永远点不到，所以这里虽然列了 7 项，实际可用的是 hose2；
-    /// 选中的类别通过 item 查询参数带进 Form1A 子菜单，并同步到页头、面包屑和导航树。</summary>
+    /// <summary>
+    /// 新建试验（原型 new）：6 张类型卡片单选 + 下一步/取消。
+    /// 旧工程 Form6 只有「动力软管组件 2」一个真实入口，其余类型没有对应页面，
+    /// 所以选中它们时只保留界面入口、把「下一步」置灰并给提示；真正能往下走的仍是 hose2。
+    /// 选中的类型随 item 参数带进后续页面（信息页/运行页读的是同一份 ini 条件）。
+    /// </summary>
     public partial class PageNewTest : Page
     {
-        // 页面只持自己的 VM，运行时数据从 AppHost 的窄模型取，不再直接读窗口数据。
+        private string _item = "hose2";
+
         public PageNewTest()
         {
             InitializeComponent();
+            Loaded += (s, e) => Apply(_item);
         }
 
-        // Each list item opens the same 1A sub menu; the chosen category is carried
-        // in the query and shown in the header, on the breadcrumb and in the tree.
-        private void Pick(object s, RoutedEventArgs e)
+        private void OnPick(object s, RoutedEventArgs e)
         {
-            var key = (s as FrameworkElement)?.Tag as string ?? "hose";
-            HeadText.Text = Lang.Key("nav." + key);
-            AppHost.Current.Nav.Go(this, "PageRunList", "item=" + key);
+            if (s is FrameworkElement el && el.Tag is string tag) Apply(tag);
         }
 
-        private void GoBack(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageDashboard");
+        private void Apply(string tag)
+        {
+            _item = tag;
+            // IsChecked="True" 写在 XAML 里，InitializeComponent 期间就会触发 Checked：
+            // 那时后面的按钮和提示还没构造出来，先跳过，Loaded 里会再调一次。
+            if (NextBtn is null || TypeHint is null) return;
+            var usable = tag == "hose2";
+            NextBtn.IsEnabled = usable;
+            TypeHint.Visibility = usable ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void GoNext(object s, RoutedEventArgs e)
+            => AppHost.Current.Nav.Go(this, "PageBasicInfo", "item=" + _item);
+
+        private void Cancel(object s, RoutedEventArgs e)
+            => AppHost.Current.Nav.Go(this, "PageRunList");
     }
 }
-
-
-
-
-

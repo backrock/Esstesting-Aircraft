@@ -1,29 +1,125 @@
 <Page x:Class="WpfAppUI.Views.PageNewTest"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      Title="燃油火焰冲击">
-    <Grid Margin="{DynamicResource Space.Section.Thickness}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-        <TextBlock x:Name="HeadText" Text="燃油火焰冲击" FontSize="24" FontWeight="SemiBold"
-                   HorizontalAlignment="Center" Margin="0,0,0,16"/>
-        <StackPanel Grid.Row="1" MaxWidth="520" HorizontalAlignment="Center">
-            <Button Content="动力软管组件 2" Tag="hose2" Margin="4" MinHeight="44" Click="Pick"/>
-            <Button Content="动力火焰穿透" Tag="penetration" Margin="4" MinHeight="44" Click="Pick"
-                    IsEnabled="False" ToolTip="旧工程里此入口是空页"/>
-            <Button Content="航空座椅垫" Tag="seat" Margin="4" MinHeight="44" Click="Pick"
-                    IsEnabled="False" ToolTip="旧工程里此入口是空页"/>
-            <Button Content="镁合金座椅" Tag="mgSeat" Margin="4" MinHeight="44" Click="Pick"
-                    IsEnabled="False" ToolTip="旧工程里此入口是空页"/>
-            <Button Content="货舱衬垫" Tag="cargo" Margin="4" MinHeight="44" Click="Pick"
-                    IsEnabled="False" ToolTip="旧工程里此入口是空页"/>
-            <Button Content="隔音隔热抗烧穿" Tag="insulation" Margin="4" MinHeight="44" Click="Pick"
-                    IsEnabled="False" ToolTip="旧工程里此入口是空页"/>
-            <Button Content="动力软管组件" Tag="hose" Margin="4" MinHeight="44" Click="Pick"
-                    IsEnabled="False" ToolTip="旧工程里此入口是空页"/>
-            <Button Content="返回" Margin="4,16,4,4" MinHeight="44" Click="GoBack"/>
+      Title="新建试验">
+
+    <!-- 版式对齐原型 new（2026-12-24 批 2-B-8）：
+         卡一「试验类型（单选）」→ 4 列类型卡片；卡二只有按钮行「下一步：填写基本信息」+「取消」。
+         这一页只收集类型，其余字段留给信息页填（用户口径：向导前一步不重复收集后一步的字段）。
+         类型入口按原型显示 6 个，其中只有「动力软管组件」在旧工程里有对应页面，其余选中后下一步置灰并给提示。 -->
+    <Page.Resources>
+        <Style x:Key="NewCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style x:Key="NewCardHead" TargetType="Border">
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+        <Style x:Key="NewHeadTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="NewHeadSub" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- 类型卡：原型 .type-card（min-height 96 / radius 9 / 1px 边线 / 悬停蓝边 / 选中蓝边 + 浅蓝底） -->
+        <Style x:Key="TypeCard" TargetType="RadioButton">
+            <Setter Property="Margin" Value="0,0,10,10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" MinHeight="96" CornerRadius="9" Padding="12,14"
+                                BorderThickness="1"
+                                Background="{DynamicResource Ui.Card.Background}"
+                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Primary.Accent.Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Primary.Accent.Brush}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ui.Tag.Accent.Background}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="TypeName" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="20">
+
+            <!-- ① 试验类型（单选） -->
+            <Border Style="{StaticResource NewCard}">
+                <StackPanel>
+                    <Border Style="{StaticResource NewCardHead}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="试验类型" Style="{StaticResource NewHeadTitle}"/>
+                            <TextBlock Text="单选" Style="{StaticResource NewHeadSub}" Margin="9,0,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <UniformGrid Columns="4" Margin="12,12,2,2">
+                        <RadioButton x:Name="T1" Style="{StaticResource TypeCard}" GroupName="TestType"
+                                     Tag="hose2" Checked="OnPick" IsChecked="True">
+                            <TextBlock Text="动力软管组件" Style="{StaticResource TypeName}"/>
+                        </RadioButton>
+                        <RadioButton x:Name="T2" Style="{StaticResource TypeCard}" GroupName="TestType"
+                                     Tag="penetration" Checked="OnPick">
+                            <TextBlock Text="动力火焰穿透" Style="{StaticResource TypeName}"/>
+                        </RadioButton>
+                        <RadioButton x:Name="T3" Style="{StaticResource TypeCard}" GroupName="TestType"
+                                     Tag="seat" Checked="OnPick">
+                            <TextBlock Text="航空座椅垫" Style="{StaticResource TypeName}"/>
+                        </RadioButton>
+                        <RadioButton x:Name="T4" Style="{StaticResource TypeCard}" GroupName="TestType"
+                                     Tag="mgSeat" Checked="OnPick">
+                            <TextBlock Text="镁合金座椅" Style="{StaticResource TypeName}"/>
+                        </RadioButton>
+                        <RadioButton x:Name="T5" Style="{StaticResource TypeCard}" GroupName="TestType"
+                                     Tag="cargo" Checked="OnPick">
+                            <TextBlock Text="货舱衬垫" Style="{StaticResource TypeName}"/>
+                        </RadioButton>
+                        <RadioButton x:Name="T6" Style="{StaticResource TypeCard}" GroupName="TestType"
+                                     Tag="insulation" Checked="OnPick">
+                            <TextBlock Text="隔音隔热抗烧穿" Style="{StaticResource TypeName}"/>
+                        </RadioButton>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- ② 按钮行 -->
+            <Border Style="{StaticResource NewCard}" Margin="0,12,0,0">
+                <StackPanel Margin="12">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="NextBtn" Content="下一步：填写基本信息" Padding="14,6" Margin="0,0,8,0"
+                                Background="{DynamicResource Primary.Accent.Brush}"
+                                Foreground="{DynamicResource OnAccent.Text.Brush}"
+                                Click="GoNext"/>
+                        <Button Content="取消" Padding="14,6" Click="Cancel"/>
+                    </StackPanel>
+                    <TextBlock x:Name="TypeHint" Margin="0,10,0,0" Style="{StaticResource NewHeadSub}"
+                               TextWrapping="Wrap" Visibility="Collapsed"
+                               Text="这个类型在旧工程里没有对应页面，先按原型保留入口；切回「动力软管组件」才能继续。"/>
+                </StackPanel>
+            </Border>
         </StackPanel>
-    </Grid>
+    </ScrollViewer>
 </Page>
