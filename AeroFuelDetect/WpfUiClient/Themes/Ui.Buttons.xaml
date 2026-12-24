@@ -1,0 +1,96 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        统一按钮外观（贴原型 .btn）：高 28、内距 0 12、圆角 6、1px 边线、悬停边框转主色。
+        挂在 Theme.Light / Theme.Dark 的最后一项，隐式样式覆盖 Hmi.Themes 的旧式按钮；
+        颜色全部走令牌，深色主题跟着换，不写死颜色。
+        用法：
+          <Button Style="{StaticResource UiBtnPrimary}">  → 主操作（开始、下一步、保存、定位）
+          <Button Style="{StaticResource UiBtnDanger}">   → 停止类
+          <Button Style="{StaticResource UiBtnSm}">       → 表格行内、卡头小按钮
+          <Button Style="{StaticResource UiBtnGhost}">    → 无底无边（预览/导出）
+        不写 Style 的按钮自动吃隐式基础样式。
+    -->
+
+    <!-- 基础：白底、灰边、黑字 -->
+    <Style x:Key="UiBtnBase" TargetType="Button">
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{DynamicResource Primary.Text.Brush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="Bd" CornerRadius="6"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              RecognizesAccessKey="True"/>
+                        </Border>
+                        <!-- 悬停只加一层极浅的底，不抢主色按钮的底色 -->
+                        <Border x:Name="Hover" CornerRadius="6"
+                                Background="{DynamicResource Ui.Tag.Accent.Background}"
+                                Opacity="0" IsHitTestVisible="False"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Hover" Property="Opacity" Value="0.35"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.86"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 隐式：不写 Style 的按钮全部换成这套 -->
+    <Style TargetType="Button" BasedOn="{StaticResource UiBtnBase}"/>
+
+    <!-- 主操作：蓝底白字 -->
+    <Style x:Key="UiBtnPrimary" TargetType="Button" BasedOn="{StaticResource UiBtnBase}">
+        <Setter Property="Background" Value="{DynamicResource Primary.Accent.Brush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary.Accent.Brush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent.Text.Brush}"/>
+    </Style>
+
+    <!-- 停止类：白底红字红边 -->
+    <Style x:Key="UiBtnDanger" TargetType="Button" BasedOn="{StaticResource UiBtnBase}">
+        <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Error.State.Brush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Error.State.Brush}"/>
+    </Style>
+
+    <!-- 小号：卡头、表格行内 -->
+    <Style x:Key="UiBtnSm" TargetType="Button" BasedOn="{StaticResource UiBtnBase}">
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="Padding" Value="9,0"/>
+        <Setter Property="FontSize" Value="11.5"/>
+    </Style>
+
+    <!-- 无底无边：预览 / 导出 / 链接样 -->
+    <Style x:Key="UiBtnGhost" TargetType="Button" BasedOn="{StaticResource UiBtnSm}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource Primary.Accent.Brush}"/>
+    </Style>
+
+</ResourceDictionary>

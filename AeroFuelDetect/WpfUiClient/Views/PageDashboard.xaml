@@ -38,9 +38,7 @@
             <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style x:Key="DashBtnSm" TargetType="Button">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Padding" Value="9,3"/>
+        <Style x:Key="DashBtnSm" TargetType="Button" BasedOn="{StaticResource UiBtnSm}">
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="DashReadoutBox" TargetType="Border">
@@ -141,9 +139,7 @@
                         <DockPanel Margin="0,12,0,0">
                             <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressLabel}" VerticalAlignment="Center"
                                        Style="{StaticResource DashHeadSub}"/>
-                            <Button Content="进入试验" Padding="14,4" HorizontalAlignment="Left"
-                                    Background="{DynamicResource Primary.Accent.Brush}"
-                                    Foreground="{DynamicResource OnAccent.Text.Brush}"
+                            <Button Style="{StaticResource UiBtnPrimary}" Content="进入试验" Padding="14,4" HorizontalAlignment="Left"
                                     Click="GoRun"/>
                         </DockPanel>
                     </StackPanel>

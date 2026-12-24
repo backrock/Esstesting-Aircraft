@@ -363,9 +363,7 @@
 
             <!-- ============ 按钮行：保存 / 定位 → ============ -->
             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                <Button Content="保存" Padding="14,5" Click="Save"
-                        Background="{DynamicResource Primary.Accent.Brush}"
-                        Foreground="{DynamicResource OnAccent.Text.Brush}"
+                <Button Style="{StaticResource UiBtnPrimary}" Content="保存" Padding="14,5" Click="Save"
                         ToolTip="一次写回：十项基本信息 + 九项边界条件到 IniSetting.ini"/>
                 <Button Content="定位 →" Padding="14,5" Margin="8,0,0,0" Click="GoLoc"
                         ToolTip="跳到本试验的定位页（位置定位）"/>

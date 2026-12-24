@@ -143,12 +143,8 @@
                            Text="一段流程：预燃 → 定位到位 → 热流燃烧计时 → 结束（不回原点）"/>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="▶ 开始" Padding="14,5" Margin="0,0,8,0" Click="StartTest"
-                            Background="{DynamicResource Primary.Accent.Brush}"
-                            Foreground="{DynamicResource OnAccent.Text.Brush}"/>
-                    <Button Content="■ 停止" Padding="14,5" Margin="0,0,8,0" Click="StopTest"
-                            Foreground="{DynamicResource Error.State.Brush}"
-                            BorderBrush="{DynamicResource Error.State.Brush}"
+                    <Button Style="{StaticResource UiBtnPrimary}" Content="▶ 开始" Padding="14,5" Margin="0,0,8,0" Click="StartTest"/>
+                    <Button Style="{StaticResource UiBtnDanger}" Content="■ 停止" Padding="14,5" Margin="0,0,8,0" Click="StopTest"
                             ToolTip="只终止本页自动流程，不下发任何设备指令（设备停在原地）"/>
                     <Button Content="⌂ 设备归位" Padding="14,5" Margin="0,0,8,0" Click="Origin"
                             ToolTip="流程在跑先停流程；没跑就发归位动作（安全队列）"/>

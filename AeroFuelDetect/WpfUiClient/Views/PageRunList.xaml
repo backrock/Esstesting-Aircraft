@@ -25,9 +25,7 @@
             <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
-        <Style x:Key="RunBtnSm" TargetType="Button">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Padding" Value="9,3"/>
+        <Style x:Key="RunBtnSm" TargetType="Button" BasedOn="{StaticResource UiBtnSm}">
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </Page.Resources>

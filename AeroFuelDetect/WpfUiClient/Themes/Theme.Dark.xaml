@@ -56,6 +56,8 @@
         <!-- UI 改版补充令牌（Ui.* 前缀）：状态色 + 卡片几何，后加入优先。
              用同目录相对路径，不写程序集名（程序集名是中文 exe 名，不是 WpfAppUI）。 -->
         <ResourceDictionary Source="Tokens.Dark.xaml" />
+        <!-- 统一按钮外观（隐式覆盖 Hmi.Themes 旧式按钮）：改按钮外观只改这一份 -->
+        <ResourceDictionary Source="Ui.Buttons.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
 </ResourceDictionary>

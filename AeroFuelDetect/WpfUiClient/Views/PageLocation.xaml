@@ -36,9 +36,7 @@
             <Setter Property="FontFamily" Value="{DynamicResource Font.Mono.Family}"/>
         </Style>
         <!-- 小按钮（原型 .btn.sm） -->
-        <Style x:Key="LocBtnSm" TargetType="Button">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Padding" Value="9,3"/>
+        <Style x:Key="LocBtnSm" TargetType="Button" BasedOn="{StaticResource UiBtnSm}">
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <!-- 读数（原型 .readout：1px 边框、圆角 8、底色 panel、内 9/11；k 10.5 灰、v 19 等宽加粗） -->
@@ -210,9 +208,7 @@
                         <!-- 按钮行（原型：卡体上边框 + btn-row + capNote） -->
                         <Border Padding="12,10" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,1,0,0">
                             <WrapPanel>
-                                <Button Content="↑ 下发坐标" Margin="0,0,8,0" Padding="12,4"
-                                        Background="{DynamicResource Primary.Accent.Brush}"
-                                        Foreground="{DynamicResource OnAccent.Text.Brush}"
+                                <Button Style="{StaticResource UiBtnPrimary}" Content="↑ 下发坐标" Margin="0,0,8,0" Padding="12,4"
                                         Click="BtnSend_Click"
                                         ToolTip="只把八个坐标下发给设备，本地配置文件不动"/>
                                 <Button Content="读取坐标" Margin="0,0,8,0" Padding="12,4" Click="BtnReadIni_Click"
