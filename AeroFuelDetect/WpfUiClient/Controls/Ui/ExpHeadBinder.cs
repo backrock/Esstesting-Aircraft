@@ -1,0 +1,123 @@
+// =============================================================================
+// ExpHeadBinder：把 UiExpHead（试验页头卡）接到当前试验的实时数据上
+//
+//   页头卡本身是纯视图控件：只吃依赖属性、点击只抛 TabClicked，不读任何业务状态。
+//   接线的事放这里，三页（信息 / 定位 / 运行）共用一份，页面里只写两行：
+//       _head = ExpHeadBinder.Attach(ExpHead, _item, "info");
+//       ExpHead.TabClicked += (_, tab) => ExpHeadBinder.Navigate(this, tab, _item, "PageBasicInfo");
+//
+//   填的值全部只读，不改任何业务状态：
+//     样品号   ← Env.BasicInfo.SampleName（基本信息页手填的那个）
+//     类型标签 ← NavRoutes.ItemLabel(item)（hose2 → 动力软管组件 2）
+//     副标题   ← 检测依据 · 检测日期（没填时给一句提示）
+//     状态     ← Engine.IsBusy（运行中 / 待机）
+//     已用时 / 剩余 ← Status.ElapsedText / RemainingText（与状态栏同一口径）
+//
+//   已用时每秒在变、状态会随流程开始/结束变，所以挂一个 1.5 s 的 DispatcherTimer
+//   轮询刷新（值没变时依赖属性 Set 会自动跳过，不重绘）。页面 Unloaded 时 Dispose。
+// =============================================================================
+using System;
+using System.Collections.Generic;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using WpfAppUI.Localization;
+using WpfAppUI.Navigation;
+
+namespace WpfAppUI.Controls.Ui
+{
+    public sealed class ExpHeadBinder : IDisposable
+    {
+        private readonly UiExpHead _head;
+        private readonly string _item;
+        private readonly EventHandler _onLangChange;
+        private DispatcherTimer? _timer;
+
+        private ExpHeadBinder(UiExpHead head, string item)
+        {
+            _head = head;
+            _item = item;
+            _onLangChange = (_, _) => Refresh();
+        }
+
+        /// <summary>接上页头卡：填初值、亮当前页签、开始轮询与语言订阅。</summary>
+        public static ExpHeadBinder Attach(UiExpHead head, string item, string activeTab)
+        {
+            var binder = new ExpHeadBinder(head, item);
+            head.ActiveTab = activeTab;
+            binder.Refresh();
+            binder._timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+            binder._timer.Tick += (_, _) => binder.Refresh();
+            binder._timer.Start();
+            Lang.Changed += binder._onLangChange;
+            return binder;
+        }
+
+        public void Dispose()
+        {
+            Lang.Changed -= _onLangChange;
+            if (_timer is not null)
+            {
+                _timer.Stop();
+                _timer = null;
+            }
+        }
+
+        private void Refresh()
+        {
+            var host = AppHost.Current;
+            if (host is null) return;
+
+            var basic = host.Env.BasicInfo;
+            var status = host.Status;
+
+            var name = (basic.SampleName ?? "").Trim();
+            _head.SampleNo = name.Length == 0
+                ? Lang.Pick("（未填样品名称）", "(sample name empty)")
+                : name;
+            _head.TypeName = NavRoutes.ItemLabel(_item);
+
+            // 副标题：检测依据 · 检测日期（两项都没填就提示去信息页填）。
+            var parts = new List<string>(2);
+            var basis = (basic.TestBasis ?? "").Trim();
+            if (basis.Length > 0) parts.Add(basis);
+            var date = (basic.TestDate ?? "").Trim();
+            if (date.Length > 0) parts.Add(date);
+            _head.SubTitle = parts.Count == 0
+                ? Lang.Pick("基本信息未填（在“基本信息”页补）", "Basic info empty (fill it on the Info page)")
+                : string.Join(" · ", parts);
+
+            var running = host.Engine.IsBusy;
+            _head.StateText = running ? Lang.Pick("运行中", "Running") : Lang.Pick("待机", "Idle");
+            _head.StateKind = running ? "ok" : "none";
+
+            _head.Elapsed = status.ElapsedText;
+            _head.Remain = status.RemainingText;
+        }
+
+        // ---------------- 页签 → 路由 ----------------
+
+        /// <summary>页签对应的路由；结果页还没改造，返回空串。</summary>
+        public static string ViewOfTab(string tab) => tab switch
+        {
+            "info" => "PageBasicInfo",
+            "loc" => "PageLocation",
+            "run" => "PageSampleRun",
+            _ => ""
+        };
+
+        /// <summary>点页头页签：切到本组对应页；点自己这页不动；结果页还没做只提示。</summary>
+        public static void Navigate(Page from, string tab, string item, string selfView)
+        {
+            var view = ViewOfTab(tab);
+            if (string.IsNullOrEmpty(view))
+            {
+                var msg = Lang.Pick("结果页还没改造好（下一批接入）。", "Result page is not built yet (next batch).");
+                AppHost.Current.Status.AppendLog(msg);
+                AppHost.Current.Nav.Host?.ShowMessage(msg);
+                return;
+            }
+            if (string.Equals(view, selfView, StringComparison.Ordinal)) return;
+            AppHost.Current.Nav.Go(from, view, "item=" + item);
+        }
+    }
+}

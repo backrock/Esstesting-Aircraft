@@ -4,7 +4,7 @@
              x:Name="Root">
     <!-- 读数卡：小圆点 + 标签 + 大数字 + 单位，对应原型的 tc-grid 单格。
          页面里按单位分图时，同一组的读数卡给同一个 Accent 颜色。 -->
-    <Border Background="{DynamicResource Card}"
+    <Border Background="{DynamicResource Ui.Card.Background}"
             BorderBrush="{DynamicResource Divider.Line.Brush}"
             BorderThickness="1"
             CornerRadius="{DynamicResource Ui.Card.Radius}"

@@ -5,7 +5,7 @@
     <!-- 卡片：标题行（Title / Subtitle / HeaderRight）+ 内容。
          Title 为空时整行标题自动收起，内容区直接顶到卡片内边距，不占一条空带。
          全部颜色/圆角/内边距走 DynamicResource，深浅两套主题自动跟随。 -->
-    <Border Background="{DynamicResource Card}"
+    <Border Background="{DynamicResource Ui.Card.Background}"
             BorderBrush="{DynamicResource Divider.Line.Brush}"
             BorderThickness="1"
             CornerRadius="{DynamicResource Ui.Card.Radius}">

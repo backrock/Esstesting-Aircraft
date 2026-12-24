@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using WpfAppUI.Controls.Ui;
 using WpfAppUI.Services;
 using WpfAppUI.ViewModels;
 using WpfAppUI.ViewModels.Pages;
@@ -38,6 +39,10 @@ namespace WpfAppUI.Views
 
         private readonly DispatcherTimer _ui = new() { Interval = TimeSpan.FromSeconds(1) };
 
+        /// <summary>页头卡接线器 + 本页所属试验类型（页签跳转要带上 item）。</summary>
+        private ExpHeadBinder? _expHead;
+        private string _expItem = "hose";
+
         public PageSampleRun()
         {
             InitializeComponent();
@@ -55,15 +60,28 @@ namespace WpfAppUI.Views
                 RefreshOutputs();
                 Tick(null, EventArgs.Empty);
                 _ui.Start();
+
+                var it = AppHost.Current.Nav.Get("item");
+                _expItem = string.IsNullOrEmpty(it) ? "hose" : it;
+                ExpHead.TabClicked += OnExpTab;
+                _expHead?.Dispose();
+                _expHead = ExpHeadBinder.Attach(ExpHead, _expItem, "run");
             };
             Unloaded += (_, _) =>
             {
                 _ui.Stop();
                 // 只摘自己挂的那个口子，别的页面接管了就不动。
                 if (AppHost.Current.Bridge.RowTap == OnRowOfMain) AppHost.Current.Bridge.RowTap = null;
+                ExpHead.TabClicked -= OnExpTab;
+                _expHead?.Dispose();
+                _expHead = null;
             };
             _ui.Tick += Tick;
         }
+
+        /// <summary>页头卡四个页签：信息 / 定位 / 运行 / 结果（结果页下一批接入，本批只提示）。</summary>
+        private void OnExpTab(object? sender, string tab)
+            => ExpHeadBinder.Navigate(this, tab, _expItem, "PageSampleRun");
 
         /// <summary>每秒一条全过程行（任何燃烧段都有）：只认 MAIN，别的流程的包不进这个看板。</summary>
         private void OnRowOfMain(string flow, SampleRow row)

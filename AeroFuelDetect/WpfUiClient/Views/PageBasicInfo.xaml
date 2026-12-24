@@ -1,23 +1,27 @@
 <Page x:Class="WpfAppUI.Views.PageBasicInfo"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="clr-namespace:WpfAppUI.Controls.Ui"
       Title="测试基本信息">
     <Grid Margin="{DynamicResource Space.Section.Thickness}">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <StackPanel>
-            <TextBlock Text="测试基本信息" FontSize="20" FontWeight="SemiBold"/>
-            <TextBlock Text="现场手填，点“保存”写回 IniSetting.ini，下次打开自动带入；生成报告时使用。"
-                       Foreground="{DynamicResource Gray.Text.Brush}" Margin="0,4,0,14"/>
-        </StackPanel>
+        <!-- 试验页头卡（原型 expHead）：样品号 / 类型 / 检测依据·日期 + 状态·用时·剩余，
+             下面四个页签切本组试验流程页。原页里的大标题已由这张卡承担，不再重复。 -->
+        <ui:UiExpHead x:Name="ExpHead" Grid.Row="0" Margin="0,0,0,10"/>
+
+        <TextBlock Grid.Row="1" Margin="0,0,0,12"
+                   Text="现场手填，点“保存”写回 IniSetting.ini，下次打开自动带入；生成报告时使用。"
+                   Foreground="{DynamicResource Gray.Text.Brush}"/>
 
         <!-- 2026-12-23：九个“试验边界条件”从样品测试 / 热流校准 / 热电偶校准三页收拢到这里，
              一次手填、一处保存；下面仍是原来的十项基本信息。 -->
-        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
             <StackPanel>
                 <Grid MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top">
                     <Grid.ColumnDefinitions>
@@ -118,7 +122,7 @@
             </StackPanel>
         </ScrollViewer>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,18,0,0">
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,18,0,0">
             <Button Content="保存" Width="120" Margin="0,0,12,0" Click="Save"
                     ToolTip="一次写回：十项基本信息 + 九项边界条件到 IniSetting.ini"/>
             <Button Content="返回" Width="120" Click="GoBack"/>

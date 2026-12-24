@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using WpfAppUI.Controls.Ui;
 using WpfAppUI.Interop;
 using WpfAppUI.Navigation;
 using WpfAppUI.ViewModels;
@@ -35,6 +36,9 @@ namespace WpfAppUI.Views
         private int _lastDmRaw;
         private string _lastDmError = "";
 
+        /// <summary>页头卡的接线器（只读填值 + 页签跳转），页面卸载时退订。</summary>
+        private ExpHeadBinder? _expHead;
+
         public PageLocation()
         {
             InitializeComponent();
@@ -47,12 +51,22 @@ namespace WpfAppUI.Views
                 _item = string.IsNullOrEmpty(it) ? "hose" : it;
                 AppHost.Current.Bridge.SnapshotUpdated += OnSnapshotUpdated;
                 ProbeDm0024("进入页面", force: true);
+                ExpHead.TabClicked += OnExpTab;
+                _expHead?.Dispose();
+                _expHead = ExpHeadBinder.Attach(ExpHead, _item, "loc");
             };
             Unloaded += (_, _) =>
             {
                 AppHost.Current.Bridge.SnapshotUpdated -= OnSnapshotUpdated;
+                ExpHead.TabClicked -= OnExpTab;
+                _expHead?.Dispose();
+                _expHead = null;
             };
         }
+
+        /// <summary>页头卡四个页签：信息 / 定位 / 运行 / 结果（结果页下一批接入，本批只提示）。</summary>
+        private void OnExpTab(object? sender, string tab)
+            => ExpHeadBinder.Navigate(this, tab, _item, "PageLocation");
 
         private void OnSnapshotUpdated(JsonElement snapshot)
             => ProbeDm0024("持续读取", force: false, snapshot);

@@ -7,7 +7,7 @@
          上行：样品号 + 试样类型标签 + 副标题，右侧是 状态 / 已用时 / 剩余；
          下行：信息 / 定位 / 运行 / 结果 四个 Tab，当前页由 ActiveTab 高亮。
          纯视图控件：只吃属性、点击只往外抛 TabClicked，不做导航、不读业务状态。 -->
-    <Border Background="{DynamicResource Card}"
+    <Border Background="{DynamicResource Ui.Card.Background}"
             BorderBrush="{DynamicResource Divider.Line.Brush}"
             BorderThickness="1"
             CornerRadius="{DynamicResource Ui.Card.Radius}">

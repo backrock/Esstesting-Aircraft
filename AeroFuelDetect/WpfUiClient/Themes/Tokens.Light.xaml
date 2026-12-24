@@ -30,6 +30,8 @@
     <SolidColorBrush x:Key="Ui.Topbar.Background" Color="#EDEFF3" />
     <SolidColorBrush x:Key="Ui.Sidebar.Background" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Ui.Content.Background" Color="#F2F4F7" />
+    <!-- 卡片底色：原型 card = 纯白，与内容区 #F2F4F7 拉开一层 -->
+    <SolidColorBrush x:Key="Ui.Card.Background" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Ui.Nav.Item.Hover.Background" Color="#F7F8FA" />
     <SolidColorBrush x:Key="Ui.Nav.Item.Selected.Background" Color="#E8F1FE" />
 

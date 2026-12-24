@@ -1,10 +1,12 @@
 <Page x:Class="WpfAppUI.Views.PageLocation"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="clr-namespace:WpfAppUI.Controls.Ui"
       Title="位置定位设置（Form1C）">
     <ScrollViewer>
         <StackPanel Margin="20">
-            <TextBlock Text="位置定位设置" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <!-- 试验页头卡（原型 expHead）：原页的大标题由这张卡承担，不再重复。 -->
+            <ui:UiExpHead x:Name="ExpHead" Margin="0,0,0,10"/>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                 <TextBlock Text="一次下发 8 个连续寄存器字，起始字由程序固定，无需填写。" Foreground="{DynamicResource Gray.Text.Brush}"/>
             </StackPanel>

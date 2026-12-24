@@ -152,8 +152,8 @@ namespace WpfAppUI.Navigation
             return map;
         }
 
-        /// <summary>试验类型（query 的 item 值）对应的显示名。</summary>
-        private static string ItemLabel(string item) => item switch
+        /// <summary>试验类型（query 的 item 值）对应的显示名（试验页头卡也用它）。</summary>
+        public static string ItemLabel(string item) => item switch
         {
             "hose2" => Lang.Key("nav.hose2"),
             "penetration" => Lang.Key("nav.penetration"),

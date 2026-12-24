@@ -27,6 +27,8 @@
     <SolidColorBrush x:Key="Ui.Topbar.Background" Color="#19212F" />
     <SolidColorBrush x:Key="Ui.Sidebar.Background" Color="#141A26" />
     <SolidColorBrush x:Key="Ui.Content.Background" Color="#111722" />
+    <!-- 卡片底色：原型 darkblue card = #212B3D -->
+    <SolidColorBrush x:Key="Ui.Card.Background" Color="#212B3D" />
     <SolidColorBrush x:Key="Ui.Nav.Item.Hover.Background" Color="#1B2333" />
     <SolidColorBrush x:Key="Ui.Nav.Item.Selected.Background" Color="#1E2E4D" />
 

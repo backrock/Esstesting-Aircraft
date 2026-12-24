@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using WpfAppUI.Controls.Ui;
 using WpfAppUI.Navigation;
 using WpfAppUI.Services;
 using WpfAppUI.ViewModels;
@@ -26,14 +27,34 @@ namespace WpfAppUI.Views
         
         private string _item = "hose";
 
+        /// <summary>页头卡的接线器（只读填值 + 页签跳转），页面卸载时退订。</summary>
+        private ExpHeadBinder? _expHead;
+
         public PageBasicInfo()
         {
             InitializeComponent();
             // 页面由 Nav 缓存，状态在本页自己的 VM 里，不跨页污染。
             // 本页要同时绑基本信息（BasicInfo）和边界条件（Cond）两块，见 BasicInfoPageVm。
             DataContext = new BasicInfoPageVm(AppHost.Current.Env.BasicInfo, AppHost.Current.Cond);
-            Loaded += (_, _) => { var it = AppHost.Current.Nav.Get("item"); _item = string.IsNullOrEmpty(it) ? "hose" : it; };
+            Loaded += (_, _) =>
+            {
+                var it = AppHost.Current.Nav.Get("item");
+                _item = string.IsNullOrEmpty(it) ? "hose" : it;
+                ExpHead.TabClicked += OnExpTab;
+                _expHead?.Dispose();
+                _expHead = ExpHeadBinder.Attach(ExpHead, _item, "info");
+            };
+            Unloaded += (_, _) =>
+            {
+                ExpHead.TabClicked -= OnExpTab;
+                _expHead?.Dispose();
+                _expHead = null;
+            };
         }
+
+        /// <summary>页头卡四个页签：信息 / 定位 / 运行 / 结果（结果页下一批接入，本批只提示）。</summary>
+        private void OnExpTab(object? sender, string tab)
+            => ExpHeadBinder.Navigate(this, tab, _item, "PageBasicInfo");
 
         private void Save(object s, RoutedEventArgs e)
         {
