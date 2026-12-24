@@ -104,7 +104,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 </table>
 <div class="note">批 1 遗留一项：<code>Frame → ContentControl</code> + 页面基类 <code>Page → UserControl</code>（见 3.3）。它要同时改 12 个页面文件与 <code>SmokeRunner</code> 取页方式，风险与收益都不划算，<b>决定推迟到批 2 之后再单独做一批</b>，功能不受影响。</div>
 
-<h3>4.3 批 2 · 试验四 Tab（进行中，已做 10 个提交）</h3>
+<h3>4.3 批 2 · 试验四 Tab（进行中，已做 18 个提交）</h3>
 <table>
 <tr><th>序</th><th>内容</th><th class="mono">提交</th><th>改动点</th></tr>
 <tr><td>1</td><td>页头卡控件</td><td class="mono">d6b38f0</td><td>新增 <code>UiExpHead</code>（样品号 + 试样类型标签 + 检测依据·日期 + 状态 + 已用时/剩余），纯视图，不接页面</td></tr>
@@ -121,6 +121,10 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>12</td><td>新建试验换版</td><td class="mono">47e1826</td><td>见 4.3.9</td></tr>
 <tr><td>13</td><td>校准两页换版（热电偶 / 热流）</td><td class="mono">822ae7b</td><td>见 4.3.10</td></tr>
 <tr><td>14</td><td>校准两页按原型收口（样品名称标签、按钮文案、热流页双曲线卡）</td><td class="mono">2b4d0f9</td><td>见 4.3.10</td></tr>
+<tr><td>15</td><td>统一按钮外观（默认 WPF 立体按钮全部退役）</td><td class="mono">1025479</td><td>见 4.3.11</td></tr>
+<tr><td>16</td><td>新建试验改为「选试验样品」六张卡</td><td class="mono">451013a</td><td>见 4.3.12</td></tr>
+<tr><td>17</td><td>报告改为页面列表 + 报告命名与各列表带样品名称</td><td class="mono">fa45886</td><td>见 4.3.13</td></tr>
+<tr><td>18</td><td>通讯诊断页按原型 diag 重排</td><td class="mono">ee491c4</td><td>见 4.3.14</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -253,7 +257,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <div class="note">踩坑记录：<code>IsChecked="True"</code> 写在 XAML 上，<code>InitializeComponent</code> 期间就会触发 <code>Checked</code>，那时按钮和提示还没构造出来，直接 <code>NullReferenceException</code>（表现为状态栏「页面打开失败: PageNewTest」）。处理办法是在回调里判空跳过，<code>Loaded</code> 里再统一同步一次。</div>
 
 
-<h3>4.3.10 批 2-B-9 · 校准两页按原型 calPage（含 4.3.11 热流页）</h3>
+<h3>4.3.10 批 2-B-9 · 校准两页按原型 calPage（含热流页双曲线）</h3>
 <p>热电偶校准 <code>PageTempCal</code> 与热流校准 <code>PageHeatCal</code> 换成同一套版式：<b>头部卡 → g-side 两栏（左 1fr 读数卡 + 曲线块 / 右 296 段内步骤卡）</b>。取数与判定一处未动：<code>GatedLiveView</code> 闸门、阶段看板、开始试验双边把关、自动导出、ini 键全部原样。</p>
 <table>
 <tr><th>区块</th><th>原型 <code>calPage(mode)</code></th><th>改后实现</th></tr>
@@ -270,11 +274,51 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <div class="okbox">验证（提交 <code>2b4d0f9</code>）：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109（2 个 FAILED 仍是 PT100 断线哨兵既有基线）；exe 内自渲染截图 <code>tempcal_b33.png</code>、<code>heatcal_b33.png</code> 两页版式与原型一致。</div>
 <div class="note"><b>热流页曲线数据源：</b><code>StageBoardViewModel</code> 新增 <code>_sHeatRate</code> / <code>_sHeatFlux</code> 两条每秒缓冲与 <code>HeatRateSeries</code> / <code>HeatFluxSeries</code>（单位不同各画一张，缺值不连线）；进热流段时清空重来，供气/进水/出水原缓冲照旧喂，样品测试页热流段那张图不受影响。报告口径不变——热流校准报告仍是进/出口水温两条曲线。</div>
 
+<h3>4.3.11 批 2-B-10 · 统一按钮外观（1025479）</h3>
+<p>根因：项目从没接管全局 <code>Button</code> 模板，<code>Themes\Theme.Light.xaml</code> / <code>Theme.Dark.xaml</code> 合并的是旧工控皮肤程序集；页面里又只有零散的 <code>Style</code>（如 <code>RunBtnSm</code>）没写 <code>BasedOn</code>，所以「查看 / 全部 → / 刷新」这类按钮全落回 WPF 默认灰渐变立体外观。</p>
+<table>
+<tr><th>项</th><th>做法</th></tr>
+<tr><td>新增主题字典</td><td><code>Themes\Ui.Buttons.xaml</code>：<code>UiBtnBase</code>（高 28、内距 0 12、字号 12.5、圆角 6、1px 分隔线边、hover 叠 0.35 浅底、pressed 0.86、disabled 0.45）+ 隐式 <code>Button</code> 样式 + <code>UiBtnPrimary</code>（主色底白字）/ <code>UiBtnDanger</code>（白底红字红边）/ <code>UiBtnSm</code>（高 24 / 小字号）/ <code>UiBtnGhost</code>（透明底主色字）</td></tr>
+<tr><td>挂载</td><td>两份主题在 <code>Tokens.*.xaml</code> 之后合并该字典，两套主题共用一份；必须写在 <code>&lt;ResourceDictionary.MergedDictionaries&gt;</code> 之内</td></tr>
+<tr><td>页面清理</td><td>9 个页面把手工涂的 <code>Background="{DynamicResource Primary.Accent.Brush}"</code> 换成 <code>Style="{StaticResource UiBtnPrimary}"</code>，红字红边换 <code>UiBtnDanger</code>，并删掉标签里重复的颜色属性；<code>DashBtnSm</code> / <code>LocBtnSm</code> / <code>RunBtnSm</code> 改 <code>BasedOn="{StaticResource UiBtnSm}"</code>；<code>CalToggle</code> / <code>ToggleBtn</code> 自带模板的开关保留</td></tr>
+</table>
+<div class="note"><b>红线：</b>页面里新增按钮一律走 <code>UiBtnPrimary</code> / <code>UiBtnDanger</code> / <code>UiBtnSm</code> / <code>UiBtnGhost</code>，不许留 WPF 默认外观，也不许在标签里手涂背景色和前景色。</div>
+
+<h3>4.3.12 批 2-B-11 · 新建试验改「选试验样品」（451013a）</h3>
+<p>口径纠正过两次，最终定论：<b>试验类型是功能模块（样品测试 / 热电偶校准 / 热流校准），「动力软管组件」这类是样品名称</b>；新建试验页列的是<b>所有试验样品</b>，不列热电偶/热流那两个功能模块。</p>
+<table>
+<tr><th>项</th><th>改后</th></tr>
+<tr><td>卡片</td><td>卡头「试验样品 · 单选」，<code>UniformGrid Columns="4"</code> 放 6 张 <code>TypeCard</code>（<code>GroupName="SamplePick"</code>，<code>Tag</code>=样品名，<code>Checked</code> 回调判空）：动力软管组件 / 动力火焰穿透 / 航空座椅垫 / 镁合金座椅 / 货舱衬垫 / 隔音隔热抗烧穿，默认选中第一张</td></tr>
+<tr><td>下一步</td><td><code>GoNext</code> 先把选中样品写进 <code>Env.BasicInfo.SampleName</code>，再进 <code>PageBasicInfo</code>；原来按样品向热电偶/热流页分流的三选一路由删掉</td></tr>
+</table>
+<div class="note"><b>踩坑：</b><code>IsChecked="True"</code> 写在 XAML 会在 <code>InitializeComponent()</code> 期间触发 <code>Checked</code>，此时后续控件还没构造，回调里要判空，否则 <code>NullReferenceException</code>。</div>
+
+<h3>4.3.13 批 2-B-12 · 报告改页面列表 + 全链路带样品名称（fa45886）</h3>
+<table>
+<tr><th>项</th><th>改后</th></tr>
+<tr><td>左菜单「报告」</td><td>从「打开报告目录」改成路由进新页 <code>PageReportList</code>（<code>Nav.cs</code> 加 case、<code>NavRoutes.cs</code> 改 View）</td></tr>
+<tr><td>报告页版式</td><td>对齐原型 <code>reports</code>：一张卡 → 卡头（「报告列表」+ 搜索 + 刷新）→ 七列表头（样品名称 / 报告类型 / 报告编号 / 生成时间 / 格式 / 状态 / 操作，比例 1.3 / 1.1 / 1.0 / 1.1 / 0.55 / 0.6 / 0.75）→ 一报告一行 → 页脚命名说明；行内 <code>预览</code>（默认程序打开 xlsx）/ <code>导出</code>（打开报告目录）都用 ghost 小按钮；状态固定「完成」标签</td></tr>
+<tr><td>报告命名</td><td><code>ReportService.GenerateReport</code> 改成 <code>报告类型_样品名称_yyyyMMdd_HHmmss.xlsx</code>（样品名为空退回旧式）；数据表 <code>ExportTable</code> 命名不变</td></tr>
+<tr><td>样品名称回填</td><td>工作台「最近报告」与试验列表都<b>新增样品名称列</b>，值统一从同时间戳的报告文件名中段解析：<code>^(.*?)(\d{8})_(\d{6})$</code> 先切尾部时间戳，再按第一个下划线切成类型 + 样品；旧报告文件名没有样品名，该列显示占位横杠</td></tr>
+<tr><td>锁文件</td><td>Excel 打开时留下的 <code>~$xxx.xlsx</code> 一律跳过，不再当成一行假报告（曾出现类型列显示 <code>~$</code> 的行）</td></tr>
+</table>
+<div class="note"><b>工作台解析修正：</b>加样品名称后，<code>DashboardViewModel</code> 不能把「报告类型_样品名称」整段当类型，必须按 <code>_</code> 取第一段为类型、第二段为样品名称。</div>
+
+<h3>4.3.14 批 2-B-13 · 通讯诊断页按原型 diag（ee491c4）</h3>
+<table>
+<tr><th>区块</th><th>原型 <code>diag</code></th><th>改后实现</th></tr>
+<tr><td>链路卡三张</td><td>PLC / Modbus / RS485 并排，LED + 标题 + 在线标签 + 地址 + 备注</td><td>同形态：<code>FINS/TCP · 50 words 轮询</code>、<code>Modbus TCP · 192.168.1.11:502 · 192.168.1.12:502</code>、<code>COM1 · 9600-8N1</code>；PLC 灯与标签四态（在线绿 / 启动中 / 仿真模式黄 / 离线红），油站灯与标签走 <code>Status.ModbusOk</code> 绑定，RS485 灰「预留」</td></tr>
+<tr><td>当前应答帧</td><td>原始帧 + kv（解析区间 / 采样值 / 状态字）</td><td>卡头右侧「结束码 xxxx」标签；帧文本 <code>Status.Label2T0</code>、解析区间 <code>D0000 .. D0049 · 50 words</code>、寄存器值 <code>Status.Label2T1</code></td></tr>
+<tr><td>PLC 配置</td><td>型号 / 起始 / 批量</td><td><code>CP1H-XA40DR-A</code> / <code>D0000 · 50 words</code> / <code>D006E ~ D0075 · 8 words</code> + 结束码</td></tr>
+<tr><td>运行日志</td><td>卡头带日志目录 + 打开按钮；表格 时间 / level / src / message</td><td>表头 时间 / 级别 / 来源 / 内容；行区只追加最近 200 行（行数超上限从头部丢，避免每秒重建上百个控件），来源固定 <code>UI</code>（日志文件里的 <code>[UI]</code> 标签界面这份文本没带），含「失败 / 错误 / 超时 / 无应答 / WARN / ERR」的行记 WARN 黄标签；右上 <code>打开</code> 按钮打开 <code>bin\Ui\logs</code></td></tr>
+<tr><td>界面设置卡</td><td>原型诊断页没有</td><td>原「界面设置（语言 / 主题）」整块从本页删除，入口后续统一放设置页；本页只读，不发指令、不写寄存器</td></tr>
+</table>
+<div class="okbox">验证（提交 <code>ee491c4</code>）：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109（2 个 FAILED 仍是 PT100 断线哨兵既有基线）；截图 <code>diag_b41.png</code> 三卡 + 两卡 + 日志表与原型 <code>diag</code> 一致。</div>
 <h3>4.4 批 2 剩余（计划）</h3>
 <div class="note">信息页、定位页、运行页、结果页、试验列表、工作台、新建试验七项已做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code> / <code>72ed635</code> / <code>ce4c699</code> / <code>47e1826</code>）。剩下：</div>
 <ol>
 <li><b>已做完</b>：校准两页 <code>PageTempCal</code> / <code>PageHeatCal</code>（原型 <code>calPage</code>）统一版式，<code>GatedLiveView</code> 闸门与取数口径不动（见 4.3.10）。</li>
-<li>通讯诊断 <code>PageStatus</code> 与设置页（暂无页面）按同一套卡头/表格规范重排。</li>
+<li><b>已做完</b>：通讯诊断 <code>PageStatus</code> 按原型 <code>diag</code> 重排（见 4.3.14）。剩下设置页（还没有页面）：语言 / 主题入口要从诊断页原位置迁过来，按原型 <code>settings</code> 排。</li>
 <li>结果页原型还有<b>温度与热流两张曲线</b>、前后校准表（<code>calPre</code> 1#~7# / <code>calPost</code> AVG-T1~T7，最右 AVG 取中间 5 项）与结论签字块，是否补回待定。</li>
 <li>用户已明确“曲线页与曲线设置页内容先不改”，<code>PageTrend</code> / <code>PageAcqParams</code> 本轮跳过。</li>
 </ol>
@@ -331,6 +375,14 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>改名</td><td><code>PageForm1B→PageBasicInfo</code>、<code>PageForm1D→PageSampleRun</code>、<code>PageForm1DWork→PageSampleRunWork</code>（5 文件 <code>git mv</code> + 14 处引用）</td><td class="mono">78d3e27</td><td>编译 0 错；smoke 全 OK</td><td><code>git revert 78d3e27</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-1</td><td>页头卡接入信息/定位/运行三页，删两页大标题；修 <code>Card</code> 样式键误当背景刷</td><td class="mono">5e3978e</td><td>编译 0 错；smoke 18 项全 OK；三页截图</td><td><code>git revert 5e3978e</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-C</td><td>左菜单按原型扁平化（32 高、图标、分组标题、badge、无展开三角）；面包屑改「/」；默认页改工作台</td><td class="mono">1c71354</td><td>编译 0 错；smoke 18 项全 OK；截图确认外观</td><td><code>git revert 1c71354</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-7</td><td>工作台按原型 <code>dashboard</code>；KPI 去重、最近报告独立行</td><td class="mono">ce4c699</td><td>编译 0 错；截图对照</td><td><code>git revert ce4c699</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-8</td><td>新建试验按原型 <code>new</code>（先三模块卡，后改样品卡）</td><td class="mono">47e1826</td><td>编译 0 错；截图对照</td><td><code>git revert 47e1826</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-9</td><td>校准两页按原型 <code>calPage</code> 换版</td><td class="mono">822ae7b</td><td>编译 0 错；两页截图</td><td><code>git revert 822ae7b</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-9</td><td>校准两页收口：样品名称标签、按钮文案、热流页双曲线卡、曲线区固定高度</td><td class="mono">2b4d0f9</td><td>编译 0 错；自检 107/109；<code>tempcal_b33</code> / <code>heatcal_b33</code></td><td><code>git revert 2b4d0f9</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-10</td><td>统一按钮外观（<code>Ui.Buttons.xaml</code> 五样式 + 两主题挂载 + 9 页按钮切样式）</td><td class="mono">1025479</td><td>编译 0 错；<code>dash_b35</code> 确认默认立体按钮消失</td><td><code>git revert 1025479</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-11</td><td>新建试验改「选试验样品」六张样品卡，下一步写样品名称</td><td class="mono">451013a</td><td>编译 0 错；<code>new_b36</code></td><td><code>git revert 451013a</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-12</td><td>报告改页面列表 <code>PageReportList</code>；报告命名带样品名称；工作台 / 试验列表加样品名称列；过滤 <code>~$</code> 锁文件</td><td class="mono">fa45886</td><td>编译 0 错；自检 107/109；<code>reports_b38</code> / <code>runlist_b38</code> / <code>dash_b38</code></td><td><code>git revert fa45886</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-13</td><td>通讯诊断页按原型 <code>diag</code> 重排（三链路卡 + 应答帧/PLC 配置 + 日志表）</td><td class="mono">ee491c4</td><td>编译 0 错；自检 107/109；<code>diag_b41</code></td><td><code>git revert ee491c4</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 
