@@ -1,30 +1,97 @@
 <Page x:Class="WpfAppUI.Views.PageRunList"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      Title="燃油火焰冲击 - 子菜单">
-    <Grid Margin="{DynamicResource Space.Section.Thickness}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-        <StackPanel HorizontalAlignment="Center" Margin="0,0,0,14">
-            <TextBlock x:Name="HeadText" Text="燃油火焰冲击" FontSize="{DynamicResource Font.Heading.Size}" FontWeight="SemiBold"
-                       HorizontalAlignment="Center"/>
-            <TextBlock x:Name="SubText" FontSize="{DynamicResource Font.Body.Size}" Foreground="{DynamicResource Gray.Text.Brush}"
-                       HorizontalAlignment="Center" Margin="0,4,0,0" Text="Form1A"/>
-        </StackPanel>
-        <StackPanel Grid.Row="1" MaxWidth="460" HorizontalAlignment="Center">
-            <Button Content="基本信息" Margin="4" MinHeight="44" Click="Go1B"/>
-            <Button Content="位置定位" Margin="4" MinHeight="44" Click="Go1C"/>
-            <Button Content="样品测试" Margin="4" MinHeight="44" Click="Go1D"/>
-            <Button Content="热电偶校准" Margin="4" MinHeight="44" Click="GoThermo"/>
-            <Button Content="报告查询" Margin="4" MinHeight="44" Click="Go8F"/>
-        </StackPanel>
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
-            <Button Content="返回" Width="120" Margin="6" Click="GoBack"/>
-            <Button Content="退出" Width="120" Margin="6" Click="GoExit"/>
-        </StackPanel>
-    </Grid>
-</Page>
+      Title="试验列表">
 
+    <!-- 版式对齐原型 tests（2026-12-24 批 2-B-5）：
+         一张卡 → 卡头（标题 + 搜索 + 状态筛选 + ＋新建试验）→ 平铺表（一文件一行）→ 页脚说明。
+         数据只扫目录文件名（RYDATA 一个文件一行，RYREPT2 同时间戳视为该次试验的报告），
+         不建索引、不按样品去重（用户口径：怎么简单怎么来）。 -->
+    <Page.Resources>
+        <Style x:Key="RunCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style x:Key="RunTh" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="RunHint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="RunBtnSm" TargetType="Button">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="9,3"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="20">
+
+            <Border Style="{StaticResource RunCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 卡头 38 高、12 内距、下边线（原型 .card-hd） -->
+                    <Border Grid.Row="0" MinHeight="38" Padding="12,0"
+                            BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Divider.Line.Brush}">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBox x:Name="SearchBox" Width="180" Height="28" Margin="0,0,8,0"
+                                         Padding="8,0" VerticalContentAlignment="Center" FontSize="12"
+                                         TextChanged="OnFilterChanged"/>
+                                <ComboBox x:Name="StatusFilter" Width="120" Height="28" Margin="0,0,8,0"
+                                          FontSize="12" SelectionChanged="OnFilterChanged"/>
+                                <Button Style="{StaticResource RunBtnSm}" Click="GoNew">
+                                    <TextBlock x:Name="BtnNewText" Text="＋ 新建试验"/>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock x:Name="CardTitle" Text="试验列表" FontSize="12.5" FontWeight="SemiBold"
+                                       VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel Grid.Row="1">
+                        <!-- 表头：列宽与 .cs 里 BuildRow 的列宽保持一致（1.15* / 1* / 1.05* / .9* / .85* / 88） -->
+                        <Border Padding="12,7" BorderThickness="0,0,0,1"
+                                Background="{DynamicResource Panel.Background.Brush}"
+                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.15*"/>
+                                    <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="1.05*"/>
+                                    <ColumnDefinition Width="0.9*"/>
+                                    <ColumnDefinition Width="0.85*"/>
+                                    <ColumnDefinition Width="88"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="ThNo" Grid.Column="0" Style="{StaticResource RunTh}" Text="试验编号"/>
+                                <TextBlock x:Name="ThKind" Grid.Column="1" Style="{StaticResource RunTh}" Text="试验类型"/>
+                                <TextBlock x:Name="ThStarted" Grid.Column="2" Style="{StaticResource RunTh}" Text="开始时间"/>
+                                <TextBlock x:Name="ThReport" Grid.Column="3" Style="{StaticResource RunTh}" Text="报告"/>
+                                <TextBlock x:Name="ThStatus" Grid.Column="4" Style="{StaticResource RunTh}" Text="状态"/>
+                            </Grid>
+                        </Border>
+
+                        <StackPanel x:Name="RowHost"/>
+                        <TextBlock x:Name="EmptyHint" Margin="12,18" Style="{StaticResource RunHint}"
+                                   Text="没有匹配的试验文件。" Visibility="Collapsed"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <TextBlock x:Name="FootHint" Margin="0,12,0,0" Style="{StaticResource RunHint}"
+                       Text="数据来自 Ui\data\RYDATA，一个文件一行；同一时间戳在 RYREPT2 里有报告即记「完成」。"/>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
