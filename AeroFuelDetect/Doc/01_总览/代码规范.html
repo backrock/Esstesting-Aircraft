@@ -128,6 +128,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <li>新建试验页只列<b>所有试验样品</b>，不列热电偶 / 热流这两个功能模块；选中样品写进 <code>Env.BasicInfo.SampleName</code>。</li>
 <li>所有样品测试相关产物都要带样品名称：报告文件名 <code>报告类型_样品名称_yyyyMMdd_HHmmss.xlsx</code>，报告列表 / 试验列表 / 工作台最近报告各有一列「样品名称」；旧文件名没有该段时显示占位横杠，不改历史文件。</li>
 <li>报告数据源只扫目录文件名，<b>一个文件一行</b>，不按样品或内容去重合并（每个试验的数据独有一份）。</li>
+<li><b>旧工程的 item 分组名不许出现在界面上</b>（<code>hose</code> / <code>hose2</code> / <code>penetration</code> / <code>seat</code> 这类 <code>NavRoutes.ItemLabel(item)</code>）。它只是路由键，页头、列表、卡片的「样品 / 类型」位置一律显示样品名称或试验类型，不许再挂一层 item 名，否则会和样品名称打架（2026-12-24 页头「动力软管组件 2」已删）。</li>
 </ul>
 
 <h2>6 代码风格</h2>
@@ -177,6 +178,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><th>日期</th><th>内容</th></tr>
 <tr><td>2026-12-24</td><td>新建本文：整合《工程与代码结构》《设计与配置》《UI 改版记录》《遗留问题》里的命名、分层、UI 红线、数值口径、构建验证、提交纪律；补入 4.1「业务页面不许出现底层标识」与 4.2「尺寸必须能压缩」两条硬约束（来自现场改版暴露的问题）。</td></tr>
 <tr><td>2026-12-24</td><td>补 4.2「按钮只许用 <code>UiBtn*</code> 统一样式、禁止手涂颜色」；4.3 增补 <code>~$</code> 锁文件、报告文件名两段解析、<code>IsChecked</code> 回调判空三条坑；新增 5.1「试验类型 vs 样品名称」口径与报告命名规则。</td></tr>
+<tr><td>2026-12-24</td><td>5.1 补一条硬约束：旧工程 item 分组名（<code>NavRoutes.ItemLabel</code>，如「动力软管组件 2」）不许出现在界面上，页头 / 列表 / 卡片的样品与类型位置只显示样品名称或试验类型。</td></tr>
 </table>
 
 <footer>版本 2026-12-24 · AeroFuelDetect 代码规范（唯一入口见 Doc\index.html）</footer>

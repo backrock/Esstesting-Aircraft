@@ -21,11 +21,6 @@ namespace WpfAppUI.Controls.Ui
         public static readonly DependencyProperty SampleNoProperty =
             DependencyProperty.Register(nameof(SampleNo), typeof(object), typeof(UiExpHead), new PropertyMetadata(null));
 
-        public static readonly DependencyProperty TypeNameProperty =
-            DependencyProperty.Register(nameof(TypeName), typeof(object), typeof(UiExpHead), new PropertyMetadata(null));
-
-        public static readonly DependencyProperty TypeKindProperty =
-            DependencyProperty.Register(nameof(TypeKind), typeof(string), typeof(UiExpHead), new PropertyMetadata("acc"));
 
         public static readonly DependencyProperty SubTitleProperty =
             DependencyProperty.Register(nameof(SubTitle), typeof(object), typeof(UiExpHead), new PropertyMetadata(null));
@@ -68,9 +63,7 @@ namespace WpfAppUI.Controls.Ui
         }
 
         public object? SampleNo { get => GetValue(SampleNoProperty); set => SetValue(SampleNoProperty, value); }
-        public object? TypeName { get => GetValue(TypeNameProperty); set => SetValue(TypeNameProperty, value); }
-        /// <summary>类型标签底色：acc / ok / warn / err / none。</summary>
-        public string TypeKind { get => (string)GetValue(TypeKindProperty); set => SetValue(TypeKindProperty, value); }
+
         public object? SubTitle { get => GetValue(SubTitleProperty); set => SetValue(SubTitleProperty, value); }
         public object? StateText { get => GetValue(StateTextProperty); set => SetValue(StateTextProperty, value); }
         /// <summary>状态胶囊底色：ok（运行中）/ none（待机）等。</summary>

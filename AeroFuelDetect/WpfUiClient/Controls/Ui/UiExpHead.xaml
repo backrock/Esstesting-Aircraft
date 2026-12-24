@@ -24,9 +24,7 @@
                         <TextBlock Text="{Binding SampleNo, ElementName=Root}" FontSize="15" FontWeight="SemiBold"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Primary.Text.Brush}" />
-                        <ui:UiTag x:Name="TypeTag" Margin="8,0,0,0" VerticalAlignment="Center"
-                                  Text="{Binding TypeName, ElementName=Root}"
-                                  State="{Binding TypeKind, ElementName=Root}" />
+                            
                     </StackPanel>
                     <TextBlock Text="{Binding SubTitle, ElementName=Root}" Margin="0,3,0,0"
                                FontSize="{DynamicResource Font.Caption.Size}"

@@ -8,7 +8,7 @@
 //
 //   填的值全部只读，不改任何业务状态：
 //     样品号   ← Env.BasicInfo.SampleName（基本信息页手填的那个）
-//     类型标签 ← NavRoutes.ItemLabel(item)（hose2 → 动力软管组件 2）
+//     （页头不再显示 item 的类型标签：item 是旧工程多套样品分组名，与样品名称重复，2026-12-24 去掉）
 //     副标题   ← 检测依据 · 检测日期（没填时给一句提示）
 //     状态     ← Engine.IsBusy（运行中 / 待机）
 //     已用时 / 剩余 ← Status.ElapsedText / RemainingText（与状态栏同一口径）
@@ -45,7 +45,8 @@ namespace WpfAppUI.Controls.Ui
             var binder = new ExpHeadBinder(head, item);
             head.ActiveTab = activeTab;
             binder.Refresh();
-            binder._timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+            // 1.0 s 轮询：样品名称等是操作员刚填的值，页头要尽快跟上（值不变时 Set 自动跳过，不重绘）。
+            binder._timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.0) };
             binder._timer.Tick += (_, _) => binder.Refresh();
             binder._timer.Start();
             Lang.Changed += binder._onLangChange;
@@ -74,7 +75,6 @@ namespace WpfAppUI.Controls.Ui
             _head.SampleNo = name.Length == 0
                 ? Lang.Pick("（未填样品名称）", "(sample name empty)")
                 : name;
-            _head.TypeName = NavRoutes.ItemLabel(_item);
 
             // 副标题：检测依据 · 检测日期（两项都没填就提示去信息页填）。
             var parts = new List<string>(2);
