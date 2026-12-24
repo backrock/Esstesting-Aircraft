@@ -63,8 +63,7 @@ namespace WpfAppUI.Shell
                 Header = node.Label,
                 Tag = node,
                 IsExpanded = node.Children.Count > 0,
-                IsEnabled = node.Enabled,
-                Margin = new System.Windows.Thickness(0, 1, 0, 1)
+                IsEnabled = node.Enabled
             };
             if (!node.Enabled)
                 item.ToolTip = Lang.Pick("旧工程里此入口无内容", "No content at this entry in the legacy project");
