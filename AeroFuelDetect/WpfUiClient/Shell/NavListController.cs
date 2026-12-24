@@ -79,7 +79,7 @@ namespace WpfAppUI.Shell
         /// </summary>
         private static string HighlightKey(string view) => view switch
         {
-            "PageBasicInfo" or "PageLocation" or "PageSampleRun" => "PageForm1A",
+            "PageBasicInfo" or "PageLocation" or "PageSampleRun" => "PageRunList",
             _ => view
         };
 

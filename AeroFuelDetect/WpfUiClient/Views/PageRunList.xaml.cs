@@ -9,12 +9,12 @@ namespace WpfAppUI.Views
     /// <summary>Original Form1A: 基本信息 / 位置定位 / 样品测试 / 报告查询.
     /// 页头文字按 item 参数（hose2 / insulation …）取 Lang 键，语言切换时重算；
     /// 「报告查询」只打开报告目录（ReportService.ReportDir），不扫描、不判断有无报告。</summary>
-    public partial class PageForm1A : Page
+    public partial class PageRunList : Page
     {
         // 页面只持自己的 VM，运行时数据从 AppHost 的窄模型取，不再直接读窗口数据。
         private readonly string _item;
 
-        public PageForm1A()
+        public PageRunList()
         {
             InitializeComponent();
             // 页面由 Nav 缓存，状态在本页自己的 VM 里，不跨页污染。
@@ -53,7 +53,7 @@ namespace WpfAppUI.Views
                 AppHost.Current.Nav.Host?.ShowMessage((Lang.IsEnglish ? "Failed to open the report folder: " : "打开检测报告目录失败：") + ex.Message);
             }
         }
-        private void GoBack(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm6");
+        private void GoBack(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageNewTest");
         private void GoExit(object s, RoutedEventArgs e) => Application.Current.Shutdown();
     }
 }

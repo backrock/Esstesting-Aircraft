@@ -121,11 +121,11 @@ namespace WpfAppUI.Navigation
             return new List<NavSpec>
             {
                 // 原型第一项：工作台，没有分组小标题
-                Item("nav.dashboard", "PageAForm4", "", "▦", "", crumb: new[] { "nav.dashboard" }),
+                Item("nav.dashboard", "PageDashboard", "", "▦", "", crumb: new[] { "nav.dashboard" }),
 
                 // 分组：试验
-                Item("nav.newtest", "PageForm6", "", "＋", "nav.grp.work", crumb: new[] { "nav.newtest" }),
-                Item("nav.tests", "PageForm1A", "item=hose2", "≡", "nav.grp.work", badge: true, crumb: new[] { "nav.tests" }),
+                Item("nav.newtest", "PageNewTest", "", "＋", "nav.grp.work", crumb: new[] { "nav.newtest" }),
+                Item("nav.tests", "PageRunList", "item=hose2", "≡", "nav.grp.work", badge: true, crumb: new[] { "nav.tests" }),
                 Item("nav.reports", "", "", "⎙", "nav.grp.work", action: "openReports", crumb: new[] { "nav.reports" }),
 
                 // 分组：校准（两页仍走 item=hose2，页面内容不变）
@@ -143,7 +143,8 @@ namespace WpfAppUI.Navigation
                 // 不进菜单，只留路由与面包屑（从「试验列表」+ 页头卡页签进入）
                 Hidden("nav.basic", "PageBasicInfo", "item=hose2", "nav.tests", ItemPlaceholder, "nav.basic"),
                 Hidden("nav.position", "PageLocation", "item=hose2", "nav.tests", ItemPlaceholder, "nav.position"),
-                Hidden("nav.sample", "PageSampleRun", "item=hose2", "nav.tests", ItemPlaceholder, "nav.sample")
+                Hidden("nav.sample", "PageSampleRun", "item=hose2", "nav.tests", ItemPlaceholder, "nav.sample"),
+                Hidden("nav.result", "PageResult", "item=hose2", "nav.tests", ItemPlaceholder, "nav.result")
             };
         }
 

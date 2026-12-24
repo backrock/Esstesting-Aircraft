@@ -96,12 +96,13 @@ namespace WpfAppUI.Controls.Ui
 
         // ---------------- 页签 → 路由 ----------------
 
-        /// <summary>页签对应的路由；结果页还没改造，返回空串。</summary>
+        /// <summary>页签对应的路由（结果页已在批 2-B-4 接入）。</summary>
         public static string ViewOfTab(string tab) => tab switch
         {
             "info" => "PageBasicInfo",
             "loc" => "PageLocation",
             "run" => "PageSampleRun",
+            "result" => "PageResult",
             _ => ""
         };
 

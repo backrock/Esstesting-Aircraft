@@ -108,7 +108,7 @@ namespace WpfAppUI.Shell
         public void GoBack(Frame frame)
         {
             if (frame.CanGoBack) frame.GoBack();
-            else AppHost.Current.Nav.Go(null, "PageAForm4");
+            else AppHost.Current.Nav.Go(null, "PageDashboard");
         }
 
         /// <summary>

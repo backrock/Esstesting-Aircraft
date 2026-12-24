@@ -62,7 +62,12 @@ namespace WpfAppUI.Shell
 
             SyncCaptionGlyphs();   // 构造期窗口就可能已经是最大化
             _chrome.Update();
-            AppHost.Current.Nav.Go(null, "PageAForm4");   // 原型默认落在「工作台」
+            // TEMP-SHOT（截图用，交付前删除）：AFD_START_VIEW 可直接落到指定页
+            var shot = Environment.GetEnvironmentVariable("AFD_START_VIEW");
+            if (!string.IsNullOrEmpty(shot))
+                AppHost.Current.Nav.Go(null, shot, Environment.GetEnvironmentVariable("AFD_START_QUERY") ?? "");
+            else
+                AppHost.Current.Nav.Go(null, "PageDashboard");   // 原型默认落在「工作台」
         }
 
         // ---------------- XAML 事件转发 ----------------

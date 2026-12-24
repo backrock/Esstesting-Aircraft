@@ -206,6 +206,11 @@ namespace WpfAppUI.Interop
             // 旧 Form1B 十项基本信息：启动时从 IniSetting.ini（SCANSHUC1..10）带入，
             // 页面保存时再写回；只在这里读一次，免得每帧刷新冲掉现场正在填的字。
             Services.BasicInfoStore.LoadInto(_env.BasicInfo);
+            // 检测依据统一成国标（用户 2026-12-23 定：本期只做国标，美式 AC 20-135 暂不可选）。
+            // 旧 ini 里这一格可能是空、也可能是随手写的别的字；只在这里规范一次，
+            // 之后页面显示、保存写回、报告表头三处用到的都是同一个值。
+            if (_env.BasicInfo.TestBasis != "GB/T 29592-2013")
+                _env.BasicInfo.TestBasis = "GB/T 29592-2013";
             _live.RaiseAll(); _env.RaiseAll(); _cond.RaiseAll(); _status.RaiseAll();       // after every block, not between them
             var count = Services.IniSettingStore.Load().Count;
             _status.AppendLog($"IniSetting.ini 已由 WPF 读取：{count} 个键，样品 {_env.SampleId}，样品段时长 {_cond.SampleSeconds} 秒（SCANSHUC40）");

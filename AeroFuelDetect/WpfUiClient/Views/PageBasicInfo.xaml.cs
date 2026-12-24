@@ -43,12 +43,8 @@ namespace WpfAppUI.Views
                 ExpHead.TabClicked += OnExpTab;
                 _expHead?.Dispose();
                 _expHead = ExpHeadBinder.Attach(ExpHead, _item, "info");
-
-                // 检测依据：原型是置灰下拉、默认只选国标。ini 里若为空或是旧版自由填的文本，
-                // 这里统一规范成国标项，保证下拉回显与保存写回的是同一个口径
-                // （美式 AC 20-135 的温度联动本期不做，项保留但不可选）。
-                if (AppHost.Current.Env.BasicInfo.TestBasis != "GB/T 29592-2013")
-                    AppHost.Current.Env.BasicInfo.TestBasis = "GB/T 29592-2013";
+                // 检测依据的“统一成国标”已在 CoreBridge 载入 ini 时做一次（见 CoreBridge.cs），
+                // 本页不再重复写值，只保证下拉回显与保存写回用的是同一份内存值。
             };
             Unloaded += (_, _) =>
             {
@@ -100,7 +96,7 @@ namespace WpfAppUI.Views
             }
         }
 
-        private void GoBack(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm1A", "item=" + _item);
+        private void GoBack(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageRunList", "item=" + _item);
 
         /// <summary>原型 exp/info 底部「定位 →」：直接跳本试验的定位页。</summary>
         private void GoLoc(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageLocation", "item=" + _item);

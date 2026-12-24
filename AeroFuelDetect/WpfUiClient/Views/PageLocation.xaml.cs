@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
@@ -402,7 +402,7 @@ namespace WpfAppUI.Views
                 : Hmi.Themes.ThemeBrushes.Get("Error.State.Brush");
         }
 
-        private void GoBack(object sender, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm1A", "item=" + _item);
+        private void GoBack(object sender, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageRunList", "item=" + _item);
     }
 }
 

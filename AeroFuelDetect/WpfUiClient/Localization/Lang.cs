@@ -56,6 +56,7 @@ namespace WpfAppUI.Localization
             ["nav.basic"] = ("基本信息", "Basic info"),
             ["nav.position"] = ("位置定位", "Positioning"),
             ["nav.sample"] = ("样品测试", "Sample test"),
+    ["nav.result"] = ("结果", "Result"),
             ["nav.acqParams"] = ("采集参数（模块/标定）", "Acquisition parameters"),
             ["nav.status"] = ("状态监视", "Status monitor"),
             ["nav.trend"] = ("曲线", "Trend"),

@@ -5,15 +5,15 @@ using WpfAppUI.Navigation;
 namespace WpfAppUI.Views
 {
     /// <summary>Original AForm4: the eight category entry menu of Aircraft-Motis.</summary>
-    public partial class PageAForm4 : Page
+    public partial class PageDashboard : Page
     {
         // 页面只持自己的 VM，运行时数据从 AppHost 的窄模型取，不再直接读窗口数据。
-        public PageAForm4()
+        public PageDashboard()
         {
             InitializeComponent();
         }
 
-        private void GoFuelImpact(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm6");
+        private void GoFuelImpact(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageNewTest");
         private void GoForm8A(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageBasicInfo", "item=hose2");
         private void GoForm8E(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageSampleRun", "item=hose2");
         private void GoForm8F(object s, RoutedEventArgs e)

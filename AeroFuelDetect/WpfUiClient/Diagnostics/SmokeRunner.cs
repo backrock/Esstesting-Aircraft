@@ -33,17 +33,17 @@ namespace WpfAppUI.Diagnostics
         private static readonly (string View, string Query)[] Steps =
         {
             ("PageStatus", ""),
-            ("PageAForm4", ""),
-            ("PageForm6", ""),
-            ("PageForm1A", "item=hose2"),
+            ("PageDashboard", ""),
+            ("PageNewTest", ""),
+            ("PageRunList", "item=hose2"),
             ("PageBasicInfo", "item=hose2"),
             ("PageLocation", "item=hose2"),
             ("PageSampleRun", "item=hose2"),
-            ("PageForm1A", "item=insulation"),
+            ("PageRunList", "item=insulation"),
             ("PageAcqParams", ""),
             ("PageTrend", ""),
             ("PageTempCal", "item=hose2"),
-            ("PageAForm4", "")
+            ("PageDashboard", "")
         };
 
         /// <summary>

@@ -302,6 +302,6 @@ namespace WpfAppUI.Views
             }
         }
 
-        protected void GoBack(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageForm1A", "item=" + _item);
+        protected void GoBack(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageRunList", "item=" + _item);
     }
 }

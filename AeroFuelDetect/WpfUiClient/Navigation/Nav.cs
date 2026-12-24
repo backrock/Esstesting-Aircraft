@@ -107,14 +107,15 @@ namespace WpfAppUI.Navigation
 
         public Page? Create(string view) => view switch
         {
-            "PageAForm4" => new PageAForm4(),
-            "PageForm6" => new PageForm6(),
-            "PageForm1A" => new PageForm1A(),
+            "PageDashboard" => new PageDashboard(),
+            "PageNewTest" => new PageNewTest(),
+            "PageRunList" => new PageRunList(),
             "PageBasicInfo" => new PageBasicInfo(),
             "PageSampleRun" => new PageSampleRun(),
             "PageTempCal" => new PageTempCal(),
             "PageHeatCal" => new PageHeatCal(),
             "PageLocation" => new PageLocation(),
+            "PageResult" => new PageResult(),
             "PageAcqParams" => new PageAcqParams(),
             "PageStatus" => new PageStatus(),
             "PageTrend" => new PageTrend(),
