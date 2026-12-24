@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>UI 改版记录（按原型 index.html 对齐版式）</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9;--warn:#a8451b;--ok:#1d7a4a}
+body{margin:0;padding:32px 40px 80px;max-width:1150px;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:20px;margin:34px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:15.5px;margin:18px 0 6px;color:#22303c}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 20px}
+table{border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+td.mono,th.mono{font-family:Consolas,monospace;font-size:12.5px}
+code{font-family:Consolas,monospace;font-size:12.5px;background:#eef1f4;padding:1px 4px;border-radius:3px}
+pre{font-family:Consolas,monospace;font-size:12.8px;line-height:1.6;background:#f4f6f8;border:1px solid var(--line);border-radius:5px;padding:10px 12px;margin:8px 0 14px;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+pre .c{color:#6b7a89}
+.note{border-left:3px solid var(--warn);background:#fdf6f2;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#4a2e20}
+.okbox{border-left:3px solid var(--ok);background:#f2faf5;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#1d4030}
+ol,ul{margin:6px 0 14px;padding-left:24px}
+footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>UI 改版记录（按原型 <code>index.html</code> 对齐版式）</h1>
+<p class="lead">把上位机界面按已定型的原型 <code>D:\esstesting\productdesign\prototype\index.html</code> 改造。原则是<b>先把呈现层从业务里剥离，再分批换版式</b>：每一批都能单独编译、单独验证、单独回退，协议/流程/报告逻辑一律不动。本文件既是改版方案，也是每批的变更记录。</p>
+
+<h2>1 范围与原则</h2>
+<table>
+<tr><th>项</th><th>约定</th></tr>
+<tr><td>允许改</td><td>外壳布局、导航与面包屑、页面 XAML、呈现层 ViewModel 属性、样式令牌、自定义控件</td></tr>
+<tr><td>不许动</td><td>C++ 侧全部代码、PLC 协议与指令字、试验时序与流程闸门、三类报告生成与模板、IniSetting 读写口径、Modbus 采集与换算</td></tr>
+<tr><td>验证方式</td><td>每批：Debug-x64 编译（只认 <code>error CS / MC / C</code> 与 <code>checks passed</code>）+ <code>--smoke</code> 全页自检 + 逐页截图对照原型</td></tr>
+<tr><td>提交节奏</td><td>一批一个 commit，推到 <code>feat/auto-flow-ui</code>；工作区里其他未完成改动不混进提交</td></tr>
+<tr><td>目标分辨率</td><td>1920×1080 常规台式机，窗口默认 1440×880（现有尺寸不变），按 DPI 自动缩放</td></tr>
+</table>
+
+<h2>2 页面映射表（原型 → 现有 → 处理）</h2>
+<table>
+<tr><th>原型路由</th><th>现有实现</th><th>处理</th><th>批次</th></tr>
+<tr><td class="mono">dashboard 工作台</td><td>无</td><td>新增（当前试验卡 + 状态统计 + 最近报告 + 链路健康）</td><td>批 5</td></tr>
+<tr><td class="mono">tests 试验列表</td><td>无</td><td>新增：扫 <code>RYDATA</code> 文件名，一文件一行</td><td>批 5</td></tr>
+<tr><td class="mono">new 新建试验</td><td>无</td><td>新增：6 类试样选型，只做流程导航</td><td>批 5</td></tr>
+<tr><td class="mono">exp/info 基本信息</td><td><code>PageForm1B</code> + <code>ConditionsViewModel</code>（另有 <code>PageForm1A</code>/<code>PageForm6</code> 两个旧壳）</td><td>合并改造；旧壳退役出导航</td><td>批 2</td></tr>
+<tr><td class="mono">exp/loc 定位</td><td><code>PageLocation</code></td><td>重排：左目标表 + 右侧实时/目标两个读数卡</td><td>批 2</td></tr>
+<tr><td class="mono">exp/run 运行</td><td><code>PageForm1D</code></td><td>重排：输出开关 + 阶段胶囊 + 读数卡 + 按单位拆图 + 右侧步骤卡</td><td>批 2</td></tr>
+<tr><td class="mono">exp/result 结果</td><td>无（报告生成后只弹提示）</td><td>新增：只读关键值 + 打开报告文件</td><td>批 2</td></tr>
+<tr><td class="mono">cal/temp 热电偶校准</td><td><code>PageTempCal</code></td><td>与热流页统一成同一套 calPage 版式</td><td>批 3</td></tr>
+<tr><td class="mono">cal/heat 热流校准</td><td><code>PageHeatCal</code></td><td>同上</td><td>批 3</td></tr>
+<tr><td class="mono">trend 曲线</td><td><code>PageTrend</code></td><td>重排：通道/数据源分段 + 单图多图 + 底部读数</td><td>批 4</td></tr>
+<tr><td class="mono">acq 采集参数</td><td><code>PageAcqParams</code></td><td>重排：模块表 + 标定表 + 模块状态表</td><td>批 4</td></tr>
+<tr><td class="mono">reports 报告</td><td>无</td><td>新增：扫 <code>RYREPT2</code> 文件名，一报告一行</td><td>批 4</td></tr>
+<tr><td class="mono">diag 通讯诊断</td><td><code>PageStatus</code></td><td>重排：三链路卡 + 帧解析 + PLC 配置 + 日志表</td><td>批 4</td></tr>
+<tr><td class="mono">settings 设置</td><td>无</td><td>新增：路径只读 + 关于（主题/语言延后）</td><td>批 5</td></tr>
+<tr><td>—</td><td><code>PageProbeConsole</code> 探针台</td><td><b>删除</b>（导航项 + 页面 + VM 引用一并清）</td><td>批 5</td></tr>
+<tr><td>—</td><td><code>PageAForm4</code>/<code>PageForm1A</code>/<code>PageForm6</code></td><td>退役出导航，代码暂留</td><td>批 2</td></tr>
+</table>
+
+<h2>3 呈现层分离方案</h2>
+<p>原型是一套「壳层 + 卡片化内容」的版式，现有工程是「TreeView 导航 + Frame 切页 + GroupBox 表单」。直接套样式会把业务代码卷进去，所以先做分离，把"界面怎么摆"和"业务怎么跑"切成两层。</p>
+
+<h3>3.1 已完成（批 0）</h3>
+<table>
+<tr><th>层</th><th>落点</th><th>职责</th></tr>
+<tr><td>窗口层</td><td><code>MainWindow.xaml/.cs</code></td><td>WindowChrome 参数、1px 外框、装配（AppHost/主题接管）、300 ms 采样泵、关窗收尾、<code>--smoke</code> 自检；对外只转发 <code>ContentFrame</code>/<code>Crumb</code>/<code>ReflectNavigation</code>/<code>ShowMessage</code></td></tr>
+<tr><td>外壳层</td><td><code>Shell\AppShell.xaml/.cs</code></td><td>顶栏（自绘标题栏三按钮）、左导航树、页面宿主 Frame、底部回读状态栏；持有 <code>NavTreeController</code> 与 <code>ChromeController</code>，订阅语言切换并刷新当前页</td></tr>
+<tr><td>路由层</td><td><code>Navigation\NavRoutes.cs</code></td><td>导航树与面包屑的唯一数据源：一行一个 <code>NavSpec</code>（Lang 键/路由/query/面包屑键链），与语言无关，按语言渲染</td></tr>
+<tr><td>导航层</td><td><code>Navigation\Nav.cs</code></td><td>建页面、实例缓存、切页；<code>Tree()</code>/<code>Crumb()</code> 只委托给 NavRoutes</td></tr>
+<tr><td>样式层</td><td><code>Themes\Tokens.Light.xaml</code>、<code>Tokens.Dark.xaml</code></td><td>补 <code>Ui.*</code> 状态色与卡片几何（圆角/内边距/间距），与 Hmi.Themes 令牌并存</td></tr>
+<tr><td>控件层</td><td><code>Controls\Ui\UiCard</code>、<code>UiReadout</code>、<code>UiKpi</code>、<code>UiTag</code></td><td>纯视图控件，只填属性不写业务；分段/表单/页签/步骤条直接复用 Hmi.Themes 的 ToggleButton/Forms/TabControl/Steps</td></tr>
+</table>
+
+<h3>3.2 页面约定（换版时统一遵守）</h3>
+<ol>
+<li>每个页面 = <code>XxxView</code> + <code>XxxViewModel</code>；页面 <code>DataContext</code> 只绑自己的 VM，不向上兜底。</li>
+<li><code>code-behind</code> 只允许三件事：<code>Loaded</code> 初始化、按钮事件转发到 VM、导航转发；定时取数、坐标换算、绘制节流全部在 VM/控件里。</li>
+<li>页面不直接 <code>new</code> 服务、不直接访问 <code>CoreBridge</code>/PLC 字/INI 路径；这些只经 VM 与 <code>AppHost</code>。</li>
+<li>页面里禁止写死颜色、字号、边距数值；一律 <code>{DynamicResource ...}</code>，切主题自动跟随。</li>
+<li>流程页（信息/定位/运行/结果）页头必须保留同组 Tab 导航，避免进结果页后找不到出口。</li>
+</ol>
+
+<h3>3.3 仍待处理：宿主从 Frame 换成 ContentControl</h3>
+<div class="note"><b>约束：</b>WPF 的 <code>Page</code> 只能挂在 <code>Frame</code>/<code>NavigationWindow</code>/<code>Window</code> 下，直接塞进 <code>ContentControl</code> 会抛「Page can only be hosted by a Frame…」。所以这一步必须与页面基类改造一起做：12 个页面类从 <code>Page</code> 改成 <code>UserControl</code>，同时把 <code>Nav.Go</code> 的 <code>frame.Navigate(page)</code> 换成 <code>Content = page</code>（赋值前先 <code>Content = null</code>，避免双父级异常），并改 <code>SmokeRunner</code> 取页面的方式。<br>该步会动到 <code>PageForm1B/1D/PageTempCal/PageHeatCal</code> 四个当前有未提交改动的文件，因此排在批 1 与壳层换版一起做，避免和未完成改动混提交。</div>
+
+<h2>4 分批计划与改动点清单</h2>
+
+<h3>4.1 批 0 · 呈现层分离（已完成，3 个提交）</h3>
+<table>
+<tr><th>序</th><th>内容</th><th class="mono">提交</th><th>改动点</th></tr>
+<tr><td>1</td><td>壳层拆分</td><td class="mono">69123c9</td><td>新增 <code>Shell\AppShell.xaml/.cs</code>；<code>MainWindow</code> 缩到 4 件事；控件名/绑定/尺寸不变，外观逐像素一致</td></tr>
+<tr><td>2</td><td>导航数据表化</td><td class="mono">0fb4acd</td><td>新增 <code>NavRoutes.cs</code>；<code>Nav.Tree()</code>/<code>Crumb()</code> 改查表；面包屑 12 分支 switch 删除；顺修自检清单笔误 <code>PageThermoCal→PageTempCal</code></td></tr>
+<tr><td>3</td><td>令牌 + 控件库</td><td class="mono">4abaf39</td><td>新增 <code>Tokens.Light/Dark.xaml</code> 并 merge 进主题；新增 UiCard/UiReadout/UiKpi/UiTag 四个纯视图控件，不接页面</td></tr>
+</table>
+<div class="okbox">批 0 验证结果：编译 0 错误（6 个既有警告）；<code>--smoke</code> 18 项全 OK、中英切换 OK、<code>SMOKE DONE</code>；启动截图与拆分前一致。<br>踩坑一条：主题字典 <code>Source</code> 不能写 <code>/WpfAppUI;component/…</code>——本程序集名是中文 exe 名 <code>燃烧器检测上位机</code>，写错会让程序卡在资源加载（窗口不出现、进程还在），必须用同目录相对路径 <code>Tokens.Light.xaml</code>。</div>
+
+<h3>4.2 批 1 · 壳层换版（计划）</h3>
+<ul>
+<li>侧栏：品牌块（AF + 两行标题）、四组导航（试验/校准/数据/设备）、图标与 badge、底部版本号；导航项仍由 <code>NavRoutes</code> 渲染，只换模板。</li>
+<li>顶栏：面包屑（主菜单 › 试验 › 样品编号 › 子页，数据已由 <code>NavRoutes.Crumb</code> 提供）、时钟、帮助；<b>语言分段本期不做</b>（现有语言下拉仍在状态监视页），主题切换本期不做。</li>
+<li>状态栏：保留 DM0018 温/热/样、DM001A 气/点/油、模式回读、临时提示，改为原型的分段样式。</li>
+<li>同步做：<code>Frame → ContentControl</code> + 页面基类 <code>Page → UserControl</code>（见 3.3）。</li>
+</ul>
+
+<h3>4.3 批 2 · 试验四 Tab（计划，拆两次做）</h3>
+<ol>
+<li>第一次：<code>expHead</code>（样品号 + 试样类型标签 + 状态/已用时/剩余）+ 信息页（基本信息 + 边界条件 + 水流速率/三段时长子卡）+ 定位页（目标表 + 实时/目标读数卡）。</li>
+<li>第二次：运行页（输出开关三枚 + 开始/停止/重新开始/回原点/报告 + 阶段胶囊 + 该阶段读数卡 + 分单位曲线 + 右侧步骤卡）+ 结果页（4 个 KPI + 温度/热流曲线 + 前后校准表 + 现象与签字）。</li>
+</ol>
+<div class="note">运行页已有刚定稿的阶段看板（<code>StageBoardViewModel</code>）、<code>GatedLiveView</code> 闸门、曲线与数字同源，这三项属于<b>保留</b>范围，只换外层排版，不改取数与判定。</div>
+
+<h3>4.4 批 3 · 校准两页统一（计划）</h3>
+<p>一套 calPage 版式两页共用：头部卡（样品号/类型/上次校准/有效期 + 开始/停止/回原点/报告）+ 读数卡 + 曲线 + 步骤卡。<code>GatedLiveView</code> 闸门原样保留。</p>
+
+<h3>4.5 批 4 · 数据区四页（计划）</h3>
+<p><code>trend</code>（通道/数据源分段 + 自动 Y + 单图多图 + 四个读数；曲线页既有逻辑不重写）、<code>acq</code>（模块表 + 标定表 + 模块状态）、<code>reports</code>（一张平铺表，一报告一行）、<code>diag</code>（三链路卡 + 帧解析 + PLC 配置 + 日志表）。</p>
+
+<h3>4.6 批 5 · 外围页与探针台删除（计划）</h3>
+<p><code>dashboard</code>、<code>tests</code>、<code>new</code>、<code>settings</code>；探针台 <code>PageProbeConsole</code> 移出导航并删除页面/VM/装配引用（先 grep 引用再删文件）。</p>
+
+<h2>5 保留与舍弃清单</h2>
+<table>
+<tr><th>原型元素</th><th>处置</th><th>理由</th></tr>
+<tr><td>“演示原型 · 仅界面与跳转”提示、toast 里的“演示操作”</td><td>不做</td><td>那是原型自述，不是产品功能</td></tr>
+<tr><td>报告“预览 / 导出”按钮</td><td>改“打开文件 / 另存为”</td><td>直接调系统打开 xlsx，不做页内预览</td></tr>
+<tr><td>工作台 18 步假进度条</td><td>不做</td><td>换成真实流程步骤与当前阶段</td></tr>
+<tr><td>设置页“三套主题令牌”</td><td>只保留浅色/深蓝两套</td><td>与 <code>Themes</code> 实际一致；主题切换本身延后单独做</td></tr>
+<tr><td>语言切换（中/英）</td><td>本期不做，以后单独做</td><td>页面文案要全量补 key，会拖慢壳层</td></tr>
+<tr><td>试验列表搜索</td><td>只做状态筛选 + 样品号前缀</td><td>怎么简单怎么来</td></tr>
+<tr><td>探针台</td><td>删除</td><td>用户明确以后不用</td></tr>
+<tr><td>旧壳页 <code>PageAForm4/PageForm1A/PageForm6</code></td><td>退役出导航，代码暂留</td><td>先不动文件，确认无用后再删</td></tr>
+<tr><td>列表/报告的数据索引</td><td>扫目录文件名</td><td>命名已含时间；<b>一个文件一行，不按样品或内容去重合并</b>（每个试验的数据独有一份）</td></tr>
+<tr><td>校准表列名</td><td>后校准 <code>AVG-Tn</code>、前校准 <code>1#~7#</code></td><td>沿用现有口径，不随原型一刀切</td></tr>
+</table>
+
+<h2>6 功能回归清单（每批必跑）</h2>
+<table>
+<tr><th>功能点</th><th>页面</th><th>验证方式</th></tr>
+<tr><td>导航树切换、面包屑、树高亮</td><td>全部</td><td><code>--smoke</code> 逐页比对 <code>View</code> 与面包屑文本</td></tr>
+<tr><td>中英切换（壳层 + 当前页 + VM 动态文字）</td><td>全部</td><td><code>--smoke</code> 的 <code>LANG En ok</code> / <code>LANG Zh ok</code></td></tr>
+<tr><td>供气/点火/喷油单按钮切换 + DM001A 回读文字</td><td>样品测试 / 校准两页</td><td>启动程序人工点一次，看按钮文字与状态栏回读灯</td></tr>
+<tr><td>DM0018 温/热/样到位与步骤推进</td><td>样品测试</td><td>仿真下走到“标记已到位”（AutomationId <code>BtnArrived</code>）</td></tr>
+<tr><td>“读取设备数据”闸门（非本页流程显示 <code>--</code>）</td><td>热电偶/热流校准</td><td>一页在跑、切到另一页看是否为 <code>--</code></td></tr>
+<tr><td>三类报告生成（样品/热电偶/热流）</td><td>样品测试 / 校准两页</td><td>跑满数据后看 <code>RYREPT2</code> 是否落盘、Excel 能打开</td></tr>
+<tr><td>IniSetting 三键保存（水流速率、三段时长）</td><td>样品测试</td><td>改值保存 → 重开程序看是否回读</td></tr>
+<tr><td>Modbus 仿真开关与状态栏提示</td><td>状态监视</td><td>看 <code>modbus.json</code> 的 <code>simulate</code> 与顶栏提示</td></tr>
+<tr><td>曲线页通道/数据源/历史文件</td><td>曲线</td><td><code>--smoke</code> 的历史文件检查段</td></tr>
+</table>
+
+<h2>7 变更记录</h2>
+<table>
+<tr><th>日期</th><th>批次</th><th>改动</th><th class="mono">提交</th><th>验证</th><th>回退</th></tr>
+<tr><td>2026-12-24</td><td>批 0-1</td><td>壳层拆分：新增 AppShell，MainWindow 只留窗口生命周期与采样泵</td><td class="mono">69123c9</td><td>编译 0 错；smoke 全 OK；截图一致</td><td><code>git revert 69123c9</code></td></tr>
+<tr><td>2026-12-24</td><td>批 0-2</td><td>导航与面包屑改为数据表驱动（NavRoutes）</td><td class="mono">0fb4acd</td><td>编译 0 错；smoke 面包屑逐字一致</td><td><code>git revert 0fb4acd</code></td></tr>
+<tr><td>2026-12-24</td><td>批 0-3</td><td>新增 Ui 令牌与 UiCard/UiReadout/UiKpi/UiTag 控件</td><td class="mono">4abaf39</td><td>编译 0 错；smoke 18 项全 OK</td><td><code>git revert 4abaf39</code></td></tr>
+<tr><td>—</td><td>批 1~5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
+</table>
+
+<footer>
+项目：<code>D:\esstesting\燃油检测\Esstesting-Aircraft\AeroFuelDetect</code>　分支：<code>feat/auto-flow-ui</code>　原型：<code>D:\esstesting\productdesign\prototype\index.html</code>（2026-12-23 定型，只读）<br>
+本文件与 <a href="Git分支操作记录.html">Git 分支操作记录</a> 同属 <code>Doc\06_设计记录</code>，入口见 <a href="../index.html">Doc 首页</a>。
+</footer>
+
+</body>
+</html>
