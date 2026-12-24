@@ -26,5 +26,16 @@ namespace WpfAppUI.ViewModels.Pages
         public ConditionsViewModel Cond { get; }
         public FlowRowsViewModel Flows { get; }
         public StatusBarViewModel Status { get; }
+
+        /// <summary>
+        /// “读取设备数据”的显示闸门（给就是本页只认自己这条试验；不给就是直接看全局实时值）。
+        /// </summary>
+        public GatedLiveView? Gated { get; init; }
+
+        /// <summary>
+        /// 阶段看板（样品测试页专用，其他页不给就是 null）：页面自己建、自己喂数据。
+        /// 只是引用，运行时数据仍归这个窄模型自己管。
+        /// </summary>
+        public StageBoardViewModel? Stage { get; init; }
     }
 }

@@ -15,56 +15,115 @@
                        Foreground="{DynamicResource Gray.Text.Brush}" Margin="0,4,0,14"/>
         </StackPanel>
 
-        <Grid Grid.Row="1" MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="120"/>
-                <ColumnDefinition Width="220"/>
-                <ColumnDefinition Width="120"/>
-                <ColumnDefinition Width="220"/>
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+        <!-- 2026-12-23：九个“试验边界条件”从样品测试 / 热流校准 / 热电偶校准三页收拢到这里，
+             一次手填、一处保存；下面仍是原来的十项基本信息。 -->
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Grid MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="120"/>
+                        <ColumnDefinition Width="220"/>
+                        <ColumnDefinition Width="120"/>
+                        <ColumnDefinition Width="220"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-            <TextBlock Text="样品名称：" VerticalAlignment="Center"/>
-            <TextBox Grid.Column="1" Margin="4" Text="{Binding BasicInfo.SampleName, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="样品名称：" VerticalAlignment="Center"/>
+                    <TextBox Grid.Column="1" Margin="4" Text="{Binding BasicInfo.SampleName, UpdateSourceTrigger=PropertyChanged}"/>
 
-            <TextBlock Grid.Column="2" Text="规格型号：" VerticalAlignment="Center" Margin="12,0,0,0"/>
-            <TextBox Grid.Column="3" Margin="4" Text="{Binding BasicInfo.SpecModel, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Grid.Column="2" Text="规格型号：" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    <TextBox Grid.Column="3" Margin="4" Text="{Binding BasicInfo.SpecModel, UpdateSourceTrigger=PropertyChanged}"/>
 
-            <TextBlock Grid.Row="1" Text="检测依据：" VerticalAlignment="Center"/>
-            <TextBox Grid.Row="1" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.TestBasis, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Grid.Row="1" Text="检测依据：" VerticalAlignment="Center"/>
+                    <TextBox Grid.Row="1" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.TestBasis, UpdateSourceTrigger=PropertyChanged}"/>
 
-            <TextBlock Grid.Row="1" Grid.Column="2" Text="设备编号：" VerticalAlignment="Center" Margin="12,0,0,0"/>
-            <TextBox Grid.Row="1" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.DeviceNo, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="设备编号：" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    <TextBox Grid.Row="1" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.DeviceNo, UpdateSourceTrigger=PropertyChanged}"/>
 
-            <TextBlock Grid.Row="2" Text="报告编号：" VerticalAlignment="Center"/>
-            <TextBox Grid.Row="2" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.ReportNo, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Grid.Row="2" Text="报告编号：" VerticalAlignment="Center"/>
+                    <TextBox Grid.Row="2" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.ReportNo, UpdateSourceTrigger=PropertyChanged}"/>
 
-            <TextBlock Grid.Row="2" Grid.Column="2" Text="燃油类型：" VerticalAlignment="Center" Margin="12,0,0,0"/>
-            <TextBox Grid.Row="2" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.FuelType, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="2" Text="燃油类型：" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    <TextBox Grid.Row="2" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.FuelType, UpdateSourceTrigger=PropertyChanged}"/>
 
-            <TextBlock Grid.Row="3" Text="环境温度：" VerticalAlignment="Center"/>
-            <TextBox Grid.Row="3" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.AmbientTemp, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Grid.Row="3" Text="环境温度：" VerticalAlignment="Center"/>
+                    <TextBox Grid.Row="3" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.AmbientTemp, UpdateSourceTrigger=PropertyChanged}"/>
 
-            <TextBlock Grid.Row="3" Grid.Column="2" Text="环境湿度：" VerticalAlignment="Center" Margin="12,0,0,0"/>
-            <TextBox Grid.Row="3" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.AmbientHumidity, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Grid.Row="3" Grid.Column="2" Text="环境湿度：" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    <TextBox Grid.Row="3" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.AmbientHumidity, UpdateSourceTrigger=PropertyChanged}"/>
 
-            <TextBlock Grid.Row="4" Text="检测日期：" VerticalAlignment="Center"/>
-            <TextBox Grid.Row="4" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.TestDate, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Grid.Row="4" Text="检测日期：" VerticalAlignment="Center"/>
+                    <TextBox Grid.Row="4" Grid.Column="1" Margin="4" Text="{Binding BasicInfo.TestDate, UpdateSourceTrigger=PropertyChanged}"/>
 
-            <TextBlock Grid.Row="4" Grid.Column="2" Text="防火时间 s：" VerticalAlignment="Center" Margin="12,0,0,0"/>
-            <TextBox Grid.Row="4" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.FireSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-        </Grid>
+                    <TextBlock Grid.Row="4" Grid.Column="2" Text="防火时间 s：" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    <TextBox Grid.Row="4" Grid.Column="3" Margin="4" Text="{Binding BasicInfo.FireSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                </Grid>
+
+                <!-- 试验边界条件九项（IniSetting.ini [Parameter] SCANSHUC21..29）：
+                     原来在三个试验页各一份，现在只在这一页填，读写统一走 Services.TestConditions。 -->
+                <GroupBox Header="试验边界条件（可编辑，保存写回 IniSetting.ini）" Margin="0,18,0,0"
+                          HorizontalAlignment="Left">
+                    <Grid Margin="{DynamicResource Space.Normal.Thickness}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="108"/><ColumnDefinition Width="74"/><ColumnDefinition Width="44"/>
+                            <ColumnDefinition Width="108"/><ColumnDefinition Width="74"/><ColumnDefinition Width="44"/>
+                            <ColumnDefinition Width="108"/><ColumnDefinition Width="74"/><ColumnDefinition Width="44"/>
+                            <ColumnDefinition Width="108"/><ColumnDefinition Width="74"/><ColumnDefinition Width="44"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Text="试件位置气流速度" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Cond.BC1, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
+                        <TextBlock Text="m/s" Grid.Row="0" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
+
+                        <TextBlock Text="软管内径" Grid.Row="0" Grid.Column="3" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
+                        <TextBox Grid.Row="0" Grid.Column="4" Text="{Binding Cond.BC2, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
+                        <TextBlock Text="寸" Grid.Row="0" Grid.Column="5" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
+
+                        <TextBlock Text="振动频率" Grid.Row="0" Grid.Column="6" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
+                        <TextBox Grid.Row="0" Grid.Column="7" Text="{Binding Cond.BC3, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
+                        <TextBlock Text="Hz" Grid.Row="0" Grid.Column="8" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
+
+                        <TextBlock Text="振幅" Grid.Row="0" Grid.Column="9" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
+                        <TextBox Grid.Row="0" Grid.Column="10" Text="{Binding Cond.BC4, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
+                        <TextBlock Text="mm" Grid.Row="0" Grid.Column="11" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
+
+                        <TextBlock Text="加速度" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Cond.BC5, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
+                        <TextBlock Text="g" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
+
+                        <TextBlock Text="流体压力" Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
+                        <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding Cond.BC6, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
+                        <TextBlock Text="kPa" Grid.Row="1" Grid.Column="5" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
+
+                        <TextBlock Text="流量" Grid.Row="1" Grid.Column="6" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
+                        <TextBox Grid.Row="1" Grid.Column="7" Text="{Binding Cond.BC7, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
+                        <TextBlock Text="L/min" Grid.Row="1" Grid.Column="8" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
+
+                        <TextBlock Text="温度" Grid.Row="1" Grid.Column="9" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
+                        <TextBox Grid.Row="1" Grid.Column="10" Text="{Binding Cond.BC8, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
+                        <TextBlock Text="℃" Grid.Row="1" Grid.Column="11" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
+
+                        <TextBlock Text="水流速率" Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Cond.BC9, UpdateSourceTrigger=PropertyChanged}" Padding="5,0" Margin="2,5,2,5"/>
+                        <TextBlock Text="L/min" Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                    </Grid>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
 
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,18,0,0">
-            <Button Content="保存" Width="120" Margin="0,0,12,0" Click="Save"/>
+            <Button Content="保存" Width="120" Margin="0,0,12,0" Click="Save"
+                    ToolTip="一次写回：十项基本信息 + 九项边界条件到 IniSetting.ini"/>
             <Button Content="返回" Width="120" Click="GoBack"/>
-            <TextBlock x:Name="SaveHint" VerticalAlignment="Center" Margin="18,0,0,0"
+            <TextBlock x:Name="SaveHint" VerticalAlignment="Center" Margin="18,0,0,0" TextWrapping="Wrap" MaxWidth="760"
                        Foreground="{DynamicResource Gray.Text.Brush}"/>
         </StackPanel>
     </Grid>
 </Page>
-
-

@@ -88,14 +88,21 @@ namespace WpfAppUI.Services
                 : dflt;
 
         /// <summary>返回第一条非法输入的中文提示；全部合法返回 null。</summary>
-        public static string Validate(ConditionsViewModel cond)
+        /// <param name="checkBoundary">
+        /// 2026-12-23：九个边界条件框已从样品测试 / 热流校准 / 热电偶校准三页移到“基本信息”页，
+        /// 那三页只留流程时长，页面上没有 BC1..BC9 可填，所以保存时不再校验这九项；只有基本信息页校验。
+        /// </param>
+        public static string Validate(ConditionsViewModel cond, bool checkBoundary = true)
         {
-            var vals = Values(cond);
-            for (var i = 0; i < vals.Length; i++)
+            if (checkBoundary)
             {
-                if (!double.TryParse((vals[i] ?? "").Trim(), NumberStyles.Float,
-                                     CultureInfo.InvariantCulture, out _))
-                    return Fields[i].Name + " 不是有效数字，未保存。";
+                var vals = Values(cond);
+                for (var i = 0; i < vals.Length; i++)
+                {
+                    if (!double.TryParse((vals[i] ?? "").Trim(), NumberStyles.Float,
+                                         CultureInfo.InvariantCulture, out _))
+                        return Fields[i].Name + " 不是有效数字，未保存。";
+                }
             }
             if (cond.CalPreBurnSeconds < 0) return "校准测试的预燃等待时间不能为负数，未保存。";
             if (cond.CalBurnSeconds < 0) return "热电偶段的燃烧时间不能为负数，未保存。";

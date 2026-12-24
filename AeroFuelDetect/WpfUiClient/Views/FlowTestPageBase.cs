@@ -31,7 +31,8 @@ namespace WpfAppUI.Views
         protected abstract string SelfName { get; }        // 本页叫什么（弹窗文案用）
         protected abstract string OtherName { get; }       // 另一条流程叫什么
         protected abstract string StartHint { get; }       // 启动成功后的说明
-        protected abstract DataGrid FlowGrid { get; }       // 本页的数据表
+        /// <summary>本页的数据表；没有表格的页面（样品测试改成阶段看板）返回 null，贴底逻辑自动失效。</summary>
+        protected virtual DataGrid? FlowGrid => null;
         protected abstract TextBlock ConditionsText { get; }// 边界条件保存结果那行字（现在放在气泡里）
         protected abstract ObservableCollection<SampleRow> RowsOf(FlowPageVm page);
         protected abstract void OpenReportTarget(FlowPageVm page);
@@ -99,10 +100,12 @@ namespace WpfAppUI.Views
         private void RowsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
         {
             if (e.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Add) return;
+            var grid = FlowGrid;
+            if (grid is null) return;
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                var items = FlowGrid.Items;
-                if (items.Count > 0) FlowGrid.ScrollIntoView(items[items.Count - 1]);
+                var items = grid.Items;
+                if (items.Count > 0) grid.ScrollIntoView(items[items.Count - 1]);
             }), System.Windows.Threading.DispatcherPriority.Background);
         }
 
@@ -128,6 +131,27 @@ namespace WpfAppUI.Views
         protected async void IgniteOff(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT2_OFF", "点火 关", true);
         protected async void OilOn(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT3_ON", "喷油 开");
         protected async void OilOff(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT3_OFF", "喷油 关", true);
+
+        // ---- 单按钮版（样品测试页用）：按钮文字就是当前状态，点一下切到相反状态 ----
+        // 判据一律用 DM001A 的回读（Out1/Out2/Out3），不用“上一次点了什么”：
+        // 回读是通 → 发关（走安全队列）；回读是断 → 发开。回读每秒刷一次，文字跟它走。
+        protected async void GasToggle(object s, RoutedEventArgs e)
+        {
+            var on = AppHost.Current.Status.Out1;
+            await ActAsync((Button)s, on ? "OUT1_OFF" : "OUT1_ON", on ? "供气 关" : "供气 开", on);
+        }
+
+        protected async void IgniteToggle(object s, RoutedEventArgs e)
+        {
+            var on = AppHost.Current.Status.Out2;
+            await ActAsync((Button)s, on ? "OUT2_OFF" : "OUT2_ON", on ? "点火 关" : "点火 开", on);
+        }
+
+        protected async void OilToggle(object s, RoutedEventArgs e)
+        {
+            var on = AppHost.Current.Status.Out3;
+            await ActAsync((Button)s, on ? "OUT3_OFF" : "OUT3_ON", on ? "喷油 关" : "喷油 开", on);
+        }
 
         /// <summary>
         /// 停止按钮：只把本页的自动流程终止掉，不发任何 PLC 指令（与旧工程的停止按钮同义）。
@@ -236,7 +260,8 @@ namespace WpfAppUI.Views
         {
             // 三个试验页共用同一份边界条件：校验和写盘都走 TestConditions，
             // 不再从各页 TextBox 取值，避免各写一遍同一批 SCANSHUC 键。
-            var error = Services.TestConditions.Validate(page.Cond);
+            // 2026-12-23：九个边界条件框已移到“基本信息”页，本页只校验流程时长，不校验那九项。
+            var error = Services.TestConditions.Validate(page.Cond, checkBoundary: false);
             if (error != null)
             {
                 ConditionsText.Foreground = Hmi.Themes.ThemeBrushes.Get("Error.State.Brush");

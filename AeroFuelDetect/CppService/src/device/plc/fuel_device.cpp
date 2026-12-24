@@ -1043,7 +1043,7 @@ PlcOpResult FuelDevice::WriteRegisters(unsigned int addr, const std::vector<unsi
         out.endCode = "0000";
         out.message = "simulated write accepted";
         Logger::SerialLog().Info("SIM write D" + omron::FormatAddress(addr, plcCfg_.encoding) + " <- " + out.tx);
-        sim_.OnLimitWrite(addr, plcCfg_.encoding);
+        sim_.OnLimitWrite(addr, words, plcCfg_.encoding);
         return out;
     }
     // A click must never disappear silently: if COM2 is not open the frame is not

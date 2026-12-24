@@ -417,6 +417,8 @@ namespace WpfAppUI.Interop
                 _live.TrendFOut = analogEng.TryGetValue("flow2", out var afOut)
                     ? afOut
                     : (modules.TryGetValue("flow2", out var mfOut) ? mfOut : double.NaN);
+                // 出口温度取 PT100 第 2 路（pt2），只给样品段用；曲线页仍只画 pt1。
+                _live.TrendTOut = modules.TryGetValue("pt2", out var mtOut) ? mtOut : double.NaN;
                 _trend.TrendSource = DescribeSource(mbv);
                 _trend.TrendSourceBrief = DescribeSourceBrief(mbv);
             }
@@ -515,6 +517,8 @@ namespace WpfAppUI.Interop
                 };
                 // 每秒一条都进“全过程数据”（RYDATA）；只有燃烧满 120 秒之后的行进报告表格。
                 target.Table.AppendRaw(sample);
+                // 阶段看板（样品测试页的曲线 + 当前值）直接吃这一秒的整行：不分段、不等 120 秒。
+                RowTap?.Invoke(item.Flow, sample);
                 if (row.InReport)
                 {
                     sample.No = target.Table.NextNo;
@@ -524,6 +528,12 @@ namespace WpfAppUI.Interop
         }
 
         internal void SetCapture(bool on) => _captureFlag = on;
+
+        /// <summary>
+        /// 每秒一条“全过程行”（任何燃烧段都有，不等 120 秒）：界面挂这个口子喂阶段看板的曲线。
+        /// 参数是流程号 + 那一行；由界面自己挂、自己摘（页面卸载时置 null）。
+        /// </summary>
+        internal Action<string, SampleRow>? RowTap { get; set; }
 
         // 流程线程 → UI 线程的三个投放口（只放纯数据包，不碰任何控件）。
         // 三条流程的数据端口各自带流程号：MAIN / TEMP / HEAT 的包只进各自的表/平均值/顶部。

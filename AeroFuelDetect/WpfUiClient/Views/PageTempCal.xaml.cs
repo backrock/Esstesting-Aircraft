@@ -31,7 +31,15 @@ namespace WpfAppUI.Views
             InitializeComponent();
             // 本页只持自己的页面 VM（引用五个窄模型）。
             DataContext = new FlowPageVm(AppHost.Current.Live, AppHost.Current.AvgTemp, AppHost.Current.TopTemp,
-                                         AppHost.Current.Cond, AppHost.Current.Flows, AppHost.Current.Status);
+                                         AppHost.Current.Cond, AppHost.Current.Flows, AppHost.Current.Status)
+            {
+                // 本页“读取设备数据”只认热电偶校准自己的试验：别的试验在跑就显示 "--"。
+                Gated = new GatedLiveView(AppHost.Current.Live, () =>
+                {
+                    var st = AppHost.Current.Engine.GetState(FlowId);
+                    return st.Phase is TestFlowPhase.Running or TestFlowPhase.Stopping;
+                })
+            };
             HookPageLifecycle();
         }
 

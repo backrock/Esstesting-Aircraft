@@ -1,0 +1,8 @@
+<UserControl x:Class="WpfAppUI.Controls.StageChartView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- 纯绘制：外面给几组数据，这里画网格 + 折线，不吃鼠标事件、不碰业务。 -->
+    <Grid Background="Transparent" ClipToBounds="True">
+        <Canvas x:Name="Cv" ClipToBounds="True" Background="Transparent"/>
+    </Grid>
+</UserControl>

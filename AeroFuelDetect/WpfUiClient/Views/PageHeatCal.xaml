@@ -18,56 +18,25 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- ① 上段：试验边界条件（旧 Form1D GroupBox1，8 个可编辑框，写回 SCANSHUC21..28） -->
-            <GroupBox Grid.Row="0" Header="试验边界条件（可编辑，保存写回 IniSetting.ini）">
+            <!-- ① 上段：本页只剩热流校准的两个时长（秒）：预燃等待 + 热流燃烧。
+                 2026-12-23：九项“试验边界条件”（SCANSHUC21..29）已移到“基本信息”页（PageForm1B），
+                 本页不再显示、也不再单独保存。 -->
+            <GroupBox Grid.Row="0" Header="流程时长（秒，可编辑，保存写回 IniSetting.ini）">
                 <Grid Margin="{DynamicResource Space.Normal.Thickness}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="140"/><ColumnDefinition Width="74"/><ColumnDefinition Width="48"/>
-                        <ColumnDefinition Width="84"/><ColumnDefinition Width="74"/><ColumnDefinition Width="48"/>
-                        <ColumnDefinition Width="84"/><ColumnDefinition Width="74"/><ColumnDefinition Width="48"/>
-                        <ColumnDefinition Width="84"/><ColumnDefinition Width="74"/><ColumnDefinition Width="48"/>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <TextBlock Text="试件位置气流速度" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Cond.BC1, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
-                    <TextBlock Text="m/s" Grid.Row="0" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                    <TextBlock Text="软管内径" Grid.Row="0" Grid.Column="3" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox Grid.Row="0" Grid.Column="4" Text="{Binding Cond.BC2, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
-                    <TextBlock Text="寸" Grid.Row="0" Grid.Column="5" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                    <TextBlock Text="振动频率" Grid.Row="0" Grid.Column="6" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox Grid.Row="0" Grid.Column="7" Text="{Binding Cond.BC3, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
-                    <TextBlock Text="Hz" Grid.Row="0" Grid.Column="8" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                    <TextBlock Text="振幅" Grid.Row="0" Grid.Column="9" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox Grid.Row="0" Grid.Column="10" Text="{Binding Cond.BC4, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
-                    <TextBlock Text="mm" Grid.Row="0" Grid.Column="11" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                    <TextBlock Text="加速度" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Cond.BC5, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
-                    <TextBlock Text="g" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                    <TextBlock Text="流体压力" Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding Cond.BC6, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
-                    <TextBlock Text="kPa" Grid.Row="1" Grid.Column="5" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                    <TextBlock Text="流量" Grid.Row="1" Grid.Column="6" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox Grid.Row="1" Grid.Column="7" Text="{Binding Cond.BC7, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
-                    <TextBlock Text="L/min" Grid.Row="1" Grid.Column="8" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                    <TextBlock Text="温度" Grid.Row="1" Grid.Column="9" VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,5,2,5"/>
-                    <TextBox Grid.Row="1" Grid.Column="10" Text="{Binding Cond.BC8, UpdateSourceTrigger=PropertyChanged}"  Padding="5,0" Margin="2,5,2,5"/>
-                    <TextBlock Text="℃" Grid.Row="1" Grid.Column="11" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Gray.Text.Brush}"/>
-
-                    <StackPanel Grid.Row="2" Grid.Column="5" Grid.ColumnSpan="9"
-                                Orientation="Horizontal" HorizontalAlignment="Right"
-                                VerticalAlignment="Center" Margin="12,6,80,0">
-                        <Button x:Name="SaveCondBtn" Content="保存" ToolTip="保存边界条件到 IniSetting.ini" Click="BtnSaveConditions_Click" Width="150" FontSize="{DynamicResource Font.Body.Size}" Padding="8,2" Margin="0,0,0,0"/>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="预燃等待 s" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox Width="76" Margin="6,0,26,0"
+                                 Text="{Binding Cond.CalPreBurnSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="热流燃烧 s" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox Width="76" Margin="6,0,0,0"
+                                 Text="{Binding Cond.HeatBurnSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="SaveCondBtn" Content="保存" ToolTip="保存流程时长到 IniSetting.ini" Click="BtnSaveConditions_Click" Width="150" FontSize="{DynamicResource Font.Body.Size}" Padding="8,2" Margin="0,0,0,0"/>
                         <Popup x:Name="CondToast" PlacementTarget="{Binding ElementName=SaveCondBtn}" Placement="Bottom"
                                StaysOpen="True" AllowsTransparency="True" IsHitTestVisible="False"
                                HorizontalOffset="-60" VerticalOffset="4">
@@ -76,17 +45,6 @@
                                 <TextBlock x:Name="CondResult" TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}"/>
                             </Border>
                         </Popup>
-                    </StackPanel>
-
-                    <!-- 热流校准：预燃 + 热流燃烧两个时长（热电偶燃烧时长归热电偶校准页）。 -->
-                    <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="12"
-                                Orientation="Horizontal" Margin="2,10,0,0">
-                        <TextBlock Text="预燃等待 s" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBox Width="76" Margin="6,0,26,0"
-                                 Text="{Binding Cond.CalPreBurnSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="热流燃烧 s" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBox Width="76" Margin="6,0,0,0"
-                                 Text="{Binding Cond.HeatBurnSeconds, UpdateSourceTrigger=PropertyChanged}"/>
                     </StackPanel>
                 </Grid>
             </GroupBox>
@@ -100,9 +58,9 @@
                         <StackPanel Margin="4,4,14,4"><TextBlock Text="出水口温度 ℃"/><TextBlock Text="{Binding Top.WaterOutDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4,4,14,4"><TextBlock Text="热流速率 W"/><TextBlock Text="{Binding Top.HeatRateDisplay}" FontWeight="SemiBold"/></StackPanel>
                         <StackPanel Margin="4,4,14,4"><TextBlock Text="热通量 kW/m2"/><TextBlock Text="{Binding Top.HeatFluxDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="流体压力 bar"/><TextBlock Text="{Binding Live.PressureDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="流体温度 ℃"/><TextBlock Text="{Binding Live.FluidTempDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="流体流量 L/min"/><TextBlock Text="{Binding Live.FlowDisplay}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4,4,14,4"><TextBlock Text="流体压力 bar"/><TextBlock Text="{Binding Gated.PressureDisplay}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4,4,14,4"><TextBlock Text="流体温度 ℃"/><TextBlock Text="{Binding Gated.FluidTempDisplay}" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel Margin="4,4,14,4"><TextBlock Text="流体流量 L/min"/><TextBlock Text="{Binding Gated.FlowDisplay}" FontWeight="SemiBold"/></StackPanel>
                     </WrapPanel>
                 </StackPanel>
             </GroupBox>

@@ -119,6 +119,21 @@ namespace WpfAppUI.ViewModels
         public string TrendPOutText => double.IsFinite(_trendPOut) ? _trendPOut.ToString("F2") + " bar" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
         public string TrendFOutText => double.IsFinite(_trendFOut) ? _trendFOut.ToString("F2") + " L/min" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
 
+        // 出口温度：PT100 模块第 2 路（pt2）。样品段要“进口温度 / 出口温度”两条线，
+        // 曲线页仍只画 pt1，这一路只给样品段用，不往曲线页加通道。
+        private double _trendTOut = double.NaN;
+        public double TrendTOut
+        {
+            get => _trendTOut;
+            set
+            {
+                if (!Set(ref _trendTOut, value)) return;
+                OnPropertyChanged(nameof(TrendTOutText));
+            }
+        }
+
+        public string TrendTOutText => double.IsFinite(_trendTOut) ? _trendTOut.ToString("F1") + " ℃" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
+
         // Link state of the two acquisition paths. The trend page uses these to
         // decide whether a live curve is legitimate or must stay on history/sim.
         private bool _plcOk;
