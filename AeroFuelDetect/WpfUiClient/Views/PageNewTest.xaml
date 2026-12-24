@@ -4,9 +4,9 @@
       Title="新建试验">
 
     <!-- 版式对齐原型 new（2026-12-24 批 2-B-8）：
-         卡一「试验类型（单选）」→ 4 列类型卡片；卡二只有按钮行「下一步：填写基本信息」+「取消」。
-         这一页只收集类型，其余字段留给信息页填（用户口径：向导前一步不重复收集后一步的字段）。
-         类型入口按原型显示 6 个，其中只有「动力软管组件」在旧工程里有对应页面，其余选中后下一步置灰并给提示。 -->
+         卡一「试验类型（单选）」→ 类型卡片；卡二只有按钮行「下一步」+「取消」。
+         这里选的是**试验类型 = 功能模块**：样品测试 / 热电偶校准 / 热流校准，三选一。
+         样品名称（动力软管组件这类）是样品测试的样品属性，在信息页里填，不在这里选。 -->
     <Page.Resources>
         <Style x:Key="NewCard" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
@@ -67,7 +67,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="20">
 
-            <!-- ① 试验类型（单选） -->
+            <!-- ① 试验类型（单选）：功能模块三选一 -->
             <Border Style="{StaticResource NewCard}">
                 <StackPanel>
                     <Border Style="{StaticResource NewCardHead}">
@@ -76,30 +76,18 @@
                             <TextBlock Text="单选" Style="{StaticResource NewHeadSub}" Margin="9,0,0,0"/>
                         </StackPanel>
                     </Border>
-                    <UniformGrid Columns="4" Margin="12,12,2,2">
-                        <RadioButton x:Name="T1" Style="{StaticResource TypeCard}" GroupName="TestType"
-                                     Tag="hose2" Checked="OnPick" IsChecked="True">
-                            <TextBlock Text="动力软管组件" Style="{StaticResource TypeName}"/>
+                    <UniformGrid Columns="3" Margin="12,12,2,2">
+                        <RadioButton x:Name="TSample" Style="{StaticResource TypeCard}" GroupName="TestType"
+                                     Tag="sample" Checked="OnPick" IsChecked="True">
+                            <TextBlock Text="样品测试" Style="{StaticResource TypeName}"/>
                         </RadioButton>
-                        <RadioButton x:Name="T2" Style="{StaticResource TypeCard}" GroupName="TestType"
-                                     Tag="penetration" Checked="OnPick">
-                            <TextBlock Text="动力火焰穿透" Style="{StaticResource TypeName}"/>
+                        <RadioButton x:Name="TTempCal" Style="{StaticResource TypeCard}" GroupName="TestType"
+                                     Tag="tempcal" Checked="OnPick">
+                            <TextBlock Text="热电偶校准" Style="{StaticResource TypeName}"/>
                         </RadioButton>
-                        <RadioButton x:Name="T3" Style="{StaticResource TypeCard}" GroupName="TestType"
-                                     Tag="seat" Checked="OnPick">
-                            <TextBlock Text="航空座椅垫" Style="{StaticResource TypeName}"/>
-                        </RadioButton>
-                        <RadioButton x:Name="T4" Style="{StaticResource TypeCard}" GroupName="TestType"
-                                     Tag="mgSeat" Checked="OnPick">
-                            <TextBlock Text="镁合金座椅" Style="{StaticResource TypeName}"/>
-                        </RadioButton>
-                        <RadioButton x:Name="T5" Style="{StaticResource TypeCard}" GroupName="TestType"
-                                     Tag="cargo" Checked="OnPick">
-                            <TextBlock Text="货舱衬垫" Style="{StaticResource TypeName}"/>
-                        </RadioButton>
-                        <RadioButton x:Name="T6" Style="{StaticResource TypeCard}" GroupName="TestType"
-                                     Tag="insulation" Checked="OnPick">
-                            <TextBlock Text="隔音隔热抗烧穿" Style="{StaticResource TypeName}"/>
+                        <RadioButton x:Name="THeatCal" Style="{StaticResource TypeCard}" GroupName="TestType"
+                                     Tag="heatcal" Checked="OnPick">
+                            <TextBlock Text="热流校准" Style="{StaticResource TypeName}"/>
                         </RadioButton>
                     </UniformGrid>
                 </StackPanel>
@@ -115,9 +103,6 @@
                                 Click="GoNext"/>
                         <Button Content="取消" Padding="14,6" Click="Cancel"/>
                     </StackPanel>
-                    <TextBlock x:Name="TypeHint" Margin="0,10,0,0" Style="{StaticResource NewHeadSub}"
-                               TextWrapping="Wrap" Visibility="Collapsed"
-                               Text="这个类型在旧工程里没有对应页面，先按原型保留入口；切回「动力软管组件」才能继续。"/>
                 </StackPanel>
             </Border>
         </StackPanel>
