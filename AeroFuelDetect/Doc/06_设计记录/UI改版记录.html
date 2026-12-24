@@ -56,7 +56,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td class="mono">diag 通讯诊断</td><td><code>PageStatus</code></td><td>重排：三链路卡 + 帧解析 + PLC 配置 + 日志表</td><td>批 4</td></tr>
 <tr><td class="mono">settings 设置</td><td>无</td><td>新增：路径只读 + 关于（主题/语言延后）</td><td>批 5</td></tr>
 <tr><td>—</td><td><code>PageProbeConsole</code> 探针台</td><td><b>删除</b>（导航项 + 页面 + VM 引用一并清）</td><td>批 5</td></tr>
-<tr><td>—</td><td><code>PageAForm4</code>/<code>PageForm1A</code>/<code>PageForm6</code></td><td>退役出导航，代码暂留</td><td>批 2</td></tr>
+<tr><td>—</td><td><code>PageDashboard</code>/<code>PageRunList</code>/<code>PageNewTest</code>（原名 <code>PageAForm4</code>/<code>PageForm1A</code>/<code>PageForm6</code>）</td><td>退役出导航，代码暂留</td><td>批 2</td></tr>
 </table>
 
 <h2>3 呈现层分离方案</h2>
@@ -104,13 +104,17 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 </table>
 <div class="note">批 1 遗留一项：<code>Frame → ContentControl</code> + 页面基类 <code>Page → UserControl</code>（见 3.3）。它要同时改 12 个页面文件与 <code>SmokeRunner</code> 取页方式，风险与收益都不划算，<b>决定推迟到批 2 之后再单独做一批</b>，功能不受影响。</div>
 
-<h3>4.3 批 2 · 试验四 Tab（进行中，已做 4 个提交）</h3>
+<h3>4.3 批 2 · 试验四 Tab（进行中，已做 8 个提交）</h3>
 <table>
 <tr><th>序</th><th>内容</th><th class="mono">提交</th><th>改动点</th></tr>
 <tr><td>1</td><td>页头卡控件</td><td class="mono">d6b38f0</td><td>新增 <code>UiExpHead</code>（样品号 + 试样类型标签 + 检测依据·日期 + 状态 + 已用时/剩余），纯视图，不接页面</td></tr>
 <tr><td>2</td><td>页面改名</td><td class="mono">78d3e27</td><td><code>PageForm1B→PageBasicInfo</code>、<code>PageForm1D→PageSampleRun</code>、<code>PageForm1DWork→PageSampleRunWork</code>（<code>git mv</code> 5 个文件 + 14 处引用），按业务命名不再留窗体号</td></tr>
 <tr><td>3</td><td>页头卡接入三页</td><td class="mono">5e3978e</td><td>新增 <code>ExpHeadBinder</code>（只读接线器：1.5 s <code>DispatcherTimer</code> 轮询、<code>Unloaded</code> 释放、点标签切页）；信息页/定位页/运行页顶部挂 <code>UiExpHead</code>，信息页与定位页删掉大标题；顺修 <code>Card</code> 样式键误当背景刷的 bug，新增 <code>Ui.Card.Background</code></td></tr>
 <tr><td>4</td><td>左菜单扁平化</td><td class="mono">1c71354</td><td>见 4.3.1</td></tr>
+<tr><td>5</td><td>定位页换版</td><td class="mono">1d6fef1</td><td>见 4.3.2</td></tr>
+<tr><td>6</td><td>信息页换版</td><td class="mono">1b37984</td><td>见 4.3.3</td></tr>
+<tr><td>7</td><td>运行页换版</td><td class="mono">5d17be7</td><td>见 4.3.4</td></tr>
+<tr><td>8</td><td>结果页 + 页面改名</td><td class="mono">b862537</td><td>见 4.3.5</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -129,9 +133,9 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <p>菜单 10 项与现有页面的映射（缺页面也不丢入口）：</p>
 <table>
 <tr><th>菜单项</th><th>落到</th><th>说明</th></tr>
-<tr><td>工作台 ▦</td><td><code>PageAForm4</code></td><td>原「主菜单」枢纽页，批 5 再换 dashboard 版式</td></tr>
-<tr><td>新建试验 ＋</td><td><code>PageForm6</code></td><td>试验类型列表页</td></tr>
-<tr><td>试验列表 ≡（badge）</td><td><code>PageForm1A</code></td><td>该页五个按钮（基本信息/位置定位/样品测试/热电偶校准/报告查询）保留，四流程页入口仍可达</td></tr>
+<tr><td>工作台 ▦</td><td><code>PageDashboard</code></td><td>原「主菜单」枢纽页，批 5 再换 dashboard 版式</td></tr>
+<tr><td>新建试验 ＋</td><td><code>PageNewTest</code></td><td>试验类型列表页</td></tr>
+<tr><td>试验列表 ≡（badge）</td><td><code>PageRunList</code></td><td>该页五个按钮（基本信息/位置定位/样品测试/热电偶校准/报告查询）保留，四流程页入口仍可达</td></tr>
 <tr><td>报告 ⎙</td><td>—（<code>Action=openReports</code>）</td><td>直接打开 <code>RYREPT2</code> 目录，与页内「报告查询」同一口径；批 4 再换列表页</td></tr>
 <tr><td>热电偶校准 ◇ / 热流校准 ◆</td><td><code>PageTempCal</code> / <code>PageHeatCal</code></td><td>批 3 统一版式</td></tr>
 <tr><td>曲线 ∿ / 采集参数 ⌗</td><td><code>PageTrend</code> / <code>PageAcqParams</code></td><td>批 4 重排</td></tr>
@@ -141,12 +145,73 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 </table>
 <div class="okbox">批 2-C 验证：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109（2 个 FAILED 是 PT100 断线哨兵既有基线，与本批无关）；<code>--smoke</code> 18 项全 OK、<code>LANG En ok</code>/<code>LANG Zh ok</code>/<code>SMOKE DONE</code>；截图确认默认落在工作台、点「试验列表」后面包屑与高亮、badge 蓝底白字均正确。</div>
 
+<h3>4.3.2 批 2-B-2 · 定位页按原型 exp/loc（1d6fef1）</h3>
+<p>原型顺序：页头卡 → 单条橙色警告条 → <code>g-2-1</code>（2fr / 1fr）两栏 → 页底结果提示。改动后：</p>
+<table>
+<tr><th>区块</th><th>原型</th><th>改后实现</th></tr>
+<tr><td>页头卡</td><td>样品号 + 类型标签 + 依据·日期 + 状态/已用时/剩余 + 四个 Tab</td><td><code>UiExpHead</code> + <code>ExpHeadBinder.Attach(..., "loc")</code></td></tr>
+<tr><td>警告条</td><td>橙色左侧 2px 竖线 + 浅底</td><td><code>BorderThickness="2,0,0,0"</code> + <code>Ui.Callout.Warn.Background</code>，文案讲“先在下方表格点定位按钮，再下发坐标”</td></tr>
+<tr><td>左卡「位置定位」</td><td>副标题 + 右上「设备归位」+ 坐标表（备注/高度/距离/操作，三行带「定位」）+ 安全移动、热容系数两个单格 + 破折号</td><td>同；「定位」按钮只回填目标位置两轴（<b>不挂旋转</b>），安全移动行不放按钮</td></tr>
+<tr><td>按钮行</td><td>下发坐标（主）/ 读取坐标 / 保存坐标 + 上限提示</td><td>同；提示文字保留「第 4 字上限 12000」，实测值与下发值相等即停，8 秒兜底</td></tr>
+<tr><td>右卡「当前位置（实时）」</td><td>⟳ 刷新 + 在线 tag + 高度/距离/旋转三读数 + 卡内「目标位置」两读数</td><td>同；读数仍走 <code>Live*</code> 绑定，未改换算</td></tr>
+<tr><td>页底</td><td>无</td><td>结果提示 + AR 原始报文小字与等宽只读框 + 功能说明（原型没有，属功能视图，待定是否迁诊断页）</td></tr>
+</table>
+<div class="note"><b>技术坑：</b><code>UiCard</code> 的卡头整体塌陷，改成代码里写 <code>ApplyHeader()</code> 仍不显示，根因未查明。改为在页面内直接用 <code>Border + Grid</code> 手写卡头（12px 内距、<code>MinHeight=38</code>、下边线），此后所有卡头正常。本页之后的页面都用这个写法。</div>
+<div class="okbox">验证：编译 0 个错误；<code>--smoke</code> 中 <code>PageLocation</code> OK；截图 <code>loc_b22f.png</code> 版式与原型一致。</div>
+
+<h3>4.3.3 批 2-B-2 · 信息页按原型 exp/info（1b37984）</h3>
+<table>
+<tr><th>区块</th><th>原型</th><th>改后实现</th></tr>
+<tr><td>「试验基本信息」卡</td><td>10 项 4 列 <code>form-grid</code>，字段名在输入框上方、单位在右下角</td><td>同；字段仍绑 <code>BasicInfo</code> 十项，保存键 <code>SCANSHUC1..10</code> 不变</td></tr>
+<tr><td>检测依据</td><td>置灰下拉，只有国标一项可选</td><td>同：<code>ComboBox IsEnabled=False</code>、<code>SelectedIndex=0</code> 固定 <code>GB/T 29592-2013</code>；美式 AC 20-135 项保留但不可选（温度联动本期不做）</td></tr>
+<tr><td>「试验边界条件」卡</td><td>8 项 4 列 + 水流速率、阶段时间两张<i>虚线子卡</i> + 一条 info 提示</td><td>同；虚线用 <code>Rectangle RadiusX/RadiusY + StrokeDashArray="3 2"</code>（<code>Border</code> 不支持虚线）；阶段时间四格仍是 <code>SCANSHUC37/38/39/40</code></td></tr>
+<tr><td>按钮行</td><td>只有 保存 / 定位 →</td><td>同；原型无「返回」，回退走顶栏；「定位 →」新增 <code>GoLoc</code> 事件跳定位页</td></tr>
+</table>
+<div class="okbox">验证：编译 0 个错误；<code>--smoke</code> 中 <code>PageBasicInfo</code> OK；截图 <code>info_b22b.png</code> 检测依据显示国标、虚线子卡与提示齐备。</div>
+
+<h3>4.3.4 批 2-B-3 · 运行页按原型 exp/run（5d17be7）</h3>
+<table>
+<tr><th>区块</th><th>原型</th><th>改后实现</th></tr>
+<tr><td>阶段胶囊</td><td>温度段 / 热流段 / 样品段三段，当前段蓝、已过段绿、未到灰</td><td><code>DataTrigger Binding="{Binding Stage.StageIndex}"</code> 控制 border/底色/圆点/文字；新增只读 <code>StageBoardViewModel.StageIndex</code>（Temp→0、Heat→1、Sample/Result→2）</td></tr>
+<tr><td>左栏输出控制卡</td><td>三个 toggle 开关 + 右侧 开始试验/停止/重新开始/设备归位/报告</td><td>同；<code>SetOutput</code> 不再写文字状态，改为 <code>b.Tag="on"/"off"</code> 由模板换色与滑杆</td></tr>
+<tr><td>实时读数卡</td><td>卡头「实时读数 + 阶段 · 报警：正常」+ 18 号等宽读数 + 小色块</td><td>同；读数仍来自 <code>GatedLiveView</code> 闸门后的真实值</td></tr>
+<tr><td>右栏「段内步骤」卡</td><td>卡头 + 「三段流程」tag + 步骤列表 + 底部“流程自动推进”说明</td><td><code>FlowProgressView ShowHeader="False"</code> 复用既有步骤控件，不新建流程逻辑</td></tr>
+<tr><td>曲线块</td><td>分单位曲线</td><td>沿用既有 <code>ChartBox</code> / 三张 <code>SampleCharts</code>，按单位分组不改</td></tr>
+<tr><td>「重新开始」</td><td>位于运行页</td><td>同：仅把阶段与步骤归位（<code>ResetStage()</code>），不动试验数据、不发 PLC；<b>运行中置灰</b>，停止/结束后才可点</td></tr>
+<tr><td>「流程时长」GroupBox</td><td>原型没有</td><td>删除；阶段时长统一在信息页阶段时间子卡维护，ini 键不变</td></tr>
+</table>
+<div class="okbox">验证：编译 0 个错误；<code>--smoke</code> 中 <code>PageSampleRun</code> OK；截图 <code>run_b23.png</code> 版式成型。<br>另：本轮“美式温度联动”因牵连过广已撤回，检测依据侧下拉置灰、默认只选国标。</div>
+
+<h3>4.3.5 批 2-B-4 · 结果页骨架 + 页面按业务改名（b862537）</h3>
+<p><b>结果页</b>（用户口径“哪个简单用哪个”：页内只读列报告关键信息、或直接打开 xlsx）：</p>
+<table>
+<tr><th>区块</th><th>实现</th></tr>
+<tr><td>页头卡</td><td><code>UiExpHead ActiveTab="result"</code>；<code>ExpHeadBinder.ViewOfTab</code> 补 <code>"result" → "PageResult"</code>，页签可跳</td></tr>
+<tr><td>四格关键值</td><td>平均热流速率 W / 峰值温度 ℃ + 通道名 / 热电偶平均 ℃ / 数据行数（取自本次试验内存数据，七路平均按全 7 路）</td></tr>
+<tr><td>按钮行</td><td>⎙ 打开报告目录（主）/ 打开数据表目录 / 重新读取 + 提示文字</td></tr>
+<tr><td>「试验信息」只读</td><td>两列 kv：样品名称…防火时间、预热/温度段、热流段、报告口径说明；改值需回基本信息页</td></tr>
+<tr><td>「试验边界条件」只读</td><td>9 项 <code>BC1..BC9</code> + 单位</td></tr>
+<tr><td>「报告与数据文件」</td><td>扫 <code>RYREPT2</code>/<code>RYDATA</code>，优先文件名带样品名，没有则列最近 10 个；每行 文件名/类别/时间/「打开」，直接 <code>Process.Start</code> 打开 xlsx</td></tr>
+<tr><td>路由</td><td><code>Nav.Create</code> 加 <code>PageResult</code>；<code>NavRoutes</code> 加隐藏路由 <code>nav.result</code>（高亮挂试验列表）；<code>Lang</code> 加 <code>nav.result</code>=结果/Result</td></tr>
+</table>
+<div class="note">启动时若用直达方式进本页，<code>CoreBridge</code> 尚未载入 ini，页面值会全是「—」；因此进页后再挂一个 1 秒的一次性 <code>DispatcherTimer</code> 补填一次（截图 <code>result_b24.png</code> 取证 / <code>result_b24b.png</code> 修好后）。<br>「检测依据」统一成国标的动作原在信息页 Loaded 里做，现挪到 <code>Interop\CoreBridge.cs</code> 载入 ini 之后执行一次，使信息页、结果页、报告表头同一口径。</div>
+<p><b>页面改名</b>（去掉旧工程窗体号，按业务命名）：</p>
+<table>
+<tr><th>原</th><th>现</th><th>说明</th></tr>
+<tr><td><code>PageAForm4</code></td><td><code>PageDashboard</code></td><td>工作台枢纽页（批 5 再换 dashboard 版式）</td></tr>
+<tr><td><code>PageForm6</code></td><td><code>PageNewTest</code></td><td>新建试验（试验类型列表）</td></tr>
+<tr><td><code>PageForm1A</code></td><td><code>PageRunList</code></td><td>试验列表（五个入口按钮保留）</td></tr>
+</table>
+<p>同步改：6 个文件 <code>git mv</code>、类名与 <code>x:Class</code>、<code>Nav.Create</code> 工厂、<code>NavRoutes</code> 路由与隐藏行、菜单表与 <code>HighlightKey</code>、面包屑、默认首页、<code>SmokeRunner</code> 清单、<code>ChromeController.GoBack</code> 兜底，共 15 个源文件。</p>
+<div class="okbox">验证：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109（2 个 FAILED 为 PT100 断线哨兵既有基线）；<code>--smoke</code> 18 项全 OK，其中 <code>PageDashboard</code>/<code>PageNewTest</code>/<code>PageRunList item=hose2</code> 均按新名通过；截图 <code>result_b24b.png</code> 结果页数值完整。</div>
+
+
 <h3>4.4 批 2 剩余（计划）</h3>
+<div class="note">信息页、定位页、运行页、结果页四项已在 4.3.2 ~ 4.3.5 做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code>）。剩下：</div>
 <ol>
-<li>信息页 / 定位页按原型 <code>exp/info</code>、<code>exp/loc</code> 收紧表单与卡片排布（左目标表 + 右侧实时/目标读数卡）。</li>
-<li>运行页：输出开关三枚 + 开始/停止/重新开始/回原点/报告 + 阶段胶囊 + 该阶段读数卡 + 分单位曲线 + 右侧步骤卡；<b>保留</b>阶段看板 <code>StageBoardViewModel</code>、<code>GatedLiveView</code> 闸门、曲线与数字同源。</li>
-<li>结果页 <code>exp/result</code>：只读列报告关键信息或直接打开 xlsx（用户口径：哪个简单用哪个）。</li>
-<li>旧壳页 <code>PageForm1A</code>/<code>PageForm6</code>/<code>PageAForm4</code> 退役（代码暂留）。</li>
+<li>旧壳页 <code>PageRunList</code>（原 <code>PageForm1A</code>）/ <code>PageNewTest</code>（原 <code>PageForm6</code>）/ <code>PageDashboard</code>（原 <code>PageAForm4</code>）按原型 <code>tests</code>/<code>new</code>/<code>dashboard</code> 换版，当前只是改了名、版式还没动。</li>
+<li>结果页原型还有<b>温度与热流两张曲线</b>、前后校准表（<code>calPre</code> 1#~7# / <code>calPost</code> AVG-T1~T7，最右 AVG 取中间 5 项）与结论签字块，是否补回待定。</li>
+<li>用户已明确“曲线页与曲线设置页内容先不改”，<code>PageTrend</code> / <code>PageAcqParams</code> 本轮跳过。</li>
 </ol>
 <div class="note">运行页与校准页的既有阶段看板、闸门、曲线同源三项属于<b>保留</b>范围，只换外层排版，不改取数与判定。</div>
 
@@ -169,7 +234,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>语言切换（中/英）</td><td>本期不做，以后单独做</td><td>页面文案要全量补 key，会拖慢壳层</td></tr>
 <tr><td>试验列表搜索</td><td>只做状态筛选 + 样品号前缀</td><td>怎么简单怎么来</td></tr>
 <tr><td>探针台</td><td>删除</td><td>用户明确以后不用</td></tr>
-<tr><td>旧壳页 <code>PageAForm4/PageForm1A/PageForm6</code></td><td>退役出导航，代码暂留</td><td>先不动文件，确认无用后再删</td></tr>
+<tr><td>旧壳页 <code>PageDashboard/PageRunList/PageNewTest</code></td><td>退役出导航，代码暂留</td><td>先不动文件，确认无用后再删</td></tr>
 <tr><td>列表/报告的数据索引</td><td>扫目录文件名</td><td>命名已含时间；<b>一个文件一行，不按样品或内容去重合并</b>（每个试验的数据独有一份）</td></tr>
 <tr><td>校准表列名</td><td>后校准 <code>AVG-Tn</code>、前校准 <code>1#~7#</code></td><td>沿用现有口径，不随原型一刀切</td></tr>
 </table>

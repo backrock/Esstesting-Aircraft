@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>代码规范 · AeroFuelDetect</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9;--ok:#0f7a4a}
+body{margin:0;padding:36px 44px 80px;max-width:1080px;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:18px;margin:30px 0 8px;padding-bottom:5px;border-bottom:2px solid var(--line)}
+h3{font-size:15.5px;margin:18px 0 6px}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 22px}
+table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+code,.mono{font-family:Consolas,"Cascadia Mono",monospace;font-size:12.5px}
+a{color:var(--acc);text-decoration:none}
+.note{border-left:3px solid #a8451b;background:#fdf6f2;padding:8px 14px;margin:14px 0;font-size:13.5px;color:#4a2e20}
+.okbox{border-left:3px solid var(--ok);background:#f1f9f4;padding:8px 14px;margin:14px 0;font-size:13.5px;color:#12472c}
+.bad{color:#a02828}
+footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>代码规范 · AeroFuelDetect</h1>
+<p class="lead">本工程（WPF 上位机 <code>AeroFuelDetect\WpfUiClient</code> + C++ 内核 <code>AeroFuelDetect\Core</code>）的编码与改版约定。
+条文来自《工程与代码结构》《设计与配置》《UI 改版记录》《遗留问题》里散落的约定，加上 2026-12 现场调试与 UI 改版的实践，整合成一处。
+与源码冲突时以<b>当前源码 + 现场实测</b>为准，然后回来改本文。</p>
+
+<h2>1 总原则</h2>
+<ol>
+<li><b>UI 与逻辑分离</b>：页面只负责呈现与事件转发，取数、判定、下发都在 VM / Service / C++ 侧，页面不写协议。</li>
+<li><b>界面只认业务，不认寄存器</b>：操作员看到的是「温度段到位」「目标距离」，不是 <code>D0096</code> / <code>DM0018</code> / <code>0x0114</code>。</li>
+<li><b>没被要求的不加</b>：改动严格落在点名范围内，不顺手扩页、不顺手加逻辑。</li>
+<li><b>版式跟原型一模一样，尺寸可压缩</b>：结构与元素对齐 <code>productdesign\prototype\index.html</code>，宽度随窗口自适应，不许出现「被窗口裁掉」的版式。</li>
+<li><b>先验证再提交</b>：编译 0 错误、自检基线、<code>--smoke</code> 全 OK、截图核对版式，四条都过才落 commit。</li>
+</ol>
+
+<h2>2 命名</h2>
+<table>
+<tr><th>对象</th><th>规则</th><th>反例 / 正例</th></tr>
+<tr><td>页面类</td><td><code>Page</code> + 业务名，按业务含义取直观名；文件与类同名</td><td class="bad">PageAForm4 / PageForm6 / PageForm1A / PageForm1B / PageForm1D</td></tr>
+<tr><td>&nbsp;</td><td>&nbsp;</td><td>PageDashboard（工作台）、PageNewTest（新建试验）、PageRunList（试验列表）、PageBasicInfo（基本信息）、PageLocation（位置定位）、PageSampleRun（样品测试）、PageResult（结果）、PageTempCal / PageHeatCal（校准）、PageTrend / PageAcqParams（数据）、PageStatus（通讯诊断）</td></tr>
+<tr><td>分部实现类</td><td>页面 + <code>Work</code>（同一页拆文件时）</td><td><code>PageSampleRunWork.cs</code>、<code>PageHeatCalWork.cs</code></td></tr>
+<tr><td>路由字符串</td><td>与页面类名完全一致，<code>Nav.Create</code> 的 case 与 <code>NavRoutes</code> 的 <code>View</code> 不许各写各的</td><td><code>"PageRunList" =&gt; new PageRunList()</code></td></tr>
+<tr><td>ViewModel</td><td><code>XxxViewModel</code>，按所属域放 <code>ViewModels\Runtime</code> / <code>\Flow</code> / <code>\Trend</code></td><td><code>StageBoardViewModel</code>、<code>EnvironmentViewModel</code></td></tr>
+<tr><td>服务</td><td><code>XxxService</code> / <code>XxxStore</code>，无 UI 依赖</td><td><code>ReportService</code>、<code>IniSettingStore</code></td></tr>
+<tr><td>控件</td><td><code>Ui</code> 前缀（<code>UiCard</code>、<code>UiReadout</code>、<code>UiTag</code>、<code>UiExpHead</code>）</td><td>—</td></tr>
+<tr><td>资源键</td><td><code>Ui.xxx</code> / <code>Font.xxx</code> / <code>Gray.xxx</code>，令牌只进 <code>Themes\Tokens.*.xaml</code></td><td><code>Ui.Tag.Success.Background</code></td></tr>
+<tr><td>ini 键</td><td><b>沿用旧工程键名，不改</b></td><td><code>SCANSHUC1..40</code>、边界条件 <code>21..29</code>、<code>AUTO*</code></td></tr>
+<tr><td>日志文案</td><td>中文整句 + 关键值，便于现场搜</td><td>「界面已归位：阶段与步骤复位，未动试验数据、未发 PLC」</td></tr>
+<tr><td>C# 事件</td><td>XAML 事件 <code>Xxx_Click</code>；自定义事件 <code>XxxChanged</code></td><td><code>BtnSaveConditions_Click</code></td></tr>
+</table>
+
+<h2>3 目录与分层</h2>
+<table>
+<tr><th>目录</th><th>职责</th><th>不许做的事</th></tr>
+<tr><td><code>Views\</code></td><td>XAML 版式 + 事件转发 + 只读展示赋值</td><td>不写协议、不碰寄存器、不做计算口径</td></tr>
+<tr><td><code>ViewModels\</code></td><td>页面态（阶段、读数、条件、状态字）</td><td>不 new 窗口、不直接 <code>Process.Start</code></td></tr>
+<tr><td><code>Services\</code></td><td>配置、报告、数据文件、导出</td><td>不引用页面类型</td></tr>
+<tr><td><code>Interop\</code></td><td>C++ 内核桥、坐标换算（<code>PlcCoord</code>）</td><td>不写界面文案</td></tr>
+<tr><td><code>Controls\Ui\</code></td><td>通用视觉件</td><td>不含业务判断</td></tr>
+<tr><td><code>Shell\</code></td><td>窗口壳、导航、面包屑、状态栏</td><td>不装业务页逻辑</td></tr>
+<tr><td><code>Navigation\</code> / <code>Localization\</code></td><td>路由表、菜单表、语言键</td><td>新增页面必须同步这两处 + <code>SmokeRunner</code></td></tr>
+<tr><td><code>Core\</code>（C++）</td><td>FINS/Modbus 报文、动作表、时序执行</td><td><b>协议常量只在 C++ 侧维护</b></td></tr>
+</table>
+
+<h2>4 UI 层红线（现场最容易踩）</h2>
+<h3>4.1 业务页面不许出现底层标识</h3>
+<p>以下内容一律<b>不进业务页面</b>（信息 / 定位 / 运行 / 结果 / 列表 / 新建 / 工作台 / 校准页）：</p>
+<ul>
+<li>寄存器编号与区号：<code>D0096</code>、<code>DM0018</code>、<code>D006E..D0075</code>、<code>A276~A281</code>、<code>0x0114</code>、<code>0x0142</code>；</li>
+<li>指令字与写值：<code>0014/0015/0016</code>、<code>001F</code>、<code>0050</code> 这类；</li>
+<li>动作名常量：<code>MODE_TEMP_CAL</code>、<code>MODE_HEAT_CAL</code>、<code>MODE_SAMPLE_TEST</code>、<code>SEND_POSITION</code>；</li>
+<li>报文字段、"FINS 帧"、位号（<code>bit5</code>）、十六进制原文串。</li>
+</ul>
+<p><b>允许出现的地方</b>：通讯诊断页（<code>PageStatus</code>）的链路/解析区、日志文件、《协议与报文》《PLC 总表》等文档。这一页本来就是给调试看的，其它页没有豁免。</p>
+<table>
+<tr><th>原来这么写（错）</th><th>改成（对）</th></tr>
+<tr><td>上电后原点未确立（A280/A281 bit5 = ON）时绝对定位可能不生效</td><td>上电后原点尚未建立时，绝对定位可能不生效</td></tr>
+<tr><td>只写 D006E..D0075 八连字；IniSetting.ini 不动</td><td>只下发这八格坐标；IniSetting.ini 不动</td></tr>
+<tr><td>只读一次 A 区当前位置（同时读一次 D74）</td><td>只读一次当前位置</td></tr>
+<tr><td>D74 与 A322 实到距离之差（脉冲）</td><td>目标距离与实到距离之差，0 表示已经走到</td></tr>
+<tr><td>探针 DM0018 原始值=0x00A7…；第3位→0096 温度定位</td><td>到位判据：温度段=未到位，热流段=到位，样品段=到位</td></tr>
+<tr><td>页尾「AR 原始报文｜A276~A281（0x0114）」+「界面只发动作名 MODE_…」说明块</td><td>整块删除；报文与动作名只在诊断页/日志出现</td></tr>
+</table>
+
+<h3>4.2 页面版式</h3>
+<ul>
+<li>卡片统一「手写卡片」：<code>Border</code>（<code>Ui.Card.Background</code> + 1px <code>Divider.Line.Brush</code> + 圆角 8）+ 行内卡头（<code>MinHeight=38</code>、<code>Padding=12,0</code>、下边线）+ 体 <code>Padding=12</code>。原因见 4.3。</li>
+<li>表头 11.5 号灰 SemiBold、行高 36、下边线；表头与行用同一组列宽（或同一比例），改一边必须改另一边。</li>
+<li>按钮：主操作用 <code>primary</code>；同组按钮左对齐、<code>Margin</code> 8；小按钮 12 号字、内距 <code>9,3</code>。</li>
+<li><b>尺寸必须能压缩</b>：页面根 <code>ScrollViewer HorizontalScrollBarVisibility="Disabled"</code>，里面用 <code>*</code> 列与 <code>MinWidth</code> 保守值；窗口变窄时挤，不许横向溢出到窗口外，也不许出现「右侧列看不见」。</li>
+<li>窗口默认按工作区最大化；最小可用布局宽度按 1024 逻辑像素设计。</li>
+</ul>
+
+<h3>4.3 已知控件坑</h3>
+<table>
+<tr><th>现象</th><th>处理</th></tr>
+<tr><td><code>UiCard</code> 卡头整体不显示（代码里写 <code>ApplyHeader()</code> 也无效，根因未定位）</td><td>页面内手写卡片，见 4.2；<code>UiCard</code> 暂停使用</td></tr>
+<tr><td><code>Border</code> 不支持虚线边框</td><td>用 <code>Rectangle RadiusX/RadiusY + StrokeDashArray="3 2"</code> 叠在 Border 上</td></tr>
+<tr><td>自定义 <code>ComboBox</code> 样式把原生箭头吃掉</td><td>必须保留可见展开箭头（模板里加 <code>Path</code>），否则看不出能下拉</td></tr>
+<tr><td>纯展示的进度条/状态胶囊被做成可点外观</td><td>去掉边框投影与箭头暗示，别让操作员以为能点</td></tr>
+<tr><td>页面回显写死默认值（类型、单位、主题）</td><td>一律读当前状态（绑定或 <code>SelectedIndex</code>），不硬编码</td></tr>
+<tr><td>运行中的「重新开始 / 复位」还能点</td><td>运行中置灰禁用，停止或结束后才可点</td></tr>
+<tr><td>删曲线连带删了读数卡</td><td>读数卡、采集表、曲线是三套展示，删其中一项不连带其它</td></tr>
+</table>
+
+<h2>5 数值、单位与小数位</h2>
+<ul>
+<li>界面看板、导出数据表、报告原始数据页、检测报告单元格：<b>统一两位小数</b>（<code>F2</code>），不许三位及以上；温度类卡片可以一位，但 Excel 一律两位。</li>
+<li>坐标类：十进制整数，不支持小数与负数（50 单位 ≈ 1 厘米）。</li>
+<li>文档 / 日志 / 报文里的地址、寄存器、指令字：<b>一律十六进制</b>（<code>0x0114</code>、<code>D0096</code>）。</li>
+<li>报文里的 <code>001F</code>、<code>0014</code> 称「指令」，不叫「地址」；一条指令对应一个写值，禁止一条指令承担多种语义。</li>
+<li>零值与假值：热通量/热流速率/进出水温度任一为 0 视为假值，不参与计算、表格留空，负数暂不处理。</li>
+</ul>
+
+<h2>6 代码风格</h2>
+<ul>
+<li>C#：文件级 <code>namespace</code>，nullable 开启；能写成 <code>var</code> 的用 <code>var</code>；集合初始化用目标类型 <code>new()</code>。</li>
+<li>注释写「为什么」和「口径来源」，不写「改了什么」；日期 + 依据（谁定的、哪份文档）。临时钩子必须带 <code>TEMP-</code> 前缀并在交付前删除（如 <code>TEMP-SHOT</code>、<code>TEMP-DPI</code>）。</li>
+<li>一个方法只做一件事；页面事件处理器里超过 20 行就抽到 VM 或 Service。</li>
+<li>所有 <code>catch</code> 要么记日志要么写清为什么可以吞（"目录读不到只是少几行"）。</li>
+<li>字符串中英双语只通过 <code>Lang</code>；本期语言切换未做，页面私有文案用 <code>T(zh,en)</code> 形式集中在一处，便于后续接 <code>Lang</code>。</li>
+</ul>
+
+<h2>7 构建与验证</h2>
+<table>
+<tr><th>项目</th><th>要求</th></tr>
+<tr><td>编译配置</td><td><b>只出 Debug-x64</b>，不出 Release 或其它平台；交付只维护 Debug-x64 输出目录（工控机已装 .NET 运行时，不再需要 <code>dist\win-x64</code>）</td></tr>
+<tr><td>编译</td><td><code>build_all.ps1</code> 后台跑，日志里必须见 <code>已成功生成。 / 0 个错误</code></td></tr>
+<tr><td>自检</td><td>基线 <code>107/109 checks passed, 2 FAILED</code>（两项 PT100 断线哨兵为既有基线，不算回归）</td></tr>
+<tr><td>冒烟</td><td><code>燃烧器检测上位机.exe --smoke</code> → <code>bin\smoke.txt</code> 全部 <code>OK</code> + <code>LANG En ok</code> / <code>LANG Zh ok</code> / <code>SMOKE DONE</code></td></tr>
+<tr><td>版式</td><td>改 UI 必截图核对（窗口最大化、1920 逻辑宽为基准，再看窄窗口能否压缩）</td></tr>
+<tr><td>现场安全</td><td>PLC 仿真、下载、真实写动作只由用户本人执行；代码侧只给步骤，不代跑</td></tr>
+</table>
+
+<h2>8 提交与分支</h2>
+<ul>
+<li>默认<b>不主动操作 git</b>；只有用户明确授权才 commit / push / 切分支。</li>
+<li>授权后：一条可验证的改动 = 一个 commit，推到 <code>feat/auto-flow-ui</code>，便于逐步对比。</li>
+<li>提交信息只写描述（改了什么、为什么、验证结果），不附 <code>git add/commit</code> 命令清单。</li>
+<li><code>git push</code> 遇 <code>Connection was reset</code> / 连不上 443 时先退避重试（间隔 14 s，最多 8 次），不要一次失败就交回用户。</li>
+<li>只 <code>git add</code> 指定源文件；<code>bin\</code> 产物、<code>bin\Ui\config\IniSetting.ini</code>、<code>modbus.json</code>、<code>smoke.txt</code> 不提交。</li>
+</ul>
+
+<h2>9 改前自查清单</h2>
+<ol>
+<li>问题定位写清楚了吗？（现象、根因、涉及文件、涉及页面）</li>
+<li>改动点逐条列给用户确认了吗？（改代码前必须先列，等确认再动手）</li>
+<li>这次改动是否落在点名范围内？有没有扩到别的页面？</li>
+<li>业务页面里有没有混进寄存器 / 指令 / 报文？</li>
+<li>版式是否与原型一致？窄窗口是否还能压缩？</li>
+<li>数值小数位、进制口径对了吗？</li>
+<li>编译 / 自检 / 冒烟 / 截图四条过了吗？</li>
+<li><code>TEMP-</code> 临时钩子删了吗？</li>
+<li>文档（本页、UI 改版记录、工程与代码结构）要不要同步？</li>
+</ol>
+
+<h2>10 变更记录</h2>
+<table>
+<tr><th>日期</th><th>内容</th></tr>
+<tr><td>2026-12-24</td><td>新建本文：整合《工程与代码结构》《设计与配置》《UI 改版记录》《遗留问题》里的命名、分层、UI 红线、数值口径、构建验证、提交纪律；补入 4.1「业务页面不许出现底层标识」与 4.2「尺寸必须能压缩」两条硬约束（来自现场改版暴露的问题）。</td></tr>
+</table>
+
+<footer>版本 2026-12-24 · AeroFuelDetect 代码规范（唯一入口见 Doc\index.html）</footer>
+</body>
+</html>

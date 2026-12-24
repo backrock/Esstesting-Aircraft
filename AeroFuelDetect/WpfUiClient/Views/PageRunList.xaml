@@ -47,10 +47,10 @@
                             BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Divider.Line.Brush}">
                         <DockPanel LastChildFill="True">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBox x:Name="SearchBox" Width="180" Height="28" Margin="0,0,8,0"
+                                <TextBox x:Name="SearchBox" Width="160" Height="28" Margin="0,0,8,0"
                                          Padding="8,0" VerticalContentAlignment="Center" FontSize="12"
                                          TextChanged="OnFilterChanged"/>
-                                <ComboBox x:Name="StatusFilter" Width="120" Height="28" Margin="0,0,8,0"
+                                <ComboBox x:Name="StatusFilter" Width="108" Height="28" Margin="0,0,8,0"
                                           FontSize="12" SelectionChanged="OnFilterChanged"/>
                                 <Button Style="{StaticResource RunBtnSm}" Click="GoNew">
                                     <TextBlock x:Name="BtnNewText" Text="＋ 新建试验"/>
@@ -62,7 +62,7 @@
                     </Border>
 
                     <StackPanel Grid.Row="1">
-                        <!-- 表头：列宽与 .cs 里 BuildRow 的列宽保持一致（1.15* / 1* / 1.05* / .9* / .85* / 88） -->
+                        <!-- 表头：六列全按比例分（1.15 / 1 / 1.05 / .9 / .85 / .6），.cs 里 BuildRow 必须用同一组比例；不留固定宽，窗口变窄就整体压缩 -->
                         <Border Padding="12,7" BorderThickness="0,0,0,1"
                                 Background="{DynamicResource Panel.Background.Brush}"
                                 BorderBrush="{DynamicResource Divider.Line.Brush}">
@@ -73,7 +73,7 @@
                                     <ColumnDefinition Width="1.05*"/>
                                     <ColumnDefinition Width="0.9*"/>
                                     <ColumnDefinition Width="0.85*"/>
-                                    <ColumnDefinition Width="88"/>
+                                    <ColumnDefinition Width="0.6*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="ThNo" Grid.Column="0" Style="{StaticResource RunTh}" Text="试验编号"/>
                                 <TextBlock x:Name="ThKind" Grid.Column="1" Style="{StaticResource RunTh}" Text="试验类型"/>

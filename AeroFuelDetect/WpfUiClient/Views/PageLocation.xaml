@@ -91,7 +91,7 @@
                     CornerRadius="7">
                 <TextBlock TextWrapping="Wrap" FontSize="11.5"
                            Foreground="{DynamicResource Warn.State.Brush}"
-                           Text="上电后原点未确立（A280/A281 bit5 = ON）时绝对定位可能不生效：机构只旋转、不前进/不升高。先点「设备归位」再定位。"/>
+                           Text="上电后原点尚未建立时，绝对定位可能不生效：机构只旋转、不前进/不升高。先点「设备归位」再定位。"/>
             </Border>
 
             <!-- ================= 左栏：位置定位卡 ================= -->
@@ -214,13 +214,13 @@
                                         Background="{DynamicResource Primary.Accent.Brush}"
                                         Foreground="{DynamicResource OnAccent.Text.Brush}"
                                         Click="BtnSend_Click"
-                                        ToolTip="只写 D006E..D0075 八连字；IniSetting.ini 不动"/>
+                                        ToolTip="只把八个坐标下发给设备，本地配置文件不动"/>
                                 <Button Content="读取坐标" Margin="0,0,8,0" Padding="12,4" Click="BtnReadIni_Click"
-                                        ToolTip="从 Ui\config\IniSetting.ini 读回坐标与热容系数，只填界面，不下发 PLC"/>
+                                        ToolTip="从本地配置文件读回坐标与热容系数，只填界面，不下发设备"/>
                                 <Button Content="保存坐标" Margin="0,0,10,0" Padding="12,4" Click="BtnSaveIni_Click"
-                                        ToolTip="只把坐标和热容系数写入 IniSetting.ini；不发任何 PLC 帧，PLC 离线也能存"/>
+                                        ToolTip="只把坐标和热容系数存到本地，不下发设备，设备离线也能存"/>
                                 <TextBlock Style="{StaticResource LocHint}" VerticalAlignment="Center"
-                                           Text="第 4 字（热流距）上限 12000，超出先夹到上限并回写界面"/>
+                                           Text="热流距上限 12000（50 单位 ≈ 1 厘米），超出时按上限下发并回填界面"/>
                             </WrapPanel>
                         </Border>
                     </StackPanel>
@@ -245,7 +245,7 @@
                             <TextBlock Text="当前位置（实时）" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <Button Style="{StaticResource LocBtnSm}" Click="BtnReadAr_Click" Margin="0,0,6,0"
-                                        ToolTip="只读一次 A 区当前位置（同时读一次 D74）">
+                                        ToolTip="只读一次当前位置">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="⟳"/>
                                         <TextBlock Text="刷新" Margin="5,0,0,0"/>
@@ -286,7 +286,7 @@
                             </Border>
                         </Grid>
 
-                        <!-- 卡内第二段：目标位置（原型 loc.d74） -->
+                        <!-- 卡内第二段：目标位置 -->
                         <TextBlock Text="目标位置" Style="{StaticResource LocReadoutK}" Margin="0,12,0,6"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -304,7 +304,7 @@
                                 <StackPanel>
                                     <TextBlock Text="与实到距离之差" Style="{StaticResource LocReadoutK}"/>
                                     <TextBlock Text="{Binding Dm0074GapDisplay}" Style="{StaticResource LocReadoutV}"
-                                               ToolTip="D74 与 A322 实到距离之差（脉冲），0 表示走到了"/>
+                                               ToolTip="目标距离与实到距离之差，0 表示已经走到"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -315,19 +315,6 @@
             <!-- 结果提示：下发 / 读取 / 保存的操作文案，沿用原 ResultText -->
             <TextBlock x:Name="ResultText" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,12,0,0" TextWrapping="Wrap"
                        Foreground="{DynamicResource Gray.Text.Brush}" Text="尚未下发。"/>
-
-            <!-- 原始报文：原型 exp/loc 没有这一块，但现场对 CX 监视/串口日志只认这一格，
-                 按「功能不能丢、版式尽量不动」放在页尾做成小字 + 等宽只读框，不新开卡片。 -->
-            <StackPanel Grid.Row="4" Grid.ColumnSpan="2" Margin="0,12,0,0">
-                <TextBlock Style="{StaticResource LocHint}"
-                           Text="AR 原始报文｜A276~A281（0x0114）+ A322~A327（0x0142）（实时只读）"/>
-                <TextBox Text="{Binding ArFrameText}" IsReadOnly="True" MinHeight="52" Margin="0,4,0,0"
-                         TextWrapping="Wrap" VerticalContentAlignment="Top"
-                         FontFamily="{DynamicResource Font.Mono.Family}"
-                         FontSize="{DynamicResource Font.Caption.Size}"/>
-                <TextBlock Style="{StaticResource LocHint}" Margin="0,8,0,0"
-                           Text="功能：界面只发动作名（MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST / SEND_POSITION）与参数；寄存器、字数、FINS 报文均由 C++ 引擎决定。"/>
-            </StackPanel>
         </Grid>
     </ScrollViewer>
 </Page>

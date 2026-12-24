@@ -133,20 +133,11 @@ namespace WpfAppUI.Views
             }
 
             var text = Localization.Lang.IsEnglish
-                ? $"Probe [{moment}] DM0018 raw=0x{raw:X4} (hex) / {raw} (decimal); "
-                  + $"four decimal digits={digits} (legacy bit picking): "
-                  + $"digit1={d1}-> 0098 sample locate [{Judge(d1)}]; "
-                  + $"digit2={d2}-> 0097 heat-flux locate [{Judge(d2)}]; "
-                  + $"digit3={d3}-> 0096 temp locate [{Judge(d3)}]; "
-                  + $"digit4={d4} (not used by the legacy project); "
-                  + $"engine ack_temp={Ack("ack_temp")}, ack_heat={Ack("ack_heat")}, ack_sample={Ack("ack_sample")}."
-                : $"探针[{moment}] DM0018 原始值=0x{raw:X4}（十六进制）/{raw}（十进制）；"
-                  + $"四位十进制={digits}（旧工程取位）："
-                  + $"第1位={d1}→0098样品定位[{Judge(d1)}]；"
-                  + $"第2位={d2}→0097热流定位[{Judge(d2)}]；"
-                  + $"第3位={d3}→0096温度定位[{Judge(d3)}]；"
-                  + $"第4位={d4}（旧工程不取）；"
-                  + $"引擎ack_temp={Ack("ack_temp")}, ack_heat={Ack("ack_heat")}, ack_sample={Ack("ack_sample")}。";
+                ? $"In-place check [{moment}]: temperature segment = {Judge(d3)}, heat-flux segment = {Judge(d2)}, "
+                  + $"sample segment = {Judge(d1)} (the 4th digit is unused); "
+                  + $"engine confirms temp={Ack("ack_temp")}, heat={Ack("ack_heat")}, sample={Ack("ack_sample")}."
+                : $"到位判据[{moment}]：温度段={Judge(d3)}，热流段={Judge(d2)}，样品段={Judge(d1)}（第 4 位不参与判定）；"
+                  + $"引擎确认：温度={Ack("ack_temp")}，热流={Ack("ack_heat")}，样品={Ack("ack_sample")}。";
             return (true, raw, text);
         }
 

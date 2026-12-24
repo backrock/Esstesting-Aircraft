@@ -66,9 +66,9 @@ namespace WpfAppUI.ViewModels
         public string ArDistDisplay => ArOk
             ? WpfAppUI.Interop.PlcCoord.ToCoord(ArDist).ToString("F1", CultureInfo.InvariantCulture) : "--";
 
-        // ---- D74 脉冲目标值（只读，定位页一行显示）----
-        // 由 C++ 在 A 区窗口期按需读 D70~D77 带上来的 D74；平时不读就是 0（显示 --）。
-        // 显示与 A322 实到距离之差，现场直接看"目标 68E2、实到 6668、差 634"。
+        // ---- 目标距离（只读，定位页一行显示）----
+        // 由 C++ 在定位窗口期按需读回来的目标值；平时不读就是 0（显示 --）。
+        // 界面按十进制显示（操作员看的是坐标数字，不是寄存器里的十六进制字样）。
         private int _dm0074;
         public int Dm0074
         {
@@ -84,7 +84,7 @@ namespace WpfAppUI.ViewModels
         }
         public string Dm0074Display => Dm0074 == 0
             ? "--"
-            : Dm0074.ToString("X4", CultureInfo.InvariantCulture);
+            : Dm0074.ToString(CultureInfo.InvariantCulture);
         public string Dm0074GapDisplay
         {
             get

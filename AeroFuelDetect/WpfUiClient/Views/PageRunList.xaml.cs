@@ -151,10 +151,10 @@ namespace WpfAppUI.Views
         private FrameworkElement BuildRow(RunItem r)
         {
             var grid = new Grid();
-            var widths = new[] { 1.15, 1.0, 1.05, 0.9, 0.85 };
+            var widths = new[] { 1.15, 1.0, 1.05, 0.9, 0.85, 0.6 };
             foreach (var w in widths)
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(88) });
+            // 六列全部按比例分，不留固定宽，窗口变窄时整体压缩（见 XAML 表头注释）
 
             var no = new TextBlock
             {
