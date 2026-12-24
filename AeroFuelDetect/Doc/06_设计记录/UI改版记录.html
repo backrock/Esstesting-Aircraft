@@ -66,9 +66,9 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <table>
 <tr><th>层</th><th>落点</th><th>职责</th></tr>
 <tr><td>窗口层</td><td><code>MainWindow.xaml/.cs</code></td><td>WindowChrome 参数、1px 外框、装配（AppHost/主题接管）、300 ms 采样泵、关窗收尾、<code>--smoke</code> 自检；对外只转发 <code>ContentFrame</code>/<code>Crumb</code>/<code>ReflectNavigation</code>/<code>ShowMessage</code></td></tr>
-<tr><td>外壳层</td><td><code>Shell\AppShell.xaml/.cs</code></td><td>顶栏（自绘标题栏三按钮）、左导航树、页面宿主 Frame、底部回读状态栏；持有 <code>NavTreeController</code> 与 <code>ChromeController</code>，订阅语言切换并刷新当前页</td></tr>
-<tr><td>路由层</td><td><code>Navigation\NavRoutes.cs</code></td><td>导航树与面包屑的唯一数据源：一行一个 <code>NavSpec</code>（Lang 键/路由/query/面包屑键链），与语言无关，按语言渲染</td></tr>
-<tr><td>导航层</td><td><code>Navigation\Nav.cs</code></td><td>建页面、实例缓存、切页；<code>Tree()</code>/<code>Crumb()</code> 只委托给 NavRoutes</td></tr>
+<tr><td>外壳层</td><td><code>Shell\AppShell.xaml/.cs</code></td><td>顶栏（自绘标题栏三按钮）、左导航、页面宿主 Frame、底部回读状态栏；持有 <code>NavListController</code>（批 2-C 前叫 <code>NavTreeController</code>）与 <code>ChromeController</code>，订阅语言切换并刷新当前页</td></tr>
+<tr><td>路由层</td><td><code>Navigation\NavRoutes.cs</code></td><td>导航与面包屑的唯一数据源：一行一个 <code>NavSpec</code>（图标/分组/Lang 键/路由/query/动作/面包屑键链），与语言无关，按语言渲染</td></tr>
+<tr><td>导航层</td><td><code>Navigation\Nav.cs</code></td><td>建页面、实例缓存、切页；<code>Menu()</code>/<code>Crumb()</code> 只委托给 NavRoutes</td></tr>
 <tr><td>样式层</td><td><code>Themes\Tokens.Light.xaml</code>、<code>Tokens.Dark.xaml</code></td><td>补 <code>Ui.*</code> 状态色与卡片几何（圆角/内边距/间距），与 Hmi.Themes 令牌并存</td></tr>
 <tr><td>控件层</td><td><code>Controls\Ui\UiCard</code>、<code>UiReadout</code>、<code>UiKpi</code>、<code>UiTag</code></td><td>纯视图控件，只填属性不写业务；分段/表单/页签/步骤条直接复用 Hmi.Themes 的 ToggleButton/Forms/TabControl/Steps</td></tr>
 </table>
@@ -96,28 +96,67 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 </table>
 <div class="okbox">批 0 验证结果：编译 0 错误（6 个既有警告）；<code>--smoke</code> 18 项全 OK、中英切换 OK、<code>SMOKE DONE</code>；启动截图与拆分前一致。<br>踩坑一条：主题字典 <code>Source</code> 不能写 <code>/WpfAppUI;component/…</code>——本程序集名是中文 exe 名 <code>燃烧器检测上位机</code>，写错会让程序卡在资源加载（窗口不出现、进程还在），必须用同目录相对路径 <code>Tokens.Light.xaml</code>。</div>
 
-<h3>4.2 批 1 · 壳层换版（计划）</h3>
-<ul>
-<li>侧栏：品牌块（AF + 两行标题）、四组导航（试验/校准/数据/设备）、图标与 badge、底部版本号；导航项仍由 <code>NavRoutes</code> 渲染，只换模板。</li>
-<li>顶栏：面包屑（主菜单 › 试验 › 样品编号 › 子页，数据已由 <code>NavRoutes.Crumb</code> 提供）、时钟、帮助；<b>语言分段本期不做</b>（现有语言下拉仍在状态监视页），主题切换本期不做。</li>
-<li>状态栏：保留 DM0018 温/热/样、DM001A 气/点/油、模式回读、临时提示，改为原型的分段样式。</li>
-<li>同步做：<code>Frame → ContentControl</code> + 页面基类 <code>Page → UserControl</code>（见 3.3）。</li>
-</ul>
+<h3>4.2 批 1 · 壳层换版（已完成，2 个提交）</h3>
+<table>
+<tr><th>序</th><th>内容</th><th class="mono">提交</th><th>改动点</th></tr>
+<tr><td>1</td><td>外壳尺寸与品牌块</td><td class="mono">b791c39</td><td>顶栏 52（与 <code>WindowChrome.CaptionHeight</code> 一致）、侧栏 216、状态栏 30；左栏顶部 52 高品牌块（AF 渐变方块 26×26 + AFFIT + 副标题）、底部版本行；面包屑末段 14 号 SemiBold；返回按钮改成矢量 <code>Path</code>（不再依赖字体里的 ← 字形）；新增 6 个壳层令牌</td></tr>
+<tr><td>2</td><td>导航样式</td><td class="mono">4979a00</td><td>新增 <code>NavTreeStyle</code>/<code>NavItemStyle</code>/<code>NavExpanderStyle</code>：30 高、圆角 6、悬停/选中底色、矢量展开三角</td></tr>
+</table>
+<div class="note">批 1 遗留一项：<code>Frame → ContentControl</code> + 页面基类 <code>Page → UserControl</code>（见 3.3）。它要同时改 12 个页面文件与 <code>SmokeRunner</code> 取页方式，风险与收益都不划算，<b>决定推迟到批 2 之后再单独做一批</b>，功能不受影响。</div>
 
-<h3>4.3 批 2 · 试验四 Tab（计划，拆两次做）</h3>
+<h3>4.3 批 2 · 试验四 Tab（进行中，已做 4 个提交）</h3>
+<table>
+<tr><th>序</th><th>内容</th><th class="mono">提交</th><th>改动点</th></tr>
+<tr><td>1</td><td>页头卡控件</td><td class="mono">d6b38f0</td><td>新增 <code>UiExpHead</code>（样品号 + 试样类型标签 + 检测依据·日期 + 状态 + 已用时/剩余），纯视图，不接页面</td></tr>
+<tr><td>2</td><td>页面改名</td><td class="mono">78d3e27</td><td><code>PageForm1B→PageBasicInfo</code>、<code>PageForm1D→PageSampleRun</code>、<code>PageForm1DWork→PageSampleRunWork</code>（<code>git mv</code> 5 个文件 + 14 处引用），按业务命名不再留窗体号</td></tr>
+<tr><td>3</td><td>页头卡接入三页</td><td class="mono">5e3978e</td><td>新增 <code>ExpHeadBinder</code>（只读接线器：1.5 s <code>DispatcherTimer</code> 轮询、<code>Unloaded</code> 释放、点标签切页）；信息页/定位页/运行页顶部挂 <code>UiExpHead</code>，信息页与定位页删掉大标题；顺修 <code>Card</code> 样式键误当背景刷的 bug，新增 <code>Ui.Card.Background</code></td></tr>
+<tr><td>4</td><td>左菜单扁平化</td><td class="mono">1c71354</td><td>见 4.3.1</td></tr>
+</table>
+
+<h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
+<p>用户定调：<b>外观必须与原型一模一样，功能细节可以不同</b>（要兼顾现有功能）。原三点差异（分组标题、条目高度、无图标/无 badge、三级可展开树）全部按原型重做，菜单从 <code>TreeView</code> 改成自绘。</p>
+<table>
+<tr><th>项</th><th>原型（index.html）</th><th>改后实现</th></tr>
+<tr><td>结构</td><td>扁平：工作台 + 4 组（试验/校准/数据/设备）共 10 项，无展开三角</td><td>同；<code>NavRoutes</code> 改 <code>Menu()</code> 返回 <code>(分组键, 条目)</code>，删 <code>NavNode</code> 与 <code>RenderNode</code></td></tr>
+<tr><td>条目高度</td><td><code>.nav-item</code> 32 高、圆角 6、外 1/8、内 0/9</td><td>同（原 30）</td></tr>
+<tr><td>图标</td><td><code>.ico</code> 15 宽、13 号、居中，每项一个单字符（▦ ＋ ≡ ⎙ ◇ ◆ ∿ ⌗ ◎ ⚙）</td><td>同，按 <code>NavSpec.Icon</code> 取</td></tr>
+<tr><td>分组标题</td><td><code>.nav-grp</code> 10.5 号灰、上 12 下 4、左右 16</td><td>同（原来是「功能菜单」13 号 + 「① 试验业务」带序号）</td></tr>
+<tr><td>角标 badge</td><td>试验列表带数字</td><td>同，数字 = <code>Ui\data\RYDATA\*.xlsx</code> 实际文件数；选中时随条目转蓝底白字</td></tr>
+<tr><td>悬停/选中</td><td><code>:hover</code> 浅灰底；<code>.on</code> 浅蓝底 + 蓝字 + 600</td><td>同（<code>Ui.Nav.Item.Hover.Background</code> / <code>Ui.Nav.Item.Selected.Background</code> + <code>Primary.Accent.Brush</code>）</td></tr>
+<tr><td>面包屑分隔符</td><td><code>.crumb</code> 用 <code>/</code></td><td>同（<code>NavRoutes.CrumbSeparator=" / "</code>，<code>ChromeController.UpdateCrumb</code> 按它分段）</td></tr>
+<tr><td>默认首页</td><td>工作台</td><td>同（原默认「通讯诊断」）；返回兜底页同步改工作台</td></tr>
+</table>
+<p>菜单 10 项与现有页面的映射（缺页面也不丢入口）：</p>
+<table>
+<tr><th>菜单项</th><th>落到</th><th>说明</th></tr>
+<tr><td>工作台 ▦</td><td><code>PageAForm4</code></td><td>原「主菜单」枢纽页，批 5 再换 dashboard 版式</td></tr>
+<tr><td>新建试验 ＋</td><td><code>PageForm6</code></td><td>试验类型列表页</td></tr>
+<tr><td>试验列表 ≡（badge）</td><td><code>PageForm1A</code></td><td>该页五个按钮（基本信息/位置定位/样品测试/热电偶校准/报告查询）保留，四流程页入口仍可达</td></tr>
+<tr><td>报告 ⎙</td><td>—（<code>Action=openReports</code>）</td><td>直接打开 <code>RYREPT2</code> 目录，与页内「报告查询」同一口径；批 4 再换列表页</td></tr>
+<tr><td>热电偶校准 ◇ / 热流校准 ◆</td><td><code>PageTempCal</code> / <code>PageHeatCal</code></td><td>批 3 统一版式</td></tr>
+<tr><td>曲线 ∿ / 采集参数 ⌗</td><td><code>PageTrend</code> / <code>PageAcqParams</code></td><td>批 4 重排</td></tr>
+<tr><td>通讯诊断 ◎</td><td><code>PageStatus</code></td><td>批 4 重排；语言/主题切换入口本期仍在此页</td></tr>
+<tr><td>设置 ⚙</td><td>—</td><td>暂无页面，点击在状态栏提示「待建」；批 5 建页</td></tr>
+<tr><td>（不进菜单）</td><td><code>PageBasicInfo</code>/<code>PageLocation</code>/<code>PageSampleRun</code></td><td><code>InNav=false</code> 只留路由与面包屑；<code>NavListController.HighlightKey</code> 把这三页的高亮挂到「试验列表」（与原型 exp/* 保持 tests 选中一致）</td></tr>
+</table>
+<div class="okbox">批 2-C 验证：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109（2 个 FAILED 是 PT100 断线哨兵既有基线，与本批无关）；<code>--smoke</code> 18 项全 OK、<code>LANG En ok</code>/<code>LANG Zh ok</code>/<code>SMOKE DONE</code>；截图确认默认落在工作台、点「试验列表」后面包屑与高亮、badge 蓝底白字均正确。</div>
+
+<h3>4.4 批 2 剩余（计划）</h3>
 <ol>
-<li>第一次：<code>expHead</code>（样品号 + 试样类型标签 + 状态/已用时/剩余）+ 信息页（基本信息 + 边界条件 + 水流速率/三段时长子卡）+ 定位页（目标表 + 实时/目标读数卡）。</li>
-<li>第二次：运行页（输出开关三枚 + 开始/停止/重新开始/回原点/报告 + 阶段胶囊 + 该阶段读数卡 + 分单位曲线 + 右侧步骤卡）+ 结果页（4 个 KPI + 温度/热流曲线 + 前后校准表 + 现象与签字）。</li>
+<li>信息页 / 定位页按原型 <code>exp/info</code>、<code>exp/loc</code> 收紧表单与卡片排布（左目标表 + 右侧实时/目标读数卡）。</li>
+<li>运行页：输出开关三枚 + 开始/停止/重新开始/回原点/报告 + 阶段胶囊 + 该阶段读数卡 + 分单位曲线 + 右侧步骤卡；<b>保留</b>阶段看板 <code>StageBoardViewModel</code>、<code>GatedLiveView</code> 闸门、曲线与数字同源。</li>
+<li>结果页 <code>exp/result</code>：只读列报告关键信息或直接打开 xlsx（用户口径：哪个简单用哪个）。</li>
+<li>旧壳页 <code>PageForm1A</code>/<code>PageForm6</code>/<code>PageAForm4</code> 退役（代码暂留）。</li>
 </ol>
-<div class="note">运行页已有刚定稿的阶段看板（<code>StageBoardViewModel</code>）、<code>GatedLiveView</code> 闸门、曲线与数字同源，这三项属于<b>保留</b>范围，只换外层排版，不改取数与判定。</div>
+<div class="note">运行页与校准页的既有阶段看板、闸门、曲线同源三项属于<b>保留</b>范围，只换外层排版，不改取数与判定。</div>
 
-<h3>4.4 批 3 · 校准两页统一（计划）</h3>
+<h3>4.5 批 3 · 校准两页统一（计划）</h3>
 <p>一套 calPage 版式两页共用：头部卡（样品号/类型/上次校准/有效期 + 开始/停止/回原点/报告）+ 读数卡 + 曲线 + 步骤卡。<code>GatedLiveView</code> 闸门原样保留。</p>
 
-<h3>4.5 批 4 · 数据区四页（计划）</h3>
+<h3>4.6 批 4 · 数据区四页（计划）</h3>
 <p><code>trend</code>（通道/数据源分段 + 自动 Y + 单图多图 + 四个读数；曲线页既有逻辑不重写）、<code>acq</code>（模块表 + 标定表 + 模块状态）、<code>reports</code>（一张平铺表，一报告一行）、<code>diag</code>（三链路卡 + 帧解析 + PLC 配置 + 日志表）。</p>
 
-<h3>4.6 批 5 · 外围页与探针台删除（计划）</h3>
+<h3>4.7 批 5 · 外围页与探针台删除（计划）</h3>
 <p><code>dashboard</code>、<code>tests</code>、<code>new</code>、<code>settings</code>；探针台 <code>PageProbeConsole</code> 移出导航并删除页面/VM/装配引用（先 grep 引用再删文件）。</p>
 
 <h2>5 保留与舍弃清单</h2>
@@ -155,7 +194,14 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 0-1</td><td>壳层拆分：新增 AppShell，MainWindow 只留窗口生命周期与采样泵</td><td class="mono">69123c9</td><td>编译 0 错；smoke 全 OK；截图一致</td><td><code>git revert 69123c9</code></td></tr>
 <tr><td>2026-12-24</td><td>批 0-2</td><td>导航与面包屑改为数据表驱动（NavRoutes）</td><td class="mono">0fb4acd</td><td>编译 0 错；smoke 面包屑逐字一致</td><td><code>git revert 0fb4acd</code></td></tr>
 <tr><td>2026-12-24</td><td>批 0-3</td><td>新增 Ui 令牌与 UiCard/UiReadout/UiKpi/UiTag 控件</td><td class="mono">4abaf39</td><td>编译 0 错；smoke 18 项全 OK</td><td><code>git revert 4abaf39</code></td></tr>
-<tr><td>—</td><td>批 1~5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td>2026-12-24</td><td>批 1-A</td><td>顶栏 52 / 侧栏 216 / 品牌块 / 版本行 / 状态栏 30 / 面包屑末段加粗 / 返回按钮改矢量箭头 / 6 个壳层令牌</td><td class="mono">b791c39</td><td>编译 0 错；smoke 全 OK；截图对照原型</td><td><code>git revert b791c39</code></td></tr>
+<tr><td>2026-12-24</td><td>批 1-B</td><td>导航三样式（30 高、圆角 6、悬停/选中、矢量三角）</td><td class="mono">4979a00</td><td>编译 0 错；smoke 全 OK</td><td><code>git revert 4979a00</code></td></tr>
+<tr><td>2026-12-24</td><td>（用户 WIP 入库）</td><td>阶段看板 + 燃烧曲线仿真等 21 文件，由助手代提</td><td class="mono">7c6deac</td><td>编译 0 错</td><td><code>git revert 7c6deac</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-A</td><td>新增页头卡控件 <code>UiExpHead</code></td><td class="mono">d6b38f0</td><td>编译 0 错</td><td><code>git revert d6b38f0</code></td></tr>
+<tr><td>2026-12-24</td><td>改名</td><td><code>PageForm1B→PageBasicInfo</code>、<code>PageForm1D→PageSampleRun</code>、<code>PageForm1DWork→PageSampleRunWork</code>（5 文件 <code>git mv</code> + 14 处引用）</td><td class="mono">78d3e27</td><td>编译 0 错；smoke 全 OK</td><td><code>git revert 78d3e27</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-1</td><td>页头卡接入信息/定位/运行三页，删两页大标题；修 <code>Card</code> 样式键误当背景刷</td><td class="mono">5e3978e</td><td>编译 0 错；smoke 18 项全 OK；三页截图</td><td><code>git revert 5e3978e</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-C</td><td>左菜单按原型扁平化（32 高、图标、分组标题、badge、无展开三角）；面包屑改「/」；默认页改工作台</td><td class="mono">1c71354</td><td>编译 0 错；smoke 18 项全 OK；截图确认外观</td><td><code>git revert 1c71354</code></td></tr>
+<tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 
 <footer>
