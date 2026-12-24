@@ -141,8 +141,11 @@ namespace WpfAppUI.Views
             {
                 Content = text,
                 MinWidth = 88,
+                Height = 28,                                        // 与主按钮同高
                 Margin = new Thickness(8, 0, 0, 0),
-                Padding = new Thickness(14, 5, 14, 5),
+                // 竖向内边距不能留 5：UiBtnGhost 只有 24 高，加 10 的竖直内边距后内容区只剩 14，
+                // 12.5 号字放不下，字头字尾会被按钮框裁掉（现场看着就是“按钮遮挡文字”）。
+                Padding = new Thickness(14, 0, 14, 0),
                 Style = TryFindResource(styleKey) as Style
             };
             btn.Click += (_, _) => click();
