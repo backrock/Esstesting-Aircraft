@@ -35,16 +35,7 @@ namespace WpfAppUI.Controls
                 AppHost.Current.Bridge.SnapshotUpdated -= OnSnapshotUpdated;
                 AppHost.Current.Bridge.SnapshotUpdated += OnSnapshotUpdated;
                 ProbeDm0024("进入定位面板", force: true);
-                // TEMP-SHOT 取证钩子：AFD_LOC_TARGET=1 时把「温度校准位置」行回填到目标位置，
-                // 与点「定位」成功后的回填走同一条 Env.SetTarget 路径（截图用，正常不设该变量）。
-                if (Environment.GetEnvironmentVariable("AFD_LOC_TARGET") == "1")
-                {
-                    _ = Task.Delay(500).ContinueWith(_ => Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        var e = AppHost.Current.Env;
-                        e.SetTarget(e.D_Data1, e.D_Data2);
-                    })));
-                }
+
             };
             Unloaded += (_, _) => AppHost.Current.Bridge.SnapshotUpdated -= OnSnapshotUpdated;
         }

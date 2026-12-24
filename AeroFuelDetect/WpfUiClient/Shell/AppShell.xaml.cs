@@ -62,16 +62,12 @@ namespace WpfAppUI.Shell
 
             // 窗口尺寸（用户 2026-12-24 口径）：默认 1280×820 普通窗口，用户想最大化自己点；
             // 页面必须随窗口缩小自适应，所以这里绝不再把窗口「撑大」到 1680×1000。
-            // 仅当屏幕工作区比默认尺寸还小时夹进工作区，免得窗口超出屏幕。截图钩子可用 AFD_WIN_W/H 指定尺寸。
+            // 仅当屏幕工作区比默认尺寸还小时夹进工作区，免得窗口超出屏幕。
             if (owner.WindowState != WindowState.Maximized)
             {
                 var wa = SystemParameters.WorkArea;
                 var ww = owner.Width > 0 ? owner.Width : 1280;
                 var wh = owner.Height > 0 ? owner.Height : 820;
-                var envW = Environment.GetEnvironmentVariable("AFD_WIN_W");
-                var envH = Environment.GetEnvironmentVariable("AFD_WIN_H");
-                if (int.TryParse(envW, out var pw) && pw > 0) ww = pw;
-                if (int.TryParse(envH, out var ph) && ph > 0) wh = ph;
                 if (wa.Width > 0 && wa.Height > 0)
                 {
                     ww = Math.Min(ww, Math.Max(wa.Width, 960));
@@ -83,40 +79,7 @@ namespace WpfAppUI.Shell
 
             SyncCaptionGlyphs();   // 构造期窗口就可能已经是最大化
             _chrome.Update();
-            // TEMP-SHOT（截图用，交付前删除）：AFD_START_VIEW 可直接落到指定页
-            var shot = Environment.GetEnvironmentVariable("AFD_START_VIEW");
-            if (!string.IsNullOrEmpty(shot))
-                AppHost.Current.Nav.Go(null, shot, Environment.GetEnvironmentVariable("AFD_START_QUERY") ?? "");
-            else
-                AppHost.Current.Nav.Go(null, "PageDashboard");   // 原型默认落在「工作台」
-
-            // TEMP-DPI（测完删除）：AFD_SHOT 指定输出路径时，页面落定后自渲染整窗取证
-            var shotPath = Environment.GetEnvironmentVariable("AFD_SHOT");
-            if (!string.IsNullOrEmpty(shotPath))
-            {
-                var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
-                t.Tick += (s, e) =>
-                {
-                    t.Stop();
-                    try
-                    {
-                        var page = ContentFrame.Content as FrameworkElement;
-                        var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(
-                            (int)ActualWidth, (int)ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-                        rtb.Render(this);
-                        using (var fs = System.IO.File.Create(shotPath))
-                        {
-                            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
-                            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
-                            enc.Save(fs);
-                        }
-                        System.IO.File.AppendAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dpi.txt"),
-                            $"win={ActualWidth:F0}x{ActualHeight:F0} frame={ContentFrame.ActualWidth:F0} page={page?.ActualWidth:F0}" + Environment.NewLine);
-                    }
-                    catch (Exception ex) { System.IO.File.AppendAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dpi.txt"), "ERR " + ex.Message + Environment.NewLine); }
-                };
-                t.Start();
-            }
+            AppHost.Current.Nav.Go(null, "PageDashboard");   // 原型默认落在「工作台」
         }
 
         // ---------------- XAML 事件转发 ----------------

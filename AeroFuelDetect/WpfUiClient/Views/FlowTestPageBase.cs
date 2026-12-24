@@ -86,9 +86,6 @@ namespace WpfAppUI.Views
                 rows.CollectionChanged -= RowsChanged;
                 rows.CollectionChanged += RowsChanged;
                 OnPageLoaded(page);
-                // TEMP-SHOT 取证钩子：AFD_CAL_TAB=loc 时直接落在「定位」页签（截图用，正常不设该变量）
-                if (FindName("LocBody") is UIElement && Environment.GetEnvironmentVariable("AFD_CAL_TAB") == "loc")
-                    SelectCalTab(true);
             };
             Unloaded += (_, _) =>
             {
