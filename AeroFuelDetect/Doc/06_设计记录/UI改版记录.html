@@ -130,7 +130,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>21</td><td>信息页 / 定位页底部流程按钮改为「下一步 → 定位 / 下一步 → 执行」</td><td class="mono">5b4da7c</td><td>见 4.3.17</td></tr>
 <tr><td>22</td><td>页头去掉 item 类型标签（「动力软管组件 2」）</td><td class="mono">337e6bf</td><td>见 4.3.18</td></tr>
 <tr><td>23</td><td>样品测试「段内步骤」按段显示（1 / 3），后台仍是一条流程</td><td class="mono">680a6ed</td><td>见 4.3.19</td></tr>
-<tr><td>24</td><td>运行页胶囊待机不再写「进行中」；试验列表整行可点</td><td class="mono">>PH<</td><td>见 4.3.20</td></tr>
+<tr><td>24</td><td>运行页胶囊待机不再写「进行中」；试验列表整行可点</td><td class="mono">4752613</td><td>见 4.3.20</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -359,7 +359,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <li><code>Views\PageSampleRun.xaml</code>：右栏卡头右上角原来写死的「三段流程」改成绑定 <code>Progress.SegmentLabel</code>，空串时整块胶囊隐藏。</li>
 </ul>
 <div class="note"><b>验证：</b>编译 0 错；自检 <code>107/109</code> 基线；<code>--smoke</code> 末行 <code>SMOKE DONE</code>、无 FAIL；截图 <code>run_b51.png</code>：卡头「段内步骤 1 / 3」，只列第 1 段 5 步（开始试验 / 预热 3 秒 / 切到温度校准 / 等设备温度位到位 / 温度段保温 10 秒），待执行行只剩序号 + 步名。</div>
-<h3>4.3.20 批 2-B-19 · 胶囊待机状态 + 试验列表整行可点（<span class="mono">>PH<</span>）</h3>
+<h3>4.3.20 批 2-B-19 · 胶囊待机状态 + 试验列表整行可点（<span class="mono">4752613</span>）</h3>
 <p>用户两件事一起提：（1）截图圈出运行页第 1 段胶囊写着「进行中」并蓝框，批「一进来就是进行中？？？！！！」——待机状态不该有任何一段在跑；（2）「试验列表改成整行可以点击进入」。两件都是显示/交互层，不动流程引擎。</p>
 <ul>
 <li><b>根因</b>：<code>PageSampleRun.xaml</code> 三段胶囊的副文字与高亮完全由 <code>Stage.StageIndex</code> 驱动（<code>Value="0"</code> → 写「进行中」），而 <code>StageBoardViewModel.StageIndex</code> 在待机（<code>Kind.None</code>）时兜底返回 0，于是待机也高亮第 1 段并写「进行中」。</li>
@@ -442,7 +442,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 2-B-16</td><td>信息页「定位 →」改「下一步 → 定位」；定位页底部加「下一步 → 执行」（新增 <code>GoRun</code> 跳执行页）</td><td class="mono">5b4da7c</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>basic_b45</code> / <code>loc_b45</code></td><td><code>git revert 5b4da7c</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-17</td><td>页头删 item 类型标签（UiExpHead 去 UiTag、删 TypeName/TypeKind 属性、Binder 不再赋 ItemLabel）；轮询 1.5s → 1.0s</td><td class="mono">337e6bf</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>basic_b47</code></td><td><code>git revert 337e6bf</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-18</td><td>段内步骤按段显示：FlowDefinitions 加 Segments（MAIN 三段 / TEMP·HEAT 单段）、FlowProgressView 只渲染当前段并按段内计数、卡头显示 SegmentLabel；待执行行不再写状态字</td><td class="mono">680a6ed</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>run_b51</code></td><td><code>git revert 680a6ed</code></td></tr>
-<tr><td>2026-12-24</td><td>批 2-B-19</td><td>运行页胶囊待机状态修正（StageIndex 待机 -1 + IsRunning + XAML MultiDataTrigger，三段默认「待开始」）；试验列表整行可点（Transparent 命中 + 手形光标 + 悬停浅底 + 同一跳转）</td><td class="mono">>PH<</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>run_b52</code> / <code>runlist_b52</code></td><td><code>git revert PH2</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-19</td><td>运行页胶囊待机状态修正（StageIndex 待机 -1 + IsRunning + XAML MultiDataTrigger，三段默认「待开始」）；试验列表整行可点（Transparent 命中 + 手形光标 + 悬停浅底 + 同一跳转）</td><td class="mono">4752613</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>run_b52</code> / <code>runlist_b52</code></td><td><code>git revert 4752613</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 
