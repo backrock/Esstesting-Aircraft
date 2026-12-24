@@ -1,6 +1,7 @@
 // =============================================================================
 // UiCard：卡片容器（标题行 + 内容），见 UiCard.xaml
 //   纯视图控件，不碰任何业务；页面只填 Title / Subtitle / HeaderRight / Content。
+//   标题行的显隐与文本在这里直接写入，不依赖 XAML 里的 DataTrigger 绑定。
 // =============================================================================
 using System.Windows;
 using System.Windows.Controls;
@@ -10,15 +11,22 @@ namespace WpfAppUI.Controls.Ui
     public partial class UiCard : UserControl
     {
         public static readonly DependencyProperty TitleProperty =
-            DependencyProperty.Register(nameof(Title), typeof(object), typeof(UiCard), new PropertyMetadata(null));
+            DependencyProperty.Register(nameof(Title), typeof(object), typeof(UiCard),
+                new PropertyMetadata(null, (d, _) => ((UiCard)d).ApplyHeader()));
 
         public static readonly DependencyProperty SubtitleProperty =
-            DependencyProperty.Register(nameof(Subtitle), typeof(object), typeof(UiCard), new PropertyMetadata(null));
+            DependencyProperty.Register(nameof(Subtitle), typeof(object), typeof(UiCard),
+                new PropertyMetadata(null, (d, _) => ((UiCard)d).ApplyHeader()));
 
         public static readonly DependencyProperty HeaderRightProperty =
-            DependencyProperty.Register(nameof(HeaderRight), typeof(object), typeof(UiCard), new PropertyMetadata(null));
+            DependencyProperty.Register(nameof(HeaderRight), typeof(object), typeof(UiCard),
+                new PropertyMetadata(null, (d, _) => ((UiCard)d).ApplyHeader()));
 
-        public UiCard() => InitializeComponent();
+        public UiCard()
+        {
+            InitializeComponent();
+            ApplyHeader();
+        }
 
         /// <summary>标题；为空时标题行整行收起。</summary>
         public object? Title
@@ -39,6 +47,29 @@ namespace WpfAppUI.Controls.Ui
         {
             get => GetValue(HeaderRightProperty);
             set => SetValue(HeaderRightProperty, value);
+        }
+
+        /// <summary>
+        /// 把三个属性写进标题行：Title 为空则整行收起（不占一条空白带），
+        /// 否则显示标题、副标题和右端插槽。构造期控件还没生成时直接跳过，
+        /// InitializeComponent 之后会再调一次。
+        /// </summary>
+        private void ApplyHeader()
+        {
+            if (HeaderRow is null) return;   // 构造期、内部树还没生成
+
+            var title = Title?.ToString() ?? string.Empty;
+            if (string.IsNullOrEmpty(title))
+            {
+                HeaderRow.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            HeaderRow.Visibility = Visibility.Visible;
+            TitleText.Text = title;
+            SubText.Text = Subtitle?.ToString() ?? string.Empty;
+            SubText.Visibility = string.IsNullOrEmpty(SubText.Text) ? Visibility.Collapsed : Visibility.Visible;
+            HeaderHost.Content = HeaderRight;
         }
     }
 }

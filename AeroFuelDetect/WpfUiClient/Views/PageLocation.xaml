@@ -2,148 +2,332 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="clr-namespace:WpfAppUI.Controls.Ui"
-      Title="位置定位设置（Form1C）">
-    <ScrollViewer>
-        <StackPanel Margin="20">
-            <!-- 试验页头卡（原型 expHead）：原页的大标题由这张卡承担，不再重复。 -->
-            <ui:UiExpHead x:Name="ExpHead" Margin="0,0,0,10"/>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <TextBlock Text="一次下发 8 个连续寄存器字，起始字由程序固定，无需填写。" Foreground="{DynamicResource Gray.Text.Brush}"/>
-            </StackPanel>
+      Title="位置定位设置">
 
-            <!-- 给操作人员看的重点提示：按 PLC 手册口径——上电后「绝对位置未确定」标志为 ON，绝对定位不被执行；执行原点确立（回原点）后才可绝对定位。 -->
-            <Border Margin="0,0,0,12" Padding="12,10"
-                    Background="{DynamicResource Hover.State.Brush}"
-                    BorderBrush="{DynamicResource Warn.State.Brush}" BorderThickness="5,0,0,0">
-                <StackPanel>
-                    <TextBlock Text="按 PLC 手册：上电后原点未确立（「绝对位置未确定」标志为 ON），绝对定位可能不生效。"
-                               FontWeight="Bold" Foreground="{DynamicResource Warn.State.Brush}" TextWrapping="Wrap"/>
-                    <TextBlock Margin="0,4,0,0" TextWrapping="Wrap"
-                               Text="手册规定：上电初始化后原点未确立（A280 / A281 的 bit5 为 ON），绝对定位可能不生效——机构可能只旋转、不前进也不升高，这不是故障。建议先点「原点」回原点，再点「定位」或「开始试验」。"/>
-                </StackPanel>
+    <!-- 版式逐项对齐原型 exp/loc（2026-12-24 批 2-B-2）：
+         页头卡 → 原点提示 callout → 两栏（左 2fr：位置定位卡 = 坐标表 + 按钮行；
+         右 1fr：当前位置（实时）卡，卡内下半段是「目标位置」两个读数）→ 页底结果提示 → 原始报文。
+         绑定路径、按钮事件名、下发与读取口径一律沿用改造前，功能不动。 -->
+    <Page.Resources>
+        <!-- 卡片：白底 + 1px 分隔线 + 圆角 8（原型 .card） -->
+        <Style x:Key="LocCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <!-- 表头（原型 table.tbl th：11.5 灰、底色 panel、下边线、上下留白 7/10） -->
+        <Style x:Key="LocTh" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- 字段名（原型 .b6） -->
+        <Style x:Key="LocName" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- 表格内的窄输入（原型 input inline，宽 88、高 30、等宽） -->
+        <Style x:Key="LocInput" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Width" Value="88"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="FontFamily" Value="{DynamicResource Font.Mono.Family}"/>
+        </Style>
+        <!-- 小按钮（原型 .btn.sm） -->
+        <Style x:Key="LocBtnSm" TargetType="Button">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="9,3"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- 读数（原型 .readout：1px 边框、圆角 8、底色 panel、内 9/11；k 10.5 灰、v 19 等宽加粗） -->
+        <Style x:Key="LocReadoutBox" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Panel.Background.Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="11,9"/>
+        </Style>
+        <Style x:Key="LocReadoutK" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+        </Style>
+        <Style x:Key="LocReadoutV" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="19"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,3,0,0"/>
+            <Setter Property="FontFamily" Value="{DynamicResource Font.Mono.Family}"/>
+        </Style>
+        <!-- 页底小字（原型 .hint：11.5 灰） -->
+        <Style x:Key="LocHint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="1*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 试验页头卡（原型 expHead） -->
+            <ui:UiExpHead x:Name="ExpHead" Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10"/>
+
+            <!-- 原点提示（原型 .callout.warn → loc.homeWarn，一条） -->
+            <Border Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,12" Padding="11,9"
+                    Background="{DynamicResource Ui.Callout.Warn.Background}"
+                    BorderBrush="{DynamicResource Warn.State.Brush}" BorderThickness="2,0,0,0"
+                    CornerRadius="7">
+                <TextBlock TextWrapping="Wrap" FontSize="11.5"
+                           Foreground="{DynamicResource Warn.State.Brush}"
+                           Text="上电后原点未确立（A280/A281 bit5 = ON）时绝对定位可能不生效：机构只旋转、不前进/不升高。先点「设备归位」再定位。"/>
             </Border>
 
-            <GroupBox Header="定位坐标｜高度 / 距离（单位：50 = 1 厘米，十进制填写）">
-                <Grid Margin="{DynamicResource Space.Normal.Thickness}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="140"/>
-                        <ColumnDefinition Width="120"/>
-                        <ColumnDefinition Width="120"/>
-                        <ColumnDefinition Width="90"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="220"/>
-                    </Grid.ColumnDefinitions>
+            <!-- ================= 左栏：位置定位卡 ================= -->
+            <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource LocCard}">
+                <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Text="原点" VerticalAlignment="Center" Grid.Row="0"/>
-                    <TextBlock Grid.Row="0" Grid.Column="1" Text="高度坐标" Foreground="{DynamicResource Gray.Text.Brush}" Margin="6,4"/>
-                    <TextBlock Grid.Row="0" Grid.Column="2" Text="距离坐标" Foreground="{DynamicResource Gray.Text.Brush}" Margin="6,4"/>
-                    <Button Grid.Row="0" Grid.Column="3" Content="原点" Margin="4" Click="BtnOrigin_Click"/>
-                    <TextBlock Grid.Row="0" Grid.Column="4" Margin="8,4" Foreground="{DynamicResource Gray.Text.Brush}"
-                               Text="回原点 / 停止试验 → D001F=0001"/>
-
-                    <TextBlock Text="温度校准位置" VerticalAlignment="Center" Grid.Row="1"/>
-                    <TextBox Grid.Row="1" Grid.Column="1" Margin="4" Text="{Binding D_Data1, UpdateSourceTrigger=PropertyChanged}"/>
-                    <TextBox Grid.Row="1" Grid.Column="2" Margin="4" Text="{Binding D_Data2, UpdateSourceTrigger=PropertyChanged}"/>
-                    <Button Grid.Row="1" Grid.Column="3" Content="定位" Margin="4" Click="BtnLocateTemp_Click"/>
-                    <TextBlock Grid.Row="1" Grid.Column="4" Margin="8,4" Foreground="{DynamicResource Gray.Text.Brush}"
-                               Text="→ D0096=0001"/>
-
-                    <TextBlock Text="热流校准位置" VerticalAlignment="Center" Grid.Row="2"/>
-                    <TextBox Grid.Row="2" Grid.Column="1" Margin="4" Text="{Binding D_Data3, UpdateSourceTrigger=PropertyChanged}"/>
-                    <TextBox Grid.Row="2" Grid.Column="2" Margin="4" Text="{Binding D_Data4, UpdateSourceTrigger=PropertyChanged}"/>
-                    <Button Grid.Row="2" Grid.Column="3" Content="定位" Margin="4" Click="BtnLocateHeat_Click"/>
-                    <TextBlock Grid.Row="2" Grid.Column="4" Margin="8,4" Foreground="{DynamicResource Gray.Text.Brush}"
-                               Text="→ D0097=0001"/>
-
-                    <TextBlock Text="样品测试位置" VerticalAlignment="Center" Grid.Row="3"/>
-                    <TextBox Grid.Row="3" Grid.Column="1" Margin="4" Text="{Binding D_Data5, UpdateSourceTrigger=PropertyChanged}"/>
-                    <TextBox Grid.Row="3" Grid.Column="2" Margin="4" Text="{Binding D_Data6, UpdateSourceTrigger=PropertyChanged}"/>
-                    <Button Grid.Row="3" Grid.Column="3" Content="定位" Margin="4" Click="BtnLocateSample_Click"/>
-                    <TextBlock Grid.Row="3" Grid.Column="4" Margin="8,4" Foreground="{DynamicResource Gray.Text.Brush}"
-                               Text="→ D0098=0001"/>
-
-                    <TextBlock Text="安全移动位置" VerticalAlignment="Center" Grid.Row="4"/>
-                    <TextBox Grid.Row="4" Grid.Column="1" Margin="4" Text="{Binding D_Data7, UpdateSourceTrigger=PropertyChanged}"/>
-
-                    <TextBlock Text="热容系数" VerticalAlignment="Center" Grid.Row="5"/>
-                    <TextBox Grid.Row="5" Grid.Column="1" Margin="4" Text="{Binding HeatCapacity, UpdateSourceTrigger=PropertyChanged}"/>
-
-                    <TextBlock Grid.Row="6" Grid.ColumnSpan="5" Margin="4,10,4,0" TextWrapping="Wrap"
-                               Foreground="{DynamicResource Gray.Text.Brush}"
-                               Text="「定位」只发一个模式字（0096/0097/0098=0001），机构按 PLC 里已存的这组坐标移动，和下发的坐标是两件事。下面三个按钮各管一件事：「读取 ini」只把 ini 里的值回填到这几格（不下发、不回写）；「下发坐标」只写 D006E..D0075 八连字（第 8 字恒 0000），不碰 ini；「只存 ini」只把这几格和热容系数落 IniSetting.ini，不发任何 PLC 帧，PLC 离线也能存。两者都要就各点一次。"/>
-
-                    <!-- 实时位置：AR 区只读，A276~A279（旋转/高度）、A322~A323（距离）。
-                         1 坐标 = 10 脉冲，除以 10 显示；旋转 ±4348 对应 ±90°。 -->
-                    <Border Grid.Row="0" Grid.RowSpan="7" Grid.Column="5" Margin="16,0,0,0" Padding="12,10"
-                            VerticalAlignment="Top"
-                            Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1" CornerRadius="6">
-                        <StackPanel>
-                            <TextBlock Text="当前位置（实时）" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                            <StackPanel Orientation="Horizontal" Margin="0,3">
-                                <TextBlock Text="高度" Width="52" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding ArHeightDisplay}" FontSize="{DynamicResource Font.Title.Size}" FontWeight="SemiBold"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,3">
-                                <TextBlock Text="距离" Width="52" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding ArDistDisplay}" FontSize="{DynamicResource Font.Title.Size}" FontWeight="SemiBold"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,3">
-                                <TextBlock Text="旋转" Width="52" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding ArRotDisplay}" FontSize="{DynamicResource Font.Title.Size}" FontWeight="SemiBold"/>
-                            </StackPanel>
-                            <!-- D74：PLS2 装载的脉冲目标值（D70~D77 诊断块，只在 A 区窗口期读）。
-                                 右边是该目标与 A322 实到距离的差，用来判断“没走到位却判到位”。 -->
-                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                <TextBlock Text="D74 目标" Width="52" Foreground="{DynamicResource Gray.Text.Brush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding Dm0074Display}" FontFamily="Consolas" FontWeight="SemiBold" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource Warn.State.Brush}"/>
-                                <TextBlock Text="{Binding Dm0074GapDisplay}" Margin="10,0,0,0" FontFamily="Consolas" VerticalAlignment="Center"
-                                           ToolTip="D74 与 A322 实到距离之差（脉冲），0 表示走到了"/>
-                            </StackPanel>
-                            <Button Content="读当前位置" Margin="0,10,0,0" HorizontalAlignment="Left"
-                                    Click="BtnReadAr_Click" ToolTip="只读一次 A 区当前位置（同时读一次 D74）"/>
-                            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Gray.Text.Brush}"
-                                       Text="读 A276~A279、A322~A323，顺带读 D70~D77（D74 = 脉冲目标值）。只在定位/回原点下发成功后按需读（1 秒一帧，到位即停），或点上面的按钮读一次；PLC 无应答时显示 --。"/>
-                        </StackPanel>
+                    <!-- 卡头：标题 + 副标题 + 右侧「设备归位」（原型 .card-hd） -->
+                    <Border Grid.Row="0" Padding="12,0" MinHeight="38"
+                            BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="位置定位" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Margin="9,0,0,0" FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Gray.Text.Brush}"
+                                       Text="十进制整数，不支持小数和负数；50 单位 ≈ 1 厘米"/>
+                            <Button Grid.Column="2" Style="{StaticResource LocBtnSm}" Click="BtnOrigin_Click"
+                                    Foreground="{DynamicResource Warn.State.Brush}"
+                                    BorderBrush="{DynamicResource Warn.State.Brush}"
+                                    Background="Transparent"
+                                    ToolTip="回原点：把当前机构归位（原「原点」按钮）">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="⌂"/>
+                                    <TextBlock Text="设备归位" Margin="5,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
                     </Border>
+
+                    <!-- 卡体：坐标表 + 按钮行 -->
+                    <StackPanel Grid.Row="1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="112"/>
+                                <ColumnDefinition Width="112"/>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="30"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- 表头 -->
+                            <Border Grid.Row="0" Grid.ColumnSpan="5" Background="{DynamicResource Panel.Background.Brush}"
+                                    BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,0,0,1">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="112"/>
+                                        <ColumnDefinition Width="112"/>
+                                        <ColumnDefinition Width="96"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="备注" Style="{StaticResource LocTh}" Margin="10,0"/>
+                                    <TextBlock Grid.Column="1" Text="高度坐标" Style="{StaticResource LocTh}" Margin="10,0"/>
+                                    <TextBlock Grid.Column="2" Text="距离坐标" Style="{StaticResource LocTh}" Margin="10,0"/>
+                                    <TextBlock Grid.Column="3" Text="操作" Style="{StaticResource LocTh}" Margin="10,0"/>
+                                </Grid>
+                            </Border>
+
+                            <!-- 温度校准位置 -->
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="温度校准位置" Style="{StaticResource LocName}" Margin="10,5,0,5"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource LocInput}" Margin="10,5"
+                                     Text="{Binding D_Data1, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox Grid.Row="1" Grid.Column="2" Style="{StaticResource LocInput}" Margin="10,5"
+                                     Text="{Binding D_Data2, UpdateSourceTrigger=PropertyChanged}"/>
+                            <Button Grid.Row="1" Grid.Column="3" Style="{StaticResource LocBtnSm}" Content="定位"
+                                    HorizontalAlignment="Left" Margin="10,0,0,0" Click="BtnLocateTemp_Click"/>
+
+                            <!-- 热流校准位置 -->
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="热流校准位置" Style="{StaticResource LocName}" Margin="10,5,0,5"/>
+                            <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource LocInput}" Margin="10,5"
+                                     Text="{Binding D_Data3, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox Grid.Row="2" Grid.Column="2" Style="{StaticResource LocInput}" Margin="10,5"
+                                     Text="{Binding D_Data4, UpdateSourceTrigger=PropertyChanged}"/>
+                            <Button Grid.Row="2" Grid.Column="3" Style="{StaticResource LocBtnSm}" Content="定位"
+                                    HorizontalAlignment="Left" Margin="10,0,0,0" Click="BtnLocateHeat_Click"/>
+
+                            <!-- 样品测试位置 -->
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="样品测试位置" Style="{StaticResource LocName}" Margin="10,5,0,5"/>
+                            <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource LocInput}" Margin="10,5"
+                                     Text="{Binding D_Data5, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox Grid.Row="3" Grid.Column="2" Style="{StaticResource LocInput}" Margin="10,5"
+                                     Text="{Binding D_Data6, UpdateSourceTrigger=PropertyChanged}"/>
+                            <Button Grid.Row="3" Grid.Column="3" Style="{StaticResource LocBtnSm}" Content="定位"
+                                    HorizontalAlignment="Left" Margin="10,0,0,0" Click="BtnLocateSample_Click"/>
+
+                            <!-- 安全移动位置：只有高度一轴，按原型不设定位按钮 -->
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="安全移动位置" Style="{StaticResource LocName}" Margin="10,5,0,5"/>
+                            <TextBox Grid.Row="4" Grid.Column="1" Style="{StaticResource LocInput}" Margin="10,5"
+                                     Text="{Binding D_Data7, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Grid.Row="4" Grid.Column="2" Text="—" Style="{StaticResource LocTh}" Margin="10,0"/>
+                            <TextBlock Grid.Row="4" Grid.Column="3" Text="—" Style="{StaticResource LocTh}" Margin="10,0"/>
+
+                            <!-- 热容系数：同列只有一格，无单位 -->
+                            <TextBlock Grid.Row="5" Grid.Column="0" Text="热容系数" Style="{StaticResource LocName}" Margin="10,5,0,5"/>
+                            <TextBox Grid.Row="5" Grid.Column="1" Style="{StaticResource LocInput}" Margin="10,5"
+                                     Text="{Binding HeatCapacity, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Grid.Row="5" Grid.Column="2" Text="—" Style="{StaticResource LocTh}" Margin="10,0"/>
+                            <TextBlock Grid.Row="5" Grid.Column="3" Text="—" Style="{StaticResource LocTh}" Margin="10,0"/>
+                        </Grid>
+
+                        <!-- 按钮行（原型：卡体上边框 + btn-row + capNote） -->
+                        <Border Padding="12,10" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,1,0,0">
+                            <WrapPanel>
+                                <Button Content="↑ 下发坐标" Margin="0,0,8,0" Padding="12,4"
+                                        Background="{DynamicResource Primary.Accent.Brush}"
+                                        Foreground="{DynamicResource OnAccent.Text.Brush}"
+                                        Click="BtnSend_Click"
+                                        ToolTip="只写 D006E..D0075 八连字；IniSetting.ini 不动"/>
+                                <Button Content="读取坐标" Margin="0,0,8,0" Padding="12,4" Click="BtnReadIni_Click"
+                                        ToolTip="从 Ui\config\IniSetting.ini 读回坐标与热容系数，只填界面，不下发 PLC"/>
+                                <Button Content="保存坐标" Margin="0,0,10,0" Padding="12,4" Click="BtnSaveIni_Click"
+                                        ToolTip="只把坐标和热容系数写入 IniSetting.ini；不发任何 PLC 帧，PLC 离线也能存"/>
+                                <TextBlock Style="{StaticResource LocHint}" VerticalAlignment="Center"
+                                           Text="第 4 字（热流距）上限 12000，超出先夹到上限并回写界面"/>
+                            </WrapPanel>
+                        </Border>
+                    </StackPanel>
                 </Grid>
-            </GroupBox>
+            </Border>
 
-            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                <Button Content="下发坐标"
-                        Background="{DynamicResource Primary.Accent.Brush}" Foreground="{DynamicResource OnAccent.Text.Brush}"
-                        Click="BtnSend_Click" Margin="0,0,12,0"
-                        ToolTip="只写 D006E..D0075 八连字；IniSetting.ini 不动"/>
-                <Button Content="读取 ini" Click="BtnReadIni_Click" Margin="0,0,12,0"
-                        ToolTip="从 Ui\config\IniSetting.ini 读回上面这几格坐标与热容系数，只填界面，不下发 PLC"/>
-                <Button Content="只存 ini" Click="BtnSaveIni_Click" Margin="0,0,12,0"
-                        ToolTip="只把这几格坐标和热容系数写入 IniSetting.ini；不发任何 PLC 帧，PLC 离线也能存"/>
-                <Button Content="返回" Width="110" Click="GoBack"/>
-            </StackPanel>
+            <!-- ================= 右栏：当前位置（实时）+ 目标位置 ================= -->
+            <Border Grid.Row="2" Grid.Column="1" Margin="12,0,0,0" Style="{StaticResource LocCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-            <TextBlock x:Name="ResultText" Margin="0,12,0,0" TextWrapping="Wrap"
+                    <Border Grid.Row="0" Padding="12,0" MinHeight="38"
+                            BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="当前位置（实时）" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button Style="{StaticResource LocBtnSm}" Click="BtnReadAr_Click" Margin="0,0,6,0"
+                                        ToolTip="只读一次 A 区当前位置（同时读一次 D74）">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="⟳"/>
+                                        <TextBlock Text="刷新" Margin="5,0,0,0"/>
+                                    </StackPanel>
+                                </Button>
+                                <Border Background="{DynamicResource Ui.Tag.Success.Background}" CornerRadius="10"
+                                        Padding="7,1" Height="19" VerticalAlignment="Center">
+                                    <TextBlock Text="在线" FontSize="11" Foreground="{DynamicResource Ok.State.Brush}"/>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Grid.Row="1" Margin="12,12,12,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource LocReadoutBox}" Margin="0,0,4,0">
+                                <StackPanel>
+                                    <TextBlock Text="高度坐标" Style="{StaticResource LocReadoutK}"/>
+                                    <TextBlock Text="{Binding ArHeightDisplay}" Style="{StaticResource LocReadoutV}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource LocReadoutBox}" Margin="4,0">
+                                <StackPanel>
+                                    <TextBlock Text="距离坐标" Style="{StaticResource LocReadoutK}"/>
+                                    <TextBlock Text="{Binding ArDistDisplay}" Style="{StaticResource LocReadoutV}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource LocReadoutBox}" Margin="4,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="旋转" Style="{StaticResource LocReadoutK}"/>
+                                    <TextBlock Text="{Binding ArRotDisplay}" Style="{StaticResource LocReadoutV}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- 卡内第二段：目标位置（原型 loc.d74） -->
+                        <TextBlock Text="目标位置" Style="{StaticResource LocReadoutK}" Margin="0,12,0,6"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource LocReadoutBox}" Margin="0,0,4,0">
+                                <StackPanel>
+                                    <TextBlock Text="高度坐标" Style="{StaticResource LocReadoutK}"/>
+                                    <TextBlock Text="{Binding Dm0074Display}" Style="{StaticResource LocReadoutV}"
+                                               Foreground="{DynamicResource Warn.State.Brush}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource LocReadoutBox}" Margin="4,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="与实到距离之差" Style="{StaticResource LocReadoutK}"/>
+                                    <TextBlock Text="{Binding Dm0074GapDisplay}" Style="{StaticResource LocReadoutV}"
+                                               ToolTip="D74 与 A322 实到距离之差（脉冲），0 表示走到了"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- 结果提示：下发 / 读取 / 保存的操作文案，沿用原 ResultText -->
+            <TextBlock x:Name="ResultText" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,12,0,0" TextWrapping="Wrap"
                        Foreground="{DynamicResource Gray.Text.Brush}" Text="尚未下发。"/>
 
-            <!-- AR 原始报文：A276~A281（0x0114，旋转/高度坐标 + 两轴状态）与 A322~A327（0x0142，距离坐标 + 垫字 + 距离状态），每轮刷新。
-                 直接显示 C++ 的 TX/RX/结束码，现场对 CX 监视或串口日志只认这一格。 -->
-            <TextBlock Margin="0,12,0,0" Text="AR 原始报文｜A276~A281（0x0114）+ A322~A327（0x0142）（实时只读）"
-                       Foreground="{DynamicResource Gray.Text.Brush}"/>
-            <TextBox Text="{Binding ArFrameText}" IsReadOnly="True" MinHeight="58" Margin="0,4,0,0"
-                     TextWrapping="Wrap" VerticalContentAlignment="Top"
-                     FontFamily="Consolas" FontSize="{DynamicResource Font.Caption.Size}"/>
-
-            <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource Gray.Text.Brush}" TextWrapping="Wrap"
-                       Text="功能：界面只发动作名（MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST / SEND_POSITION）与参数；寄存器、字数、FINS 报文均由 C++ 引擎决定。"/>
-        </StackPanel>
+            <!-- 原始报文：原型 exp/loc 没有这一块，但现场对 CX 监视/串口日志只认这一格，
+                 按「功能不能丢、版式尽量不动」放在页尾做成小字 + 等宽只读框，不新开卡片。 -->
+            <StackPanel Grid.Row="4" Grid.ColumnSpan="2" Margin="0,12,0,0">
+                <TextBlock Style="{StaticResource LocHint}"
+                           Text="AR 原始报文｜A276~A281（0x0114）+ A322~A327（0x0142）（实时只读）"/>
+                <TextBox Text="{Binding ArFrameText}" IsReadOnly="True" MinHeight="52" Margin="0,4,0,0"
+                         TextWrapping="Wrap" VerticalContentAlignment="Top"
+                         FontFamily="{DynamicResource Font.Mono.Family}"
+                         FontSize="{DynamicResource Font.Caption.Size}"/>
+                <TextBlock Style="{StaticResource LocHint}" Margin="0,8,0,0"
+                           Text="功能：界面只发动作名（MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST / SEND_POSITION）与参数；寄存器、字数、FINS 报文均由 C++ 引擎决定。"/>
+            </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>
-
-
-
-

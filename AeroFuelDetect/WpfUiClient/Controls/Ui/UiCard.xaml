@@ -4,7 +4,9 @@
              x:Name="Root">
     <!-- 卡片：标题行（Title / Subtitle / HeaderRight）+ 内容。
          Title 为空时整行标题自动收起，内容区直接顶到卡片内边距，不占一条空带。
-         全部颜色/圆角/内边距走 DynamicResource，深浅两套主题自动跟随。 -->
+         标题显隐与文本由 UiCard.xaml.cs 在属性变更时直接写入控件，
+         不走 Style 里的 DataTrigger/ElementName 绑定（那种写法在 Style 内解析不到外层 namescope，
+         曾导致标题行整行塌掉）。颜色/圆角/内边距全部 DynamicResource，深浅主题自动跟随。 -->
     <Border Background="{DynamicResource Ui.Card.Background}"
             BorderBrush="{DynamicResource Divider.Line.Brush}"
             BorderThickness="1"
@@ -19,19 +21,6 @@
                     Padding="{DynamicResource Ui.Card.Header.Padding}"
                     BorderBrush="{DynamicResource Divider.Line.Brush}"
                     BorderThickness="0,0,0,1">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Visibility" Value="Visible" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Title, ElementName=Root}" Value="{x:Null}">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Title, ElementName=Root}" Value="">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -39,18 +28,16 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Title, ElementName=Root}"
+                        <TextBlock x:Name="TitleText"
                                    FontWeight="SemiBold"
                                    FontSize="{DynamicResource Font.Body.Size}"
                                    Foreground="{DynamicResource Primary.Text.Brush}" />
-                        <TextBlock Text="{Binding Subtitle, ElementName=Root}"
-                                   Margin="10,0,0,0" VerticalAlignment="Center"
+                        <TextBlock x:Name="SubText" Margin="10,0,0,0" VerticalAlignment="Center"
                                    FontSize="{DynamicResource Font.Caption.Size}"
                                    Foreground="{DynamicResource Gray.Text.Brush}" />
                     </StackPanel>
 
-                    <ContentPresenter Grid.Column="1" VerticalAlignment="Center"
-                                      Content="{Binding HeaderRight, ElementName=Root}" />
+                    <ContentPresenter x:Name="HeaderHost" Grid.Column="1" VerticalAlignment="Center" />
                 </Grid>
             </Border>
 
