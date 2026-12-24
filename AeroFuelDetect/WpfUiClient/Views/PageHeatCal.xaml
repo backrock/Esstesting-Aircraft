@@ -4,133 +4,239 @@
       xmlns:controls="clr-namespace:WpfAppUI.Controls"
       xmlns:views="clr-namespace:WpfAppUI.Views"
       Title="热流校准">
-    <Grid Margin="14">
+
+    <!-- 版式对齐原型 calPage（2026-12-24 批 2-B-9，热电偶校准 / 热流校准两页共用一套）：
+         头部卡（标题 + 流程时长可编辑 + 开始/停止/设备归位/报告）→ g-side 两栏
+         左 1fr：实时读数卡（卡头右侧三个输出开关）+ 曲线块；右 296：段内步骤卡。
+         功能一处不动：Gated 闸门、流程时长保存气泡、开始试验双边把关、自动导出、字段绑定路径都照旧。 -->
+    <views:FlowTestPageBase.Resources>
+        <Style x:Key="CalCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style x:Key="CalCardHead" TargetType="Border">
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+        <Style x:Key="CalHeadTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="CalHeadSub" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="CalKey" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+        </Style>
+        <Style x:Key="CalValue" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+
+        <!-- 输出控制三开关（与运行页同一套外观）：Tag=on/off 决定开关条与配色 -->
+        <Style x:Key="CalToggle" TargetType="Button">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Primary.Text.Brush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="6" BorderThickness="1"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border x:Name="Track" Width="24" Height="13" CornerRadius="7"
+                                        Background="{DynamicResource Gray.Text.Brush}">
+                                    <Grid>
+                                        <Ellipse x:Name="Knob" Width="9" Height="9" Fill="White"
+                                                 HorizontalAlignment="Left" Margin="2,0,0,0"/>
+                                    </Grid>
+                                </Border>
+                                <ContentPresenter Margin="7,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="on">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource Ok.State.Brush}"/>
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Knob" Property="Margin" Value="0,0,2,0"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Ok.State.Brush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Ok.State.Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </views:FlowTestPageBase.Resources>
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="190"/>
+            <ColumnDefinition Width="296"/>
         </Grid.ColumnDefinitions>
 
-        <Grid Grid.Column="0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+        <!-- ① 头部卡：标题 + 流程时长（可编辑，保存写回 ini）+ 右侧四个动作按钮 -->
+        <Border Grid.Row="0" Grid.ColumnSpan="2" Style="{StaticResource CalCard}">
+            <Grid Margin="12,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
 
-            <!-- ① 上段：本页只剩热流校准的两个时长（秒）：预燃等待 + 热流燃烧。
-                 2026-12-23：九项“试验边界条件”（SCANSHUC21..29）已移到“基本信息”页（PageBasicInfo），
-                 本页不再显示、也不再单独保存。 -->
-            <GroupBox Grid.Row="0" Header="流程时长（秒，可编辑，保存写回 IniSetting.ini）">
-                <Grid Margin="{DynamicResource Space.Normal.Thickness}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="预燃等待 s" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBox Width="76" Margin="6,0,26,0"
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="热流校准" FontSize="15" FontWeight="SemiBold"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBlock Text="预燃等待" Style="{StaticResource CalHeadSub}"/>
+                        <TextBox Width="56" Height="24" Margin="6,0,0,0" Padding="4,0"
+                                 VerticalContentAlignment="Center" FontSize="12"
                                  Text="{Binding Cond.CalPreBurnSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="热流燃烧 s" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBox Width="76" Margin="6,0,0,0"
+                        <TextBlock Text="s" Style="{StaticResource CalHeadSub}" Margin="4,0,14,0"/>
+                        <TextBlock Text="热流燃烧" Style="{StaticResource CalHeadSub}"/>
+                        <TextBox Width="56" Height="24" Margin="6,0,0,0" Padding="4,0"
+                                 VerticalContentAlignment="Center" FontSize="12"
                                  Text="{Binding Cond.HeatBurnSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="SaveCondBtn" Content="保存" ToolTip="保存流程时长到 IniSetting.ini" Click="BtnSaveConditions_Click" Width="150" FontSize="{DynamicResource Font.Body.Size}" Padding="8,2" Margin="0,0,0,0"/>
+                        <TextBlock Text="s" Style="{StaticResource CalHeadSub}" Margin="4,0,10,0"/>
+                        <Button x:Name="SaveCondBtn" Content="保存" Padding="10,1" FontSize="12"
+                                ToolTip="保存流程时长到本地配置，不下发设备" Click="BtnSaveConditions_Click"/>
                         <Popup x:Name="CondToast" PlacementTarget="{Binding ElementName=SaveCondBtn}" Placement="Bottom"
                                StaysOpen="True" AllowsTransparency="True" IsHitTestVisible="False"
-                               HorizontalOffset="-60" VerticalOffset="4">
-                            <Border Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Gray.Text.Brush}"
+                               HorizontalOffset="-40" VerticalOffset="4">
+                            <Border Background="{DynamicResource Panel.Background.Brush}"
+                                    BorderBrush="{DynamicResource Gray.Text.Brush}"
                                     BorderThickness="1" CornerRadius="6" Padding="10,6" MaxWidth="320" IsHitTestVisible="False">
-                                <TextBlock x:Name="CondResult" TextWrapping="Wrap" FontSize="{DynamicResource Font.Caption.Size}"/>
+                                <TextBlock x:Name="CondResult" TextWrapping="Wrap" FontSize="11.5"/>
                             </Border>
                         </Popup>
                     </StackPanel>
-                </Grid>
-            </GroupBox>
-
-            <!-- ② 中段：读取设备数据（只读），热流校准不含热电偶 -->
-            <GroupBox Grid.Row="1" Header="读取设备数据" Margin="0,10,0,0">
-                <StackPanel Margin="6">
-                    <WrapPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="水流速率 L/min"/><TextBlock Text="{Binding Top.WaterRateDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="进水口温度 ℃"/><TextBlock Text="{Binding Top.WaterInDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="出水口温度 ℃"/><TextBlock Text="{Binding Top.WaterOutDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="热流速率 W"/><TextBlock Text="{Binding Top.HeatRateDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="热通量 kW/m2"/><TextBlock Text="{Binding Top.HeatFluxDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="流体压力 bar"/><TextBlock Text="{Binding Gated.PressureDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="流体温度 ℃"/><TextBlock Text="{Binding Gated.FluidTempDisplay}" FontWeight="SemiBold"/></StackPanel>
-                        <StackPanel Margin="4,4,14,4"><TextBlock Text="流体流量 L/min"/><TextBlock Text="{Binding Gated.FlowDisplay}" FontWeight="SemiBold"/></StackPanel>
-                    </WrapPanel>
                 </StackPanel>
-            </GroupBox>
 
-            <!-- ③ 下段：热流校准数据表（无热电偶列） -->
-            <Grid x:Name="TableHost" Grid.Row="2" Margin="0,10,0,0" ClipToBounds="True">
-                <DataGrid x:Name="SampleGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                          ItemsSource="{Binding Flows.HeatRows}"
-                          HeadersVisibility="Column" EnableRowVirtualization="True"
-                          CanUserReorderColumns="False"
-                          HorizontalAlignment="Stretch" MinWidth="0"
-                          MaxWidth="{Binding ActualWidth, ElementName=TableHost}"
-                          HorizontalScrollBarVisibility="Auto"
-                          VerticalScrollBarVisibility="Auto"
-                          ColumnHeaderHeight="54"
-                          AlternatingRowBackground="{DynamicResource Header.Background.Brush}">
-                    <DataGrid.RowStyle>
-                        <!-- 段分隔行已取消，行外观全部交给主题库的 DataGridRowStyle -->
-                        <Style TargetType="DataGridRow" BasedOn="{StaticResource DataGridRowStyle}"/>
-                    </DataGrid.RowStyle>
-                    <DataGrid.ColumnHeaderStyle>
-                        <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource DataGridColumnHeaderStyle}">
-                            <Setter Property="Padding" Value="0"/>
-                            <Setter Property="Height" Value="54"/>
-                            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-                            <Setter Property="VerticalContentAlignment" Value="Center"/>
-                            <Setter Property="ContentTemplate">
-                                <Setter.Value>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center"/>
-                                    </DataTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </DataGrid.ColumnHeaderStyle>
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="时间" Binding="{Binding TimeCell}" Width="130"/>
-                        <DataGridTextColumn Header="进口水温 ℃" Binding="{Binding WaterIn, StringFormat=F1}" Width="*" MinWidth="76"/>
-                        <DataGridTextColumn Header="出口水温 ℃" Binding="{Binding WaterOut, StringFormat=F1}" Width="*" MinWidth="76"/>
-                        <DataGridTextColumn Header="水流量 L/min" Binding="{Binding WaterRate, StringFormat=F1}" Width="*" MinWidth="76"/>
-                        <DataGridTextColumn Header="热流速率 W" Binding="{Binding HeatRate, StringFormat=F1}" Width="*" MinWidth="76"/>
-                        <DataGridTextColumn Header="热通量 kW/m2" Binding="{Binding HeatFlux, StringFormat=F2}" Width="*" MinWidth="76"/>
-                        <DataGridTextColumn Header="流体压力 kPa" Binding="{Binding PressureKpaDisplay}" Width="*" MinWidth="76"/>
-                        <DataGridTextColumn Header="流体温度 ℃" Binding="{Binding FluidTempDisplay}" Width="*" MinWidth="76"/>
-                        <DataGridTextColumn Header="流体流量 L/min" Binding="{Binding FlowDisplay}" Width="*" MinWidth="76"/>
-                    </DataGrid.Columns>
-                </DataGrid>
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0"
+                           Style="{StaticResource CalHeadSub}"
+                           Text="一段流程：预燃 → 定位到位 → 热流燃烧计时 → 结束（不回原点）"/>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="▶ 开始试验" Padding="14,5" Margin="0,0,8,0" Click="StartTest"
+                            Background="{DynamicResource Primary.Accent.Brush}"
+                            Foreground="{DynamicResource OnAccent.Text.Brush}"/>
+                    <Button Content="■ 停止" Padding="14,5" Margin="0,0,8,0" Click="StopTest"
+                            Foreground="{DynamicResource Error.State.Brush}"
+                            BorderBrush="{DynamicResource Error.State.Brush}"
+                            ToolTip="只终止本页自动流程，不下发任何设备指令（设备停在原地）"/>
+                    <Button Content="⌂ 设备归位" Padding="14,5" Margin="0,0,8,0" Click="Origin"
+                            ToolTip="流程在跑先停流程；没跑就发归位动作（安全队列）"/>
+                    <Button Content="⎙ 报告" Padding="14,5" Click="OpenReport"
+                            ToolTip="导出是自动的（结束就落盘）：点击打开报告与数据表所在目录。"/>
+                </StackPanel>
             </Grid>
+        </Border>
 
-            <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,10,0,0">
-                <Button Content="供气 开" Margin="0,0,6,0" Click="GasOn"/>
-                <Button Content="供气 关" Margin="0,0,14,0" Click="GasOff"/>
-                <Button Content="点火 开" Margin="0,0,6,0" Click="IgniteOn"/>
-                <Button Content="点火 关" Margin="0,0,14,0" Click="IgniteOff"/>
-                <Button Content="喷油 开" Margin="0,0,6,0" Click="OilOn"/>
-                <Button Content="喷油 关" Margin="0,0,14,0" Click="OilOff"/>
-                <Button Content="开始试验" Background="{DynamicResource Primary.Accent.Brush}" Foreground="{DynamicResource OnAccent.Text.Brush}" Margin="0,0,8,0" Click="StartTest"/>
-                <Button Content="停止" Margin="0,0,8,0" Click="StopTest" ToolTip="只终止本页自动流程，不下发任何 PLC 指令（设备停在原地）"/>
-                <Button Content="回原点" Margin="0,0,8,0" Click="Origin"/>
-                <Button Content="查看报告" Margin="0,0,8,0" Click="OpenReport" ToolTip="导出是自动的：流程结束 / 停止就落盘。点击打开数据表 + 报告目录。"/>
-                <Button Content="返回" Click="GoBack"/>
-            </StackPanel>
+        <!-- ② 左栏：实时读数卡 + 曲线块 -->
+        <Grid Grid.Row="1" Grid.Column="0" Margin="0,12,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Style="{StaticResource CalCard}">
+                <StackPanel>
+                    <Border Style="{StaticResource CalCardHead}">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="GasBtn" Style="{StaticResource CalToggle}" Content="供气"
+                                        Margin="0,0,8,0" Click="GasToggle"
+                                        ToolTip="点一下切换：回读是开就发关，回读是关就发开"/>
+                                <Button x:Name="IgniteBtn" Style="{StaticResource CalToggle}" Content="点火"
+                                        Margin="0,0,8,0" Click="IgniteToggle"
+                                        ToolTip="点一下切换：回读是开就发关，回读是关就发开"/>
+                                <Button x:Name="OilBtn" Style="{StaticResource CalToggle}" Content="喷油"
+                                        Click="OilToggle"
+                                        ToolTip="点一下切换：回读是开就发关，回读是关就发开"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="实时读数" Style="{StaticResource CalHeadTitle}"/>
+                                <TextBlock Text="{Binding Stage.Title}" Style="{StaticResource CalHeadSub}" Margin="9,0,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel Margin="12,10,12,2">
+                        <!-- 热流段阶段值（水温 / 水流量 / 热流速率 / 热通量，与运行页同一套），别的流程在跑由 Gated 闸门兜住 -->
+                                                <!-- 六项读数：进水 / 出水 / 热流 / 水流量 / 流体压力 / 流体温度，全部取现场实时值 -->
+                        <UniformGrid Columns="4">
+                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="进水口温度 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Top.WaterInDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="出水口温度 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Top.WaterOutDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="水流速率 L/min" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Top.WaterRateDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="热流速率 W" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Top.HeatRateDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="热通量 kW/m²" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Top.HeatFluxDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="流体压力 bar" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.PressureDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="流体温度 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.FluidTempDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="流体流量 L/min" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.FlowDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
+                        </UniformGrid>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Row="1" x:Name="ChartBox" Style="{StaticResource CalCard}" Padding="8" Margin="0,12,0,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="进 / 出口水温 ℃" Style="{StaticResource CalKey}" Margin="2,0,0,4"/>
+                    <Grid>
+                        <controls:StageChartView x:Name="StageChart" MinHeight="150"/>
+                        <TextBlock x:Name="ChartHint" Text="试验开始（进入燃烧计时）后在此显示曲线"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   FontSize="12" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                    </Grid>
+                </DockPanel>
+            </Border>
         </Grid>
 
-        <!-- 右侧：只读流程进度 -->
-        <Border Grid.Column="1" Margin="8,0,0,0" Padding="{DynamicResource Space.Normal.Thickness}"
-                Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1" CornerRadius="6">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <controls:FlowProgressView FlowId="HEAT"/>
-            </ScrollViewer>
+        <!-- ③ 右栏：段内步骤 -->
+        <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource CalCard}" Margin="12,12,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource CalCardHead}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="段内步骤" Style="{StaticResource CalHeadTitle}"/>
+                        <Border Background="{DynamicResource Ui.Callout.Info.Background}" CornerRadius="10"
+                                Padding="7,1" Height="19" VerticalAlignment="Center" Margin="9,0,0,0">
+                            <TextBlock Text="热流校准" FontSize="11" Foreground="{DynamicResource Primary.Accent.Brush}"/>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="12,10,12,0">
+                    <controls:FlowProgressView x:Name="Progress" FlowId="HEAT" ShowHeader="False"/>
+                </ScrollViewer>
+
+                <Border Grid.Row="2" Padding="12,9" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,1,0,0">
+                    <TextBlock Style="{StaticResource CalHeadSub}" TextWrapping="Wrap"
+                               Text="燃烧满 120 秒才进表格，结束或手停时出热流校准报告（进 / 出口水温两条曲线）。"/>
+                </Border>
+            </Grid>
         </Border>
     </Grid>
 </views:FlowTestPageBase>

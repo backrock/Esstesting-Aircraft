@@ -391,6 +391,12 @@ namespace WpfAppUI.ViewModels
             Values = CurrentValues();
         }
 
+        /// <summary>
+        /// 待机（还没点开始）时读数卡显示哪一段的项。样品页/温度段流程用默认 Temp（七路热电偶），
+        /// 热流校准页设成 Heat：待机就显示水温 / 热流那几项，不显示跟自己无关的热电偶。
+        /// </summary>
+        public Kind IdleKind { get; init; } = Kind.Temp;
+
         /// <summary>本段的当前值（实时值优先；还没有实时值才退回缓冲最后一个点）。</summary>
         private IReadOnlyList<StageValue> CurrentValues()
         {
@@ -398,6 +404,17 @@ namespace WpfAppUI.ViewModels
             switch (_kind)
             {
                 case Kind.None:
+                    switch (IdleKind)
+                    {
+                        case Kind.Heat: list.AddRange(HeatValues()); break;
+                        case Kind.Sample: list.AddRange(SampleValues()); break;
+                        default:
+                            for (var i = 0; i < 7; i++)
+                                list.Add(Chip($"{i + 1}#", LiveOrLast(i), "F1", Palette[i % Palette.Length]));
+                            break;
+                    }
+                    break;
+
                 case Kind.Preheat:
                 case Kind.Temp:
                     for (var i = 0; i < 7; i++)
@@ -405,24 +422,34 @@ namespace WpfAppUI.ViewModels
                     break;
 
                 case Kind.Heat:
-                    list.Add(Chip("进水", Last(0), "F1", Palette[0]));
-                    list.Add(Chip("出水", Last(1), "F1", Palette[1]));
-                    list.Add(Chip("热流速率", _lastHeatRate, "F2", Palette[2], "W"));
-                    list.Add(Chip("热通量", _lastHeatFlux, "F2", Palette[3], "kW/m2"));
-                    list.Add(Chip("水流量", _lastWaterRate, "F1", Palette[4], "L/min"));
+                    list.AddRange(HeatValues());
                     break;
 
                 case Kind.Sample:
-                    // 样品段五个实时值（油路进出口压力/温度 + 流量），与那三张小图一一对应。
-                    list.Add(Chip("进口压力", _livePIn, "F2", Palette[1], "bar"));
-                    list.Add(Chip("出口压力", _livePOut, "F2", Palette[2], "bar"));
-                    list.Add(Chip("进口温度", _liveTIn, "F1", Palette[0]));
-                    list.Add(Chip("出口温度", _liveTOut, "F1", Palette[3]));
-                    list.Add(Chip("流量", _liveFlow, "F2", Palette[4], "L/min"));
+                    list.AddRange(SampleValues());
                     break;
             }
             return list;
         }
+
+        private List<StageValue> HeatValues() => new()
+        {
+            Chip("进水", Last(0), "F1", Palette[0]),
+            Chip("出水", Last(1), "F1", Palette[1]),
+            Chip("热流速率", _lastHeatRate, "F2", Palette[2], "W"),
+            Chip("热通量", _lastHeatFlux, "F2", Palette[3], "kW/m2"),
+            Chip("水流量", _lastWaterRate, "F1", Palette[4], "L/min")
+        };
+
+        private List<StageValue> SampleValues() => new()
+        {
+            // 样品段五个实时值（油路进出口压力/温度 + 流量），与那三张小图一一对应。
+            Chip("进口压力", _livePIn, "F2", Palette[1], "bar"),
+            Chip("出口压力", _livePOut, "F2", Palette[2], "bar"),
+            Chip("进口温度", _liveTIn, "F1", Palette[0]),
+            Chip("出口温度", _liveTOut, "F1", Palette[3]),
+            Chip("流量", _liveFlow, "F2", Palette[4], "L/min")
+        };
 
         private double _lastHeatRate = double.NaN, _lastHeatFlux = double.NaN, _lastWaterRate = double.NaN;
 

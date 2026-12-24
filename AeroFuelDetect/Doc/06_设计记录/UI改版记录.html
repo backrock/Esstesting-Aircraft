@@ -104,7 +104,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 </table>
 <div class="note">批 1 遗留一项：<code>Frame → ContentControl</code> + 页面基类 <code>Page → UserControl</code>（见 3.3）。它要同时改 12 个页面文件与 <code>SmokeRunner</code> 取页方式，风险与收益都不划算，<b>决定推迟到批 2 之后再单独做一批</b>，功能不受影响。</div>
 
-<h3>4.3 批 2 · 试验四 Tab（进行中，已做 8 个提交）</h3>
+<h3>4.3 批 2 · 试验四 Tab（进行中，已做 10 个提交）</h3>
 <table>
 <tr><th>序</th><th>内容</th><th class="mono">提交</th><th>改动点</th></tr>
 <tr><td>1</td><td>页头卡控件</td><td class="mono">d6b38f0</td><td>新增 <code>UiExpHead</code>（样品号 + 试样类型标签 + 检测依据·日期 + 状态 + 已用时/剩余），纯视图，不接页面</td></tr>
@@ -119,6 +119,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>10</td><td>代码规范 + 去底层标识 + 窗口适配</td><td class="mono">cbeef13</td><td>见 4.3.7</td></tr>
 <tr><td>11</td><td>工作台换版</td><td class="mono">ce4c699</td><td>见 4.3.8</td></tr>
 <tr><td>12</td><td>新建试验换版</td><td class="mono">47e1826</td><td>见 4.3.9</td></tr>
+<tr><td>13</td><td>校准两页换版（热电偶 / 热流）</td><td class="mono">d0febc5</td><td>见 4.3.10</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -251,10 +252,26 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <div class="note">踩坑记录：<code>IsChecked="True"</code> 写在 XAML 上，<code>InitializeComponent</code> 期间就会触发 <code>Checked</code>，那时按钮和提示还没构造出来，直接 <code>NullReferenceException</code>（表现为状态栏「页面打开失败: PageNewTest」）。处理办法是在回调里判空跳过，<code>Loaded</code> 里再统一同步一次。</div>
 
 
+<h3>4.3.10 批 2-B-9 · 校准两页按原型 calPage（含 4.3.11 热流页）</h3>
+<p>热电偶校准 <code>PageTempCal</code> 与热流校准 <code>PageHeatCal</code> 换成同一套版式：<b>头部卡 → g-side 两栏（左 1fr 读数卡 + 曲线块 / 右 296 段内步骤卡）</b>。取数与判定一处未动：<code>GatedLiveView</code> 闸门、阶段看板、开始试验双边把关、自动导出、ini 键全部原样。</p>
+<table>
+<tr><th>区块</th><th>原型 <code>calPage(mode)</code></th><th>改后实现</th></tr>
+<tr><td>头部卡</td><td>一行 <code>card-bd</code>：左边标题 + 样品号 tag + 类型 tag + 「上次校准 / 有效期」hint；右边 ▶开始 / ■停止 / ⌂设备归位 / ⎙报告</td><td>同形态：左标题（热电偶校准 / 热流校准）+ 下一行「预燃等待 N s · 热电偶/热流燃烧 N s + 保存」（<code>Cond.CalPreBurnSeconds</code> / <code>Cond.CalBurnSeconds</code>／<code>Cond.HeatBurnSeconds</code>，保存气泡 <code>CondToast</code> 照旧）；右侧四个动作按钮走基类 <code>StartTest</code>/<code>StopTest</code>/<code>Origin</code>/<code>OpenReport</code>。中间一行流程说明代替原型的「上次校准 / 有效期」——本地没有这两个字段，不编假数据</td></tr>
+<tr><td>读数卡</td><td>卡头「实时读数 + <code>stageReadoutCards(si)</code>」</td><td>热电偶页 16 项：7 路热电偶 + 热电偶平均值 + 水流速率 / 进水口 / 出水口 / 热流速率 / 热通量 + 流体压力 / 温度 / 流量；热流页 8 项：进水 / 出水 / 水流速率 / 热流速率 / 热通量 / 流体压力 / 流体温度 / 流体流量。每项一张浅底小卡（<code>Panel.Background.Brush</code> + <code>Divider.Line.Brush</code>，圆角 8），键 11.5 号灰、值 17 号等宽 SemiBold，与运行页读数观感一致</td></tr>
+<tr><td>输出开关</td><td>原型校准页没有输出控制</td><td>并成三个 toggle（供气 / 点火 / 喷油）挂在读数卡<b>卡头右侧</b>：文字=回读状态，<code>Tag=on/off</code> 驱动开关条，点击走基类 <code>GasToggle</code>/<code>IgniteToggle</code>/<code>OilToggle</code>（回读决定发开还是发关）。原「供气/点火/喷油 开·关」六个按钮删除</td></tr>
+<tr><td>曲线块</td><td><code>stageCurveBlock(si)</code> 常显</td><td><code>StageChartView</code> 常驻；待机不画线，改为居中提示「试验开始（进入燃烧计时）后在此显示曲线」，避免一块空白坐标框看不出状态。进段后按 <code>Stage.ChartVisible</code> 切换为曲线，单位与带区同运行页</td></tr>
+<tr><td>右栏</td><td>「段内步骤」卡 + <code>stageSteps(si,2)</code></td><td>手写卡头 + <code>FlowProgressView FlowId="TEMP"/"HEAT" ShowHeader="False"</code> + 底部一行说明；步骤推进逻辑复用既有控件</td></tr>
+<tr><td>采集表</td><td>原型没有表格</td><td>两张 <code>DataGrid</code> 删除；<code>Flows.TempRows</code> / <code>HeatRows</code> 仍在后台累积，导出与报告完全不受影响（<code>FlowGrid =&gt; null</code>，贴底逻辑自动失效）</td></tr>
+<tr><td>页尾</td><td>原型无</td><td>原「流程时长」<code>GroupBox</code> 与「返回」按钮删除（时长并进头部卡，回退走顶栏面包屑）</td></tr>
+</table>
+<div class="note"><b>口径说明：</b>校准页读数的闸门口径不变——本页流程没在跑时，属于本流程的读数显示占位横杠；现场实时值（热电偶、流体压力/温度/流量、水流与热流）仍照运行页直显，方便待机时就看出线有没有断。为此 <code>StageBoardViewModel</code> 新增 <code>IdleKind</code>（默认 <code>Temp</code>）：待机时按哪个段出读数项，热流校准页设 <code>Heat</code>，样品页/热电偶页不用设、行为与改版前一致。</div>
+<div class="note"><b>踩坑记录：</b>XAML 注释里出现连续两个减号（写作引号占位的双横杠）会直接 <code>MC3000: An XML comment cannot contain '--'</code>，编译不过；注释里要写占位符就换说法（「占位横杠」）。同一批还踩了自己写文件时把 <code>&lt;remarks&gt;</code> 或 <code>&lt;/content&gt;</code> 残留在 .cs 末尾的坑，报 <code>CS8803 顶级语句必须位于命名空间和类型声明之前</code>，写文件后要顺手看一眼文件尾部。</div>
+<div class="okbox">验证：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109（2 个 FAILED 仍是 PT100 断线哨兵既有基线）；<code>--smoke</code> 18 项全 OK，其中 <code>PageTempCal item=hose2 -&gt; 热电偶校准</code>、<code>LANG En ok</code> / <code>LANG Zh ok</code> / <code>SMOKE DONE</code>；exe 内自渲染截图 <code>cal_temp_b34.png</code>、<code>cal_heat_b34.png</code> 两页版式与原型一致。</div>
+
 <h3>4.4 批 2 剩余（计划）</h3>
 <div class="note">信息页、定位页、运行页、结果页、试验列表、工作台、新建试验七项已做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code> / <code>72ed635</code> / <code>ce4c699</code> / <code>47e1826</code>）。剩下：</div>
 <ol>
-<li>校准两页 <code>PageTempCal</code> / <code>PageHeatCal</code>（原型 <code>calPage</code>）统一版式，<code>GatedLiveView</code> 闸门与取数口径不动。</li>
+<li><b>已做完</b>：校准两页 <code>PageTempCal</code> / <code>PageHeatCal</code>（原型 <code>calPage</code>）统一版式，<code>GatedLiveView</code> 闸门与取数口径不动（见 4.3.10）。</li>
 <li>通讯诊断 <code>PageStatus</code> 与设置页（暂无页面）按同一套卡头/表格规范重排。</li>
 <li>结果页原型还有<b>温度与热流两张曲线</b>、前后校准表（<code>calPre</code> 1#~7# / <code>calPost</code> AVG-T1~T7，最右 AVG 取中间 5 项）与结论签字块，是否补回待定。</li>
 <li>用户已明确“曲线页与曲线设置页内容先不改”，<code>PageTrend</code> / <code>PageAcqParams</code> 本轮跳过。</li>
