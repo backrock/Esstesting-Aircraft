@@ -19,6 +19,8 @@ namespace WpfAppUI.ViewModels
         private string _ambientTemp = "";
         private string _ambientHumidity = "";
         private string _testDate = "";
+        /// <summary>操作员姓名（2026-12-24 新增，落 ini 的 SCANSHUC41，只进试验列表与记录，不进报告模板）。</summary>
+        private string _operator = "";
         /// <summary>防火时间，单位秒（与样品测试页的“样品”格是同一个值，落 ini 的 SCANSHUC40）。
         /// 2026-12-17：原来这里是“分钟”且另存 SCANSHUC10，与样品页的秒数两份互相覆盖，已合并为一个秒值。</summary>
         private string _fireSeconds = "";
@@ -32,6 +34,7 @@ namespace WpfAppUI.ViewModels
         public string AmbientTemp { get => _ambientTemp; set => Set(ref _ambientTemp, value); }
         public string AmbientHumidity { get => _ambientHumidity; set => Set(ref _ambientHumidity, value); }
         public string TestDate { get => _testDate; set => Set(ref _testDate, value); }
+        public string Operator { get => _operator; set => Set(ref _operator, value); }
         public string FireSeconds { get => _fireSeconds; set => Set(ref _fireSeconds, value); }
 
         public event PropertyChangedEventHandler? PropertyChanged;

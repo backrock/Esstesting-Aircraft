@@ -62,28 +62,32 @@
                     </Border>
 
                     <StackPanel Grid.Row="1">
-                        <!-- 表头：八列全按比例分（1.1 / 1 / 1.1 / 1.05 / 0.7 / 0.6 / 0.9 / 0.6），.cs 里 BuildRow 必须用同一组比例 -->
+                        <!-- 表头：十列全按比例分（1 / 0.85 / 0.95 / 0.95 / 0.65 / 1.35 / 0.7 / 0.45 / 0.75 / 0.5），.cs 里 BuildRow 必须用同一组比例 -->
                         <Border Padding="12,7" BorderThickness="0,0,0,1"
                                 Background="{DynamicResource Panel.Background.Brush}"
                                 BorderBrush="{DynamicResource Divider.Line.Brush}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1.1*"/>
                                     <ColumnDefinition Width="1*"/>
-                                    <ColumnDefinition Width="1.1*"/>
-                                    <ColumnDefinition Width="1.05*"/>
+                                    <ColumnDefinition Width="0.85*"/>
+                                    <ColumnDefinition Width="0.95*"/>
+                                    <ColumnDefinition Width="0.95*"/>
+                                    <ColumnDefinition Width="0.65*"/>
+                                    <ColumnDefinition Width="1.35*"/>
                                     <ColumnDefinition Width="0.7*"/>
-                                    <ColumnDefinition Width="0.6*"/>
-                                    <ColumnDefinition Width="0.9*"/>
-                                    <ColumnDefinition Width="0.6*"/>
+                                    <ColumnDefinition Width="0.45*"/>
+                                    <ColumnDefinition Width="0.75*"/>
+                                    <ColumnDefinition Width="0.5*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="ThNo" Grid.Column="0" Style="{StaticResource RunTh}" Text="试验编号"/>
                                 <TextBlock x:Name="ThKind" Grid.Column="1" Style="{StaticResource RunTh}" Text="试验类型"/>
                                 <TextBlock x:Name="ThSample" Grid.Column="2" Style="{StaticResource RunTh}" Text="样品名称"/>
-                                <TextBlock x:Name="ThStarted" Grid.Column="3" Style="{StaticResource RunTh}" Text="开始时间"/>
-                                <TextBlock x:Name="ThDuration" Grid.Column="4" Style="{StaticResource RunTh}" Text="时长"/>
-                                <TextBlock x:Name="ThReport" Grid.Column="5" Style="{StaticResource RunTh}" Text="报告"/>
-                                <TextBlock x:Name="ThStatus" Grid.Column="6" Style="{StaticResource RunTh}" Text="状态"/>
+                                <TextBlock x:Name="ThSpec" Grid.Column="3" Style="{StaticResource RunTh}" Text="规格型号"/>
+                                <TextBlock x:Name="ThOperator" Grid.Column="4" Style="{StaticResource RunTh}" Text="操作员"/>
+                                <TextBlock x:Name="ThStarted" Grid.Column="5" Style="{StaticResource RunTh}" Text="开始时间"/>
+                                <TextBlock x:Name="ThDuration" Grid.Column="6" Style="{StaticResource RunTh}" Text="时长"/>
+                                <TextBlock x:Name="ThReport" Grid.Column="7" Style="{StaticResource RunTh}" Text="报告"/>
+                                <TextBlock x:Name="ThStatus" Grid.Column="8" Style="{StaticResource RunTh}" Text="状态"/>
                             </Grid>
                         </Border>
 

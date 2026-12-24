@@ -26,6 +26,7 @@ namespace WpfAppUI.Services
             info.FuelType = Get(ini, "SCANSHUC7");
             info.ReportNo = Get(ini, "SCANSHUC8");
             info.TestDate = Get(ini, "SCANSHUC9");
+            info.Operator = Get(ini, "SCANSHUC41");
 
             // 防火时间：只有一个键 SCANSHUC40（秒）。老键 SCANSHUC10 已在 2026-12-17 废除，
             // 代码不再读它、也不产它；ini 里没有 40 就按默认 300 秒（5 分钟）。
@@ -50,7 +51,8 @@ namespace WpfAppUI.Services
                 ["SCANSHUC7"] = (info.FuelType ?? "").Trim(),
                 ["SCANSHUC8"] = (info.ReportNo ?? "").Trim(),
                 ["SCANSHUC9"] = (info.TestDate ?? "").Trim(),
-                ["SCANSHUC40"] = (info.FireSeconds ?? "").Trim()
+                ["SCANSHUC40"] = (info.FireSeconds ?? "").Trim(),
+                ["SCANSHUC41"] = (info.Operator ?? "").Trim()
             };
             IniSettingStore.Save(kvs);
             // 只写 SCANSHUC40（秒）；SCANSHUC10 是已废除的老键，代码既不读也不写。

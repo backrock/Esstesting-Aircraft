@@ -97,9 +97,6 @@ namespace WpfAppUI.Views
             HeatRateChart.Render(_stage.HeatRateSeries, "W");
             HeatFluxChart.Render(_stage.HeatFluxSeries, "kW/m²");
             RefreshOutputs();
-            // 头部卡的样品名称标签：样品名称是样品属性（不是试验类型），改了信息页这里跟着变。
-            var name = AppHost.Current.Env.BasicInfo.SampleName;
-            SampleTag.Text = string.IsNullOrWhiteSpace(name) ? "未填样品名称" : name;
         }
 
         /// <summary>

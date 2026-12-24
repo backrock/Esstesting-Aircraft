@@ -166,6 +166,12 @@
                         </StackPanel>
 
                         <!-- 第 3 行：检测日期 / 防火时间 s -->
+                        <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,0,14,0">
+                            <TextBlock Text="操作员" Style="{StaticResource FieldLabel}"/>
+                            <TextBox Style="{StaticResource FieldInput}"
+                                     Text="{Binding BasicInfo.Operator, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="只进试验列表与试验记录（SCANSHUC41），不进报告模板"/>
+                        </StackPanel>
                         <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,14,0">
                             <TextBlock Text="检测日期" Style="{StaticResource FieldLabel}"/>
                             <TextBox Style="{StaticResource FieldInput}"

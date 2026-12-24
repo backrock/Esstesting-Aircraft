@@ -95,9 +95,6 @@ namespace WpfAppUI.Views
             // 没有数据时由控件自己画“等待本段数据”，不再叠一层提示文字。
             StageChart.Render(_stage.Series, _stage.ChartUnit, _stage.BandLow, _stage.BandHigh);
             RefreshOutputs();
-            // 头部卡的样品名称标签：样品名称是样品属性（不是试验类型），改了信息页这里跟着变。
-            var name = AppHost.Current.Env.BasicInfo.SampleName;
-            SampleTag.Text = string.IsNullOrWhiteSpace(name) ? "未填样品名称" : name;
         }
 
         /// <summary>

@@ -71,6 +71,8 @@ namespace WpfAppUI.Views
             ThNo.Text = T("试验编号", "Run No.");
             ThKind.Text = T("试验类型", "Test Type");
             ThSample.Text = T("样品名称", "Sample");
+            ThSpec.Text = T("规格型号", "Spec");
+            ThOperator.Text = T("操作员", "Operator");
             ThStarted.Text = T("开始时间", "Started");
             ThDuration.Text = T("时长", "Duration");
             ThReport.Text = T("报告", "Report");
@@ -119,7 +121,9 @@ namespace WpfAppUI.Views
                 .Where(r => key.Length == 0
                             || r.RunId.Contains(key, StringComparison.OrdinalIgnoreCase)
                             || r.KindText.Contains(key, StringComparison.OrdinalIgnoreCase)
-                            || (r.Sample ?? "").Contains(key, StringComparison.OrdinalIgnoreCase))
+                            || (r.Sample ?? "").Contains(key, StringComparison.OrdinalIgnoreCase)
+                            || SpecOf(r).Contains(key, StringComparison.OrdinalIgnoreCase)
+                            || OperatorOf(r).Contains(key, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(r => r.State == RunState.Running)     // 进行中置顶
                 .ThenByDescending(r => CreatedAt(r))
                 .ToList();
@@ -157,11 +161,11 @@ namespace WpfAppUI.Views
             cell.Text = span.ToString(@"hh\:mm\:ss");
         }
 
-        /// <summary>一行：编号 / 类型 / 样品 / 开始 / 时长 / 报告 / 状态 / 打开（列宽与 XAML 表头一致）。</summary>
+        /// <summary>一行：编号 / 类型 / 样品 / 规格型号 / 操作员 / 开始 / 时长 / 报告 / 状态 / 打开（列宽与 XAML 表头一致）。</summary>
         private FrameworkElement BuildRow(TestRun r)
         {
             var grid = new Grid();
-            var widths = new[] { 1.1, 1.0, 1.1, 1.05, 0.7, 0.6, 0.9, 0.6 };
+            var widths = new[] { 1.0, 0.85, 0.95, 0.95, 0.65, 1.35, 0.7, 0.45, 0.75, 0.5 };
             foreach (var w in widths)
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w, GridUnitType.Star) });
 
@@ -198,6 +202,28 @@ namespace WpfAppUI.Views
             Grid.SetColumn(sample, 2);
             grid.Children.Add(sample);
 
+            var spec = new TextBlock
+            {
+                Text = SpecOf(r).Length == 0 ? "—" : SpecOf(r),
+                FontSize = 12.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 0, 6, 0)
+            };
+            Grid.SetColumn(spec, 3);
+            grid.Children.Add(spec);
+
+            var op = new TextBlock
+            {
+                Text = OperatorOf(r).Length == 0 ? "—" : OperatorOf(r),
+                FontSize = 12.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 0, 6, 0)
+            };
+            Grid.SetColumn(op, 4);
+            grid.Children.Add(op);
+
             var started = new TextBlock
             {
                 Text = r.StartedText,
@@ -205,7 +231,7 @@ namespace WpfAppUI.Views
                 Foreground = BrushOr("Gray.Text.Brush", Colors.Gray),
                 VerticalAlignment = VerticalAlignment.Center
             };
-            Grid.SetColumn(started, 3);
+            Grid.SetColumn(started, 5);
             grid.Children.Add(started);
 
             // 时长：进行中按现在实时算（TickRunning 每秒改这一格），未开始留占位，其余用落盘的 durationSec。
@@ -220,7 +246,7 @@ namespace WpfAppUI.Views
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = BrushOr("Gray.Text.Brush", Colors.Gray)
             };
-            Grid.SetColumn(duration, 4);
+            Grid.SetColumn(duration, 6);
             grid.Children.Add(duration);
             if (r.State == RunState.Running) _durationCells[r.RunId] = duration;
 
@@ -232,7 +258,7 @@ namespace WpfAppUI.Views
                 Foreground = hasReport ? BrushOr("Ui.Success.Brush", Colors.SeaGreen) : BrushOr("Gray.Text.Brush", Colors.Gray),
                 VerticalAlignment = VerticalAlignment.Center
             };
-            Grid.SetColumn(reports, 5);
+            Grid.SetColumn(reports, 7);
             grid.Children.Add(reports);
 
             var tag = new UiTag
@@ -242,7 +268,7 @@ namespace WpfAppUI.Views
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            Grid.SetColumn(tag, 6);
+            Grid.SetColumn(tag, 8);
             grid.Children.Add(tag);
 
             var open = new Button
@@ -254,7 +280,7 @@ namespace WpfAppUI.Views
                 VerticalAlignment = VerticalAlignment.Center
             };
             open.Click += (_, _) => OpenRun(r);
-            Grid.SetColumn(open, 7);
+            Grid.SetColumn(open, 9);
             grid.Children.Add(open);
 
             // 整行可点（用户口径 2026-12-24）：鼠标变手形、悬停给一层浅底；
@@ -284,6 +310,14 @@ namespace WpfAppUI.Views
             if (span.TotalSeconds < 0) span = TimeSpan.Zero;
             return span.ToString(@"hh\:mm\:ss");
         }
+
+        /// <summary>规格型号：信息页「规格型号」写进实例 basic 的 SCANSHUC3。</summary>
+        private static string SpecOf(TestRun r)
+            => (r.Basic.TryGetValue("SCANSHUC3", out var v) ? v : "").Trim();
+
+        /// <summary>操作员：信息页「操作员」写进实例 basic 的 SCANSHUC41（老数据没有就显示 —）。</summary>
+        private static string OperatorOf(TestRun r)
+            => (r.Basic.TryGetValue("SCANSHUC41", out var v) ? v : "").Trim();
 
         private static string TagState(string state) => state switch
         {

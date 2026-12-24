@@ -119,15 +119,8 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                    <!-- 原型 calPage 头部：标题 + 样品名称标签（样品名称是样品属性，不是试验类型） -->
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="热电偶校准" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <Border Background="{DynamicResource Ui.Tag.Accent.Background}" CornerRadius="10"
-                                Padding="8,1" Height="19" VerticalAlignment="Center" Margin="8,0,0,0">
-                            <TextBlock x:Name="SampleTag" Text="样品名称" FontSize="11"
-                                       Foreground="{DynamicResource Primary.Accent.Brush}"/>
-                        </Border>
-                    </StackPanel>
+                    <!-- 头部只有功能模块名：校准跟样品无关，不挂样品名称标签（2026-12-24） -->
+                    <TextBlock Text="热电偶校准" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                         <TextBlock Text="预燃等待" Style="{StaticResource CalHeadSub}"/>
                         <TextBox Width="56" Height="24" Margin="6,0,0,0" Padding="4,0"

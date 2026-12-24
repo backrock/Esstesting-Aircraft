@@ -387,7 +387,8 @@ namespace WpfAppUI.Services
                 ["SCANSHUC7"] = (b.FuelType ?? "").Trim(),
                 ["SCANSHUC8"] = (b.ReportNo ?? "").Trim(),
                 ["SCANSHUC9"] = (b.TestDate ?? "").Trim(),
-                ["SCANSHUC40"] = (b.FireSeconds ?? "").Trim()
+                ["SCANSHUC40"] = (b.FireSeconds ?? "").Trim(),
+                ["SCANSHUC41"] = (b.Operator ?? "").Trim()
             };
         }
 
