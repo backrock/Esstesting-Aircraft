@@ -190,7 +190,7 @@
                     <Border Style="{StaticResource DashCardHead}">
                         <DockPanel LastChildFill="True">
                             <Button DockPanel.Dock="Right" Content="全部 →" Style="{StaticResource DashBtnSm}"
-                                    Click="GoRunList"/>
+                                    Click="GoReportList"/>
                             <TextBlock Text="最近报告" Style="{StaticResource DashHeadTitle}"/>
                         </DockPanel>
                     </Border>

@@ -59,8 +59,9 @@ namespace WpfAppUI.Views
         private void GoNew(object s, RoutedEventArgs e)
             => AppHost.Current.Nav.Go(this, "PageNewTest");
 
-        private void GoRunList(object s, RoutedEventArgs e)
-            => AppHost.Current.Nav.Go(this, "PageRunList");
+        /// <summary>最近报告卡的「全部 →」：进报告列表页（按报告文件一行一条），不是试验列表。</summary>
+        private void GoReportList(object s, RoutedEventArgs e)
+            => AppHost.Current.Nav.Go(this, "PageReportList");
 
         /// <summary>查看：直接打开这份报告 xlsx（结果页的做法一致，不在页内再画一遍报告）。</summary>
         private void OpenReport(object s, RoutedEventArgs e)
