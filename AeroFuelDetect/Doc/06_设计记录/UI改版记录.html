@@ -104,7 +104,7 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 </table>
 <div class="note">批 1 遗留一项：<code>Frame → ContentControl</code> + 页面基类 <code>Page → UserControl</code>（见 3.3）。它要同时改 12 个页面文件与 <code>SmokeRunner</code> 取页方式，风险与收益都不划算，<b>决定推迟到批 2 之后再单独做一批</b>，功能不受影响。</div>
 
-<h3>4.3 批 2 · 试验四 Tab（进行中，已做 18 个提交）</h3>
+<h3>4.3 批 2 · 试验四 Tab（进行中，已做 20 个提交）</h3>
 <table>
 <tr><th>序</th><th>内容</th><th class="mono">提交</th><th>改动点</th></tr>
 <tr><td>1</td><td>页头卡控件</td><td class="mono">d6b38f0</td><td>新增 <code>UiExpHead</code>（样品号 + 试样类型标签 + 检测依据·日期 + 状态 + 已用时/剩余），纯视图，不接页面</td></tr>
@@ -125,6 +125,8 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>16</td><td>新建试验改为「选试验样品」六张卡</td><td class="mono">451013a</td><td>见 4.3.12</td></tr>
 <tr><td>17</td><td>报告改为页面列表 + 报告命名与各列表带样品名称</td><td class="mono">fa45886</td><td>见 4.3.13</td></tr>
 <tr><td>18</td><td>通讯诊断页按原型 diag 重排</td><td class="mono">ee491c4</td><td>见 4.3.14</td></tr>
+<tr><td>19</td><td>新增设置页（语言 / 主题入口迁入）</td><td class="mono">51d8085</td><td>见 4.3.15</td></tr>
+<tr><td>20</td><td>删除探针台页面</td><td class="mono">7d66c66</td><td>见 4.3.16</td></tr>
 </table>
 
 <h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
@@ -314,11 +316,24 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>界面设置卡</td><td>原型诊断页没有</td><td>原「界面设置（语言 / 主题）」整块从本页删除，入口后续统一放设置页；本页只读，不发指令、不写寄存器</td></tr>
 </table>
 <div class="okbox">验证（提交 <code>ee491c4</code>）：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109（2 个 FAILED 仍是 PT100 断线哨兵既有基线）；截图 <code>diag_b41.png</code> 三卡 + 两卡 + 日志表与原型 <code>diag</code> 一致。</div>
+<h3>4.3.15 批 2-B-14 · 设置页按原型 settings（51d8085）</h3>
+<table>
+<tr><th>区块</th><th>原型 <code>settings</code></th><th>改后实现</th></tr>
+<tr><td>界面</td><td>主题 seg（浅色 / 深蓝）+ 语言 seg（中文 / English）+ hint</td><td>主题两个按钮，当前项走 <code>UiBtnPrimary</code>、另一项 <code>UiBtnSm</code>，点击立即 <code>Theme.ApplyTheme</code>；语言 中文 高亮、English 置灰并挂 <code>ToolTip</code>「本期不做语言切换，后续单独迭代」</td></tr>
+<tr><td>路径</td><td>ini / 数据 / 试验表 / 日志 / 采集配置 + hint</td><td><code>Ui\config\IniSetting.ini</code>、<code>Ui\data\RYDATA</code>、<code>Ui\data\RYREPT2</code>、<code>Ui\logs</code>、<code>Modbus\config\modbus.json</code>，按程序目录显示相对路径，悬停看完整路径；hint 保留「日志按天、10M 换新、清理只清 5 天前」</td></tr>
+<tr><td>关于</td><td>版本 / 应用名 / callout</td><td>版本 <code>v2.0</code>（与顶栏品牌块同一口径）、应用名、一条改版说明</td></tr>
+<tr><td>入口</td><td>左菜单「设置」</td><td><code>NavRoutes</code> 里该项原本 View 为空（点击只弹状态栏提示），改为 <code>View="PageSettings"</code>；<code>Nav.Create</code> 加 case</td></tr>
+</table>
+<div class="okbox">验证（提交 <code>51d8085</code>）：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109 基线；<code>--smoke</code> 全 <code>OK</code> + <code>SMOKE DONE</code>；截图 <code>settings_b43.png</code> 三卡与原型 <code>settings</code> 一致。</div>
+
+<h3>4.3.16 批 2-B-15 · 删除探针台页面（7d66c66）</h3>
+<p>探针台入口此前已从导航移除（用户明确以后不用），本轮把代码一起清掉：<code>Views\PageProbeConsole.xaml</code> / <code>.xaml.cs</code> 两个文件删除，<code>Nav.Create</code> 去掉 <code>"PageProbeConsole"</code> 分支；全工程再无 <code>PageProbeConsole</code> 引用。编译 0 错，自检 107/109 基线，冒烟全 OK。</p>
+<div class="note"><b>格窗口截图仍靠 TEMP-SHOT 钩子：</b><code>Shell\AppShell.xaml.cs</code> 里的 <code>AFD_START_VIEW</code> / <code>AFD_SHOT</code> / <code>dpi.txt</code> 临时钩子还在用（截图唯一可靠通道），全部页面改版验完、交付前统一删并重编译。</div>
 <h3>4.4 批 2 剩余（计划）</h3>
 <div class="note">信息页、定位页、运行页、结果页、试验列表、工作台、新建试验七项已做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code> / <code>72ed635</code> / <code>ce4c699</code> / <code>47e1826</code>）。剩下：</div>
 <ol>
 <li><b>已做完</b>：校准两页 <code>PageTempCal</code> / <code>PageHeatCal</code>（原型 <code>calPage</code>）统一版式，<code>GatedLiveView</code> 闸门与取数口径不动（见 4.3.10）。</li>
-<li><b>已做完</b>：通讯诊断 <code>PageStatus</code> 按原型 <code>diag</code> 重排（见 4.3.14）。剩下设置页（还没有页面）：语言 / 主题入口要从诊断页原位置迁过来，按原型 <code>settings</code> 排。</li>
+<li><b>已做完</b>：通讯诊断 <code>PageStatus</code>（见 4.3.14）与设置页 <code>PageSettings</code>（见 4.3.15），语言 / 主题入口已落到设置页。外围只剩「结果页补曲线与校准表」待用户确认（用户口径是结果页只读列报告信息、不优先做页内关键值表格，故暂不做）。</li>
 <li>结果页原型还有<b>温度与热流两张曲线</b>、前后校准表（<code>calPre</code> 1#~7# / <code>calPost</code> AVG-T1~T7，最右 AVG 取中间 5 项）与结论签字块，是否补回待定。</li>
 <li>用户已明确“曲线页与曲线设置页内容先不改”，<code>PageTrend</code> / <code>PageAcqParams</code> 本轮跳过。</li>
 </ol>
@@ -383,6 +398,8 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>2026-12-24</td><td>批 2-B-11</td><td>新建试验改「选试验样品」六张样品卡，下一步写样品名称</td><td class="mono">451013a</td><td>编译 0 错；<code>new_b36</code></td><td><code>git revert 451013a</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-12</td><td>报告改页面列表 <code>PageReportList</code>；报告命名带样品名称；工作台 / 试验列表加样品名称列；过滤 <code>~$</code> 锁文件</td><td class="mono">fa45886</td><td>编译 0 错；自检 107/109；<code>reports_b38</code> / <code>runlist_b38</code> / <code>dash_b38</code></td><td><code>git revert fa45886</code></td></tr>
 <tr><td>2026-12-24</td><td>批 2-B-13</td><td>通讯诊断页按原型 <code>diag</code> 重排（三链路卡 + 应答帧/PLC 配置 + 日志表）</td><td class="mono">ee491c4</td><td>编译 0 错；自检 107/109；<code>diag_b41</code></td><td><code>git revert ee491c4</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-14</td><td>新增设置页（主题 浅色/深蓝、语言 中文/English 置灰、路径、关于），左菜单「设置」改为路由进本页</td><td class="mono">51d8085</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>settings_b43</code></td><td><code>git revert 51d8085</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-15</td><td>删除探针台页面 <code>PageProbeConsole</code>（文件 + 路由分支）</td><td class="mono">7d66c66</td><td>编译 0 错；自检 107/109；冒烟全 OK</td><td><code>git revert 7d66c66</code></td></tr>
 <tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
 
