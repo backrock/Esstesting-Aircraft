@@ -245,7 +245,8 @@ footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:v
 <tr><td>试验类型卡</td><td>卡头「试验类型 + 单选」→ <code>.type-grid</code> 4 列、<code>.type-card</code> 高 96、圆角 9、悬停蓝边、选中蓝边 + 浅蓝底</td><td>同；6 个 <code>RadioButton</code>（<code>GroupName=TestType</code>）套一张 <code>TypeCard</code> 模板，默认选中「动力软管组件」</td></tr>
 <tr><td>按钮行卡</td><td>一张只有 <code>btn-row</code> 的卡：下一步（primary）+ 取消</td><td>同；下一步「填写基本信息」→ 信息页带 <code>item=</code>，取消 → 试验列表</td></tr>
 <tr><td>向导字段</td><td>原型这一步只选类型</td><td>同；批次、温度、时长等一律留给信息页填，<b>不在前一步重复收集</b>（用户口径）</td></tr>
-<tr><td>可用类型</td><td>原型 6 个都能点</td><td>6 个都显示、都能选；但旧工程只有「动力软管组件」有对应页面，选中其它时下一步置灰 + 卡下提示，不假装能跑</td></tr>
+<tr><td>可用类型</td><td>原型 6 个都能点</td><td><b>按用户纠正改口径</b>：这里选的试验类型是<b>功能模块</b>，只有三块——样品测试 / 热电偶校准 / 热流校准；「动力软管组件」这类是<b>样品名称</b>，属样品测试的样品属性，在信息页填，不当类型、也不拿它判断能否下一步（<code>5400269</code>）</td></tr>
+<tr><td>下一步路由</td><td>原型都进 <code>exp/info</code></td><td>按类型走：样品测试 → 信息页、热电偶校准 → 热电偶校准页、热流校准 → 热流校准页；按钮文案随选中类型变</td></tr>
 </table>
 <div class="note">踩坑记录：<code>IsChecked="True"</code> 写在 XAML 上，<code>InitializeComponent</code> 期间就会触发 <code>Checked</code>，那时按钮和提示还没构造出来，直接 <code>NullReferenceException</code>（表现为状态栏「页面打开失败: PageNewTest」）。处理办法是在回调里判空跳过，<code>Loaded</code> 里再统一同步一次。</div>
 
