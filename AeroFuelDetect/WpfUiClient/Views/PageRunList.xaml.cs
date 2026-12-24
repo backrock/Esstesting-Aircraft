@@ -268,7 +268,8 @@ namespace WpfAppUI.Views
                 Background = Brushes.Transparent,
                 Cursor = Cursors.Hand
             };
-            var hover = BrushOr("Panel.Background.Brush", Color.FromRgb(0xF3, 0xF4, 0xF6));
+            // 悬停底用原型 table.tbl tbody tr:hover 的 --panel 色（令牌 Ui.Nav.Item.Hover.Background，深浅主题自动跟随）
+            var hover = BrushOr("Ui.Nav.Item.Hover.Background", Color.FromRgb(0xF7, 0xF8, 0xFA));
             row.MouseEnter += (_, _) => row.Background = hover;
             row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
             row.MouseLeftButtonUp += (_, e) => { GoRun(r); e.Handled = true; };
