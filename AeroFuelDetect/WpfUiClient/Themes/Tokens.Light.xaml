@@ -26,6 +26,19 @@
     <SolidColorBrush x:Key="Ui.Chart.Grid.Brush" Color="#E6E9EE" />
     <SolidColorBrush x:Key="Ui.Chart.Band.Brush" Color="#FDECEA" />
 
+    <!-- 壳层（顶栏 / 侧栏 / 内容区 / 导航选中态）：对齐原型 index.html 的 top / win / bg / panel 四组底色 -->
+    <SolidColorBrush x:Key="Ui.Topbar.Background" Color="#EDEFF3" />
+    <SolidColorBrush x:Key="Ui.Sidebar.Background" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Ui.Content.Background" Color="#F2F4F7" />
+    <SolidColorBrush x:Key="Ui.Nav.Item.Hover.Background" Color="#F7F8FA" />
+    <SolidColorBrush x:Key="Ui.Nav.Item.Selected.Background" Color="#E8F1FE" />
+
+    <!-- 品牌方块：原型是 140deg 蓝紫渐变 -->
+    <LinearGradientBrush x:Key="Ui.Brand.Mark.Background" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#2E7CF6" Offset="0" />
+        <GradientStop Color="#7B5CFF" Offset="1" />
+    </LinearGradientBrush>
+
     <CornerRadius x:Key="Ui.Card.Radius">8</CornerRadius>
     <CornerRadius x:Key="Ui.Pill.Radius">10</CornerRadius>
     <CornerRadius x:Key="Ui.Input.Radius">4</CornerRadius>

@@ -14,7 +14,7 @@
     <!-- 窗口层只保留三样东西：自绘标题栏的 WindowChrome 参数、1px 外框、外壳视图。
          顶栏/左导航/页面宿主/状态栏全部在 Shell\AppShell.xaml 里，改版只动那一层。 -->
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="44"
+        <WindowChrome CaptionHeight="52"
                       ResizeBorderThickness="6"
                       GlassFrameThickness="0"
                       CornerRadius="0"

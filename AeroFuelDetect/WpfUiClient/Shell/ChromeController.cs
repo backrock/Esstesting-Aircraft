@@ -9,6 +9,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Threading;
 using WpfAppUI.Localization;
 using WpfAppUI.ViewModels;
@@ -55,8 +56,8 @@ namespace WpfAppUI.Shell
                 : "燃烧试验上位机 - 航空器材料燃烧测试方法 2.0";
             _brandSub.Text = Lang.Key("app.sub");
             _menuTitle.Text = Lang.Key("app.menu");
-            _btnBack.Content = "←";
             _btnBack.ToolTip = Lang.Key("app.back");
+            // 返回按钮的箭头由 XAML 里的矢量 Path 提供，这里不改 Content，只换提示语
             _statusMsg.Text = _message;              // 只有临时消息，空闲为空串
 
             _tree.Rebuild();
@@ -64,7 +65,37 @@ namespace WpfAppUI.Shell
             _tree.SyncSelection();
         }
 
-        public void UpdateCrumb() => _crumb.Text = AppHost.Current.Nav.Crumb();
+        /// <summary>
+        /// 面包屑：按 NavRoutes.Crumb() 的“›”分段渲染，最后一段加粗放大（原型 .crumb b）。
+        /// 各段原样保留前后空格，拼回去的纯文本与原串逐字一致，自检比对不受影响。
+        /// </summary>
+        public void UpdateCrumb()
+        {
+            var text = AppHost.Current.Nav.Crumb();
+            _crumb.Inlines.Clear();
+            if (string.IsNullOrEmpty(text)) return;
+
+            var parts = text.Split('›');
+            for (var i = 0; i < parts.Length; i++)
+            {
+                var isLast = i == parts.Length - 1;
+                if (i > 0) AddRun("›", false);
+                AddRun(parts[i], isLast);
+            }
+        }
+
+        /// <summary>单个面包屑片段：中间段灰色 13，末段主文字色 14 加粗。</summary>
+        private void AddRun(string text, bool isLast)
+        {
+            var run = new Run(text)
+            {
+                FontSize = isLast ? 14 : 13,
+                FontWeight = isLast ? FontWeights.SemiBold : FontWeights.Normal
+            };
+            run.SetResourceReference(TextElement.ForegroundProperty,
+                                     isLast ? "Primary.Text.Brush" : "Gray.Text.Brush");
+            _crumb.Inlines.Add(run);
+        }
 
         /// <summary>状态栏提示：显示 5 秒后自动清空。</summary>
         public void ShowMessage(string message)

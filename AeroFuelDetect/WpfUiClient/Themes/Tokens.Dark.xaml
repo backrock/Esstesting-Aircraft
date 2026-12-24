@@ -23,6 +23,18 @@
     <SolidColorBrush x:Key="Ui.Chart.Grid.Brush" Color="#26313D" />
     <SolidColorBrush x:Key="Ui.Chart.Band.Brush" Color="#3B1D1D" />
 
+    <!-- 壳层（深蓝主题，对应原型 darkblue 的 top / win / bg / panel 四组底色） -->
+    <SolidColorBrush x:Key="Ui.Topbar.Background" Color="#19212F" />
+    <SolidColorBrush x:Key="Ui.Sidebar.Background" Color="#141A26" />
+    <SolidColorBrush x:Key="Ui.Content.Background" Color="#111722" />
+    <SolidColorBrush x:Key="Ui.Nav.Item.Hover.Background" Color="#1B2333" />
+    <SolidColorBrush x:Key="Ui.Nav.Item.Selected.Background" Color="#1E2E4D" />
+
+    <LinearGradientBrush x:Key="Ui.Brand.Mark.Background" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#4C8DFF" Offset="0" />
+        <GradientStop Color="#6B4DFF" Offset="1" />
+    </LinearGradientBrush>
+
     <CornerRadius x:Key="Ui.Card.Radius">8</CornerRadius>
     <CornerRadius x:Key="Ui.Pill.Radius">10</CornerRadius>
     <CornerRadius x:Key="Ui.Input.Radius">4</CornerRadius>
