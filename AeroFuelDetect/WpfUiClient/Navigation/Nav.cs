@@ -121,7 +121,6 @@ namespace WpfAppUI.Navigation
             "PageStatus" => new PageStatus(),
             "PageSettings" => new PageSettings(),
             "PageTrend" => new PageTrend(),
-            "PageProbeConsole" => new PageProbeConsole(),
             _ => null
         };
 
