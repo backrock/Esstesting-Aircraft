@@ -1,0 +1,6 @@
+BENCH env=D:\esstesting\燃油检测\Esstesting-Aircraft\AeroFuelDetect\bin\
+BENCH canvas=1043.3x589.1 iterations=40
+BENCH redraw points=2000 iterations=40 avg=0.43ms alloc=40.3KB gc0=0
+BENCH redraw points=12000 iterations=40 avg=0.77ms alloc=40.2KB gc0=1
+BENCH snapshot points=12000 calls=40 avg=0.00ms alloc=0.0KB gc0=0
+BENCH DONE

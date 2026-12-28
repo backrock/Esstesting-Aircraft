@@ -2,6 +2,10 @@
 // StageChartView：样品测试页阶段卡里的小曲线（自绘画布，1 秒重画一次）
 //   几条线各自一种颜色，颜色由 StageBoardViewModel 给，这里不定义业务色。
 //   Y 轴按本段数据自动伸缩（只画同一单位的量，℃）；X 轴是本段第几秒。
+//
+// 绘制方式（2026-12-25 改）：画布里的图形元素只建一次，之后每秒只改数值 ——
+//   网格线 / 刻度文字 / 红线 / 折线对象全部复用，只有折线顶点每帧重填。
+//   这样每秒不再产生几十个 Line/TextBlock/Polyline 对象，也不再整块重建视觉树。
 // =============================================================================
 using System;
 using System.Collections.Generic;
@@ -17,14 +21,24 @@ namespace WpfAppUI.Controls
     public partial class StageChartView : UserControl
     {
         private const double Left = 44, Right = 12, Top = 10, Bottom = 18;
+        private const int GridRows = 4;      // 4 格 → 5 条横线
+        private const int XTicks = 3;        // 底部 0 秒 / 中点 / 末点
+
+        private readonly List<Line> _gridLines = new(GridRows + 1);
+        private readonly List<TextBlock> _yLabels = new(GridRows + 1);
+        private readonly List<TextBlock> _xLabels = new(XTicks);
+        private readonly List<Polyline> _polys = new(8);
+        private Line? _bandLoLine, _bandHiLine;
+        private TextBlock? _bandLoText, _bandHiText;
+        private TextBlock? _unitText, _waitText;
+
+        /// <summary>当前这套元素是按什么尺寸/几条线建的；尺寸或条数一变就重搭一次。</summary>
+        private string _layoutKey = "";
 
         public StageChartView()
         {
             InitializeComponent();
         }
-
-        private static Brush Token(string key, Brush fallback)
-            => Application.Current?.TryFindResource(key) as Brush ?? fallback;
 
         /// <summary>
         /// 重画：数据不足两个点时画一行“等待本段数据”。
@@ -32,25 +46,24 @@ namespace WpfAppUI.Controls
         /// 给了窗口就保证这两条线一定落在绘图区内，曲线跑出去一眼能看出来。
         /// </summary>
         public void Render(IReadOnlyList<StageSeries> series, string unit,
-                           double? bandLow = null, double? bandHigh = null)
+                           double? bandLow = null, double? bandHigh = null, string? emptyTip = null)
         {
-            Cv.Children.Clear();
             var w = Cv.ActualWidth;
             var h = Cv.ActualHeight;
             if (w < 60 || h < 40) return;
 
             var plotW = w - Left - Right;
             var plotH = h - Top - Bottom;
-            var grid = Token("Divider.Line.Brush", Brushes.LightGray);
-            var text = Token("Gray.Text.Brush", Brushes.Gray);
-            var red = Token("Error.State.Brush", Brushes.Firebrick);
+            var grid = Ui.UiRes.Brush("Ui.Line.Border", Brushes.LightGray);
+            var text = Ui.UiRes.Brush("Ui.Text.Tertiary", Brushes.Gray);
+            var red = Ui.UiRes.Brush("Ui.State.Err", Brushes.Firebrick);
 
             var points = 0;
             var mn = double.MaxValue;
             var mx = double.MinValue;
             foreach (var s in series)
             {
-                points = Math.Max(points, s.Points.Length);
+                points = Math.Max(points, s.Points.Count);
                 foreach (var v in s.Points)
                 {
                     if (!double.IsFinite(v)) continue;
@@ -61,7 +74,7 @@ namespace WpfAppUI.Controls
 
             if (points < 2 || mn > mx)
             {
-                AddText("等待本段数据…", Left, Top + plotH / 2, text, 12);
+                ShowWaiting(w, text, emptyTip);
                 return;
             }
 
@@ -88,87 +101,229 @@ namespace WpfAppUI.Controls
 
             double Yof(double v) => Top + plotH * (mx - v) / (mx - mn);
 
-            // 两条红线的画布位置先算出来：Y 轴刻度若正好落在红线附近就让位给红字，避免叠字。
-            var bands = new List<(double Y, string Label)>();
-            if (bandLow.HasValue)
-                bands.Add((Yof(bandLow.Value), bandLow.Value.ToString("F0", CultureInfo.InvariantCulture)));
-            if (bandHigh.HasValue)
-                bands.Add((Yof(bandHigh.Value), bandHigh.Value.ToString("F0", CultureInfo.InvariantCulture)));
-
-            // 刻度小数位按“每格量程”定：步长 0.016 → 2 位，0.65 → 1 位，最多 2 位，避免出现
-            // 0.6/0.6/0.6 这种重复刻度，也不至于全变成 0.660 三位。
-            var step = (mx - mn) / 4.0;
+            // 刻度小数位按“每格量程”定：步长 0.016 → 2 位，0.65 → 1 位，最多 2 位。
+            var step = (mx - mn) / GridRows;
             var dec = step > 0 ? (int)Math.Ceiling(-Math.Log10(step)) : 1;
             if (dec < 0) dec = 0;
             if (dec > 2) dec = 2;
             var fmt = "F" + dec;
 
-            // 横向网格 + 左侧刻度（4 格）
-            for (var i = 0; i <= 4; i++)
+            // 两条红线的画布位置：Y 轴刻度若正好落在红线附近就让位给红字，避免叠字。
+            var bandYs = new List<double>(2);
+            if (bandLow.HasValue) bandYs.Add(Yof(bandLow.Value));
+            if (bandHigh.HasValue) bandYs.Add(Yof(bandHigh.Value));
+
+            EnsureLayout(w, h, series.Count, bandYs.Count, grid, text, red, unit);
+            HideWaiting();
+
+            // ---- 网格 + 左侧刻度（元素复用，只改坐标/文字/可见性）----
+            for (var i = 0; i <= GridRows; i++)
             {
-                var y = Top + plotH * i / 4.0;
-                Cv.Children.Add(new Line
-                {
-                    X1 = Left, X2 = Left + plotW, Y1 = y, Y2 = y,
-                    Stroke = grid, StrokeThickness = 1, Opacity = 0.6
-                });
+                var y = Top + plotH * i / GridRows;
+                var line = _gridLines[i];
+                line.X1 = Left; line.X2 = Left + plotW; line.Y1 = y; line.Y2 = y;
+
+                var lbl = _yLabels[i];
                 var collide = false;
-                foreach (var b in bands) if (Math.Abs(b.Y - y) < 9) { collide = true; break; }
+                foreach (var by in bandYs) if (Math.Abs(by - y) < 9) { collide = true; break; }
+                lbl.Visibility = collide ? Visibility.Collapsed : Visibility.Visible;
                 if (collide) continue;
-                var v = mx - (mx - mn) * i / 4.0;
-                AddText(v.ToString(fmt, CultureInfo.InvariantCulture), 4, y - 8, text, 10);
+                var v = mx - (mx - mn) * i / GridRows;
+                lbl.Text = v.ToString(fmt, CultureInfo.InvariantCulture);
+                Canvas.SetTop(lbl, y - 8);
             }
 
-            // 底部时间刻度：0 秒 / 中点 / 末点
-            foreach (var tick in new[] { 0, points / 2, points - 1 })
+            // ---- 底部时间刻度：0 秒 / 中点 / 末点 ----
+            var ticks = new[] { 0, points / 2, points - 1 };
+            for (var i = 0; i < XTicks; i++)
             {
+                var tick = ticks[i];
                 var x = Left + plotW * (points <= 1 ? 0 : tick / (double)(points - 1));
-                AddText(tick.ToString(CultureInfo.InvariantCulture) + "s", x - 10, Top + plotH + 3, text, 10);
+                var lbl = _xLabels[i];
+                lbl.Text = tick.ToString(CultureInfo.InvariantCulture) + "s";
+                Canvas.SetLeft(lbl, x - 10);
+                Canvas.SetTop(lbl, Top + plotH + 3);
             }
 
-            // 单位（左上角）
-            AddText("单位：" + unit, Left + 4, 2, text, 10);
+            // ---- 单位（左上角）----
+            if (_unitText is not null)
+                _unitText.Text = Localization.Lang.IsEnglish ? "Unit: " + unit : "单位：" + unit;
 
-            foreach (var s in series)
+            // ---- 折线：复用 Polyline，只重填顶点（不再 new Line/PointCollection）----
+            for (var i = 0; i < _polys.Count; i++)
             {
-                if (s.Points.Length < 2) continue;
-                var line = new Polyline { Stroke = s.Brush, StrokeThickness = 1.6 };
-                for (var i = 0; i < s.Points.Length; i++)
+                var poly = _polys[i];
+                if (i >= series.Count || series[i].Points.Count < 2)
                 {
-                    var v = s.Points[i];
-                    if (!double.IsFinite(v)) continue;
-                    var x = Left + plotW * (i / (double)(points - 1));
-                    line.Points.Add(new Point(x, Yof(v)));
+                    poly.Visibility = Visibility.Collapsed;
+                    continue;
                 }
-                Cv.Children.Add(line);
+                var s = series[i];
+                poly.Visibility = Visibility.Visible;
+                poly.Stroke = s.Brush;
+                var pts = poly.Points;
+                if (pts.Count != s.Points.Count) pts = new PointCollection(s.Points.Count);
+                else pts.Clear();
+                for (var k = 0; k < s.Points.Count; k++)
+                {
+                    var v = s.Points[k];
+                    if (!double.IsFinite(v)) continue;
+                    pts.Add(new Point(Left + plotW * (k / (double)(points - 1)), Yof(v)));
+                }
+                poly.Points = pts;
             }
 
-            // 合格窗口：两条红线 + 轴上的红字（900 / 1200）。曲线全部落在两线之间才算合格。
-            foreach (var b in bands)
-            {
-                // 红线做参考用：颜色调淡 + 虚线，不跟数据曲线抢视觉
-                Cv.Children.Add(new Line
-                {
-                    X1 = Left, X2 = Left + plotW, Y1 = b.Y, Y2 = b.Y,
-                    Stroke = red, StrokeThickness = 1.2, Opacity = 0.5,
-                    StrokeDashArray = new DoubleCollection(new[] { 4.0, 3.0 })
-                });
-                AddText(b.Label, 4, b.Y - 8, red, 10);
-            }
+            // ---- 合格窗口：两条红线 + 轴上的红字（900 / 1200）----
+            UpdateBand(_bandLoLine, _bandLoText, bandLow, bandYs.Count > 0 ? bandYs[0] : 0, Left, plotW, red);
+            UpdateBand(_bandHiLine, _bandHiText, bandHigh,
+                       bandYs.Count > (bandLow.HasValue ? 1 : 0) ? bandYs[bandYs.Count - 1] : 0,
+                       Left, plotW, red);
         }
 
-        private void AddText(string s, double x, double y, Brush brush, double size)
+        private void ShowWaiting(double w, Brush text, string? emptyTip = null)
         {
-            var t = new TextBlock
+            EnsureLayout(w, Cv.ActualHeight, 0, 0, text, text, text, "");
+            foreach (var g in _gridLines) g.Visibility = Visibility.Collapsed;
+            foreach (var l in _yLabels) l.Visibility = Visibility.Collapsed;
+            foreach (var l in _xLabels) l.Visibility = Visibility.Collapsed;
+            foreach (var p in _polys) p.Visibility = Visibility.Collapsed;
+            UpdateBand(_bandLoLine, _bandLoText, null, 0, Left, w - Left - Right, text);
+            UpdateBand(_bandHiLine, _bandHiText, null, 0, Left, w - Left - Right, text);
+            if (_unitText is not null) _unitText.Visibility = Visibility.Collapsed;
+            if (_waitText is null) return;
+            _waitText.Text = string.IsNullOrEmpty(emptyTip)
+                ? Localization.Lang.Pick("等待本段数据…", "Waiting for this stage…")
+                : emptyTip!;
+            _waitText.Visibility = Visibility.Visible;
+            Canvas.SetLeft(_waitText, Left);
+            Canvas.SetTop(_waitText, Top + (Cv.ActualHeight - Top - Bottom) / 2);
+        }
+
+        private void HideWaiting()
+        {
+            if (_waitText is not null) _waitText.Visibility = Visibility.Collapsed;
+            if (_unitText is not null) _unitText.Visibility = Visibility.Visible;
+            foreach (var g in _gridLines) g.Visibility = Visibility.Visible;
+            foreach (var l in _yLabels) l.Visibility = Visibility.Visible;
+            foreach (var l in _xLabels) l.Visibility = Visibility.Visible;
+        }
+
+        private static void UpdateBand(Line? line, TextBlock? txt, double? value, double y,
+                                       double left, double plotW, Brush brush)
+        {
+            if (line is null || txt is null) return;
+            if (!value.HasValue)
             {
-                Text = s,
-                FontSize = size,
-                Foreground = brush,
-                IsHitTestVisible = false
+                line.Visibility = Visibility.Collapsed;
+                txt.Visibility = Visibility.Collapsed;
+                return;
+            }
+            line.Visibility = Visibility.Visible;
+            line.X1 = left; line.X2 = left + plotW; line.Y1 = y; line.Y2 = y;
+            line.Stroke = brush;
+            txt.Visibility = Visibility.Visible;
+            txt.Text = value.Value.ToString("F0", CultureInfo.InvariantCulture);
+            txt.Foreground = brush;
+            Canvas.SetLeft(txt, 4);
+            Canvas.SetTop(txt, y - 8);
+        }
+
+        /// <summary>尺寸 / 线条数 / 红线数变了才重搭元素；平常每秒只更新数值。</summary>
+        private void EnsureLayout(double w, double h, int seriesCount, int bandCount,
+                                  Brush grid, Brush text, Brush red, string unit)
+        {
+            var key = $"{w:0.#}x{h:0.#}|{seriesCount}|{bandCount}";
+            if (key == _layoutKey) return;
+            _layoutKey = key;
+
+            Cv.Children.Clear();
+            _gridLines.Clear();
+            _yLabels.Clear();
+            _xLabels.Clear();
+            _polys.Clear();
+            _bandLoLine = _bandHiLine = null;
+            _bandLoText = _bandHiText = null;
+
+            var plotW = w - Left - Right;
+            var plotH = h - Top - Bottom;
+
+            for (var i = 0; i <= GridRows; i++)
+            {
+                var y = Top + plotH * i / GridRows;
+                var line = new Line
+                {
+                    Stroke = grid, StrokeThickness = 1, Opacity = 0.6,
+                    X1 = Left, X2 = Left + plotW, Y1 = y, Y2 = y
+                };
+                _gridLines.Add(line);
+                Cv.Children.Add(line);
+
+                var lbl = new TextBlock
+                {
+                    FontSize = 10, Foreground = text, IsHitTestVisible = false,
+                    Width = Left - 6, TextAlignment = TextAlignment.Right
+                };
+                Canvas.SetLeft(lbl, 4);
+                Canvas.SetTop(lbl, y - 8);
+                _yLabels.Add(lbl);
+                Cv.Children.Add(lbl);
+            }
+
+            for (var i = 0; i < XTicks; i++)
+            {
+                var lbl = new TextBlock { FontSize = 10, Foreground = text, IsHitTestVisible = false, Width = 40 };
+                _xLabels.Add(lbl);
+                Cv.Children.Add(lbl);
+            }
+
+            _unitText = new TextBlock
+            {
+                Text = Localization.Lang.IsEnglish ? "Unit: " + unit : "单位：" + unit,
+                FontSize = 10, Foreground = text, IsHitTestVisible = false
             };
-            Canvas.SetLeft(t, x);
-            Canvas.SetTop(t, y);
-            Cv.Children.Add(t);
+            Canvas.SetLeft(_unitText, Left + 4);
+            Canvas.SetTop(_unitText, 2);
+            Cv.Children.Add(_unitText);
+
+            _waitText = new TextBlock
+            {
+                Text = Localization.Lang.Pick("等待本段数据…", "Waiting for this stage…"),
+                FontSize = 12, Foreground = text,
+                IsHitTestVisible = false, Visibility = Visibility.Collapsed
+            };
+            Cv.Children.Add(_waitText);
+
+            for (var i = 0; i < seriesCount; i++)
+            {
+                var poly = new Polyline { StrokeThickness = 1.6, SnapsToDevicePixels = true };
+                _polys.Add(poly);
+                Cv.Children.Add(poly);
+            }
+
+            if (bandCount > 0)
+            {
+                _bandLoLine = new Line
+                {
+                    Stroke = red, StrokeThickness = 1.2, Opacity = 0.5,
+                    StrokeDashArray = new DoubleCollection(new[] { 4.0, 3.0 }),
+                    Visibility = Visibility.Collapsed
+                };
+                _bandLoText = new TextBlock { FontSize = 10, Foreground = red, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+                Cv.Children.Add(_bandLoLine);
+                Cv.Children.Add(_bandLoText);
+            }
+            if (bandCount > 1)
+            {
+                _bandHiLine = new Line
+                {
+                    Stroke = red, StrokeThickness = 1.2, Opacity = 0.5,
+                    StrokeDashArray = new DoubleCollection(new[] { 4.0, 3.0 }),
+                    Visibility = Visibility.Collapsed
+                };
+                _bandHiText = new TextBlock { FontSize = 10, Foreground = red, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+                Cv.Children.Add(_bandHiLine);
+                Cv.Children.Add(_bandHiText);
+            }
         }
     }
 }

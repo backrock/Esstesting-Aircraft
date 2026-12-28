@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -27,16 +27,6 @@ namespace WpfAppUI.Controls
             public FontWeight NameWeight { get; init; } = FontWeights.Normal;
         }
 
-        /// <summary>
-        /// 取主题令牌画刷（颜色全部由主题库的 Tokens 定义，代码里不再写死任何色值）。
-        /// 每次刷新都取，切主题后下一帧就跟上；主题未加载时退为灰色，不会崩。
-        /// </summary>
-        private static Brush Token(string key)
-        {
-            if (Application.Current?.TryFindResource(key) is Brush b) return b;
-            return Brushes.Gray;
-        }
-
         // 步骤原名 → 现场能看懂的说法。查不到就用原名（去掉尾部的四位编号）。
         private static readonly Dictionary<string, string> Friendly = new(StringComparer.Ordinal)
         {
@@ -61,7 +51,7 @@ namespace WpfAppUI.Controls
             ["结算热电偶平均值"] = "结算热电偶平均值（定格 120 秒均值）"
         };
 
-        private readonly DispatcherTimer _timer;
+
         private bool _refreshing;
 
         public static readonly DependencyProperty FlowIdProperty =
@@ -104,11 +94,16 @@ namespace WpfAppUI.Controls
         {
             InitializeComponent();
             ApplyShowHeader();
-            _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            _timer.Tick += async (_, _) => await RefreshAsync();
-            Loaded += async (_, _) => { _timer.Start(); await RefreshAsync(); };
-            Unloaded += (_, _) => _timer.Stop();
+            // 1 秒心跳走全局 TickHub，不再自己开定时器；卸载时退订。
+            Loaded += async (_, _) =>
+            {
+                _tick ??= Services.TickHub.Current.Subscribe(() => { _ = RefreshAsync(); });
+                await RefreshAsync();
+            };
+            Unloaded += (_, _) => { _tick?.Dispose(); _tick = null; };
         }
+
+        private IDisposable? _tick;
 
         private static void OnFlowIdChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
@@ -254,12 +249,12 @@ namespace WpfAppUI.Controls
                 var en = Localization.Lang.IsEnglish;
 
                 // 一次性取本主题的颜色（深色下用亮一档的令牌，避免深绿/深棕压在深底上看不清）
-                var cOk = Token("Ok.State.Brush");
-                var cAccent = Token("Primary.Accent.Brush");
-                var cGray = Token("Gray.Text.Brush");
-                var cWarn = Token("Warn.State.Brush");
-                var cError = Token("Error.State.Brush");
-                var cText = Token("Primary.Text.Brush");
+                var cOk = Ui.UiRes.Brush("Ui.State.Ok");
+                var cAccent = Ui.UiRes.Brush("Ui.Accent");
+                var cGray = Ui.UiRes.Brush("Ui.Text.Tertiary");
+                var cWarn = Ui.UiRes.Brush("Ui.State.Warn");
+                var cError = Ui.UiRes.Brush("Ui.State.Err");
+                var cText = Ui.UiRes.Brush("Ui.Text.Primary");
 
                 var rows = new List<StepItem>();
 
@@ -431,7 +426,7 @@ namespace WpfAppUI.Controls
             Empty.Text = text;
             FlowTitle.Visibility = Visibility.Collapsed;
             Headline.Text = Localization.Lang.IsEnglish ? "Not started" : "未开始";
-            Headline.Foreground = Token("Gray.Text.Brush");
+            Headline.Foreground = Ui.UiRes.Brush("Ui.Text.Tertiary");
             Subline.Text = "";
             StepBar.Value = 0;
             BtnArrived.Visibility = Visibility.Collapsed;

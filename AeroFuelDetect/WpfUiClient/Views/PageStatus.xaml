@@ -10,10 +10,11 @@
          语言与主题切换已从本页移走（入口统一放设置页），本页只读，不发指令、不写寄存器。 -->
     <Page.Resources>
         <Style x:Key="DiagCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource Ui.Radius.Card}"/>
+            <Setter Property="Effect" Value="{DynamicResource Ui.Card.Shadow}"/>
         </Style>
         <Style x:Key="DiagTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12"/>
@@ -22,25 +23,25 @@
         </Style>
         <Style x:Key="DiagSub" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="DiagAddr" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontFamily" Value="Consolas"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="Margin" Value="0,8,0,0"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
         <Style x:Key="DiagNote" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="Margin" Value="0,8,0,0"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style x:Key="DiagKvK" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="DiagKvV" TargetType="TextBlock">
@@ -52,13 +53,13 @@
         <Style x:Key="DiagTh" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </Page.Resources>
 
     <ScrollViewer x:Name="RootScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="20">
+        <StackPanel Margin="{DynamicResource Ui.Page.Margin}">
 
             <!-- ① 通讯链路 -->
             <Grid>
@@ -72,14 +73,14 @@
                     <StackPanel Margin="11,12">
                         <DockPanel LastChildFill="True">
                             <Border x:Name="PlcTagBox" DockPanel.Dock="Right" CornerRadius="999" Padding="6,1"
-                                    Background="{DynamicResource Ui.Tag.Success.Background}"
+                                    Background="{DynamicResource Ui.State.Ok.Soft}"
                                     VerticalAlignment="Center">
                                 <TextBlock x:Name="PlcTagText" Text="在线" FontSize="10.5"
-                                           Foreground="{DynamicResource Ui.Success.Brush}"/>
+                                           Foreground="{DynamicResource Ui.State.Ok}"/>
                             </Border>
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse x:Name="LedPlc" Width="8" Height="8" VerticalAlignment="Center"
-                                         Margin="0,0,8,0" Fill="{DynamicResource Ui.Success.Brush}"/>
+                                         Margin="0,0,8,0" Fill="{DynamicResource Ui.State.Ok}"/>
                                 <TextBlock Text="可编程主控（PLC）" Style="{StaticResource DiagTitle}"/>
                             </StackPanel>
                         </DockPanel>
@@ -96,10 +97,10 @@
                                     VerticalAlignment="Center">
                                 <Border.Style>
                                     <Style TargetType="Border">
-                                        <Setter Property="Background" Value="{DynamicResource Panel.Background.Brush}"/>
+                                        <Setter Property="Background" Value="{DynamicResource Ui.Surface.Panel}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Status.ModbusOk}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource Ui.Tag.Success.Background}"/>
+                                                <Setter Property="Background" Value="{DynamicResource Ui.State.Ok.Soft}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -108,11 +109,11 @@
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Text" Value="离线"/>
-                                            <Setter Property="Foreground" Value="{DynamicResource Ui.Error.Brush}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource Ui.State.Err}"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding Status.ModbusOk}" Value="True">
                                                     <Setter Property="Text" Value="在线"/>
-                                                    <Setter Property="Foreground" Value="{DynamicResource Ui.Success.Brush}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Ui.State.Ok}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -123,10 +124,10 @@
                                 <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0">
                                     <Ellipse.Style>
                                         <Style TargetType="Ellipse">
-                                            <Setter Property="Fill" Value="{DynamicResource Ui.Error.Brush}"/>
+                                            <Setter Property="Fill" Value="{DynamicResource Ui.State.Err}"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding Status.ModbusOk}" Value="True">
-                                                    <Setter Property="Fill" Value="{DynamicResource Ui.Success.Brush}"/>
+                                                    <Setter Property="Fill" Value="{DynamicResource Ui.State.Ok}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -144,12 +145,12 @@
                     <StackPanel Margin="11,12">
                         <DockPanel LastChildFill="True">
                             <Border DockPanel.Dock="Right" CornerRadius="999" Padding="6,1"
-                                    Background="{DynamicResource Panel.Background.Brush}" VerticalAlignment="Center">
-                                <TextBlock Text="预留" FontSize="10.5" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                                    Background="{DynamicResource Ui.Surface.Panel}" VerticalAlignment="Center">
+                                <TextBlock Text="预留" FontSize="10.5" Foreground="{DynamicResource Ui.Text.Tertiary}"/>
                             </Border>
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0"
-                                         Fill="{DynamicResource Gray.Text.Brush}" Opacity="0.55"/>
+                                         Fill="{DynamicResource Ui.Text.Secondary}" Opacity="0.55"/>
                                 <TextBlock Text="RS485 仪表总线" Style="{StaticResource DiagTitle}"/>
                             </StackPanel>
                         </DockPanel>
@@ -170,12 +171,12 @@
                 <Border Grid.Column="0" Style="{StaticResource DiagCard}" Margin="0,0,12,0">
                     <StackPanel>
                         <Border MinHeight="38" Padding="12,0" BorderThickness="0,0,0,1"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                BorderBrush="{DynamicResource Ui.Line.Border}">
                             <DockPanel LastChildFill="True">
                                 <Border DockPanel.Dock="Right" CornerRadius="999" Padding="6,1"
-                                        Background="{DynamicResource Ui.Tag.Success.Background}"
+                                        Background="{DynamicResource Ui.State.Ok.Soft}"
                                         VerticalAlignment="Center">
-                                    <TextBlock FontSize="10.5" Foreground="{DynamicResource Ui.Success.Brush}">
+                                    <TextBlock FontSize="10.5" Foreground="{DynamicResource Ui.State.Ok}">
                                         <Run Text="结束码 "/><Run Text="{Binding Status.PlcEndCode, Mode=OneWay}"/>
                                     </TextBlock>
                                 </Border>
@@ -187,7 +188,7 @@
                                      FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"
                                      Background="Transparent" BorderThickness="0" Padding="0"
                                      VerticalContentAlignment="Top" HorizontalScrollBarVisibility="Disabled"/>
-                            <Border Height="1" Margin="0,8" Background="{DynamicResource Divider.Line.Brush}"/>
+                            <Border Height="1" Margin="0,8" Background="{DynamicResource Ui.Line.Border}"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="86"/>
@@ -209,7 +210,7 @@
                 <Border Grid.Column="1" Style="{StaticResource DiagCard}">
                     <StackPanel>
                         <Border MinHeight="38" Padding="12,0" BorderThickness="0,0,0,1"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                BorderBrush="{DynamicResource Ui.Line.Border}">
                             <TextBlock Text="PLC 配置" Style="{StaticResource DiagTitle}"/>
                         </Border>
                         <StackPanel Margin="12,10,12,12">
@@ -242,7 +243,7 @@
             <Border Style="{StaticResource DiagCard}" Margin="0,12,0,0">
                 <StackPanel>
                     <Border MinHeight="38" Padding="12,0" BorderThickness="0,0,0,1"
-                            BorderBrush="{DynamicResource Divider.Line.Brush}">
+                            BorderBrush="{DynamicResource Ui.Line.Border}">
                         <DockPanel LastChildFill="True">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button Style="{StaticResource UiBtnGhost}" Content="打开" Click="OpenLogFolder"
@@ -256,8 +257,8 @@
                     </Border>
 
                     <Border Padding="12,7" BorderThickness="0,0,0,1"
-                            Background="{DynamicResource Panel.Background.Brush}"
-                            BorderBrush="{DynamicResource Divider.Line.Brush}">
+                            Background="{DynamicResource Ui.Surface.Panel}"
+                            BorderBrush="{DynamicResource Ui.Line.Border}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="0.8*"/>

@@ -92,7 +92,7 @@ namespace WpfAppUI.Services
         /// 2026-12-23：九个边界条件框已从样品测试 / 热流校准 / 热电偶校准三页移到“基本信息”页，
         /// 那三页只留流程时长，页面上没有 BC1..BC9 可填，所以保存时不再校验这九项；只有基本信息页校验。
         /// </param>
-        public static string Validate(ConditionsViewModel cond, bool checkBoundary = true)
+        public static string? Validate(ConditionsViewModel cond, bool checkBoundary = true)
         {
             if (checkBoundary)
             {
@@ -115,7 +115,12 @@ namespace WpfAppUI.Services
             return null;
         }
 
-        public static int Save(ConditionsViewModel cond)
+        /// <summary>
+        /// 这 16 项打成一张键值表（不落盘）：21..29 九个边界条件 + 30/31/33 校准计时
+        /// + 37/38/39/40 样品四段时长。写 ini 与写试验实例（runs\&lt;id&gt;\info.json）共用这一份，
+        /// 保证“文件里”和“记录里”是同一批键、同一批值。
+        /// </summary>
+        public static Dictionary<string, string> Snapshot(ConditionsViewModel cond)
         {
             var vals = Values(cond);
             var kvs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -129,7 +134,13 @@ namespace WpfAppUI.Services
             kvs["SCANSHUC38"] = cond.TempHoldSeconds.ToString(CultureInfo.InvariantCulture);
             kvs["SCANSHUC39"] = cond.HeatHoldSeconds.ToString(CultureInfo.InvariantCulture);
             kvs["SCANSHUC40"] = cond.SampleSeconds.ToString(CultureInfo.InvariantCulture);
+            return kvs;
+        }
+
+        public static int Save(ConditionsViewModel cond)
+        {
             // 老的 SCANSHUC10（分钟）已废止：就这一个键，不再反写第二份值。
+            var kvs = Snapshot(cond);
             IniSettingStore.Save(kvs);
             return kvs.Count;
         }

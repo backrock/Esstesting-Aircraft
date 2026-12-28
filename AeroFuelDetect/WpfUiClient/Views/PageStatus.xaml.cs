@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WpfAppUI.Localization;
+using WpfAppUI.Controls.Ui;
 
 namespace WpfAppUI.Views
 {
@@ -24,7 +25,7 @@ namespace WpfAppUI.Views
         private const int MaxRows = 200;
         private readonly List<(string Time, string Src, string Level, string Msg)> _logLines = new();
         private readonly List<bool> _logWarn = new();
-        private DispatcherTimer _tick;
+        private IDisposable? _tick;
         private int _shownCount;
         private string _lastLogText = "";
 
@@ -47,17 +48,15 @@ namespace WpfAppUI.Views
             // 进页先把日志铺满一次，再按秒增量追加。
             RebuildLog();
             UpdateLeds();
-            _tick ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            _tick.Tick -= OnTick;
-            _tick.Tick += OnTick;
-            _tick.Start();
+            // 1 秒心跳走全局 TickHub（原来这一页自己开一个 DispatcherTimer）。
+            _tick ??= Services.TickHub.Current.Subscribe(OnTick);
             Dispatcher.BeginInvoke(new Action(() => RootScroll.ScrollToTop()),
                                    DispatcherPriority.Background);
         }
 
-        private void OnUnloaded(object sender, RoutedEventArgs e) => _tick?.Stop();
+        private void OnUnloaded(object sender, RoutedEventArgs e) { _tick?.Dispose(); _tick = null; }
 
-        private void OnTick(object sender, EventArgs e)
+        private void OnTick()
         {
             UpdateLeds();
             RebuildLog();
@@ -67,35 +66,42 @@ namespace WpfAppUI.Views
         private void UpdateLeds()
         {
             var state = AppHost.Current.Status.DeviceState ?? "";
-            string text, tone;
+            // 灯色三态各对应一个令牌 + 一个兜底色，不再用字符串比大小写的方式分档。
+            string text;
+            string brushKey;
+            Color fallback;
+            var okBox = false;
             if (state.Contains("仿真", StringComparison.Ordinal))
             {
                 text = "仿真模式";
-                tone = "ui.Warn";
+                brushKey = "Ui.State.Warn";
+                fallback = Color.FromRgb(0xD9, 0x8A, 0x0B);
             }
             else if (state.Contains("启动", StringComparison.Ordinal))
             {
                 text = "启动中";
-                tone = "ui.Warn";
+                brushKey = "Ui.State.Warn";
+                fallback = Color.FromRgb(0xD9, 0x8A, 0x0B);
             }
             else if (state.Contains("在线", StringComparison.Ordinal))
             {
                 text = "在线";
-                tone = "Ui.Success";
+                brushKey = "Ui.State.Ok";
+                fallback = Color.FromRgb(0x22, 0xA0, 0x6B);
+                okBox = true;
             }
             else
             {
                 text = "离线";
-                tone = "Ui.Error";
+                brushKey = "Ui.State.Err";
+                fallback = Color.FromRgb(0xD9, 0x3B, 0x3B);
             }
 
-            PlcTagText.Text = text;
-            LedPlc.Fill = BrushOr(tone == "ui.Warn" ? "Warn.State.Brush"
-                                 : tone == "Ui.Success" ? "Ui.Success.Brush" : "Ui.Error.Brush",
-                                  tone == "ui.Warn" ? Color.FromRgb(0xD9, 0x8A, 0x0B)
-                                 : tone == "Ui.Success" ? Color.FromRgb(0x1E, 0x9E, 0x5A) : Color.FromRgb(0xD4, 0x3C, 0x3C));
+            // 标签文字按当前语言取：状态串本身是中文键，切英文时在这里翻。
+            PlcTagText.Text = Localization.Lang.Translate(text);
+            LedPlc.Fill = UiRes.Brush(brushKey, fallback);
             PlcTagText.Foreground = LedPlc.Fill;
-            PlcTagBox.Background = BrushOr(tone == "Ui.Success" ? "Ui.Tag.Success.Background" : "Panel.Background.Brush",
+            PlcTagBox.Background = UiRes.Brush(okBox ? "Ui.State.Ok.Soft" : "Ui.Surface.Panel",
                                            Color.FromRgb(0xF3, 0xF4, 0xF6));
         }
 
@@ -187,7 +193,7 @@ namespace WpfAppUI.Views
                 Text = line.Time,
                 FontFamily = new FontFamily("Consolas"),
                 FontSize = 11,
-                Foreground = (Brush)FindResource("Gray.Text.Brush"),
+                Foreground = (Brush)FindResource("Ui.Text.Tertiary"),
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(time, 0);
@@ -199,15 +205,15 @@ namespace WpfAppUI.Views
                 Padding = new Thickness(6, 1, 6, 1),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
-                Background = BrushOr(warn ? "Ui.Tag.Warn.Background" : "Panel.Background.Brush",
-                                     warn ? Color.FromRgb(0xFF, 0xF4, 0xE5) : Color.FromRgb(0xF3, 0xF4, 0xF6)),
+                Background = UiRes.Brush(warn ? "Ui.State.Warn.Soft" : "Ui.Surface.Panel",
+                                     warn ? Color.FromRgb(0xFD, 0xF3, 0xE4) : Color.FromRgb(0xF3, 0xF4, 0xF6)),
                 Child = new TextBlock
                 {
                     Text = line.Level,
                     FontSize = 10.5,
                     FontFamily = new FontFamily("Consolas"),
-                    Foreground = BrushOr(warn ? "Warn.State.Brush" : "Gray.Text.Brush",
-                                         warn ? Color.FromRgb(0xB4, 0x5F, 0x06) : Colors.Gray)
+                    Foreground = UiRes.Brush(warn ? "Ui.State.Warn" : "Ui.Text.Tertiary",
+                                         warn ? Color.FromRgb(0xD9, 0x88, 0x0B) : Colors.Gray)
                 }
             };
             Grid.SetColumn(level, 1);
@@ -218,7 +224,7 @@ namespace WpfAppUI.Views
                 Text = line.Src.Length == 0 ? "—" : line.Src,
                 FontFamily = new FontFamily("Consolas"),
                 FontSize = 11,
-                Foreground = (Brush)FindResource("Gray.Text.Brush"),
+                Foreground = (Brush)FindResource("Ui.Text.Tertiary"),
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(src, 2);
@@ -242,14 +248,10 @@ namespace WpfAppUI.Views
                 Padding = new Thickness(12, 0, 12, 0),
                 Height = 30,
                 BorderThickness = new Thickness(0, 0, 0, 1),
-                BorderBrush = (Brush)FindResource("Divider.Line.Brush"),
+                BorderBrush = (Brush)FindResource("Ui.Line.Border"),
                 Child = grid
             };
         }
-
-        /// <summary>令牌取色，缺键时用兜底色，不让诊断页因为一个主题键报错整页白屏。</summary>
-        private Brush BrushOr(string key, Color fallback)
-            => TryFindResource(key) as Brush ?? new SolidColorBrush(fallback);
 
         private void OpenLogFolder(object sender, RoutedEventArgs e)
         {

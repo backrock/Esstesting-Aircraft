@@ -28,7 +28,7 @@ namespace WpfAppUI.Controls.Ui
 
             // 没指定强调色就挂主题令牌；SetResourceReference 是动态的，换主题自动重解析。
             if (GetValue(AccentProperty) is null)
-                SetResourceReference(AccentProperty, "Primary.Accent.Brush");
+                SetResourceReference(AccentProperty, "Ui.Accent");
         }
 
         public object? Label

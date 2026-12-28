@@ -1,7 +1,7 @@
 {
   "_comment": "COM2 串口/PLC 的硬件配置。只有 COM2 这一路读它。COM1（RS485 模拟量/仪表）已独立到同目录的 analog.json，本文件不再含 analog/channels 两段。",
   "_device_guard": "simulate=true 表示不发真实帧、只在内存里应答；write_enabled=false 表示只读不写。这两项是串口设备自己的保护，只有这里配。",
-  "simulate": true,
+  "simulate": false,
   "write_enabled": true,
   "plc": {
     "_comment": "Omron CP1H, Host Link FINS (FA) framing, COM2 38400-7E2 unit 00. Verified against the original bench software (AForm4.cs): SerialPort2 = COM2, 38400, 7 data bits, Even parity, 2 stop bits.",

@@ -9,26 +9,27 @@
          文件名“报告类型_样品名称_yyyyMMdd_HHmmss.xlsx”，缺样品名的旧文件照样能列出来。 -->
     <Page.Resources>
         <Style x:Key="RepCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource Ui.Radius.Card}"/>
+            <Setter Property="Effect" Value="{DynamicResource Ui.Card.Shadow}"/>
         </Style>
         <Style x:Key="RepTh" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="RepHint" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="20">
+        <StackPanel Margin="{DynamicResource Ui.Page.Margin}">
 
             <Border Style="{StaticResource RepCard}">
                 <Grid>
@@ -39,10 +40,10 @@
 
                     <!-- 卡头 38 高、12 内距、下边线（原型 .card-hd） -->
                     <Border Grid.Row="0" MinHeight="38" Padding="12,0"
-                            BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Divider.Line.Brush}">
+                            BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Ui.Line.Border}">
                         <DockPanel LastChildFill="True">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBox x:Name="SearchBox" Width="190" Height="28" Margin="0,0,8,0"
+                                <TextBox x:Name="SearchBox" Width="190" Margin="0,0,8,0"
                                          Padding="8,0" VerticalContentAlignment="Center" FontSize="12"
                                          ToolTip="按样品名称、报告类型、报告编号搜索"
                                          TextChanged="OnFilterChanged"/>
@@ -56,8 +57,8 @@
                     <StackPanel Grid.Row="1">
                         <!-- 表头：七列按比例分（1.3 / 1.1 / 1 / 1.1 / .55 / .6 / .75），.cs 里 BuildRow 用同一组比例 -->
                         <Border Padding="12,7" BorderThickness="0,0,0,1"
-                                Background="{DynamicResource Panel.Background.Brush}"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                Background="{DynamicResource Ui.Surface.Panel}"
+                                BorderBrush="{DynamicResource Ui.Line.Border}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="1.3*"/>

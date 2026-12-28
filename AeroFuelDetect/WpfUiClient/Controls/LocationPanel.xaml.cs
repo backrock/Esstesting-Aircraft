@@ -246,17 +246,15 @@ namespace WpfAppUI.Controls
             env.D_Data5 = Key("SCANSHUC15", env.D_Data5 ?? "");
             env.D_Data6 = Key("SCANSHUC16", env.D_Data6 ?? "");
             env.D_Data7 = Key("SCANSHUC17", env.D_Data7 ?? "");
-            var heatText = Key("SCANSHUC18", "");
-            if (double.TryParse(heatText, out var heatVal)) env.HeatCapacity = heatVal;
 
             var text = Localization.Lang.Pick(
-                $"已读取 ini：SCANSHUC11..17 = [{env.D_Data1},{env.D_Data2},{env.D_Data3},{env.D_Data4},{env.D_Data5},{env.D_Data6},{env.D_Data7}]，SCANSHUC18（热容系数）= {env.HeatCapacity}。只填界面，未下发 PLC。",
-                $"Loaded from ini: SCANSHUC11..17 = [{env.D_Data1},{env.D_Data2},{env.D_Data3},{env.D_Data4},{env.D_Data5},{env.D_Data6},{env.D_Data7}], SCANSHUC18 (heat capacity) = {env.HeatCapacity}. UI only, nothing sent to PLC.");
+                $"已读取 ini：SCANSHUC11..17 = [{env.D_Data1},{env.D_Data2},{env.D_Data3},{env.D_Data4},{env.D_Data5},{env.D_Data6},{env.D_Data7}]。只填界面，未下发 PLC。",
+                $"Loaded from ini: SCANSHUC11..17 = [{env.D_Data1},{env.D_Data2},{env.D_Data3},{env.D_Data4},{env.D_Data5},{env.D_Data6},{env.D_Data7}]. UI only, nothing sent to PLC.");
             AppHost.Current.Status.AppendLog(text);
             Show(text, true);
         }
 
-        // ---- 只存 ini：坐标 + 热容系数写 IniSetting.ini，不发任何 PLC 帧（PLC 离线也能存）----
+        // ---- 只存 ini：坐标写 IniSetting.ini，不发任何 PLC 帧（PLC 离线也能存）----
 
         private async void BtnSaveIni_Click(object sender, RoutedEventArgs e)
         {
@@ -273,7 +271,6 @@ namespace WpfAppUI.Controls
                 return;
             }
 
-            var heat = (int)Math.Round(env.HeatCapacity);
             var keys = new Dictionary<string, string>
             {
                 ["SCANSHUC11"] = values[0],
@@ -282,8 +279,7 @@ namespace WpfAppUI.Controls
                 ["SCANSHUC14"] = values[3],
                 ["SCANSHUC15"] = values[4],
                 ["SCANSHUC16"] = values[5],
-                ["SCANSHUC17"] = values[6],
-                ["SCANSHUC18"] = heat.ToString()
+                ["SCANSHUC17"] = values[6]
             };
 
             var saveResult = await AppHost.Current.Core.RunAsync(() =>
@@ -302,8 +298,8 @@ namespace WpfAppUI.Controls
 
             string text = saveResult.FileSaved
                 ? Localization.Lang.Pick(
-                    $"已存 ini：SCANSHUC11..17 = [{string.Join(",", values[0..7])}]，SCANSHUC18（热容系数）= {heat}。未下发 PLC。",
-                    $"Saved to ini: SCANSHUC11..17 = [{string.Join(",", values[0..7])}], SCANSHUC18 (heat capacity) = {heat}. Nothing sent to PLC.")
+                    $"已存 ini：SCANSHUC11..17 = [{string.Join(",", values[0..7])}]。未下发 PLC。",
+                    $"Saved to ini: SCANSHUC11..17 = [{string.Join(",", values[0..7])}]. Nothing sent to PLC.")
                 : Localization.Lang.Pick(
                     $"保存失败：IniSetting.ini 未写入（{saveResult.Detail}）。坐标未下发。",
                     $"Save failed: IniSetting.ini not written ({saveResult.Detail}). Nothing sent to PLC.");
@@ -360,8 +356,8 @@ namespace WpfAppUI.Controls
         {
             ResultText.Text = text;
             ResultText.Foreground = ok
-                ? Hmi.Themes.ThemeBrushes.Get("Gray.Text.Brush")
-                : Hmi.Themes.ThemeBrushes.Get("Error.State.Brush");
+                ? Hmi.Themes.ThemeBrushes.Get("Ui.Text.Tertiary")
+                : Hmi.Themes.ThemeBrushes.Get("Ui.State.Err");
         }
     }
 }

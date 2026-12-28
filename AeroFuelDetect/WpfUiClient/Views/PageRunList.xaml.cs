@@ -16,9 +16,9 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using WpfAppUI.Controls.Ui;
 using WpfAppUI.Localization;
 using WpfAppUI.Services;
+using WpfAppUI.Controls.Ui;
 
 namespace WpfAppUI.Views
 {
@@ -27,7 +27,7 @@ namespace WpfAppUI.Views
         private const string DefaultItem = "hose2";
 
         private readonly RunStore _runs;
-        private readonly DispatcherTimer _tick;
+        private IDisposable? _tick;
         /// <summary>进行中那一行的「时长」文本块，每秒只改这一格，不整表重画。</summary>
         private readonly Dictionary<string, TextBlock> _durationCells = new(StringComparer.Ordinal);
         private bool _ready;
@@ -42,18 +42,16 @@ namespace WpfAppUI.Views
             StatusFilter.SelectedIndex = 0;   // 触发一次 SelectionChanged，_ready 为 false 时只记选择
 
             // 进行中那一行的时长每秒走一格；没有在跑就什么都不做（不扫盘、不重建表）。
-            _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            _tick.Tick += (_, _) => TickRunning();
 
             Loaded += (_, _) =>
             {
                 ApplyLang();
                 if (!_hooked) { _runs.Changed += OnRunsChanged; _hooked = true; }
                 Rebuild();
-                _tick.Start();
+                _tick ??= Services.TickHub.Current.Subscribe(TickRunning);   // 1 秒心跳走全局 TickHub
                 Lang.Changed += OnLangChanged;
             };
-            Unloaded += (_, _) => { _tick.Stop(); Lang.Changed -= OnLangChanged; };
+            Unloaded += (_, _) => { _tick?.Dispose(); _tick = null; Lang.Changed -= OnLangChanged; };
         }
 
         private void OnLangChanged(object? s, EventArgs e) => ApplyLang();
@@ -87,11 +85,12 @@ namespace WpfAppUI.Views
             StatusFilter.ItemsSource = new[]
             {
                 T("全部", "All"),
-                T("未开始", "Not started"),
-                T("进行中", "Running"),
-                T("已完成", "Done"),
-                T("已中止", "Aborted"),
-                T("已中断", "Interrupted")
+                T(RunState.Zh(RunState.New), "Not started"),
+                T(RunState.Zh(RunState.Running), "Running"),
+                T(RunState.Zh(RunState.Completed), "Done"),
+                T(RunState.Zh(RunState.Abnormal), "Abnormal"),
+                T(RunState.Zh(RunState.Aborted), "Aborted"),
+                T(RunState.Zh(RunState.Interrupted), "Interrupted")
             };
             StatusFilter.SelectedIndex = keep < 0 ? 0 : keep;
 
@@ -111,8 +110,9 @@ namespace WpfAppUI.Views
                 1 => RunState.New,
                 2 => RunState.Running,
                 3 => RunState.Completed,
-                4 => RunState.Aborted,
-                5 => RunState.Interrupted,
+                4 => RunState.Abnormal,
+                5 => RunState.Aborted,
+                6 => RunState.Interrupted,
                 _ => ""
             };
 
@@ -172,7 +172,7 @@ namespace WpfAppUI.Views
             var no = new TextBlock
             {
                 Text = r.RunId,
-                FontFamily = MonoFont(),
+                FontFamily = UiRes.Mono,
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -228,7 +228,7 @@ namespace WpfAppUI.Views
             {
                 Text = r.StartedText,
                 FontSize = 12,
-                Foreground = BrushOr("Gray.Text.Brush", Colors.Gray),
+                Foreground = UiRes.Brush("Ui.Text.Tertiary", Color.FromRgb(0x8A,0x90,0x99)),
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(started, 5);
@@ -241,10 +241,10 @@ namespace WpfAppUI.Views
             var duration = new TextBlock
             {
                 Text = durationText,
-                FontFamily = MonoFont(),
+                FontFamily = UiRes.Mono,
                 FontSize = 12,
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = BrushOr("Gray.Text.Brush", Colors.Gray)
+                Foreground = UiRes.Brush("Ui.Text.Secondary", Color.FromRgb(0x5A,0x62,0x6B))
             };
             Grid.SetColumn(duration, 6);
             grid.Children.Add(duration);
@@ -255,7 +255,7 @@ namespace WpfAppUI.Views
             {
                 Text = hasReport ? T("有", "Yes") : "—",
                 FontSize = 12,
-                Foreground = hasReport ? BrushOr("Ui.Success.Brush", Colors.SeaGreen) : BrushOr("Gray.Text.Brush", Colors.Gray),
+                Foreground = hasReport ? UiRes.Brush("Ui.State.Ok", Colors.SeaGreen) : UiRes.Brush("Ui.Text.Tertiary", Color.FromRgb(0x8A,0x90,0x99)),
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(reports, 7);
@@ -274,8 +274,10 @@ namespace WpfAppUI.Views
             var open = new Button
             {
                 Content = T("打开", "Open"),
-                FontSize = 12,
-                Padding = new Thickness(9, 3, 9, 3),
+                Height = 24,
+                FontSize = 11.5,
+                Padding = new Thickness(9, 0, 9, 0),
+                Style = TryFindResource("UiBtnGhost") as Style,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -290,12 +292,12 @@ namespace WpfAppUI.Views
                 Padding = new Thickness(12, 0, 12, 0),
                 Height = 36,
                 BorderThickness = new Thickness(0, 0, 0, 1),
-                BorderBrush = BrushOr("Divider.Line.Brush", Color.FromRgb(0xE5, 0xE7, 0xEB)),
+                BorderBrush = UiRes.Brush("Ui.Line.Border", Color.FromRgb(0xE5, 0xE7, 0xEB)),
                 Child = grid,
                 Background = Brushes.Transparent,
                 Cursor = Cursors.Hand
             };
-            var hover = BrushOr("Ui.Nav.Item.Hover.Background", Color.FromRgb(0xF7, 0xF8, 0xFA));
+            var hover = UiRes.Brush("Ui.Surface.Nav.Hover", Color.FromRgb(0xF7, 0xF8, 0xFA));
             row.MouseEnter += (_, _) => row.Background = hover;
             row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
             row.MouseLeftButtonUp += (_, e) => { OpenRun(r); e.Handled = true; };
@@ -319,10 +321,12 @@ namespace WpfAppUI.Views
         private static string OperatorOf(TestRun r)
             => (r.Basic.TryGetValue("SCANSHUC41", out var v) ? v : "").Trim();
 
+        // 胶囊配色贴原型：进行中=绿、已完成=蓝、异常=红、已中止=红、中断=橙、未开始=无底
         private static string TagState(string state) => state switch
         {
-            RunState.Running => "acc",
-            RunState.Completed => "ok",
+            RunState.Running => "ok",
+            RunState.Completed => "acc",
+            RunState.Abnormal => "err",
             RunState.Aborted => "err",
             RunState.Interrupted => "warn",
             _ => "none"
@@ -330,7 +334,7 @@ namespace WpfAppUI.Views
 
         /// <summary>
         /// 点击规则（用户口径）：有试验在跑时点任何一行都回那条运行页；
-        /// 没有在跑时才按状态分流：未开始 → 信息页，其余终态 → 结果页。
+        /// 没有在跑时才按状态分流：未开始 → 信息页，进行中 → 运行页，其余终态 → 结果页。
         /// </summary>
         private void OpenRun(TestRun r)
         {
@@ -343,7 +347,14 @@ namespace WpfAppUI.Views
                 return;
             }
 
-            if (r.State == RunState.New || r.State == RunState.Running)
+            // 进行中的那条：直接进运行页（2026-12-25 用户口径），进度、读数、步骤只在这里看。
+            if (r.State == RunState.Running)
+            {
+                AppHost.Current.Nav.Go(this, "PageSampleRun", "item=" + DefaultItem + "&run=" + r.RunId);
+                return;
+            }
+
+            if (r.State == RunState.New)
                 AppHost.Current.Nav.Go(this, "PageBasicInfo", "item=" + DefaultItem + "&run=" + r.RunId);
             else
                 AppHost.Current.Nav.Go(this, "PageResult", "item=" + DefaultItem + "&run=" + r.RunId);
@@ -378,18 +389,6 @@ namespace WpfAppUI.Views
         }
 
         // ---------------- 资源取色 ----------------
-
-        private FontFamily MonoFont()
-        {
-            var o = TryFindResource("Font.Mono.Family");
-            return o is FontFamily f ? f : new FontFamily("Consolas");
-        }
-
-        private Brush BrushOr(string key, Color fallback)
-        {
-            var o = TryFindResource(key);
-            return o is Brush b ? b : new SolidColorBrush(fallback);
-        }
 
         private static string T(string zh, string en) => Lang.IsEnglish ? en : zh;
     }

@@ -22,7 +22,8 @@ namespace WpfAppUI.ViewModels
         public IReadOnlyDictionary<string, double> Modules { get; init; }
             = EmptyModules;
 
-        private static readonly IReadOnlyDictionary<string, double> EmptyModules
+        /// <summary>没有多通道数据时共用的空字典（原来每点 new 一个，一秒 3~4 个垃圾）。</summary>
+        public static readonly IReadOnlyDictionary<string, double> EmptyModules
             = new Dictionary<string, double>();
     }
 }

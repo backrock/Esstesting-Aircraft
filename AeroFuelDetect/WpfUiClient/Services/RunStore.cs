@@ -3,7 +3,8 @@
 //
 // 一个实例一个目录：bin\Ui\data\runs\<runId>\
 //   run.json    元数据（原子写：先落 .tmp 再 rename，断电不会留半截文件）
-//   raw.jsonl   过程数据，一秒一行、只追加（崩了最多丢最后一行）
+//   raw.json   过程数据，按段分块（"segments": [ {"name":"温度段","data":[...]}, ... ]），
+//              每 5 秒 / 段结束 / 收口时整份原子落盘（先 .tmp 再改名，断电不留半截）
 //
 // 数据源口径（用户 2026-12-24 定）：内存为真源 + 事件通知，不靠每秒扫盘。
 //   - 冷启动 Load() 扫一次恢复历史（几十个目录，毫秒级）；
@@ -40,16 +41,27 @@ namespace WpfAppUI.Services
 
         private readonly FlowRowsViewModel _flows;
         private readonly EnvironmentViewModel _env;
+        private readonly ConditionsViewModel _cond;
         private readonly StatusBarViewModel _status;
 
-        private StreamWriter? _writer;          // 进行中那条的 raw.jsonl 句柄
+        private string _rawPath = "";           // 进行中那条的 raw.json 路径（空 = 没在写）
         private FlowTable? _hookedTable;        // 当前挂着的输出目标（只挂 MAIN）
         private int _rowCount;                  // 本次已追加的行数（写给 data.rows）
 
-        public RunStore(FlowRowsViewModel flows, EnvironmentViewModel env, StatusBarViewModel status)
+        // 过程数据按“段”分块攒在内存里，每 5 秒 / 段结束 / 收口时整份原子落盘：
+        // raw.json 里就是 { "segments": [ { "name": "温度段", "data": [...] }, { "name": "回温度段", "data": [...] } ] }，
+        // 数据按段分开存，谁要哪一段就取哪一段（2026-12-25 用户口径）。
+        private readonly List<RawSeg> _rawSegs = new();
+        private string _rawOpenName = "";
+        private long _rawLastFlush;
+        /// <summary>整份落盘的最短间隔（毫秒）：运行中不必每秒重写整份文件。</summary>
+        private const int RawFlushMs = 5000;
+
+        public RunStore(FlowRowsViewModel flows, EnvironmentViewModel env, ConditionsViewModel cond, StatusBarViewModel status)
         {
             _flows = flows;
             _env = env;
+            _cond = cond;
             _status = status;
         }
 
@@ -152,22 +164,6 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>
-        /// 手动存档（信息页的「存档」按钮）：草稿转成普通未开始记录，不再被新建覆盖。
-        /// 状态仍是「未开始」（用户口径：存档不改状态词）。
-        /// </summary>
-        public bool Archive(TestRun? run)
-        {
-            if (run is null || !run.Draft) return false;
-            run.Draft = false;
-            run.ArchivedAt = Now();
-            run.Log.Add("手动存档（未开始）");
-            TryPersist(run);
-            Changed?.Invoke();
-            _status.AppendLog($"试验 {run.RunId} 已存档（状态仍是未开始）");
-            return true;
-        }
-
-        /// <summary>
         /// 丢弃（= 覆盖）：只允许丢草稿，整个实例目录一起删。调用方必须已做二次确认。
         /// </summary>
         public bool Discard(TestRun? run)
@@ -192,8 +188,10 @@ namespace WpfAppUI.Services
         // ==================== 开始 / 收尾 / 报告 ====================
 
         /// <summary>
-        /// 引擎启动成功回调（只认 MAIN 样品测试）。没有草稿就直接补一条（从菜单直进运行页的老路径），
-        /// 有草稿就把那条转进行中。点开始即自动存档：draft=false。
+        /// 引擎启动成功回调（只认 MAIN 样品测试）。用的是哪条实例，按这个顺序定（用户口径 2026-12-25：
+        /// 从试验列表点「未开始」那条进来执行，就是这一条转进行中，不许另起一条）：
+        /// ① 导航 run= 指向的那条、且还是「未开始」→ 就地转进行中；② 内存里的草稿；③ 都没有才新建。
+        /// 点开始即自动存档：draft=false。
         /// </summary>
         public void BeginIfSample(string? flowId)
         {
@@ -206,7 +204,15 @@ namespace WpfAppUI.Services
                 CloseRun(stale, RunState.Interrupted, "开始新试验前发现上一条还在进行中，判为已中断。");
             }
 
-            var run = Draft ?? CreateDraft(_env.BasicInfo.SampleName);
+            // 页面上点「开始试验」时，导航里带着用户从列表点进来的那条试验编号。
+            var pickedId = AppHost.Current.Nav.Get("run");
+            var picked = string.IsNullOrEmpty(pickedId)
+                ? null
+                : Items.FirstOrDefault(r => r.State == RunState.New && !r.Draft &&
+                                            string.Equals(r.RunId, pickedId, StringComparison.Ordinal));
+
+            var run = picked ?? Draft ?? CreateDraft(_env.BasicInfo.SampleName);
+            if (picked is not null) run.Log.Add("从列表点「未开始」的那条，就地转进行中");
             run.State = RunState.Running;
             run.Draft = false;                    // 开始即自动存档
             run.StartedAt = Now();
@@ -216,7 +222,7 @@ namespace WpfAppUI.Services
             OpenRawWriter(run);
             HookTable();
             Changed?.Invoke();
-            _status.AppendLog($"试验 {run.RunId} 开始：{run.Sample}，过程数据写 runs\\{run.RunId}\\raw.jsonl");
+            _status.AppendLog($"试验 {run.RunId} 开始：{run.Sample}，过程数据写 runs\\{run.RunId}\\raw.json");
         }
 
         /// <summary>
@@ -236,18 +242,45 @@ namespace WpfAppUI.Services
                 : reason.Contains("完成", StringComparison.Ordinal)
                     ? RunState.Completed
                     : RunState.Aborted;
-            CloseRun(run, state, "结束：" + reason);
+            // 流程走完但数据不合口径（温度段燃烧不足 120 秒，没有热电偶平均值）：判异常，不是已完成。
+            var abnormal = AppHost.Current.Bridge.AbnormalReason;
+            if (abnormal is not null && state == RunState.Completed) state = RunState.Abnormal;
+            CloseRun(run, state, abnormal is null ? "结束：" + reason : $"结束：{reason}（判异常：{abnormal}）");
         }
 
-        /// <summary>报告落盘后回填路径（样品测试报告 → 该次实例）。</summary>
-        public void AttachReport(string path)
+        /// <summary>报告落盘后回填路径（样品测试报告 → 该次实例）。
+        /// 报告是异步出的，等它落盘时「运行中」早就收了，所以按停止那一刻抓下来的编号挂，
+        /// 不带编号就会挂到列表第一条已完成的实例上（2026-12-25 修复）。</summary>
+        public void AttachReport(string path, string? runId = null)
         {
-            var run = Running ?? Items.FirstOrDefault(r => r.State == RunState.Completed || r.State == RunState.Aborted);
+            var run = string.IsNullOrEmpty(runId)
+                ? null
+                : Items.FirstOrDefault(r => string.Equals(r.RunId, runId, StringComparison.Ordinal));
+            run ??= Running ?? Items.FirstOrDefault(r => r.State == RunState.Completed || r.State == RunState.Abnormal || r.State == RunState.Aborted);
             if (run is null) return;
             run.Report = path;
             run.Log.Add("报告：" + Path.GetFileName(path));
             TryPersist(run);
             Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// 报告不完整（报告没数据 / 报告生成失败）：把本已「已完成」的试验改判「异常」。
+        /// 报告是异步出的，落盘时实例早已收口，所以这里按停止那一刻的编号回捞。
+        /// 手停 / 回原点那些原本就是「已中止」的，不动。
+        /// </summary>
+        public void FlagReportIncomplete(string? runId, string reason)
+        {
+            var run = string.IsNullOrEmpty(runId)
+                ? null
+                : Items.FirstOrDefault(r => string.Equals(r.RunId, runId, StringComparison.Ordinal));
+            run ??= Running;
+            if (run is null || run.State != RunState.Completed) return;
+            run.State = RunState.Abnormal;
+            run.Log.Add("报告不完整：" + reason);
+            TryPersist(run);
+            Changed?.Invoke();
+            _status.AppendLog($"试验 {run.RunId} 判异常：报告不完整（{reason}）");
         }
 
         /// <summary>
@@ -258,21 +291,34 @@ namespace WpfAppUI.Services
         {
             if (run is null) return;
             run.Basic = SnapshotBasic();
+            run.Cond = TestConditions.Snapshot(_cond);
             run.Sample = CleanSample(_env.BasicInfo.SampleName);
-            run.Log.Add("信息页保存（更新基本信息）");
+            run.Log.Add("信息页保存（更新基本信息 + 边界条件）");
             TryPersist(run);
             Changed?.Invoke();
         }
 
         /// <summary>
-        /// 仅供自检探针使用（Diagnostics\RunProbe，验完即删）：按给定终态收口当前进行中的实例。
-        /// 生产代码不走这里——收口只有 NotifyFlowFinished 一个入口。
+        /// 信息页「存档」：把这一版表单值（基本 11 项 + 边界条件 16 项）写进这条未开始的试验，
+        /// 并把草稿标志落掉（不再被新建覆盖）。可以反复点：改了值再点就是刷新这条试验的记录。
+        /// 只写这条试验自己的 info.json，不碰 IniSetting.ini。
         /// </summary>
-        internal void FinishForProbe(string state, string logLine)
+        public bool SaveInfo(TestRun? run)
         {
-            var run = Running;
-            if (run is null) return;
-            CloseRun(run, state, logLine);
+            if (run is null || run.State != RunState.New) return false;
+            run.Basic = SnapshotBasic();
+            run.Cond = TestConditions.Snapshot(_cond);
+            run.Sample = CleanSample(_env.BasicInfo.SampleName);
+            if (run.Draft)
+            {
+                run.Draft = false;
+                run.ArchivedAt = Now();
+            }
+            run.Log.Add("手动存档（未开始）");
+            TryPersist(run);
+            Changed?.Invoke();
+            _status.AppendLog($"试验 {run.RunId} 已存档（基本信息 + 边界条件）");
+            return true;
         }
 
         // ==================== 过程数据 ====================
@@ -292,11 +338,35 @@ namespace WpfAppUI.Services
 
         private void OnRawRow(SampleRow row)
         {
-            if (_writer is null) return;
+            if (_rawPath.Length == 0) return;
             try
             {
-                _writer.WriteLine(JsonSerializer.Serialize(new RawLine(row)));
+                var name = string.IsNullOrEmpty(row.Segment) ? "未分段" : row.Segment;
+                RawSeg seg;
+                if (name != _rawOpenName || _rawSegs.Count == 0)
+                {
+                    // 换段：同名段再来一次（流程第二轮的温度段 / 热流段）就叫「回××段」，各占一块；
+                    // 落盘后就是 温度段 / 热流段 / 样品段 / 回热流段 / 回温度段 五块，互不混。
+                    var label = name;
+                    foreach (var s in _rawSegs)
+                        if (s.Name == label) { label = "回" + name; break; }
+                    seg = new RawSeg { Name = label };
+                    _rawSegs.Add(seg);
+                    _rawOpenName = name;
+                }
+                else seg = _rawSegs[^1];
+
+                if (seg.From.Length == 0) seg.From = row.Time;
+                seg.To = row.Time;
+                seg.Data.Add(new RawLine(row));
                 _rowCount++;
+
+                var now = Environment.TickCount64;
+                if (now - _rawLastFlush >= RawFlushMs)
+                {
+                    _rawLastFlush = now;
+                    FlushRaw();
+                }
             }
             catch (Exception ex)
             {
@@ -309,19 +379,42 @@ namespace WpfAppUI.Services
         {
             CloseWriter();
             Directory.CreateDirectory(RunDir(run.RunId));
-            var path = RawPath(run.RunId);
-            // FileShare.ReadWrite：运行中允许外部查看（记事本 / 结果页取数），写入仍然只有这一处。
-            _writer = new StreamWriter(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite),
-                                       new UTF8Encoding(false)) { AutoFlush = true };
-            _rowCount = CountLines(path);      // 续写（理论上不会，防御）
-            run.Data = new RunDataInfo { Format = "jsonl", File = "raw.jsonl", Rows = _rowCount };
+            _rawPath = RawPath(run.RunId);
+            _rawSegs.Clear();
+            _rawOpenName = "";
+            _rowCount = 0;
+            _rawLastFlush = Environment.TickCount64;
+            // 新一轮：先落一份空骨架，外面打开就看到文件结构（段名后补）。
+            FlushRaw();
+            run.Data = new RunDataInfo { Format = "json", File = "raw.json", Rows = 0 };
+        }
+
+        /// <summary>把内存里的分段过程数据整份写成 raw.json（先写 .tmp 再改名，断电不留半截）。</summary>
+        private void FlushRaw()
+        {
+            if (_rawPath.Length == 0) return;
+            try
+            {
+                var doc = new RawDoc { RunId = Path.GetFileName(Path.GetDirectoryName(_rawPath)) ?? "" };
+                foreach (var s in _rawSegs)
+                    doc.Segments.Add(new RawSegDoc { Name = s.Name, From = s.From, To = s.To, Data = s.Data });
+                var tmp = _rawPath + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(doc, RawJsonOpts), new UTF8Encoding(false));
+                File.Move(tmp, _rawPath, true);
+            }
+            catch (Exception ex)
+            {
+                _status.AppendLog("过程数据落盘失败：" + ex.Message);
+            }
         }
 
         private void CloseWriter()
         {
-            try { _writer?.Flush(); } catch { /* 关句柄失败不致命 */ }
-            try { _writer?.Dispose(); } catch { /* 同上 */ }
-            _writer = null;
+            FlushRaw();
+            _rawPath = "";
+            _rawSegs.Clear();
+            _rawOpenName = "";
+            // _rowCount 故意不清：CloseRun 还要拿它写 data.rows（下一次 OpenRawWriter 才归零）。
         }
 
         /// <summary>把一条运行中/异常的试验收口：关数据文件、算时长、落盘、广播。</summary>
@@ -395,94 +488,169 @@ namespace WpfAppUI.Services
         private static string CleanSample(string? sample)
             => string.IsNullOrWhiteSpace(sample) ? "未填样品名称" : sample.Trim();
 
-        private static int CountLines(string path)
-        {
-            try
-            {
-                if (!File.Exists(path)) return 0;
-                return File.ReadLines(path).Count(l => l.Length > 0);
-            }
-            catch { return 0; }
-        }
-
         private static string Now() => DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:sszzz");
 
         private static DateTimeOffset Parse(string s)
             => DateTimeOffset.TryParse(s, out var at) ? at : DateTimeOffset.Now;
 
         public static string RunDir(string runId) => Path.Combine(RunsDir, runId);
-        public static string RawPath(string runId) => Path.Combine(RunDir(runId), "raw.jsonl");
+        public static string RawPath(string runId) => Path.Combine(RunDir(runId), "raw.json");
         public static string JsonPath(string runId) => Path.Combine(RunDir(runId), "run.json");
 
         /// <summary>
-        /// 把某条实例的过程数据读回内存行（结果页 / 导出用）。只读、不驱动引擎；
-        /// 返回前 total 给出行数，take 控制最多读多少行（结果页首屏只读 200 行）。
-        /// 文件格式是 RunStore 自己的事，外部页面不直接解析 JSONL。
+        /// 把某条实例的过程数据按段读回内存（结果页 / 导出 / 曲线用）。只读、不驱动引擎。
+        /// 文件是 { "segments": [ { "name": "温度段", "data": [...] }, ... ] }，段与段之间不混。
         /// </summary>
-        public List<SampleRow> ReadRawRows(string runId, int take, out int total)
+        public List<RawSegment> ReadRawSegments(string runId)
         {
-            total = 0;
-            var rows = new List<SampleRow>();
+            var list = new List<RawSegment>();
             var path = RawPath(runId);
-            if (!File.Exists(path)) return rows;
+            if (!File.Exists(path)) return ReadLegacyRaw(runId);
             try
             {
                 using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                using var sr = new StreamReader(fs, Encoding.UTF8);
-                string? line;
-                while ((line = sr.ReadLine()) is not null)
+                using var doc = JsonDocument.Parse(fs);
+                if (!doc.RootElement.TryGetProperty("segments", out var segs) || segs.ValueKind != JsonValueKind.Array)
+                    return list;
+                foreach (var s in segs.EnumerateArray())
                 {
-                    if (line.Length == 0) continue;
-                    total++;
-                    if (rows.Count >= take) continue;      // 已经够了，只继续数行数
-                    if (TryParseRaw(line, out var row)) rows.Add(row);
+                    var seg = new RawSegment
+                    {
+                        Name = s.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? (n.GetString() ?? "") : "",
+                        From = s.TryGetProperty("from", out var f) && f.ValueKind == JsonValueKind.String ? (f.GetString() ?? "") : "",
+                        To = s.TryGetProperty("to", out var t2) && t2.ValueKind == JsonValueKind.String ? (t2.GetString() ?? "") : ""
+                    };
+                    if (s.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
+                        foreach (var r in data.EnumerateArray())
+                        {
+                            var row = ToRow(r);
+                            row.Segment = seg.Name;
+                            seg.Data.Add(row);
+                        }
+                    list.Add(seg);
                 }
             }
             catch (Exception ex)
             {
                 _status.AppendLog($"读取过程数据失败（{runId}）：{ex.Message}");
             }
-            return rows;
+            return list;
         }
 
-        private static bool TryParseRaw(string line, out SampleRow row)
+        /// <summary>
+        /// 旧格式回读：2026-12-25 以前的实例只有 raw.jsonl（一秒一行、不分段）。
+        /// 整份当成一段「旧数据」返回，只为把历史实例的原始数据显示出来，新实例一律走 raw.json。
+        /// </summary>
+        private List<RawSegment> ReadLegacyRaw(string runId)
         {
-            row = new SampleRow();
+            var list = new List<RawSegment>();
+            var old = Path.Combine(RunDir(runId), "raw.jsonl");
+            if (!File.Exists(old)) return list;
+            var seg = new RawSegment { Name = "旧数据（raw.jsonl，未分段）" };
             try
             {
-                using var doc = JsonDocument.Parse(line);
-                var r = doc.RootElement;
-                row.TestSeconds = r.TryGetProperty("s", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetInt32() : 0;
-                row.Time = r.TryGetProperty("t", out var t) && t.ValueKind == JsonValueKind.String ? (t.GetString() ?? "") : "";
-                if (r.TryGetProperty("T", out var tc) && tc.ValueKind == JsonValueKind.Array)
+                foreach (var line in File.ReadLines(old))
                 {
-                    var arr = tc.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0).ToArray();
-                    row.T1 = arr.Length > 0 ? arr[0] : 0; row.T2 = arr.Length > 1 ? arr[1] : 0;
-                    row.T3 = arr.Length > 2 ? arr[2] : 0; row.T4 = arr.Length > 3 ? arr[3] : 0;
-                    row.T5 = arr.Length > 4 ? arr[4] : 0; row.T6 = arr.Length > 5 ? arr[5] : 0;
-                    row.T7 = arr.Length > 6 ? arr[6] : 0;
+                    if (line.Length == 0) continue;
+                    try
+                    {
+                        using var d = JsonDocument.Parse(line);
+                        var row = ToRow(d.RootElement);
+                        row.Segment = seg.Name;
+                        if (seg.From.Length == 0) seg.From = row.Time;
+                        seg.To = row.Time;
+                        seg.Data.Add(row);
+                    }
+                    catch { /* 单行坏了跳过，不连累整份 */ }
                 }
-                if (r.TryGetProperty("water", out var w))
-                {
-                    row.WaterIn = Num(w, "in"); row.WaterOut = Num(w, "out"); row.WaterRate = Num(w, "rate");
-                }
-                if (r.TryGetProperty("heat", out var h))
-                {
-                    row.HeatRate = Num(h, "rate"); row.HeatFlux = Num(h, "flux");
-                }
-                if (r.TryGetProperty("fluid", out var f))
-                {
-                    row.Pressure = Num(f, "p"); row.FluidTemp = Num(f, "t"); row.Flow = Num(f, "flow");
-                }
-                return true;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                _status.AppendLog($"读取旧过程数据失败（{runId}）：{ex.Message}");
+                return list;
+            }
+            if (seg.Rows > 0) list.Add(seg);
+            return list;
+        }
+
+        private static SampleRow ToRow(JsonElement r)
+        {
+            var row = new SampleRow();
+            row.TestSeconds = r.TryGetProperty("s", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetInt32() : 0;
+            row.Time = r.TryGetProperty("t", out var t) && t.ValueKind == JsonValueKind.String ? (t.GetString() ?? "") : "";
+            if (r.TryGetProperty("T", out var tc) && tc.ValueKind == JsonValueKind.Array)
+            {
+                var arr = tc.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0).ToArray();
+                row.T1 = arr.Length > 0 ? arr[0] : 0; row.T2 = arr.Length > 1 ? arr[1] : 0;
+                row.T3 = arr.Length > 2 ? arr[2] : 0; row.T4 = arr.Length > 3 ? arr[3] : 0;
+                row.T5 = arr.Length > 4 ? arr[4] : 0; row.T6 = arr.Length > 5 ? arr[5] : 0;
+                row.T7 = arr.Length > 6 ? arr[6] : 0;
+            }
+            if (r.TryGetProperty("water", out var w))
+            {
+                row.WaterIn = Num(w, "in"); row.WaterOut = Num(w, "out"); row.WaterRate = Num(w, "rate");
+            }
+            if (r.TryGetProperty("heat", out var h))
+            {
+                row.HeatRate = Num(h, "rate"); row.HeatFlux = Num(h, "flux");
+            }
+            if (r.TryGetProperty("fluid", out var f))
+            {
+                row.Pressure = Num(f, "p"); row.FluidTemp = Num(f, "t"); row.Flow = Num(f, "flow");
+            }
+            return row;
         }
 
         private static double Num(JsonElement parent, string name)
             => parent.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
 
-        // ==================== raw.jsonl 一行 ====================
+        // ==================== raw.json ====================
+
+        /// <summary>内存里攒着的“一段”（落盘时才切成 RawSegDoc）。</summary>
+        private sealed class RawSeg
+        {
+            public string Name = "";
+            public string From = "";
+            public string To = "";
+            public readonly List<RawLine> Data = new();
+        }
+
+        /// <summary>raw.json 里的一段：name 段名 / from · to 首末时刻 / data 行数组。</summary>
+        private sealed class RawSegDoc
+        {
+            [JsonPropertyName("name")] public string Name { get; set; } = "";
+            [JsonPropertyName("from")] public string From { get; set; } = "";
+            [JsonPropertyName("to")] public string To { get; set; } = "";
+            [JsonPropertyName("data")] public List<RawLine> Data { get; set; } = new();
+        }
+
+        /// <summary>raw.json 整份：{ runId, segments: [ 段... ] }。</summary>
+        private sealed class RawDoc
+        {
+            [JsonPropertyName("runId")] public string RunId { get; set; } = "";
+            [JsonPropertyName("segments")] public List<RawSegDoc> Segments { get; set; } = new();
+        }
+
+        private static readonly JsonSerializerOptions RawJsonOpts = new()
+        {
+            WriteIndented = false,
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        };
+
+        /// <summary>读回来的一段（结果页按段展示 / 曲线只取样品段）。</summary>
+        public sealed class RawSegment
+        {
+            public string Name { get; set; } = "";
+            public string From { get; set; } = "";
+            public string To { get; set; } = "";
+            public List<SampleRow> Data { get; } = new();
+            public int Rows => Data.Count;
+
+            /// <summary>结果页原始数据区的段标题：`样品段 360 行（14:31:02 ~ 14:37:02）`。</summary>
+            public string Caption => From.Length == 0
+                ? $"{Name} {Rows} 行"
+                : $"{Name} {Rows} 行（{From} ~ {To}）";
+        }
 
         /// <summary>
         /// 过程数据一行：字段名用短键（体积优先），语义固定，以后只增不改：

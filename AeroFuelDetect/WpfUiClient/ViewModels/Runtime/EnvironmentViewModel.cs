@@ -1,7 +1,6 @@
 // =============================================================================
 // EnvironmentViewModel：环境与整定值（不是采集值，来自 IniSetting.ini 或操作员手填）
 //   SampleId / HoseModel / EnvTemp / EnvHumidity / TestDate —— 旧 Form1B 基本信息，报告直读
-//   HeatCapacity —— 热容（计算热流速率用）
 //   SafeMove —— 回原点的安全移动量
 //   D_Data1..8 —— 旧 Form1C 定位坐标（十进制原值，50 单位 = 1 厘米；
 //                十六进制帧由 C++ 的 HEX4W2 口径生成，界面不再换算）
@@ -20,7 +19,6 @@ namespace WpfAppUI.ViewModels
         public double EnvTemp { get; set; }
         public double EnvHumidity { get; set; }
         public string TestDate { get; set; } = "";
-        public double HeatCapacity { get; set; } = 227;
         public double SafeMove { get; set; } = 1800;
 
         // 旧 Form1B 十项基本信息：手填，只存内存，报告生成时直接读取。

@@ -19,7 +19,7 @@
 using System;
 using System.Collections.Generic;
 using System.Windows.Controls;
-using System.Windows.Threading;
+
 using WpfAppUI.Localization;
 using WpfAppUI.Navigation;
 
@@ -30,7 +30,7 @@ namespace WpfAppUI.Controls.Ui
         private readonly UiExpHead _head;
         private readonly string _item;
         private readonly EventHandler _onLangChange;
-        private DispatcherTimer? _timer;
+        private IDisposable? _tick;
 
         private ExpHeadBinder(UiExpHead head, string item)
         {
@@ -45,10 +45,8 @@ namespace WpfAppUI.Controls.Ui
             var binder = new ExpHeadBinder(head, item);
             head.ActiveTab = activeTab;
             binder.Refresh();
-            // 1.0 s 轮询：样品名称等是操作员刚填的值，页头要尽快跟上（值不变时 Set 自动跳过，不重绘）。
-            binder._timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.0) };
-            binder._timer.Tick += (_, _) => binder.Refresh();
-            binder._timer.Start();
+            // 1 秒心跳走全局 TickHub：样品名称等是操作员刚填的值，页头要尽快跟上（值不变时 Set 自动跳过，不重绘）。
+            binder._tick = Services.TickHub.Current.Subscribe(binder.Refresh);
             Lang.Changed += binder._onLangChange;
             return binder;
         }
@@ -56,11 +54,8 @@ namespace WpfAppUI.Controls.Ui
         public void Dispose()
         {
             Lang.Changed -= _onLangChange;
-            if (_timer is not null)
-            {
-                _timer.Stop();
-                _timer = null;
-            }
+            _tick?.Dispose();
+            _tick = null;
         }
 
         private void Refresh()

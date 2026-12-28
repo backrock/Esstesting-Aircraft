@@ -19,14 +19,6 @@ namespace WpfAppUI.Interop
 
         /// <summary>4 位十进制串（千位在前），先把负数/超 4 位归一。</summary>
         public static string Digits(int raw) => ((raw % 10000 + 10000) % 10000).ToString("D4");
-
-        /// <summary>第 place 位是否为 1：1=个位、2=十位、3=百位、4=千位。</summary>
-        public static bool IsOne(int raw, int place)
-        {
-            if (place < 1 || place > 4) return false;
-            var digits = Digits(raw);            // 千 百 十 个
-            return digits[4 - place] == '1';
-        }
     }
 
     public static class WaterRule

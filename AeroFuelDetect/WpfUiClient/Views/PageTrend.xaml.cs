@@ -54,7 +54,7 @@ namespace WpfAppUI.Views
         private bool _clickMoved;           // 这次按下后有拖动位移：用来区分「拖动」和「点一下看数值」
         private Point _dragLast;
         private double _dragDownX;
-        private List<TrendPoint>? _lastSeries;   // 最近一次绘制的数据，点击取值用
+        private IReadOnlyList<TrendPoint>? _lastSeries;   // 最近一次绘制的数据，点击取值用
 
         // 点击读数（自绘页的“提示框”）：显示约 1 秒后自己消失
         private int _probeChan = -1;
@@ -187,19 +187,20 @@ namespace WpfAppUI.Views
 
         private void RedrawIfChanged()
         {
-            var points = IsLive ? _state.Trend.GetTrendSnapshot() : Array.Empty<TrendPoint>();
-            var lastTs = points.Length == 0 ? long.MinValue : points[^1].Ts;
+            // 取一次快照即可：它是个复用视图（零分配），后面的判重与重绘都用这一份。
+            IReadOnlyList<TrendPoint> points = IsLive ? _state.Trend.GetTrendSnapshot() : Array.Empty<TrendPoint>();
+            var lastTs = points.Count == 0 ? long.MinValue : points[^1].Ts;
             bool plc = _state.Live.PlcOk == true;
             bool modbus = AppHost.Current.Status.ModbusOk == true;
             int window = AppHost.Current.Cond.TimeWindowSec;
             string source = _state.Trend.TrendSource ?? "";
-            if (lastTs == _lastPaintTs && points.Length == _lastPaintCount &&
+            if (lastTs == _lastPaintTs && points.Count == _lastPaintCount &&
                 plc == _lastPaintPlc && modbus == _lastPaintModbus &&
                 window == _lastPaintWindow && source == _lastPaintSource)
                 return;
 
             _lastPaintTs = lastTs;
-            _lastPaintCount = points.Length;
+            _lastPaintCount = points.Count;
             _lastPaintPlc = plc;
             _lastPaintModbus = modbus;
             _lastPaintWindow = window;
@@ -230,7 +231,8 @@ namespace WpfAppUI.Views
                     return;
                 }
 
-                // 历史曲线归 WPF：curve_*.csv、旧工程 8 列 / 17 列、采集会话文件都由 TrendCsvStore 解析。
+                // 历史曲线归 WPF：本程序的 curve_*.csv 与采集会话文件都由 TrendCsvStore 解析
+                // （旧工程的 RYdata / 17 列台架文件已不再兼容，用户口径：不留兼容分支）。
                 var loaded = new List<TrendPoint>();
                 var sourceLabel = "";
                 var loadErr = "";
@@ -415,6 +417,25 @@ namespace WpfAppUI.Views
         }
 
         // ---------------------------------------------------------------- paint
+        /// <summary>画布的实际尺寸（--bench 记录环境用）。</summary>
+        internal double ChartWidth => ChartCanvas?.ActualWidth ?? 0;
+        internal double ChartHeight => ChartCanvas?.ActualHeight ?? 0;
+
+        /// <summary>
+        /// --bench 用：连续重绘 iterations 次，返回单次平均耗时（ms）与单次分配字节。
+        /// 先跑一帧预热，把布局、字体缓存、Geometry 首次构造这些一次性开销排除掉。
+        /// </summary>
+        internal (double Ms, long Bytes) BenchRedraw(int iterations)
+        {
+            Redraw();
+            var alloc0 = GC.GetAllocatedBytesForCurrentThread();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            for (var i = 0; i < iterations; i++) Redraw();
+            sw.Stop();
+            var alloc1 = GC.GetAllocatedBytesForCurrentThread();
+            return (sw.Elapsed.TotalMilliseconds / iterations, iterations > 0 ? (alloc1 - alloc0) / iterations : 0);
+        }
+
         private void Redraw()
         {
             if (ChartCanvas is null) return;
@@ -422,7 +443,13 @@ namespace WpfAppUI.Views
             bool mbUp = AppHost.Current.Status.ModbusOk;
             bool linked = plcUp || mbUp;
 
-            bool hasSignal = HasSignal();
+            double w = ChartCanvas.ActualWidth;
+            double h = ChartCanvas.ActualHeight;
+
+            // 快照只取一次（复用视图，零分配）：绘制、是否有信号、点击读数都用这一份。
+            IReadOnlyList<TrendPoint> series = IsLive ? _state.Trend.GetTrendSnapshot() : _hist;
+
+            bool hasSignal = HasSignal(series);
 
             // 有真实数据且链路在线，才自动从"历史文件"切到"实时采集"（操作员手动选过就不动他）。
             if (!_state.UserPick && !IsLive && hasSignal && linked)
@@ -433,29 +460,13 @@ namespace WpfAppUI.Views
                 SaveState();
             }
 
-            double w = ChartCanvas.ActualWidth;
-            double h = ChartCanvas.ActualHeight;
-
-            List<TrendPoint> series;
-            if (IsLive)
-            {
-                var points = _state.Trend.GetTrendSnapshot();
-                // 不能只保留“最近 120 秒”了：放大/平移要能回看更早的点，所以整段交给绘制层，
-                // 由 SeriesWindow + PlotLine 只画窗口内的部分。
-                series = new List<TrendPoint>(points.Length);
-                series.AddRange(points);
-            }
-            else
-            {
-                series = _hist;
-            }
             _lastSeries = series;   // 点击读数要用到当前这批点
 
             if (w >= 80 && h >= 60)
             {
                 if (series.Count < 2)
                 {
-                    ChartCanvas.Children.Clear();
+                    TrendPainter.BeginFrame(ChartCanvas);
                     EmptyHint.Visibility = Visibility.Visible;
                     EmptyHint.Text = IsLive
                         ? (Localization.Lang.IsEnglish
@@ -470,7 +481,7 @@ namespace WpfAppUI.Views
                 else
                 {
                     EmptyHint.Visibility = Visibility.Collapsed;
-                    ChartCanvas.Children.Clear();
+                    TrendPainter.BeginFrame(ChartCanvas);
                     if (RbAll?.IsChecked == true) DrawStacked(series, w, h);
                     else DrawSingle(series, w, h);
                 }
@@ -480,11 +491,10 @@ namespace WpfAppUI.Views
             UpdateTexts(series, linked, mbUp);
         }
 
-        private bool HasSignal()
+        private static bool HasSignal(IReadOnlyList<TrendPoint> snap)
         {
-            var snap = _state.Trend.GetTrendSnapshot();
-            int from = Math.Max(0, snap.Length - 6);
-            for (int i = from; i < snap.Length; ++i)
+            int from = Math.Max(0, snap.Count - 6);
+            for (int i = from; i < snap.Count; ++i)
             {
                 var pt = snap[i];
                 double sum = 0;
@@ -501,7 +511,7 @@ namespace WpfAppUI.Views
             return false;
         }
 
-        private void UpdateTexts(List<TrendPoint> series, bool linked, bool mbUp)
+        private void UpdateTexts(IReadOnlyList<TrendPoint> series, bool linked, bool mbUp)
         {
             string src = _state.Trend.TrendSourceBrief ?? "";
             var en = Localization.Lang.IsEnglish;
@@ -547,11 +557,11 @@ namespace WpfAppUI.Views
         }
 
         // ---- 取某一通道在数据里的实际范围（自适应用）----
-        private static bool DataRange(List<TrendPoint> series, Func<TrendPoint, double> sel,
+        private static bool DataRange(IReadOnlyList<TrendPoint> series, Func<TrendPoint, double> sel,
                                       out double mn, out double mx)
             => TrendPainter.DataRange(series, sel, out mn, out mx);
 
-        private void RangeFor(int chan, List<TrendPoint> series, out double mn, out double mx)
+        private void RangeFor(int chan, IReadOnlyList<TrendPoint> series, out double mn, out double mx)
         {
             Func<TrendPoint, double> sel = chan == 1 ? p => p.Temperature
                 : chan == 2 ? p => p.Flow : p => p.Pressure;
@@ -569,7 +579,7 @@ namespace WpfAppUI.Views
             }
         }
 
-        private void SeriesWindow(List<TrendPoint> series, out long startTs, out long spanMs, bool ignoreZoom = false)
+        private void SeriesWindow(IReadOnlyList<TrendPoint> series, out long startTs, out long spanMs, bool ignoreZoom = false)
             => _vp.SeriesWindow(series, IsLive, AppHost.Current.Cond.TimeWindowSec, out startTs, out spanMs, ignoreZoom);
 
         /// <summary>画网格 + 左侧刻度 + 底部时间刻度。</summary>
@@ -585,7 +595,7 @@ namespace WpfAppUI.Views
         internal static string TimeTickLabel(long spanMs, int index, long startTs)
             => TrendPainter.TimeTickLabel(spanMs, index, startTs);
 
-        private void PlotLine(Canvas c, List<TrendPoint> series, Func<TrendPoint, double> sel, Brush brush,
+        private void PlotLine(Canvas c, IReadOnlyList<TrendPoint> series, Func<TrendPoint, double> sel, Brush brush,
                               double left, double top, double plotW, double plotH,
                               double mn, double mx, long startTs, long spanMs)
             => TrendPainter.PlotLine(c, series, sel, brush, left, top, plotW, plotH, mn, mx, startTs, spanMs);
@@ -781,15 +791,15 @@ namespace WpfAppUI.Views
 
             var box = new Border
             {
-                Background = Hmi.Themes.ThemeBrushes.Get("Card.Background.Brush"),
-                BorderBrush = Hmi.Themes.ThemeBrushes.Get("Divider.Line.Brush"),
+                Background = Hmi.Themes.ThemeBrushes.Get("Ui.Surface.Card"),
+                BorderBrush = Hmi.Themes.ThemeBrushes.Get("Ui.Line.Border"),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(6, 4, 6, 4),
                 Child = new TextBlock
                 {
                     Text = head + "\n" + tail,
                     FontSize = 11,
-                    Foreground = Hmi.Themes.ThemeBrushes.Get("Primary.Text.Brush")
+                    Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.Text.Primary")
                 }
             };
             box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -806,7 +816,7 @@ namespace WpfAppUI.Views
             c.Children.Add(box);
         }
 
-        private void DrawSingle(List<TrendPoint> series, double w, double h)
+        private void DrawSingle(IReadOnlyList<TrendPoint> series, double w, double h)
         {
             const double left = 64, right = 14, top = 16, bottom = 28;
             double plotW = w - left - right;
@@ -838,7 +848,7 @@ namespace WpfAppUI.Views
         /// 「全部」= 上压力 / 中流量 / 下温度三条横向分格，各自独立纵轴。
         /// 旧的归一化叠加（三条都压到 0~100%）看不出哪个通道真的在动，已经删掉。
         /// </summary>
-        private void DrawStacked(List<TrendPoint> series, double w, double h)
+        private void DrawStacked(IReadOnlyList<TrendPoint> series, double w, double h)
         {
             // gap 必须容下「上一条带底部的 X 轴时刻文字（带底下 4~19 px）」与
             // 「下一条带顶端的第一个 Y 刻度（带顶上方 8 px）」两段，否则三格会互相压字：
@@ -887,7 +897,7 @@ namespace WpfAppUI.Views
         }
 
         /// <summary>小看板：三块独立小曲线，各自按自身数据范围画（固定 120 秒窗口）。</summary>
-        private void DrawMinis(List<TrendPoint> series)
+        private void DrawMinis(IReadOnlyList<TrendPoint> series)
         {
             if (MiniPanel is null || MiniPanel.Visibility != Visibility.Visible) return;
 
@@ -906,7 +916,7 @@ namespace WpfAppUI.Views
             DrawMini(MiniT, series, p => p.Temperature, TempBrush, 1);
         }
 
-        private void DrawMini(Canvas? c, List<TrendPoint> series, Func<TrendPoint, double> sel, Brush brush, int chan)
+        private void DrawMini(Canvas? c, IReadOnlyList<TrendPoint> series, Func<TrendPoint, double> sel, Brush brush, int chan)
         {
             if (c is null) return;
             SeriesWindow(series, out long startTs, out long spanMs, true);   // 小看板固定 120 秒窗口，不看主图缩放

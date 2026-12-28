@@ -9,15 +9,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
         <Style x:Key="LocCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource Ui.Radius.Card}"/>
+            <Setter Property="Effect" Value="{DynamicResource Ui.Card.Shadow}"/>
         </Style>
         <Style x:Key="LocTh" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Secondary}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="LocName" TargetType="TextBlock">
@@ -34,15 +35,16 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="LocReadoutBox" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Panel.Background.Brush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="Background" Value="{DynamicResource Ui.Surface.Panel}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource Ui.Radius.Card}"/>
+            <Setter Property="Effect" Value="{DynamicResource Ui.Card.Shadow}"/>
             <Setter Property="Padding" Value="11,9"/>
         </Style>
         <Style x:Key="LocReadoutK" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Secondary}"/>
         </Style>
         <Style x:Key="LocReadoutV" TargetType="TextBlock">
             <Setter Property="FontSize" Value="19"/>
@@ -52,7 +54,7 @@
         </Style>
         <Style x:Key="LocHint" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Secondary}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
     </UserControl.Resources>
@@ -71,10 +73,10 @@
         <!-- 原点提示（原型 .callout.warn → loc.homeWarn，一条） -->
         <Border Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,12" Padding="11,9"
                 Background="{DynamicResource Ui.Callout.Warn.Background}"
-                BorderBrush="{DynamicResource Warn.State.Brush}" BorderThickness="2,0,0,0"
+                BorderBrush="{DynamicResource Ui.State.Warn}" BorderThickness="2,0,0,0"
                 CornerRadius="7">
             <TextBlock TextWrapping="Wrap" FontSize="11.5"
-                       Foreground="{DynamicResource Warn.State.Brush}"
+                       Foreground="{DynamicResource Ui.State.Warn}"
                        Text="上电后原点尚未建立时，绝对定位可能不生效：机构只旋转、不前进/不升高。先点「设备归位」再定位。"/>
         </Border>
 
@@ -87,7 +89,7 @@
                 </Grid.RowDefinitions>
 
                 <Border Grid.Row="0" Padding="12,0" MinHeight="38"
-                        BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,0,0,1">
+                        BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="0,0,0,1">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -96,11 +98,11 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="位置定位" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="1" Margin="9,0,0,0" FontSize="11" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Gray.Text.Brush}"
+                                   Foreground="{DynamicResource Ui.Text.Secondary}"
                                    Text="十进制整数，不支持小数和负数；50 单位 ≈ 1 厘米"/>
                         <Button Grid.Column="2" Style="{StaticResource LocBtnSm}" Click="BtnOrigin_Click"
-                                Foreground="{DynamicResource Warn.State.Brush}"
-                                BorderBrush="{DynamicResource Warn.State.Brush}"
+                                Foreground="{DynamicResource Ui.State.Warn}"
+                                BorderBrush="{DynamicResource Ui.State.Warn}"
                                 Background="Transparent"
                                 ToolTip="回原点：把当前机构归位（原「原点」按钮）">
                             <StackPanel Orientation="Horizontal">
@@ -126,11 +128,10 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <Border Grid.Row="0" Grid.ColumnSpan="5" Background="{DynamicResource Panel.Background.Brush}"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,0,0,1">
+                        <Border Grid.Row="0" Grid.ColumnSpan="5" Background="{DynamicResource Ui.Surface.Panel}"
+                                BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="0,0,0,1">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="150"/>
@@ -179,24 +180,17 @@
                                  Text="{Binding D_Data7, UpdateSourceTrigger=PropertyChanged}"/>
                         <TextBlock Grid.Row="4" Grid.Column="2" Text="—" Style="{StaticResource LocTh}" Margin="10,0"/>
                         <TextBlock Grid.Row="4" Grid.Column="3" Text="—" Style="{StaticResource LocTh}" Margin="10,0"/>
-
-                        <!-- 热容系数：同列只有一格，无单位 -->
-                        <TextBlock Grid.Row="5" Grid.Column="0" Text="热容系数" Style="{StaticResource LocName}" Margin="10,5,0,5"/>
-                        <TextBox Grid.Row="5" Grid.Column="1" Style="{StaticResource LocInput}" Margin="10,5"
-                                 Text="{Binding HeatCapacity, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Grid.Row="5" Grid.Column="2" Text="—" Style="{StaticResource LocTh}" Margin="10,0"/>
-                        <TextBlock Grid.Row="5" Grid.Column="3" Text="—" Style="{StaticResource LocTh}" Margin="10,0"/>
                     </Grid>
 
-                    <Border Padding="12,10" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,1,0,0">
+                    <Border Padding="12,10" BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="0,1,0,0">
                         <WrapPanel>
                             <Button Style="{StaticResource UiBtnPrimary}" Content="↑ 下发坐标" Margin="0,0,8,0" Padding="12,4"
                                     Click="BtnSend_Click"
                                     ToolTip="只把八个坐标下发给设备，本地配置文件不动"/>
                             <Button Content="读取坐标" Margin="0,0,8,0" Padding="12,4" Click="BtnReadIni_Click"
-                                    ToolTip="从本地配置文件读回坐标与热容系数，只填界面，不下发设备"/>
+                                    ToolTip="从本地配置文件读回坐标，只填界面，不下发设备"/>
                             <Button Content="保存坐标" Margin="0,0,10,0" Padding="12,4" Click="BtnSaveIni_Click"
-                                    ToolTip="只把坐标和热容系数存到本地，不下发设备，设备离线也能存"/>
+                                    ToolTip="只把坐标存到本地，不下发设备，设备离线也能存"/>
                             <TextBlock Style="{StaticResource LocHint}" VerticalAlignment="Center"
                                        Text="热流距上限 12000（50 单位 ≈ 1 厘米），超出时按上限下发并回填界面"/>
                         </WrapPanel>
@@ -214,7 +208,7 @@
                 </Grid.RowDefinitions>
 
                 <Border Grid.Row="0" Padding="12,0" MinHeight="38"
-                        BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,0,0,1">
+                        BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="0,0,0,1">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -229,9 +223,9 @@
                                     <TextBlock Text="刷新" Margin="5,0,0,0"/>
                                 </StackPanel>
                             </Button>
-                            <Border Background="{DynamicResource Ui.Tag.Success.Background}" CornerRadius="10"
+                            <Border Background="{DynamicResource Ui.State.Ok.Soft}" CornerRadius="10"
                                     Padding="7,1" Height="19" VerticalAlignment="Center">
-                                <TextBlock Text="在线" FontSize="11" Foreground="{DynamicResource Ok.State.Brush}"/>
+                                <TextBlock Text="在线" FontSize="11" Foreground="{DynamicResource Ui.State.Ok}"/>
                             </Border>
                         </StackPanel>
                     </Grid>
@@ -285,6 +279,6 @@
 
         <!-- 结果提示：下发 / 读取 / 保存的操作文案 -->
         <TextBlock x:Name="ResultText" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0" TextWrapping="Wrap"
-                   Foreground="{DynamicResource Gray.Text.Brush}" Text="尚未下发。"/>
+                   Foreground="{DynamicResource Ui.Text.Secondary}" Text="尚未下发。"/>
     </Grid>
 </UserControl>

@@ -21,6 +21,7 @@ namespace WpfAppUI.Views
             ShowPaths();
             ShowVersion();
             ShowTheme();
+            ShowLang();
             // 页面由 Nav 缓存，订阅放 Loaded、退订放 Unloaded，避免重复挂
             Loaded += (_, _) =>
             {
@@ -35,6 +36,7 @@ namespace WpfAppUI.Views
         {
             ShowPaths();
             ShowVersion();
+            ShowLang();
         }
 
         private void ShowPaths()
@@ -66,6 +68,25 @@ namespace WpfAppUI.Views
             // 语言本期只做中文，两个按钮都按"当前状态"显示，English 保持禁用
             BtnLangZh.Style = (Style)FindResource("UiBtnPrimary");
             BtnLangEn.Style = (Style)FindResource("UiBtnSm");
+        }
+
+        // 中英切换：设置页这两个按钮是唯一入口。Lang.Set 会把所有窗口里 XAML 上的
+        // 中文字面量整块换成英文（切回中文用最初的字面量还原），不用重启。
+        private void PickLangZh(object sender, RoutedEventArgs e) => SetLang(UiLang.Zh);
+        private void PickLangEn(object sender, RoutedEventArgs e) => SetLang(UiLang.En);
+
+        private void SetLang(UiLang target)
+        {
+            Lang.Set(target);
+            ShowLang();
+        }
+
+        /// <summary>当前语言那个按钮高亮，另一个用弱样式（与主题按钮同一套视觉）。</summary>
+        private void ShowLang()
+        {
+            var english = Lang.IsEnglish;
+            BtnLangZh.Style = (Style)FindResource(english ? "UiBtnSm" : "UiBtnPrimary");
+            BtnLangEn.Style = (Style)FindResource(english ? "UiBtnPrimary" : "UiBtnSm");
         }
 
         private void PickLight(object sender, RoutedEventArgs e) => ApplyTheme("Light");

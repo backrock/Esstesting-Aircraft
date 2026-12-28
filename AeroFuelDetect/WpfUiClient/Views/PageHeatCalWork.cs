@@ -60,7 +60,7 @@ namespace WpfAppUI.Views
 
                     // ---- 5 燃烧计时（热流，页面配置），只记数据，不含热电偶 ----
                     case 5:
-                        if (Enter(5)) WaitSeconds(System.Math.Clamp(Cond.HeatBurnSeconds, 0, 3600), "热流段", thermoAverage: false);
+                        if (Enter(5)) WaitSeconds(System.Math.Clamp(Cond.HeatBurnSeconds, 0, 3600), "热流段", thermoAverage: false, report: true);
                         if (WaitUp()) Stage = 6;
                         break;
 

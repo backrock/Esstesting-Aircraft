@@ -154,7 +154,15 @@ namespace WpfAppUI.Services
                     StepElapsedMs = active && StepStartTick > 0 ? Environment.TickCount64 - StepStartTick : 0,
                     StepNames = def?.Steps.Select(s => FlowDefinitions.HintedName(s.Name, cond)).ToArray()
                                 ?? Array.Empty<string>(),
-                    Segment = inRange ? ActiveSegment : null
+                    Segment = inRange ? ActiveSegment : null,
+                    // 显示用段：按步号区间算（5 段一步一段），从本段第一步（含切位、等位那几步）就成立。
+                    // 只有真在跑/收尾时给——段胶囊按 PlanIndex，看板按 PlanKind，业务段 ActiveSegment 不动。
+                    PlanKind = (phase is TestFlowPhase.Running or TestFlowPhase.Stopping) && inRange
+                        ? FlowDefinitions.BoardKindAt(def, step)
+                        : "",
+                    PlanIndex = (phase is TestFlowPhase.Running or TestFlowPhase.Stopping) && inRange
+                        ? FlowDefinitions.SegmentOf(def, step).Index - 1
+                        : -1
                 };
             }
         }

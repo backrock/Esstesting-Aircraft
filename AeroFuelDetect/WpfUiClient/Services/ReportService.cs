@@ -67,19 +67,11 @@ namespace WpfAppUI.Services
                 rows ??= Array.Empty<SampleRow>();
                 var baseDir = AppContext.BaseDirectory;
 
-                // 模板属于资源文件，只在 Assets 下放一份（不进 Ui\config）；旧的 bin 路径保留兼容，找到就用。
-                string? template = null;
-                foreach (var cand in new[]
-                {
-                    Path.Combine(baseDir, "Assets", "Legacy", "检测报告.xlsx"),
-                    Path.Combine(baseDir, "..", "Assets", "Legacy", "检测报告.xlsx"),
-                    Path.Combine(baseDir, "检测报告.xlsx"),
-                    Path.Combine(baseDir, "Ui", "config", "检测报告.xlsx")
-                })
-                {
-                    if (File.Exists(cand)) { template = cand; break; }
-                }
-                template ??= Path.Combine(baseDir, "..", "Assets", "Legacy", "检测报告.xlsx");
+                // 模板只在 Assets\Legacy 放一份：Debug-x64 直接吃源码目录（bin 的上一级，csproj 只在
+                // 非 Debug-x64 时才把它复制到输出目录），所以两种落位各试一次即可。
+                var template = Path.Combine(baseDir, "Assets", "Legacy", "检测报告.xlsx");
+                if (!File.Exists(template))
+                    template = Path.GetFullPath(Path.Combine(baseDir, "..", "Assets", "Legacy", "检测报告.xlsx"));
                 if ((mode == "sample" || mode == "cal") && !File.Exists(template))
                     return (false, "", "报告模板不存在：" + template);
 

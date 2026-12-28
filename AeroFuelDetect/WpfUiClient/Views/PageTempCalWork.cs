@@ -59,7 +59,7 @@ namespace WpfAppUI.Views
 
                     // ---- 5 燃烧计时（热电偶，页面配置），本流程唯一算热电偶平均值的一段 ----
                     case 5:
-                        if (Enter(5)) WaitSeconds(System.Math.Clamp(Cond.CalBurnSeconds, 0, 3600), "温度段", thermoAverage: true);
+                        if (Enter(5)) WaitSeconds(System.Math.Clamp(Cond.CalBurnSeconds, 0, 3600), "温度段", thermoAverage: true, report: true);
                         if (WaitUp()) Stage = 6;
                         break;
 

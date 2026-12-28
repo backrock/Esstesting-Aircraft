@@ -53,7 +53,7 @@ namespace WpfAppUI.Views
         /// 缩放只改窗口宽度，拖动改的是“落后最新多少秒”，松手后保持落差继续往前滑。
         /// ignoreZoom=true 只给底部小看板用（固定 120 秒窗口，不看主图缩放）。
         /// </summary>
-        internal void SeriesWindow(List<TrendPoint> series, bool live, int windowSec,
+        internal void SeriesWindow(IReadOnlyList<TrendPoint> series, bool live, int windowSec,
                                    out long startTs, out long spanMs, bool ignoreZoom = false)
         {
             long firstTs = series[0].Ts;

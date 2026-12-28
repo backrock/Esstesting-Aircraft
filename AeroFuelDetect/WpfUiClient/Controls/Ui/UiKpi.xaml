@@ -7,23 +7,23 @@
     <StackPanel>
         <TextBlock Text="{Binding Label, ElementName=Root}"
                    FontSize="{DynamicResource Font.Caption.Size}"
-                   Foreground="{DynamicResource Gray.Text.Brush}"
+                   Foreground="{DynamicResource Ui.Text.Secondary}"
                    TextTrimming="CharacterEllipsis" />
         <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
             <TextBlock Text="{Binding Value, ElementName=Root}"
                        FontFamily="{DynamicResource Font.Mono.Family}"
                        FontSize="{DynamicResource Font.Display.Size}"
                        FontWeight="SemiBold"
-                       Foreground="{DynamicResource Primary.Text.Brush}" />
+                       Foreground="{DynamicResource Ui.Text.Primary}" />
             <TextBlock Text="{Binding Unit, ElementName=Root}"
                        Margin="4,0,0,2" VerticalAlignment="Bottom"
                        FontSize="{DynamicResource Font.Caption.Size}"
-                       Foreground="{DynamicResource Gray.Text.Brush}" />
+                       Foreground="{DynamicResource Ui.Text.Secondary}" />
         </StackPanel>
         <TextBlock Text="{Binding Note, ElementName=Root}"
                    Margin="0,2,0,0"
                    FontSize="{DynamicResource Font.Caption.Size}"
-                   Foreground="{DynamicResource Gray.Text.Brush}"
+                   Foreground="{DynamicResource Ui.Text.Secondary}"
                    TextTrimming="CharacterEllipsis" />
     </StackPanel>
 </UserControl>

@@ -75,7 +75,7 @@ namespace WpfAppUI.Views
             {
                 var choice = AskDraftConflict(draft);
                 if (choice == 0) return;                    // 取消
-                if (choice == 1) runs.Archive(draft);       // 存档：留着，状态仍是未开始
+                if (choice == 1) runs.SaveInfo(draft);      // 存档：留着，状态仍是未开始（和信息页「存档」同一条路径）
                 else if (choice == 2)
                 {
                     if (!ConfirmDiscard(draft)) return;     // 覆盖 = 删旧目录，二次确认

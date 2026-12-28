@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 样品测试页（PageSampleRun）的后台事务 —— MAIN 流程全在这里跑
 //
 // 这个页面就两个文件：PageSampleRun.xaml.cs（只摆控件、刷显示）＋ 本文件（后台事务）。
@@ -74,7 +74,7 @@ namespace WpfAppUI.Views
 
                     // ---- 5 温度段（页面设定），试验段；全流程唯一算热电偶平均值的一段 ----
                     case 5:
-                        if (Enter(5)) WaitSeconds(SecondsOf("temp"), "温度段", thermoAverage: true);
+                        if (Enter(5)) WaitSeconds(SecondsOf("temp"), "温度段", thermoAverage: true, report: false);
                         if (WaitUp()) Stage = 6;
                         break;
 
@@ -92,7 +92,7 @@ namespace WpfAppUI.Views
 
                     // ---- 8 热流段（页面设定），试验段；只记数据，热电偶平均值不算 ----
                     case 8:
-                        if (Enter(8)) WaitSeconds(SecondsOf("heat"), "热流段", thermoAverage: false);
+                        if (Enter(8)) WaitSeconds(SecondsOf("heat"), "热流段", thermoAverage: false, report: false);
                         if (WaitUp()) Stage = 9;
                         break;
 
@@ -110,7 +110,7 @@ namespace WpfAppUI.Views
 
                     // ---- 11 样品段（按试验时长），试验段；只记数据，热电偶平均值不算 ----
                     case 11:
-                        if (Enter(11)) WaitSeconds(SecondsOf("sample"), "样品段", thermoAverage: false);
+                        if (Enter(11)) WaitSeconds(SecondsOf("sample"), "样品段", thermoAverage: false, report: true);
                         if (WaitUp()) Stage = 12;
                         break;
 
@@ -126,9 +126,9 @@ namespace WpfAppUI.Views
                         if (GateUp("ack_heat")) Stage = 14;
                         break;
 
-                    // ---- 14 第二热流段（页面设定），试验段；只记数据，热电偶平均值不算 ----
+                    // ---- 14 第二热流段（页面设定），回段：照样落盘，但不进报告表格、不算热电偶平均值 ----
                     case 14:
-                        if (Enter(14)) WaitSeconds(SecondsOf("heat"), "热流段", thermoAverage: false);
+                        if (Enter(14)) WaitSeconds(SecondsOf("heat"), "热流段", thermoAverage: false, report: false);
                         if (WaitUp()) Stage = 15;
                         break;
 
@@ -144,9 +144,9 @@ namespace WpfAppUI.Views
                         if (GateUp("ack_temp")) Stage = 17;
                         break;
 
-                    // ---- 17 第二温度段（页面设定），试验段；热电偶平均值只算一次，这里只记数据 ----
+                    // ---- 17 第二温度段（页面设定），回段：照样落盘，但不进报告表格、不算热电偶平均值 ----
                     case 17:
-                        if (Enter(17)) WaitSeconds(SecondsOf("temp"), "温度段", thermoAverage: false);
+                        if (Enter(17)) WaitSeconds(SecondsOf("temp"), "温度段", thermoAverage: false, report: false);
                         if (WaitUp()) Stage = 18;
                         break;
 
@@ -161,3 +161,4 @@ namespace WpfAppUI.Views
         }
     }
 }
+

@@ -38,7 +38,13 @@ namespace WpfAppUI.ViewModels
         public string PlcEndCode { get => _plcEndCode; set => Set(ref _plcEndCode, value); }
 
         private string _deviceState = "未连接";
-        public string DeviceState { get => _deviceState; set => Set(ref _deviceState, value); }
+        /// <summary>设备状态串：显示时按当前语言翻。通讯建立后写进来的是已经翻好的串，
+        /// 再翻一次查不到词条会原样返回，所以两种来源都安全。</summary>
+        public string DeviceState
+        {
+            get => Localization.Lang.Translate(_deviceState);
+            set => Set(ref _deviceState, value);
+        }
 
         private string _csvPath = "";
         public string CsvPath { get => _csvPath; set => Set(ref _csvPath, value); }

@@ -1,12 +1,16 @@
 // =============================================================================
 // AverageViewModel：两组“平均值”的显示与口径
-//   1. 顶部「每个热电偶温度平均值℃」（旧 LabelW3..W8）：
-//      试验到位 120 s 后按采集行累计，由 CoreBridge 的段累加器结算后推过来（SetComputedAverages）；
-//      AVG = T2..T6 五个的平均（旧 LabelW8）。段结束后 freeze，此后定版不再变。
+//   1. 顶部「热电偶平均值℃」格子（旧 LabelW8）：
+//      2026-12-28 起直接显示实时值——取最新一帧 2#~6# 五路的平均，与旁边七格同步刷新；
+//      同时段末仍由 CoreBridge 的段累加器结算一份定版均值（SetComputedAverages / AvgFive），
+//      报告与结果页取的是那一份，界面这一格不再等满 120 秒。
 //   2. 表格每秒那一行用的「秒平均」（SetSecondAverages）：按 1 秒窗口对 T1~T7 求平均。
 //
 // 这里只做显示与口径，不扫表格、不累加；累加在 CoreBridge（每收一帧就累加一次）。
 // 与实时值的联动：CaptureActive 由实时值那块持有，变 false 时秒平均回到 "--"。
+//
+// 七个通道做成数组 + 一份静态属性名表，不再为每个通道各写一个字段和一次 OnPropertyChanged；
+// 两次喂值都用 Thermocouples 一个参数（原来 7 个 / 9 个）。
 // =============================================================================
 using System;
 using System.ComponentModel;
@@ -16,6 +20,31 @@ namespace WpfAppUI.ViewModels
 {
     public sealed class AverageViewModel : NotifyVm
     {
+        private const int N = Thermocouples.Count;   // 7 路热电偶
+
+        // 停采/复位时要刷新的属性名，事件里只读这一份，不再每次 new 数组。
+        private static readonly string[] AllDisplayNames =
+        {
+            nameof(AvgT1Display), nameof(AvgT2Display), nameof(AvgT3Display),
+            nameof(AvgT4Display), nameof(AvgT5Display), nameof(AvgT6Display), nameof(AvgT7Display),
+            nameof(AvgFiveDisplay),
+            nameof(SecAvgT1Display), nameof(SecAvgT2Display), nameof(SecAvgT3Display),
+            nameof(SecAvgT4Display), nameof(SecAvgT5Display), nameof(SecAvgT6Display), nameof(SecAvgT7Display)
+        };
+
+        private static readonly string[] AvgReadinessNames =
+        {
+            nameof(AvgReady), nameof(AvgT1Display), nameof(AvgT2Display), nameof(AvgT3Display),
+            nameof(AvgT4Display), nameof(AvgT5Display), nameof(AvgT6Display), nameof(AvgT7Display),
+            nameof(AvgFiveDisplay)
+        };
+
+        private static readonly string[] SecAvgNames =
+        {
+            nameof(SecAvgT1Display), nameof(SecAvgT2Display), nameof(SecAvgT3Display),
+            nameof(SecAvgT4Display), nameof(SecAvgT5Display), nameof(SecAvgT6Display), nameof(SecAvgT7Display)
+        };
+
         private readonly LiveValuesViewModel _live;
         private readonly Action _resetAccumulators;
         private readonly Action<string> _log;
@@ -31,69 +60,73 @@ namespace WpfAppUI.ViewModels
 
         private void OnLiveChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName != nameof(LiveValuesViewModel.CaptureActive)) return;
-            if (!_live.CaptureActive) _secAvgSet = false;
-            foreach (var n in new[]
-                     {
-                         nameof(AvgT1Display), nameof(AvgT2Display), nameof(AvgT3Display),
-                         nameof(AvgT4Display), nameof(AvgT5Display), nameof(AvgT6Display), nameof(AvgT7Display),
-                         nameof(AvgFiveDisplay),
-                         nameof(SecAvgT1Display), nameof(SecAvgT2Display), nameof(SecAvgT3Display),
-                         nameof(SecAvgT4Display), nameof(SecAvgT5Display), nameof(SecAvgT6Display), nameof(SecAvgT7Display)
-                     })
+            switch (e.PropertyName)
             {
-                OnPropertyChanged(n);
+                // 顶部「热电偶平均值」自 2026-12-28 起显示实时值（2#~6# 平均），
+                // 所以这五路里任何一路变化、或 PLC 通断状态变化，都要重算这一格。
+                case nameof(LiveValuesViewModel.T2):
+                case nameof(LiveValuesViewModel.T3):
+                case nameof(LiveValuesViewModel.T4):
+                case nameof(LiveValuesViewModel.T5):
+                case nameof(LiveValuesViewModel.T6):
+                case nameof(LiveValuesViewModel.PlcOk):
+                    OnPropertyChanged(nameof(AvgFiveDisplay));
+                    return;
+
+                case nameof(LiveValuesViewModel.CaptureActive):
+                    if (!_live.CaptureActive) _secAvgSet = false;
+                    Raise(AllDisplayNames);
+                    return;
+
+                default:
+                    return;
             }
         }
 
-        // 旧 Form1D 第二行「每个热电偶温度平均值℃」：试验开始 120 s 后按采集行累计，
-        // 与旧工程跳过前 120 s 再累加的口径一致；AvgFive 即旧 LabelW8（T2..T6 五个平均）。
-        private double _avgT1; public double AvgT1 { get => _avgT1; private set { if (Set(ref _avgT1, value)) OnPropertyChanged(nameof(AvgT1Display)); } }
-        private double _avgT2; public double AvgT2 { get => _avgT2; private set { if (Set(ref _avgT2, value)) OnPropertyChanged(nameof(AvgT2Display)); } }
-        private double _avgT3; public double AvgT3 { get => _avgT3; private set { if (Set(ref _avgT3, value)) OnPropertyChanged(nameof(AvgT3Display)); } }
-        private double _avgT4; public double AvgT4 { get => _avgT4; private set { if (Set(ref _avgT4, value)) OnPropertyChanged(nameof(AvgT4Display)); } }
-        private double _avgT5; public double AvgT5 { get => _avgT5; private set { if (Set(ref _avgT5, value)) OnPropertyChanged(nameof(AvgT5Display)); } }
-        private double _avgT6; public double AvgT6 { get => _avgT6; private set { if (Set(ref _avgT6, value)) OnPropertyChanged(nameof(AvgT6Display)); } }
-        private double _avgT7; public double AvgT7 { get => _avgT7; private set { if (Set(ref _avgT7, value)) OnPropertyChanged(nameof(AvgT7Display)); } }
-        private double _avgFive; public double AvgFive { get => _avgFive; private set => Set(ref _avgFive, value); }
-
-        // 第二行“每个热电偶温度平均值”：按 1 秒窗口对 T1~T7 分别求平均，
-        // 表格每秒追加的也是这一组值，不再用累计平均。
-        private double _secAvgT1, _secAvgT2, _secAvgT3, _secAvgT4, _secAvgT5, _secAvgT6, _secAvgT7;
-        private bool _secAvgSet;
-
-        public void SetSecondAverages(double t1, double t2, double t3, double t4, double t5, double t6, double t7)
+        private void Raise(string[] names)
         {
-            _secAvgT1 = t1; _secAvgT2 = t2; _secAvgT3 = t3; _secAvgT4 = t4;
-            _secAvgT5 = t5; _secAvgT6 = t6; _secAvgT7 = t7;
-            _secAvgSet = true;
-            OnPropertyChanged(nameof(SecAvgT1Display));
-            OnPropertyChanged(nameof(SecAvgT2Display));
-            OnPropertyChanged(nameof(SecAvgT3Display));
-            OnPropertyChanged(nameof(SecAvgT4Display));
-            OnPropertyChanged(nameof(SecAvgT5Display));
-            OnPropertyChanged(nameof(SecAvgT6Display));
-            OnPropertyChanged(nameof(SecAvgT7Display));
+            foreach (var n in names) OnPropertyChanged(n);
         }
 
+        private static string F1(double v) => v.ToString("F1", CultureInfo.InvariantCulture);
+
+        // ---- 1. 顶部「每个热电偶温度平均值」：段累加器结算后推过来，定版后不再变 ----
+        // 旧 Form1D 第二行口径：试验开始 120 s 后按采集行累计（CoreBridge 侧累加），
+        // AvgFive 即旧 LabelW8（T2..T6 五个平均）。
+        private readonly double[] _avg = new double[N];
         private bool _avgFrozen;
+        private bool _avgReady;
+
+        public double AvgFive { get; private set; }
+
+        /// <summary>本段是否已经有可用的平均值（有数据才显示，段结束后保持显示）。</summary>
+        public bool AvgReady => _avgReady;
 
         /// <summary>
         /// 顶部「热电偶平均值」：数值由 CoreBridge 的段累加器（每收一帧就各自累加）结算后推过来，
-        /// 本方法只负责显示，不再回扫表格。T1 只累加 T1、T2 只累加 T2……7 个通道各自成均值，
-        /// AVG 取 T2~T6 五个的平均。n = 本段实际累到多少帧（300 ms 一帧）。
-        /// freeze=true 表示段已结束（倒计时归零后再结算这一条），此后显示定版不再变。
+        /// 本方法只负责显示，不再回扫表格。7 个通道各自成均值，AVG 取 T2~T6 五个的平均。
+        /// n = 本段实际累到多少帧（300 ms 一帧）。freeze=true 表示段已结束，此后显示定版不再变。
         /// </summary>
-        public void SetComputedAverages(double t1, double t2, double t3, double t4,
-                                        double t5, double t6, double t7, int n, bool freeze)
+        public void SetComputedAverages(Thermocouples tc, int n, bool freeze)
         {
             if (n <= 0) return;
             // 一旦定版（本段 2 分钟结算过），两个页面都不再改，一直到流程结束 / 下一次「开始试验」。
             if (_avgFrozen) return;
-            AvgT1 = t1; AvgT2 = t2; AvgT3 = t3; AvgT4 = t4;
-            AvgT5 = t5; AvgT6 = t6; AvgT7 = t7;
-            AvgFive = (AvgT2 + AvgT3 + AvgT4 + AvgT5 + AvgT6) / 5.0;
+
+            var changed = false;
+            for (var i = 0; i < N; i++)
+            {
+                var v = tc[i];
+                if (_avg[i] == v) continue;
+                _avg[i] = v;
+                changed = true;
+            }
+            var five = tc.Mean2To6;
+            if (AvgFive != five) { AvgFive = five; changed = true; }
+
             SetAvgReady(true);
+            if (changed) Raise(AvgReadinessNames);
+
             if (freeze && !_avgFrozen)
             {
                 _avgFrozen = true;   // 热电偶段 2 分钟平均值定版
@@ -104,49 +137,73 @@ namespace WpfAppUI.ViewModels
         /// <summary>倒计时是否已归零（由 CoreBridge 每帧按第 5 步 StepElapsedMs/StepWaitMs 写入）。</summary>
         public bool AvgCountDownDone { get; set; }
 
+        /// <summary>七路定版均值的快照（报告用，T1..T7 顺序）。给一份副本，避免报告线程与 UI 抢同一份数组。</summary>
+        public double[] Averages => (double[])_avg.Clone();
+
+        private void SetAvgReady(bool ready)
+        {
+            if (_avgReady == ready) return;
+            _avgReady = ready;
+            Raise(AvgReadinessNames);
+        }
+
         /// <summary>重新开始一次试验时把平均值彻底清掉（连同冻结标志），回到 "--"。</summary>
         public void ResetAverages()
         {
             _avgFrozen = false;
             AvgCountDownDone = false;
             _resetAccumulators();      // 段累加器也归零，新一轮从 0 帧开始累
-            AvgT1 = AvgT2 = AvgT3 = AvgT4 = AvgT5 = AvgT6 = AvgT7 = 0;
+            Array.Clear(_avg);
             AvgFive = 0;
             SetAvgReady(false);
         }
 
-        private bool _avgReady;
-        /// <summary>本段是否已经有可用的平均值（有数据才显示，段结束后保持显示）。</summary>
-        public bool AvgReady => _avgReady;
-        private void SetAvgReady(bool ready)
+        // ---- 2. 表格每秒那一行用的秒平均：按 1 秒窗口对 T1~T7 求平均 ----
+        private readonly double[] _sec = new double[N];
+        private bool _secAvgSet;
+
+        public void SetSecondAverages(Thermocouples tc)
         {
-            if (_avgReady == ready) return;
-            _avgReady = ready;
-            foreach (var n in new[]
-                     {
-                         nameof(AvgReady), nameof(AvgT1Display), nameof(AvgT2Display), nameof(AvgT3Display),
-                         nameof(AvgT4Display), nameof(AvgT5Display), nameof(AvgT6Display), nameof(AvgT7Display),
-                         nameof(AvgFiveDisplay)
-                     })
+            var changed = false;
+            for (var i = 0; i < N; i++)
             {
-                OnPropertyChanged(n);
+                var v = tc[i];
+                if (_sec[i] == v) continue;
+                _sec[i] = v;
+                changed = true;
             }
+            _secAvgSet = true;
+            if (changed) Raise(SecAvgNames);
         }
 
-        public string AvgT1Display => AvgReady ? AvgT1.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string AvgT2Display => AvgReady ? AvgT2.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string AvgT3Display => AvgReady ? AvgT3.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string AvgT4Display => AvgReady ? AvgT4.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string AvgT5Display => AvgReady ? AvgT5.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string AvgT6Display => AvgReady ? AvgT6.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string AvgT7Display => AvgReady ? AvgT7.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string AvgFiveDisplay => AvgReady ? AvgFive.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string SecAvgT1Display => _live.CaptureActive && _secAvgSet ? _secAvgT1.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string SecAvgT2Display => _live.CaptureActive && _secAvgSet ? _secAvgT2.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string SecAvgT3Display => _live.CaptureActive && _secAvgSet ? _secAvgT3.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string SecAvgT4Display => _live.CaptureActive && _secAvgSet ? _secAvgT4.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string SecAvgT5Display => _live.CaptureActive && _secAvgSet ? _secAvgT5.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string SecAvgT6Display => _live.CaptureActive && _secAvgSet ? _secAvgT6.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string SecAvgT7Display => _live.CaptureActive && _secAvgSet ? _secAvgT7.ToString("F1", CultureInfo.InvariantCulture) : "--";
+        private string SecText(int i) => _live.CaptureActive && _secAvgSet ? F1(_sec[i]) : "--";
+
+        // 绑定路径保持不变（XAML 里绑的是这些名字）。
+        public string AvgT1Display => _avgReady ? F1(_avg[0]) : "--";
+        public string AvgT2Display => _avgReady ? F1(_avg[1]) : "--";
+        public string AvgT3Display => _avgReady ? F1(_avg[2]) : "--";
+        public string AvgT4Display => _avgReady ? F1(_avg[3]) : "--";
+        public string AvgT5Display => _avgReady ? F1(_avg[4]) : "--";
+        public string AvgT6Display => _avgReady ? F1(_avg[5]) : "--";
+        public string AvgT7Display => _avgReady ? F1(_avg[6]) : "--";
+
+        /// <summary>
+        /// 顶部「热电偶平均值」格子：2026-12-28 起直接显示实时值（用户口径“就给实时的”），
+        /// 取最新一帧 2#~6# 五路平均，与报告 AVG 同一个通道口径（旧 LabelW8），
+        /// 不再等温度段燃烧满 120 秒结算。段末结算值仍留在 AvgFive 里，报告/结果页照旧取它。
+        /// 显示规则与旁边七格一致：PLC 没应答就 "--"，不拿上一拍的旧值凑数。
+        /// </summary>
+        public string AvgFiveDisplay => _live.PlcOk ? F1(LiveMean2To6) : "--";
+
+        /// <summary>最新一帧 2#~6# 的实时平均值（报告 AVG 用的就是这五路，1#、7# 不参与）。</summary>
+        private double LiveMean2To6 => (_live.T2 + _live.T3 + _live.T4 + _live.T5 + _live.T6) / 5.0;
+
+        public string SecAvgT1Display => SecText(0);
+        public string SecAvgT2Display => SecText(1);
+        public string SecAvgT3Display => SecText(2);
+        public string SecAvgT4Display => SecText(3);
+        public string SecAvgT5Display => SecText(4);
+        public string SecAvgT6Display => SecText(5);
+        public string SecAvgT7Display => SecText(6);
     }
 }

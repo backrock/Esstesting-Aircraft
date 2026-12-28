@@ -1,11 +1,11 @@
-﻿<Page x:Class="WpfAppUI.Views.PageAcqParams"
+<Page x:Class="WpfAppUI.Views.PageAcqParams"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Title="采集参数（模块与标定）">
     <ScrollViewer>
-        <StackPanel Margin="20">
+        <StackPanel Margin="{DynamicResource Ui.Page.Margin}">
             <TextBlock Text="采集参数（Ethernet I/O 模块 + 标定）" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,6"/>
-            <TextBlock Foreground="{DynamicResource Gray.Text.Brush}" TextWrapping="Wrap" Margin="0,0,0,12"
+            <TextBlock Foreground="{DynamicResource Ui.Text.Tertiary}" TextWrapping="Wrap" Margin="0,0,0,12"
                        Text="数据源自动切换：127.0.0.1:502 从站 APP 汇总口优先，读不到自动落到 192.168.1.11/.12 主站模块，不需要手动开关。本页直接改引擎的 config\modbus.json（唯一采集配置），地址与标定改完重启程序生效。"/>
 
             <GroupBox Header="模拟量模块（压力 / 流量）">
@@ -53,7 +53,7 @@
                     <TextBlock Text="功能码 / 单元号" Grid.Row="1" Grid.Column="2" Margin="4" VerticalAlignment="Center"/>
                     <TextBox  x:Name="PtFc" Grid.Row="1" Grid.Column="3" Margin="4"/>
                     <TextBox  x:Name="PtUnit" Grid.Row="1" Grid.Column="4" Margin="4"/>
-                    <TextBlock Grid.Row="1" Grid.Column="5" Margin="8,4" Foreground="{DynamicResource Gray.Text.Brush}"
+                    <TextBlock Grid.Row="1" Grid.Column="5" Margin="8,4" Foreground="{DynamicResource Ui.Text.Tertiary}"
                                VerticalAlignment="Center" Text="PT100 为模块内部 /100，不做二次标定"/>
                 </Grid>
             </GroupBox>
@@ -69,10 +69,10 @@
                         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <TextBlock Text="" Grid.Row="0" Grid.Column="0"/>
-                    <TextBlock Text="最小值 min" Grid.Row="0" Grid.Column="1" Margin="4" Foreground="{DynamicResource Gray.Text.Brush}"/>
-                    <TextBlock Text="最大值 max" Grid.Row="0" Grid.Column="2" Margin="4" Foreground="{DynamicResource Gray.Text.Brush}"/>
-                    <TextBlock Text="原值 1" Grid.Row="0" Grid.Column="3" Margin="4" Foreground="{DynamicResource Gray.Text.Brush}"/>
-                    <TextBlock Text="原值 2" Grid.Row="0" Grid.Column="4" Margin="4" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                    <TextBlock Text="最小值 min" Grid.Row="0" Grid.Column="1" Margin="4" Foreground="{DynamicResource Ui.Text.Tertiary}"/>
+                    <TextBlock Text="最大值 max" Grid.Row="0" Grid.Column="2" Margin="4" Foreground="{DynamicResource Ui.Text.Tertiary}"/>
+                    <TextBlock Text="原值 1" Grid.Row="0" Grid.Column="3" Margin="4" Foreground="{DynamicResource Ui.Text.Tertiary}"/>
+                    <TextBlock Text="原值 2" Grid.Row="0" Grid.Column="4" Margin="4" Foreground="{DynamicResource Ui.Text.Tertiary}"/>
 
                     <TextBlock Text="压力 (bar)" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center"/>
                     <TextBox x:Name="PressureMin" Grid.Row="1" Grid.Column="1" Margin="4"/>
@@ -89,20 +89,20 @@
             </GroupBox>
 
             <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                <Button Content="保存（写 config\modbus.json）" Background="{DynamicResource Primary.Accent.Brush}"
-                        Foreground="{DynamicResource OnAccent.Text.Brush}" Click="BtnSave_Click" Margin="0,0,12,0"/>
+                <Button Content="保存（写 config\modbus.json）" Background="{DynamicResource Ui.Accent}"
+                        Foreground="{DynamicResource Ui.Text.OnAccent}" Click="BtnSave_Click" Margin="0,0,12,0"/>
                 <Button Content="刷新状态" Click="BtnRefresh_Click" Margin="0,0,12,0"/>
             </StackPanel>
 
-            <TextBlock x:Name="ResultText" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Gray.Text.Brush}"
+            <TextBlock x:Name="ResultText" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Ui.Text.Tertiary}"
                        Text="尚未刷新。"/>
 
             <GroupBox Header="模块状态（来自引擎实时快照）" Margin="0,12,0,0">
                 <TextBlock x:Name="StatusText" Margin="8" TextWrapping="Wrap" FontFamily="{DynamicResource Font.Mono.Family}"
-                           Foreground="{DynamicResource Gray.Text.Brush}" Text="—"/>
+                           Foreground="{DynamicResource Ui.Text.Tertiary}" Text="—"/>
             </GroupBox>
 
-            <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource Gray.Text.Brush}" TextWrapping="Wrap"
+            <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource Ui.Text.Tertiary}" TextWrapping="Wrap"
                        Text="说明：原值1/原值2 留 0 时 span=0，引擎退回 service.json 的 /100 换算，界面读数标为「未标定」；填了两个实测原值后自动切到两点标定。"/>
         </StackPanel>
     </ScrollViewer>

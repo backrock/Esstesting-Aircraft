@@ -36,7 +36,8 @@ namespace WpfAppUI.Services
         public ObservableCollection<SampleRow> Rows => _rows;
 
         /// <summary>
-        /// 全过程实时数据（RYDATA）：从到位那刻起，每个燃烧段每秒一条，**不显示在界面表格上**。
+        /// 全过程实时数据：从到位那刻起，每个燃烧段每秒一条，**不显示在界面表格上**。
+        /// 样品流程按段落 instances 的 raw.json（校准流程结束时导一份实时数据 xlsx）。
         /// 界面表格（Rows）只收报告数据段（燃烧满 120 秒之后的行）。
         /// </summary>
         public List<SampleRow> RawRows { get; } = new();
@@ -46,7 +47,7 @@ namespace WpfAppUI.Services
 
         /// <summary>
         /// 每秒一条全过程行追加进来时同步抛一次（UI 线程）。试验实例（RunStore）挂在 MAIN 这张表上，
-        /// 把行原样追加进该次试验的 raw.jsonl；界面看板另走 CoreBridge.RowTap，互不占用。
+        /// 把行按段追加进该次试验的 raw.json；界面看板另走 CoreBridge.RowTap，互不占用。
         /// </summary>
         public event System.Action<SampleRow>? RawRowAppended;
 

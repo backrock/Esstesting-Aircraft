@@ -11,15 +11,16 @@
          数据全部只读：读数绑 Live，进度用 Status.ElapsedMs，报告扫 RYREPT2 文件名，健康取两路在线状态。 -->
     <Page.Resources>
         <Style x:Key="DashCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource Ui.Radius.Card}"/>
+            <Setter Property="Effect" Value="{DynamicResource Ui.Card.Shadow}"/>
         </Style>
         <Style x:Key="DashCardHead" TargetType="Border">
             <Setter Property="Padding" Value="12,0"/>
             <Setter Property="MinHeight" Value="38"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
         </Style>
         <Style x:Key="DashHeadTitle" TargetType="TextBlock">
@@ -29,29 +30,30 @@
         </Style>
         <Style x:Key="DashHeadSub" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="DashTh" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="DashBtnSm" TargetType="Button" BasedOn="{StaticResource UiBtnSm}">
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="DashReadoutBox" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Panel.Background.Brush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="Background" Value="{DynamicResource Ui.Surface.Panel}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource Ui.Radius.Card}"/>
+            <Setter Property="Effect" Value="{DynamicResource Ui.Card.Shadow}"/>
             <Setter Property="Padding" Value="10,9"/>
             <Setter Property="Margin" Value="0,0,10,0"/>
         </Style>
         <Style x:Key="DashReadoutKey" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
         </Style>
         <Style x:Key="DashReadoutValue" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Consolas"/>
@@ -62,7 +64,7 @@
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="20">
+        <StackPanel Margin="{DynamicResource Ui.Page.Margin}">
 
             <!-- ① 当前试验 -->
             <Border Style="{StaticResource DashCard}">
@@ -164,11 +166,11 @@
                             <TextBlock Grid.Column="0" Text="试验进度" Style="{StaticResource DashHeadSub}" MinWidth="66"/>
                             <ProgressBar Grid.Column="1" Height="6" Margin="10,0" VerticalAlignment="Center"
                                          Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"
-                                         Background="{DynamicResource Divider.Line.Brush}"
-                                         Foreground="{DynamicResource Primary.Accent.Brush}"/>
+                                         Background="{DynamicResource Ui.Line.Border}"
+                                         Foreground="{DynamicResource Ui.Accent}"/>
                             <TextBlock Grid.Column="2" Text="{Binding ProgressPercent, StringFormat={}{0:F0}%}"
                                        FontFamily="Consolas" FontSize="11.5"
-                                       Foreground="{DynamicResource Gray.Text.Brush}"/>
+                                       Foreground="{DynamicResource Ui.Text.Tertiary}"/>
                         </Grid>
 
                         <!-- 按钮行：打开运行页（有实例才有）+ 右侧用时 -->
@@ -196,8 +198,8 @@
                     </Border>
                     <StackPanel>
                         <Border Padding="12,7" BorderThickness="0,0,0,1"
-                                Background="{DynamicResource Panel.Background.Brush}"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                Background="{DynamicResource Ui.Surface.Panel}"
+                                BorderBrush="{DynamicResource Ui.Line.Border}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="1.2*"/>
@@ -216,7 +218,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Padding="12,7" BorderThickness="0,0,0,1"
-                                            BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                            BorderBrush="{DynamicResource Ui.Line.Border}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="1.2*"/>
@@ -226,13 +228,14 @@
                                                 <ColumnDefinition Width="0.6*"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Grid.Column="0" Text="{Binding No}" FontFamily="Consolas"
-                                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                       VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="1" Text="{Binding Kind}" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="2" Text="{Binding Sample}" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="3" Text="{Binding Created}" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource Gray.Text.Brush}"/>
-                                            <Button Grid.Column="4" Content="查看" Style="{StaticResource DashBtnSm}"
-                                                    HorizontalAlignment="Left" Click="OpenReport"/>
+                                                       Foreground="{DynamicResource Ui.Text.Tertiary}"/>
+                                            <Button Grid.Column="4" Content="查看" Style="{StaticResource UiBtnGhost}"
+                                                    VerticalAlignment="Center" HorizontalAlignment="Left" Click="OpenReport"
+                                                    Loaded="OnViewBtnLoaded"/>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
@@ -259,8 +262,8 @@
                     </Border>
                     <StackPanel>
                         <Border Padding="12,7" BorderThickness="0,0,0,1"
-                                Background="{DynamicResource Panel.Background.Brush}"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                Background="{DynamicResource Ui.Surface.Panel}"
+                                BorderBrush="{DynamicResource Ui.Line.Border}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="1.5*"/>
@@ -282,7 +285,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Padding="12,7" BorderThickness="0,0,0,1"
-                                            BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                            BorderBrush="{DynamicResource Ui.Line.Border}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="1.5*"/>
@@ -296,13 +299,13 @@
                                                 <Ellipse Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center">
                                                     <Ellipse.Style>
                                                         <Style TargetType="Ellipse">
-                                                            <Setter Property="Fill" Value="{DynamicResource Divider.Line.Brush}"/>
+                                                            <Setter Property="Fill" Value="{DynamicResource Ui.Line.Border}"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding Led}" Value="ok">
-                                                                    <Setter Property="Fill" Value="{DynamicResource Ui.Success.Brush}"/>
+                                                                    <Setter Property="Fill" Value="{DynamicResource Ui.State.Ok}"/>
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding Led}" Value="warn">
-                                                                    <Setter Property="Fill" Value="{DynamicResource Ui.Error.Brush}"/>
+                                                                    <Setter Property="Fill" Value="{DynamicResource Ui.State.Err}"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
@@ -311,7 +314,7 @@
                                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
                                             </StackPanel>
                                             <TextBlock Grid.Column="1" Text="{Binding Addr}" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource Gray.Text.Brush}" FontSize="11.5"/>
+                                                       Foreground="{DynamicResource Ui.Text.Tertiary}" FontSize="11.5"/>
                                             <TextBlock Grid.Column="2" Text="{Binding Online}" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="3" Text="{Binding LastFrame}" VerticalAlignment="Center"
                                                        FontFamily="Consolas" FontSize="11.5"/>

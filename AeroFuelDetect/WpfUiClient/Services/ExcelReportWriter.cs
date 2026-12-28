@@ -239,7 +239,7 @@ namespace WpfAppUI.Services
                     // 列 = 时间 1 + fields +（热电偶校准多一列“平均值”）。
                     // 时间列给字符串，数值列给 double；空值给 null（Excel 里就是空）。
                     int cols = fields.Length + 1 + (isThermo ? 1 : 0);
-                    var block = new object[rows.Count, cols];
+                    var block = new object?[rows.Count, cols];
                     for (int i = 0; i < rows.Count; i++)
                     {
                         var r = rows[i];
@@ -323,7 +323,6 @@ namespace WpfAppUI.Services
                     }
 
                     double PreAvg(Func<SampleRow, double> sel) => Avg(sel, 0, seg - 1);
-                    double PostAvg(Func<SampleRow, double> sel) => Avg(sel, n - seg, n - 1);
 
                     var ini = IniValues(iniPath);
                     string IniOr(string key, string dflt) =>
@@ -332,14 +331,13 @@ namespace WpfAppUI.Services
                         basicMap.TryGetValue(key, out var s) ? (s ?? "").Trim() : IniOr(key, dflt);
                     string TiOr(string key) => testMap.TryGetValue(key, out var s) ? (s ?? "").Trim() : "";
 
-                    double coef = 227.0;
-                    double.TryParse(IniOr("SCANSHUC18", "227"), NumberStyles.Float, CultureInfo.InvariantCulture, out coef);
                     double fireSec = 300.0;
                     double.TryParse(BasicOr("SCANSHUC40", IniOr("SCANSHUC40", "300")), NumberStyles.Float,
                                     CultureInfo.InvariantCulture, out fireSec);
 
+                    // 样品/热电偶报告「实验前」那两格进/出水温度：取报告行前 20% 窗口（模板口径）。
+                    // 试验后那一块按口径留空（回段数据丢弃），这里不再算后段窗口。
                     double preIn = PreAvg(r => r.WaterIn), preOut = PreAvg(r => r.WaterOut);
-                    double postIn = PostAvg(r => r.WaterIn), postOut = PostAvg(r => r.WaterOut);
 
                     // 热流校准用全程均值（0 当假值，不参与平均）：进/出水温度和热流速率写进同一批格子。
                     double allIn = 0, allOut = 0; int cIn = 0, cOut = 0;
@@ -352,6 +350,21 @@ namespace WpfAppUI.Services
                     }
                     double heatIn = cIn > 0 ? allIn / cIn : double.NaN;
                     double heatOut = cOut > 0 ? allOut / cOut : double.NaN;
+
+                    // 热流速率：直接取每秒那一行里已经按真实物理量算好的 HeatRate
+                    // （Q = ρ·C·V̇·ΔT ≈ 69.745 × 真实水流量 × ΔT，见 Interop\HeatCalc.cs），
+                    // 不再用固定热容系数 227 乘温差（2026-12-28 起彻底去掉 SCANSHUC18）。
+                    // 0 当假值（没流动 / 没温差那一拍），不参与平均；窗口里一个有效值都没有就返回 NaN，格子留空。
+                    double MeanHeatRate(int from, int to)
+                    {
+                        double sum = 0; int cnt = 0;
+                        for (int i = from; i <= to && i < n; i++)
+                        {
+                            var v = rows[i].HeatRate;
+                            if (double.IsFinite(v) && v != 0) { sum += v; cnt++; }
+                        }
+                        return cnt == 0 ? double.NaN : sum / cnt;
+                    }
 
                     // ---- 报告页单元格对位（与 ps1 的 $cells 一字不差）----
                     var cells = new Dictionary<string, object?>();
@@ -399,37 +412,30 @@ namespace WpfAppUI.Services
                         // 热流校准：进/出水温度与热流速率按全程均值写，温度、热流速率统一两位小数
                         if (double.IsFinite(heatIn)) cells["E10"] = heatIn.ToString("F2", CultureInfo.InvariantCulture);
                         if (double.IsFinite(heatOut)) cells["G10"] = heatOut.ToString("F2", CultureInfo.InvariantCulture);
-                        if (double.IsFinite(heatIn) && double.IsFinite(heatOut))
-                            cells["D11"] = (coef * (heatOut - heatIn)).ToString("F2", CultureInfo.InvariantCulture);
+                        var rateAll = MeanHeatRate(0, n - 1);
+                        if (double.IsFinite(rateAll))
+                            cells["D11"] = rateAll.ToString("F2", CultureInfo.InvariantCulture);
                         cells["G11"] = 0;
                     }
                     else
                     {
-                        cells["E10"] = preIn.ToString("F1", CultureInfo.InvariantCulture);
-                        cells["G10"] = preOut.ToString("F1", CultureInfo.InvariantCulture);
-                        cells["D11"] = (coef * (preOut - preIn)).ToString("F1", CultureInfo.InvariantCulture);
+                        cells["E10"] = preIn.ToString("F2", CultureInfo.InvariantCulture);
+                        cells["G10"] = preOut.ToString("F2", CultureInfo.InvariantCulture);
+                        // 实验前热流速率：同样取报告行前 20% 窗口的逐秒真实热流速率均值。
+                        var ratePre = MeanHeatRate(0, seg - 1);
+                        cells["D11"] = double.IsFinite(ratePre) ? ratePre.ToString("F2", CultureInfo.InvariantCulture) : "";
                         cells["G11"] = 0;
                     }
 
                     // 热流校准没有热电偶，两块热电偶表整块隐藏（下面的 12~15、16~20 行），这里不填数
                     var preCells = new[] { "B14", "D14", "E14", "F14", "G14", "H14", "I14" };
-                    var tc = new[] { "T1", "T2", "T3", "T4", "T5", "T6", "T7" };
                     if (!isHeat)
                     {
-                        for (int i = 0; i < 7; i++)
-                        {
-                            double v = tc[i] switch
-                            {
-                                "T1" => PreAvg(r => r.T1), "T2" => PreAvg(r => r.T2), "T3" => PreAvg(r => r.T3),
-                                "T4" => PreAvg(r => r.T4), "T5" => PreAvg(r => r.T5), "T6" => PreAvg(r => r.T6),
-                                _ => PreAvg(r => r.T7)
-                            };
-                            cells[preCells[i]] = v.ToString("F2", CultureInfo.InvariantCulture);
-                        }
-                        // F15 = T2..T6 的平均（旧 Form1D.cs:1407 PJT8）
-                        cells["F15"] = MeanFive(cells, "D14", "E14", "F14", "G14", "H14");
-
-                        // 界面冻结的 T1..T7 + AVG 优先：报告与界面必须是同一组数
+                        // 「实验前校准数据」的七路平均只认温度段那组（界面冻结的 T1..T7）：
+                        // 温度段燃烧满 120 秒才算这组数，不足 120 秒没有值——整块写字面空串，
+                        // 不再拿报告行前后 20% 窗口凑数（用户 2026-12-25 口径）。
+                        for (int i = 0; i < 7; i++) cells[preCells[i]] = "";
+                        cells["F15"] = "";
                         if (tcAverages is { Count: 7 })
                         {
                             for (int i = 0; i < 7; i++)
@@ -439,23 +445,15 @@ namespace WpfAppUI.Services
                         }
                     }
 
-                    // 校准页只有热电偶段，后段那组留空不动；热流校准没有试验后段，整块隐藏
+                    // 「试验后校准数据」整块留空：回热流段 / 回温度段的数据按口径丢弃（只实时显示与曲线缓存，
+                    // 不落盘、不进报告），所以没有可填的试验后均值，不再拿报告行末 20% 窗口凑数。
                     if (mode != "cal" && !isHeat)
                     {
-                        cells["D16"] = (coef * (postOut - postIn)).ToString("F1", CultureInfo.InvariantCulture);
-                        cells["G16"] = 0;
+                        cells["D16"] = "";
+                        cells["G16"] = "";
                         var postCells = new[] { "B19", "D19", "E19", "F19", "G19", "H19", "I19" };
-                        for (int i = 0; i < 7; i++)
-                        {
-                            double v = tc[i] switch
-                            {
-                                "T1" => PostAvg(r => r.T1), "T2" => PostAvg(r => r.T2), "T3" => PostAvg(r => r.T3),
-                                "T4" => PostAvg(r => r.T4), "T5" => PostAvg(r => r.T5), "T6" => PostAvg(r => r.T6),
-                                _ => PostAvg(r => r.T7)
-                            };
-                            cells[postCells[i]] = v.ToString("F2", CultureInfo.InvariantCulture);
-                        }
-                        cells["F20"] = MeanFive(cells, "D19", "E19", "F19", "G19", "H19");
+                        for (int i = 0; i < 7; i++) cells[postCells[i]] = "";
+                        cells["F20"] = "";
                     }
 
                     // ---- 原始数据页：17 列整块一次写（与 CSV 同样的字符串口径）----
@@ -506,11 +504,21 @@ namespace WpfAppUI.Services
                     }
                     if (n > 0)
                     {
+                        // 热流速率图的 Y 轴按原始数据 M 列实测值定：模板写死 0~400，
+                        // 实测 +350 → -376，负的半段被裁成“掉到 0”，看着像没有数据（用户 2026-12-25 反馈）。
+                        double vLo = double.MaxValue, vHi = double.MinValue;
+                        for (int i = 0; i < n; i++)
+                        {
+                            var q = rows[i].HeatRate;
+                            if (double.IsFinite(q)) { if (q < vLo) vLo = q; if (q > vHi) vHi = q; }
+                        }
+
                         try
                         {
                             foreach (dynamic co in wsRpt.ChartObjects())
                             {
                                 dynamic ch = co.Chart;
+                                int seriesCount = (int)ch.SeriesCollection().Count;
                                 foreach (dynamic s in ch.SeriesCollection())
                                 {
                                     string f = (string)s.Formula;
@@ -522,9 +530,54 @@ namespace WpfAppUI.Services
                                     ch.Axes(1).MaximumScaleIsAuto = true;
                                 }
                                 catch { }
-                                // 7 条曲线的温度图图例挪到右侧竖排，别压住曲线
-                                if ((int)ch.SeriesCollection().Count >= 6)
+
+                                if (seriesCount >= 6)
+                                {
+                                    // 7 条曲线的温度图：Y 轴交给 Excel 自己伸缩，图例挪到右侧竖排，别压住曲线
+                                    try
+                                    {
+                                        ch.Axes(2).MinimumScaleIsAuto = true;
+                                        ch.Axes(2).MaximumScaleIsAuto = true;
+                                    }
+                                    catch { }
                                     try { ch.Legend.Position = -4152; } catch { }
+                                    continue;
+                                }
+
+                                // 热流速率图（单条线）：热流校准报告在下面的 isHeat 分支另有版式，这里只管样品 / 热电偶报告
+                                if (isHeat || seriesCount != 1 || vLo > vHi) continue;
+                                // 整段只有 0（热电偶校准不加热流）：不动轴，保留模板样子
+                                if (vHi - vLo < 1e-9 && Math.Abs(vHi) < 1e-9) continue;
+                                dynamic ser = ch.SeriesCollection(1);
+                                // 模板拿 B 列“时刻”文本当 X 值，类别轴标签就变成一串时刻；改回点序号（一秒一行）
+                                ser.Formula = "=SERIES(原始数据!$M$1,,原始数据!$M$2:$M$" + (n + 1) + ",1)";
+                                double pad = Math.Max(1.0, (vHi - vLo) * 0.1);
+                                double axisLo = Math.Floor(vLo - pad), axisHi = Math.Ceiling(vHi + pad);
+                                try
+                                {
+                                    ch.Axes(2).MinimumScale = axisLo;
+                                    ch.Axes(2).MaximumScale = axisHi;
+                                    ch.Axes(2).MajorUnit = Math.Max(1.0, Math.Ceiling((axisHi - axisLo) / 5.0));
+                                }
+                                catch { }
+                                // 标题由图上方的 A33 单元格承载（下面统一改文案），图内不再加标题，免得出两个
+                                try { ch.HasTitle = false; } catch { }
+                                // 模板 X 轴标题是个误留的 ")"，去掉
+                                try { ch.Axes(1).HasTitle = false; } catch { }
+                                // 一两百个点全标号会挤成一串，按最多 10 个标签抽稀
+                                try { ch.Axes(1).TickLabelSpacing = Math.Max(1, n / 10); } catch { }
+                            }
+
+                            // 图表上方的标题单元格 A33：模板原文「热流密度/时间曲线」，只在还是旧文案时才改
+                            if (!isHeat)
+                            {
+                                try
+                                {
+                                    dynamic t33 = wsRpt.Range("A33");
+                                    string t = (string)t33.Text;
+                                    if (t is not null && t.Contains("热流密度")) t33.Value2 = "热流速率 / 时间曲线";
+                                }
+                                catch { }
                             }
                         }
                         catch (Exception ex) { LogSafe("报告图表修正跳过：" + ex.Message); }
@@ -675,17 +728,6 @@ namespace WpfAppUI.Services
         /// <summary>第一列“时间”：日期 + 时刻，原样照抄（与 ps1 的 "$TDATE $clock" 一致；
         /// 没有时刻的行就留空，不要用测试秒去顶替）。</summary>
         private static string Stamp(SampleRow r) => ((r.Date ?? "") + " " + (r.Time ?? "")).Trim();
-
-        /// <summary>T2..T6 的平均，用于 F15 / F20；cells 里存的是 F1 字符串。</summary>
-        private static string MeanFive(Dictionary<string, object?> cells, params string[] keys)
-        {
-            double sum = 0;
-            foreach (var k in keys)
-                if (cells.TryGetValue(k, out var o) && o is string s &&
-                    double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
-                    sum += d;
-            return (sum / keys.Length).ToString("F1", CultureInfo.InvariantCulture);
-        }
 
         /// <summary>读 IniSetting.ini 的 [Parameter] 段（文件是 GBK：用 Win32 转码，不依赖 Encoding.CodePages 包）。</summary>
         private static Dictionary<string, string> IniValues(string path)

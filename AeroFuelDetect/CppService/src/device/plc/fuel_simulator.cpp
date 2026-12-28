@@ -126,18 +126,18 @@ void FuelSimulator::Build(DeviceSnapshot& out)
     // 仍是现场实测量级的 22~24 ℃；T10 同理保持常温。
     for (int i = W_T8; i <= W_T10; ++i)
         out.plcWords[i] = static_cast<unsigned int>(std::lround((24.0 + 1.5 * std::sin(t / 8.0 + i)) * 10.0));
-    out.plcWords[W_WATER_IN] = 2221;    // 22.21 ℃，与现场实测同量级
-    out.plcWords[W_WATER_OUT] = 2212;   // 22.12 ℃
-    out.plcWords[W_LIQUID] = 2222;      // 22.22 ℃，与现场实测 DM16=2222 同值
+    // DM000C / DM000E / DM0010 在真机上是状态加权字 1 / 2 / 3（真机实测 08AD / 08A4 / 08AE），
+    // 这里照原样写进 DM 区只为模拟真机的字值，**不当温度输出**（见下方 channels 段）。
+    out.plcWords[W_WATER_IN] = 2221;
+    out.plcWords[W_WATER_OUT] = 2212;
+    out.plcWords[W_LIQUID] = 2222;
     // 通道工程值必须跟着 plcWords 一起给全：UI 只读 channels，仿真若只填 t1/t2，
-    // 校准页的 T3~T9、进水/出水、液温在界面上就全是 0，看着像“没数据”。
+    // 校准页的 T3~T9 在界面上就全是 0，看着像“没数据”。进水 / 出水温度就是 T8 / T9。
     for (int i = 0; i <= 9; ++i) {
         const std::string key = "t" + std::to_string(i + 1);
         out.channels[key] = static_cast<double>(out.plcWords[W_T1 + i]) * 0.1;
     }
-    out.channels["t_water_in"] = static_cast<double>(out.plcWords[W_WATER_IN]) * 0.01;
-    out.channels["t_water_out"] = static_cast<double>(out.plcWords[W_WATER_OUT]) * 0.01;
-    out.channels["t_liquid"] = static_cast<double>(out.plcWords[W_LIQUID]) * 0.01;
+    // t_water_in / t_water_out / t_liquid 不再输出：真机这三个字是状态加权字，不是温度。
     // 仿真也给 AR 区位置：高度 3450（345）、距离 7370（737）、旋转 4348（+90°），
     // 让定位页三格实时值在没有 PLC 时也能出数。
     out.arRot = 4348;

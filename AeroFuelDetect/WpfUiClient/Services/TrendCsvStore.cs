@@ -11,11 +11,9 @@ namespace WpfAppUI.Services
     /// 曲线历史数据由 WPF 自己管：实时点（取 Modbus TCP 的工程值）每秒落一行到
     /// Ui\data\RYCURVE\curve_yyyyMMdd.csv，历史曲线直接读这份文件。
     /// 曲线不参与 Excel / 检测报告，串口数据也不混进来。
-    /// 历史 CSV 的解析全部在这里（C++ 侧不再解析任何曲线文件）：
+    /// 历史 CSV 的解析全部在这里（C++ 侧不再解析任何曲线文件），只认两种格式：
     ///   1) 本程序自己的 curve_*.csv：ts,pressure,temperature,flow
-    ///   2) 旧工程 RYdata1 数据文件：Time,T1..T7（只有温度，压力/流量留空）
-    ///   3) 旧工程 RYdata 台架文件：TDATE,Time,T1..T7,Tin,Tout,WaterL,W,KW/M2,KPA,TLiq,LiqFlow（17 列）
-    ///   4) 采集会话文件：idx,timestamp_ms,...,run,t1_c,...,pressure,flow,plc_ok,...
+    ///   2) 采集会话文件：idx,timestamp_ms,...,run,t1_c,...,pressure,flow,plc_ok,...
     /// </summary>
     public sealed class TrendCsvStore
     {
@@ -103,17 +101,6 @@ namespace WpfAppUI.Services
                     source = "curve";
                     return TryParseOwnCurve(lines, points, out error);
                 }
-                if (head.Length >= 2 && head[0].Equals("time", StringComparison.OrdinalIgnoreCase))
-                {
-                    // 旧工程 RYdata1：只有时间和七个热电偶。
-                    source = "legacy";
-                    return TryParseTcOnly(lines, points, out error);
-                }
-                if (head.Length >= 17)
-                {
-                    source = BaseName(path).StartsWith("rpt_", StringComparison.OrdinalIgnoreCase) ? "report" : "legacy";
-                    return TryParseLegacy(lines, points, out error);
-                }
 
                 error = "文件格式不支持或有效数据不足";
                 return false;
@@ -190,60 +177,6 @@ namespace WpfAppUI.Services
                 });
             }
             return true;
-        }
-
-        /// <summary>旧工程 RYdata1 数据文件：时间(秒) + T1..T7，只有温度通道。</summary>
-        private static bool TryParseTcOnly(string[] lines, List<TrendPoint> points, out string error)
-        {
-            error = "";
-            for (var i = 1; i < lines.Length; i++)
-            {
-                var f = Split(lines[i]);
-                if (f.Length < 2) continue;
-                var sum = 0.0;
-                var cnt = 0;
-                for (var c = 1; c < f.Length && c <= 7; c++)
-                {
-                    var v = P0(f[c]);
-                    if (v > 1.0) { sum += v; cnt++; }
-                }
-                if (cnt <= 0) continue;                    // 整行没有热电偶读数
-                points.Add(new TrendPoint
-                {
-                    Ts = (long)Math.Round(P0(f[0]) * 1000.0),
-                    Temperature = sum / cnt,
-                    Pressure = double.NaN,
-                    Flow = double.NaN
-                });
-            }
-            return Finish(points, out error);
-        }
-
-        /// <summary>旧工程台架文件：TDATE,Time,T1..T7,Tin,Tout,WaterL,W,KW/M2,KPA,TLiq,LiqFlow（>=17 列）。</summary>
-        private static bool TryParseLegacy(string[] lines, List<TrendPoint> points, out string error)
-        {
-            error = "";
-            for (var i = 1; i < lines.Length; i++)
-            {
-                var f = Split(lines[i]);
-                if (f.Length < 17) continue;
-                var sum = 0.0;
-                var cnt = 0;
-                for (var c = 2; c <= 8; c++)
-                {
-                    var v = P0(f[c]);
-                    if (Math.Abs(v) > 1e-6) { sum += v; cnt++; }
-                }
-                var ti = cnt > 0 ? sum / cnt : P0(f[15]);
-                points.Add(new TrendPoint
-                {
-                    Ts = (long)Math.Round(P0(f[1]) * 1000.0),
-                    Pressure = P0(f[14]) / 100.0,          // kPa -> bar
-                    Temperature = ti,
-                    Flow = P0(f[16])
-                });
-            }
-            return Finish(points, out error);
         }
 
         // ---------------------------------------------------------------- 共通

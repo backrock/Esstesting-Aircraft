@@ -273,7 +273,7 @@ namespace WpfAppUI.Diagnostics
                     report.AppendLine(tag + " " + (page?.GetType().Name ?? "null") +
                                       " ctx=" + ctxName +
                                       " sim=" + AppHost.Current.Cond.Simulate +
-                                      " livePts=" + AppHost.Current.Trend.GetTrendSnapshot().Length +
+                                      " livePts=" + AppHost.Current.Trend.GetTrendSnapshot().Count +
                                       " -> " + string.Join(" | ", texts));
                 }
                 catch (Exception ex)

@@ -1,6 +1,6 @@
 using System;
 using System.ComponentModel;
-using System.Windows.Threading;
+
 
 namespace WpfAppUI.ViewModels
 {
@@ -15,16 +15,14 @@ namespace WpfAppUI.ViewModels
 
         private readonly LiveValuesViewModel _live;
         private readonly Func<bool> _open;
-        private readonly DispatcherTimer _timer;
         private bool _on;
 
         public GatedLiveView(LiveValuesViewModel live, Func<bool> open)
         {
             _live = live;
             _open = open;
-            _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            _timer.Tick += (_, _) => Sync();
-            _timer.Start();
+            // 1 秒心跳走全局 TickHub（原来每个门控视图各开一个 DispatcherTimer）
+            Services.TickHub.Current.Subscribe(Sync);
         }
 
         private void Sync()

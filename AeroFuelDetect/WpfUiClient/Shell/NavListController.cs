@@ -4,8 +4,8 @@
 //   2026-12-24 按定型原型重写（原来是 TreeView + 逐级展开）：
 //     分组小标题  10.5 号灰、上 12 下 4、左右 16（原型 .nav-grp）
 //     条目        32 高、圆角 6、外 1/8、内 0/9，图标 15 宽 + 文字 13 + 右侧角标（原型 .nav-item）
-//     悬停        浅灰底（Ui.Nav.Item.Hover.Background）
-//     选中        浅蓝底 + 蓝字加粗（Ui.Nav.Item.Selected.Background）
+//     悬停        浅灰底（Ui.Surface.Nav.Hover）
+//     选中        浅蓝底 + 蓝字加粗（Ui.Surface.Nav.Selected）
 //   菜单数据来自 NavRoutes.Menu()，本类只负责"画出来、点下去"，不写死任何文案。
 //   --smoke 会逐页走一遍，控制器的建行逻辑因此不能依赖任何页面状态。
 // =============================================================================
@@ -119,7 +119,7 @@ namespace WpfAppUI.Shell
                 Margin = new Thickness(16, 12, 16, 4),
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
-            header.SetResourceReference(TextBlock.ForegroundProperty, "Gray.Text.Brush");
+            header.SetResourceReference(TextBlock.ForegroundProperty, "Ui.Text.Secondary");
             return header;
         }
 
@@ -133,7 +133,7 @@ namespace WpfAppUI.Shell
                 TextAlignment = TextAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            icon.SetResourceReference(TextBlock.ForegroundProperty, "Gray.Text.Brush");
+            icon.SetResourceReference(TextBlock.ForegroundProperty, "Ui.Text.Secondary");
 
             var label = new TextBlock
             {
@@ -143,7 +143,7 @@ namespace WpfAppUI.Shell
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
-            label.SetResourceReference(TextBlock.ForegroundProperty, "Gray.Text.Brush");
+            label.SetResourceReference(TextBlock.ForegroundProperty, "Ui.Text.Secondary");
 
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(15) });
@@ -165,7 +165,7 @@ namespace WpfAppUI.Shell
                     FontSize = 10,
                     VerticalAlignment = VerticalAlignment.Center
                 };
-                badgeText.SetResourceReference(TextBlock.ForegroundProperty, "Gray.Text.Brush");
+                badgeText.SetResourceReference(TextBlock.ForegroundProperty, "Ui.Text.Secondary");
 
                 var badgeBox = new Border
                 {
@@ -175,7 +175,7 @@ namespace WpfAppUI.Shell
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = badgeText
                 };
-                badgeBox.SetResourceReference(Border.BackgroundProperty, "Panel.Background.Brush");
+                badgeBox.SetResourceReference(Border.BackgroundProperty, "Ui.Surface.Panel");
                 Grid.SetColumn(badgeBox, 2);
                 grid.Children.Add(badgeBox);
 
@@ -204,7 +204,7 @@ namespace WpfAppUI.Shell
             row.MouseEnter += (_, _) =>
             {
                 if (ReferenceEquals(row, _onRow)) return;
-                row.SetResourceReference(Border.BackgroundProperty, "Ui.Nav.Item.Hover.Background");
+                row.SetResourceReference(Border.BackgroundProperty, "Ui.Surface.Nav.Hover");
             };
             row.MouseLeave += (_, _) =>
             {
@@ -223,24 +223,24 @@ namespace WpfAppUI.Shell
         {
             if (on)
             {
-                rowRef.Row.SetResourceReference(Border.BackgroundProperty, "Ui.Nav.Item.Selected.Background");
-                rowRef.Label.SetResourceReference(TextBlock.ForegroundProperty, "Primary.Accent.Brush");
+                rowRef.Row.SetResourceReference(Border.BackgroundProperty, "Ui.Surface.Nav.Selected");
+                rowRef.Label.SetResourceReference(TextBlock.ForegroundProperty, "Ui.Accent");
                 rowRef.Label.FontWeight = FontWeights.SemiBold;
                 if (rowRef.BadgeBox is not null)
                 {
-                    rowRef.BadgeBox.SetResourceReference(Border.BackgroundProperty, "Primary.Accent.Brush");
-                    rowRef.BadgeText?.SetResourceReference(TextBlock.ForegroundProperty, "OnAccent.Text.Brush");
+                    rowRef.BadgeBox.SetResourceReference(Border.BackgroundProperty, "Ui.Accent");
+                    rowRef.BadgeText?.SetResourceReference(TextBlock.ForegroundProperty, "Ui.Text.OnAccent");
                 }
                 return;
             }
 
             rowRef.Row.Background = Brushes.Transparent;
-            rowRef.Label.SetResourceReference(TextBlock.ForegroundProperty, "Gray.Text.Brush");
+            rowRef.Label.SetResourceReference(TextBlock.ForegroundProperty, "Ui.Text.Secondary");
             rowRef.Label.FontWeight = FontWeights.Normal;
             if (rowRef.BadgeBox is not null)
             {
-                rowRef.BadgeBox.SetResourceReference(Border.BackgroundProperty, "Panel.Background.Brush");
-                rowRef.BadgeText?.SetResourceReference(TextBlock.ForegroundProperty, "Gray.Text.Brush");
+                rowRef.BadgeBox.SetResourceReference(Border.BackgroundProperty, "Ui.Surface.Panel");
+                rowRef.BadgeText?.SetResourceReference(TextBlock.ForegroundProperty, "Ui.Text.Secondary");
             }
         }
 

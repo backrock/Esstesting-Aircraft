@@ -1,0 +1,568 @@
+<tr><td>2026-12-25</td><td>批 6-19</td><td>代码体检与重构（P0 清死代码）：删 <code>Interop\SegmentTracker.cs</code>（整类 0 引用）、<code>Themes\LightTheme.xaml</code>/<code>DarkTheme.xaml</code>（8 行兼容壳，被 ThemeHelper 直载取代）、<code>RunStore.FinishForProbe</code>、<code>StageBoardViewModel.Mean7/TempMeanValues</code>、<code>NavRoutes.ItemLabel</code>、<code>PlcCoord.IsOne</code>、<code>FlowTestPageBase</code> 六个旧按钮处理函数（GasOn/GasOff/IgniteOn/IgniteOff/OilOn/OilOff，三开关改造后 0 调用）、<code>RunState.En</code>（0 调用）；P0b 清 6 条 Nullable 警告（ExcelReportWriter 的 <code>object[,]</code>→<code>object?[,]</code>、TestConditions.Validate 返 <code>string?</code>、PageStatus 的 DispatcherTimer/_tick 与 OnTick 形参）</td><td class="mono">未提交</td><td>Rebuild 0 警告 0 错误；冒烟 SMOKE DONE</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-20</td><td>去旧兼容：<code>TrendCsvStore</code> 删旧 RYdata1 七通道与 17 列台架两种解析（只认 curve_*.csv 与 acq_* 采集会话）；<code>ReportService</code> 模板候选从 4 个收成 2 个（Assets\Legacy、..\Assets\Legacy，Debug-x64 下资产不复制到 bin，两个都不能删）；<code>PageResult.ScanFiles</code> 去掉按样品名扫全局 RYREPT2/RYDATA 的旧口径，只列本实例 run.json 记录的文件，文件区副标题改「本实例文件」</td><td class="mono">未提交</td><td>编译 0 错 0 警告、冒烟 SMOKE DONE</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-21</td><td>令牌收敛（P3）：页面里 28 个别名/共享库旧键批量改指 Canonical 组（<code>Ui.Card.Background</code>/<code>Card.Background.Brush</code>→<code>Ui.Surface.Card</code>、<code>Gray.Text.Brush</code>→<code>Ui.Text.Secondary</code>、<code>Ok.State.Brush</code>→<code>Ui.State.Ok</code> 等），共 37 个文件；共享库覆盖键（Primary.Accent.Brush 等，模板内部用到 44–73 次）原样保留并注明「值为 Canonical 镜像，页面不要直接用」；Tokens.Ui.Light/Dark 重写为 Canonical 分组 + 覆盖块</td><td class="mono">未提交</td><td>编译 0 错 0 警告、冒烟 SMOKE DONE；删键前先统计 Tools\Themes 内引用次数（避免共享控件回落库默认色）</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-22</td><td>热路径（P6-a）：<code>StageValue</code> 改可变 + INPC（值未变不通知）；<code>StageBoardViewModel</code> 由「每秒 new List + 七八个对象」改为「换段时 <code>SetLayout</code> 建布局、每秒 <code>_fillValues</code> 就地改 Text」；<code>FreezeTempMeans</code> 去 <code>Skip().Average()</code> 改手写累加；<code>Controls\StageChartView</code> 重写为元素只建一次（网格线/刻度/单位/等待文字/Polyline 全复用），每秒只更新坐标与 Points</td><td class="mono">未提交</td><td>编译 0 错 0 警告、冒烟 SMOKE DONE（运行页读数与曲线正常出图）</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-23</td><td>状态口径唯一（P5）：试验列表状态筛选改走 <code>RunState.Zh</code> 单一中文映射；<code>PageStatus.UpdateLeds</code> 由字符串比较 3 套色键改为 text/brushKey/fallback 直出 <code>Ui.State.Warn/Ok/Err</code> 与 <code>Ui.State.Ok.Soft</code>/<code>Ui.Surface.Panel</code>。报告小数位（P7）：Excel 里进/出口压力、热流速率、五通道均值一律两位（F2），只留燃烧时间（分钟）一位</td><td class="mono">未提交</td><td>编译 0 错 0 警告、冒烟 SMOKE DONE</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-24</td><td>样式去重（P2）：新建 <code>Themes\Ui.Toggles.xaml</code>（一份 <code>Ui.Toggle.Template</code> + 标准/小号两个尺码样式），三个页面各自定义的 ToggleBtn/CalToggle 删净，改指 <code>Ui.Toggle</code>/<code>Ui.ToggleSm</code>；新建 <code>Themes\Ui.Cards.xaml</code>（<code>Ui.Card.Panel</code> 圆角9带投影、<code>Ui.Card.Row</code> 圆角8不投影、<code>Ui.Card.PanelHead</code>/<code>Ui.HeadTitle</code>/<code>Ui.HeadSub</code>/<code>Ui.Key</code>/<code>Ui.Value</code>/<code>Ui.Hint</code>），两个校准页的 7 个 Cal* 样式与两个列表页的 RunCard/RunHint 删净改指。注意：校准页开关轨道按共享模板由 24×13 变 26×14（高度/字号/内边距未变）</td><td class="mono">未提交</td><td>编译 0 错 0 警告、冒烟 SMOKE DONE（样品测试页与热电偶校准页均正常加载，无 StaticResource 缺失异常）；抽检 7 个 Cal 样式与 RunCard/RunHint 逐字节相同后才合并</td><td>校准页开关轨道 2px 变化待确认</td></tr>
+<tr><td>2026-12-25</td><td>批 6-25</td><td>参数对象化与曲线热路径（P4 + P6 续）：新增 <code>ViewModels\Runtime\LiveFrame.cs</code>（<code>Thermocouples</code> 七路 + <code>LiveFrame</code> 整帧），<code>StageBoardViewModel.FeedLive</code> 由 13 参数变 <code>FeedLive(LiveFrame)</code>，三个页面调用点改 <code>_stage.FeedLive(live.Frame)</code>；<code>AverageViewModel</code> 七个通道字段改数组 + 静态属性名表，<code>SetComputedAverages(Thermocouples,int,bool)</code>、<code>SetSecondAverages(Thermocouples)</code>，不再每次 new 属性名数组；<code>FlowTestPageBase</code> 三开关改为 <code>OutChannel</code> 枚举（指令码/中文名/回读位置各对应一次）；曲线页每秒不再把整段快照复制成 List，<code>PlotLine</code> 改 <code>IReadOnlyList</code> + 二分定窗口起点 + 直接攒 PointCollection（不再先 List&lt;Point&gt; 再拷贝）</td><td class="mono">未提交</td><td>编译 0 错 0 警告、冒烟 SMOKE DONE（含时间轴刻度与历史曲线 2000 点用例）</td><td>—</td></tr><!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>UI 改版记录（按原型 index.html 对齐版式）</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9;--warn:#a8451b;--ok:#1d7a4a}
+body{margin:0;padding:32px 40px 80px;max-width:1150px;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:20px;margin:34px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:15.5px;margin:18px 0 6px;color:#22303c}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 20px}
+table{border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+td.mono,th.mono{font-family:Consolas,monospace;font-size:12.5px}
+code{font-family:Consolas,monospace;font-size:12.5px;background:#eef1f4;padding:1px 4px;border-radius:3px}
+pre{font-family:Consolas,monospace;font-size:12.8px;line-height:1.6;background:#f4f6f8;border:1px solid var(--line);border-radius:5px;padding:10px 12px;margin:8px 0 14px;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+pre .c{color:#6b7a89}
+.note{border-left:3px solid var(--warn);background:#fdf6f2;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#4a2e20}
+.okbox{border-left:3px solid var(--ok);background:#f2faf5;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#1d4030}
+ol,ul{margin:6px 0 14px;padding-left:24px}
+footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>UI 改版记录（按原型 <code>index.html</code> 对齐版式）</h1>
+<p class="lead">把上位机界面按已定型的原型 <code>D:\esstesting\productdesign\prototype\index.html</code> 改造。原则是<b>先把呈现层从业务里剥离，再分批换版式</b>：每一批都能单独编译、单独验证、单独回退，协议/流程/报告逻辑一律不动。本文件既是改版方案，也是每批的变更记录。</p>
+
+<h2>1 范围与原则</h2>
+<table>
+<tr><th>项</th><th>约定</th></tr>
+<tr><td>允许改</td><td>外壳布局、导航与面包屑、页面 XAML、呈现层 ViewModel 属性、样式令牌、自定义控件</td></tr>
+<tr><td>不许动</td><td>C++ 侧全部代码、PLC 协议与指令字、试验时序与流程闸门、三类报告生成与模板、IniSetting 读写口径、Modbus 采集与换算</td></tr>
+<tr><td>验证方式</td><td>每批：Debug-x64 编译（只认 <code>error CS / MC / C</code> 与 <code>checks passed</code>）+ <code>--smoke</code> 全页自检 + 逐页截图对照原型</td></tr>
+<tr><td>提交节奏</td><td>一批一个 commit，推到 <code>feat/auto-flow-ui</code>；工作区里其他未完成改动不混进提交</td></tr>
+<tr><td>目标分辨率</td><td>1920×1080 常规台式机，窗口默认 1440×880（现有尺寸不变），按 DPI 自动缩放</td></tr>
+</table>
+
+<h2>2 页面映射表（原型 → 现有 → 处理）</h2>
+<table>
+<tr><th>原型路由</th><th>现有实现</th><th>处理</th><th>批次</th></tr>
+<tr><td class="mono">dashboard 工作台</td><td>无</td><td>新增（当前试验卡 + 状态统计 + 最近报告 + 链路健康）</td><td>批 5</td></tr>
+<tr><td class="mono">tests 试验列表</td><td>无</td><td>新增：扫 <code>RYDATA</code> 文件名，一文件一行</td><td>批 5</td></tr>
+<tr><td class="mono">new 新建试验</td><td>无</td><td>新增：6 类试样选型，只做流程导航</td><td>批 5</td></tr>
+<tr><td class="mono">exp/info 基本信息</td><td><code>PageBasicInfo</code>（原名 <code>PageForm1B</code>）+ <code>ConditionsViewModel</code>（另有 <code>PageForm1A</code>/<code>PageForm6</code> 两个旧壳）</td><td>合并改造；旧壳退役出导航</td><td>批 2</td></tr>
+<tr><td class="mono">exp/loc 定位</td><td><code>PageLocation</code></td><td>重排：左目标表 + 右侧实时/目标两个读数卡</td><td>批 2</td></tr>
+<tr><td class="mono">exp/run 运行</td><td><code>PageSampleRun</code>（原名 <code>PageForm1D</code>）</td><td>重排：输出开关 + 阶段胶囊 + 读数卡 + 按单位拆图 + 右侧步骤卡</td><td>批 2</td></tr>
+<tr><td class="mono">exp/result 结果</td><td>无（报告生成后只弹提示）</td><td>新增：只读关键值 + 打开报告文件</td><td>批 2</td></tr>
+<tr><td class="mono">cal/temp 热电偶校准</td><td><code>PageTempCal</code></td><td>与热流页统一成同一套 calPage 版式</td><td>批 3</td></tr>
+<tr><td class="mono">cal/heat 热流校准</td><td><code>PageHeatCal</code></td><td>同上</td><td>批 3</td></tr>
+<tr><td class="mono">trend 曲线</td><td><code>PageTrend</code></td><td>重排：通道/数据源分段 + 单图多图 + 底部读数</td><td>批 4</td></tr>
+<tr><td class="mono">acq 采集参数</td><td><code>PageAcqParams</code></td><td>重排：模块表 + 标定表 + 模块状态表</td><td>批 4</td></tr>
+<tr><td class="mono">reports 报告</td><td>无</td><td>新增：扫 <code>RYREPT2</code> 文件名，一报告一行</td><td>批 4</td></tr>
+<tr><td class="mono">diag 通讯诊断</td><td><code>PageStatus</code></td><td>重排：三链路卡 + 帧解析 + PLC 配置 + 日志表</td><td>批 4</td></tr>
+<tr><td class="mono">settings 设置</td><td>无</td><td>新增：路径只读 + 关于（主题/语言延后）</td><td>批 5</td></tr>
+<tr><td>—</td><td><code>PageProbeConsole</code> 探针台</td><td><b>删除</b>（导航项 + 页面 + VM 引用一并清）</td><td>批 5</td></tr>
+<tr><td>—</td><td><code>PageDashboard</code>/<code>PageRunList</code>/<code>PageNewTest</code>（原名 <code>PageAForm4</code>/<code>PageForm1A</code>/<code>PageForm6</code>）</td><td>退役出导航，代码暂留</td><td>批 2</td></tr>
+</table>
+
+<h2>3 呈现层分离方案</h2>
+<p>原型是一套「壳层 + 卡片化内容」的版式，现有工程是「TreeView 导航 + Frame 切页 + GroupBox 表单」。直接套样式会把业务代码卷进去，所以先做分离，把"界面怎么摆"和"业务怎么跑"切成两层。</p>
+
+<h3>3.1 已完成（批 0）</h3>
+<table>
+<tr><th>层</th><th>落点</th><th>职责</th></tr>
+<tr><td>窗口层</td><td><code>MainWindow.xaml/.cs</code></td><td>WindowChrome 参数、1px 外框、装配（AppHost/主题接管）、300 ms 采样泵、关窗收尾、<code>--smoke</code> 自检；对外只转发 <code>ContentFrame</code>/<code>Crumb</code>/<code>ReflectNavigation</code>/<code>ShowMessage</code></td></tr>
+<tr><td>外壳层</td><td><code>Shell\AppShell.xaml/.cs</code></td><td>顶栏（自绘标题栏三按钮）、左导航、页面宿主 Frame、底部回读状态栏；持有 <code>NavListController</code>（批 2-C 前叫 <code>NavTreeController</code>）与 <code>ChromeController</code>，订阅语言切换并刷新当前页</td></tr>
+<tr><td>路由层</td><td><code>Navigation\NavRoutes.cs</code></td><td>导航与面包屑的唯一数据源：一行一个 <code>NavSpec</code>（图标/分组/Lang 键/路由/query/动作/面包屑键链），与语言无关，按语言渲染</td></tr>
+<tr><td>导航层</td><td><code>Navigation\Nav.cs</code></td><td>建页面、实例缓存、切页；<code>Menu()</code>/<code>Crumb()</code> 只委托给 NavRoutes</td></tr>
+<tr><td>样式层</td><td><b>现在：</b><code>Themes\Tokens.Ui.Light.xaml</code>、<code>Tokens.Ui.Dark.xaml</code>（+ <code>Ui.Buttons</code>/<code>Ui.Cards</code>/<code>Ui.Toggles</code>）<br><b>批 0 当时：</b><code>Tokens.Light/Dark.xaml</code>（已于批 6-14 删除，键名并入 <code>Tokens.Ui.*</code>）</td><td>浅深两套本项目自有令牌（<code>Surface / Text / Line / Accent / State / Chart / Radius / Pad / Size / Shadow</code>），键名一一对应；要改就在本文件用同名键覆盖共享库 <code>Hmi.Themes</code> 的默认值，页面不写死颜色</td></tr>
+<tr><td>控件层</td><td><code>Controls\Ui\UiCard</code>、<code>UiReadout</code>、<code>UiKpi</code>、<code>UiTag</code></td><td>纯视图控件，只填属性不写业务；分段/表单/页签/步骤条直接复用 Hmi.Themes 的 ToggleButton/Forms/TabControl/Steps</td></tr>
+</table>
+
+<h3>3.2 页面约定（换版时统一遵守）</h3>
+<ol>
+<li>每个页面 = <code>XxxView</code> + <code>XxxViewModel</code>；页面 <code>DataContext</code> 只绑自己的 VM，不向上兜底。</li>
+<li><code>code-behind</code> 只允许三件事：<code>Loaded</code> 初始化、按钮事件转发到 VM、导航转发；定时取数、坐标换算、绘制节流全部在 VM/控件里。</li>
+<li>页面不直接 <code>new</code> 服务、不直接访问 <code>CoreBridge</code>/PLC 字/INI 路径；这些只经 VM 与 <code>AppHost</code>。</li>
+<li>页面里禁止写死颜色、字号、边距数值；一律 <code>{DynamicResource ...}</code>，切主题自动跟随。</li>
+<li>流程页（信息/定位/运行/结果）页头必须保留同组 Tab 导航，避免进结果页后找不到出口。</li>
+</ol>
+
+<h3>3.3 仍待处理：宿主从 Frame 换成 ContentControl</h3>
+<div class="note"><b>约束：</b>WPF 的 <code>Page</code> 只能挂在 <code>Frame</code>/<code>NavigationWindow</code>/<code>Window</code> 下，直接塞进 <code>ContentControl</code> 会抛「Page can only be hosted by a Frame…」。所以这一步必须与页面基类改造一起做：12 个页面类从 <code>Page</code> 改成 <code>UserControl</code>，同时把 <code>Nav.Go</code> 的 <code>frame.Navigate(page)</code> 换成 <code>Content = page</code>（赋值前先 <code>Content = null</code>，避免双父级异常），并改 <code>SmokeRunner</code> 取页面的方式。<br>该步会动到 <code>PageBasicInfo</code>（原 PageForm1B）/ <code>PageSampleRun</code>（原 PageForm1D）/ <code>PageTempCal</code> / <code>PageHeatCal</code> 四个页面文件，因此排在批 1 与壳层换版一起做，避免和未完成改动混提交。</div>
+
+<h2>4 分批计划与改动点清单</h2>
+
+<h3>4.1 批 0 · 呈现层分离（已完成，3 个提交）</h3>
+<table>
+<tr><th>序</th><th>内容</th><th class="mono">提交</th><th>改动点</th></tr>
+<tr><td>1</td><td>壳层拆分</td><td class="mono">69123c9</td><td>新增 <code>Shell\AppShell.xaml/.cs</code>；<code>MainWindow</code> 缩到 4 件事；控件名/绑定/尺寸不变，外观逐像素一致</td></tr>
+<tr><td>2</td><td>导航数据表化</td><td class="mono">0fb4acd</td><td>新增 <code>NavRoutes.cs</code>；<code>Nav.Tree()</code>/<code>Crumb()</code> 改查表；面包屑 12 分支 switch 删除；顺修自检清单笔误 <code>PageThermoCal→PageTempCal</code></td></tr>
+<tr><td>3</td><td>令牌 + 控件库</td><td class="mono">4abaf39</td><td>新增 <code>Tokens.Light/Dark.xaml</code> 并 merge 进主题；新增 UiCard/UiReadout/UiKpi/UiTag 四个纯视图控件，不接页面</td></tr>
+</table>
+<div class="okbox">批 0 验证结果：编译 0 错误（6 个既有警告）；<code>--smoke</code> 18 项全 OK、中英切换 OK、<code>SMOKE DONE</code>；启动截图与拆分前一致。<br>踩坑一条：主题字典 <code>Source</code> 不能写 <code>/WpfAppUI;component/…</code>——本程序集名是中文 exe 名 <code>燃烧器检测上位机</code>，写错会让程序卡在资源加载（窗口不出现、进程还在），必须用同目录相对路径 <code>Tokens.Light.xaml</code>。</div>
+
+<h3>4.2 批 1 · 壳层换版（已完成，2 个提交）</h3>
+<table>
+<tr><th>序</th><th>内容</th><th class="mono">提交</th><th>改动点</th></tr>
+<tr><td>1</td><td>外壳尺寸与品牌块</td><td class="mono">b791c39</td><td>顶栏 52（与 <code>WindowChrome.CaptionHeight</code> 一致）、侧栏 216、状态栏 30；左栏顶部 52 高品牌块（AF 渐变方块 26×26 + AFFIT + 副标题）、底部版本行；面包屑末段 14 号 SemiBold；返回按钮改成矢量 <code>Path</code>（不再依赖字体里的 ← 字形）；新增 6 个壳层令牌</td></tr>
+<tr><td>2</td><td>导航样式</td><td class="mono">4979a00</td><td>新增 <code>NavTreeStyle</code>/<code>NavItemStyle</code>/<code>NavExpanderStyle</code>：30 高、圆角 6、悬停/选中底色、矢量展开三角</td></tr>
+</table>
+<div class="note">批 1 遗留一项：<code>Frame → ContentControl</code> + 页面基类 <code>Page → UserControl</code>（见 3.3）。它要同时改 12 个页面文件与 <code>SmokeRunner</code> 取页方式，风险与收益都不划算，<b>决定推迟到批 2 之后再单独做一批</b>，功能不受影响。</div>
+
+<h3>4.3 批 2 · 试验四 Tab（进行中，已做 24 条改动）</h3>
+<table>
+<tr><th>序</th><th>内容</th><th class="mono">提交</th><th>改动点</th></tr>
+<tr><td>1</td><td>页头卡控件</td><td class="mono">d6b38f0</td><td>新增 <code>UiExpHead</code>（样品号 + 试样类型标签 + 检测依据·日期 + 状态 + 已用时/剩余），纯视图，不接页面</td></tr>
+<tr><td>2</td><td>页面改名</td><td class="mono">78d3e27</td><td><code>PageForm1B→PageBasicInfo</code>、<code>PageForm1D→PageSampleRun</code>、<code>PageForm1DWork→PageSampleRunWork</code>（<code>git mv</code> 5 个文件 + 14 处引用），按业务命名不再留窗体号</td></tr>
+<tr><td>3</td><td>页头卡接入三页</td><td class="mono">5e3978e</td><td>新增 <code>ExpHeadBinder</code>（只读接线器：1.5 s <code>DispatcherTimer</code> 轮询、<code>Unloaded</code> 释放、点标签切页）；信息页/定位页/运行页顶部挂 <code>UiExpHead</code>，信息页与定位页删掉大标题；顺修 <code>Card</code> 样式键误当背景刷的 bug，新增 <code>Ui.Card.Background</code></td></tr>
+<tr><td>4</td><td>左菜单扁平化</td><td class="mono">1c71354</td><td>见 4.3.1</td></tr>
+<tr><td>5</td><td>定位页换版</td><td class="mono">1d6fef1</td><td>见 4.3.2</td></tr>
+<tr><td>6</td><td>信息页换版</td><td class="mono">1b37984</td><td>见 4.3.3</td></tr>
+<tr><td>7</td><td>运行页换版</td><td class="mono">5d17be7</td><td>见 4.3.4</td></tr>
+<tr><td>8</td><td>结果页 + 页面改名</td><td class="mono">b862537</td><td>见 4.3.5</td></tr>
+<tr><td>9</td><td>试验列表换版</td><td class="mono">72ed635</td><td>见 4.3.6</td></tr>
+<tr><td>10</td><td>代码规范 + 去底层标识 + 窗口适配</td><td class="mono">cbeef13</td><td>见 4.3.7</td></tr>
+<tr><td>11</td><td>工作台换版</td><td class="mono">ce4c699</td><td>见 4.3.8</td></tr>
+<tr><td>12</td><td>新建试验换版</td><td class="mono">47e1826</td><td>见 4.3.9</td></tr>
+<tr><td>13</td><td>校准两页换版（热电偶 / 热流）</td><td class="mono">822ae7b</td><td>见 4.3.10</td></tr>
+<tr><td>14</td><td>校准两页按原型收口（样品名称标签、按钮文案、热流页双曲线卡）</td><td class="mono">2b4d0f9</td><td>见 4.3.10</td></tr>
+<tr><td>15</td><td>统一按钮外观（默认 WPF 立体按钮全部退役）</td><td class="mono">1025479</td><td>见 4.3.11</td></tr>
+<tr><td>16</td><td>新建试验改为「选试验样品」六张卡</td><td class="mono">451013a</td><td>见 4.3.12</td></tr>
+<tr><td>17</td><td>报告改为页面列表 + 报告命名与各列表带样品名称</td><td class="mono">fa45886</td><td>见 4.3.13</td></tr>
+<tr><td>18</td><td>通讯诊断页按原型 diag 重排</td><td class="mono">ee491c4</td><td>见 4.3.14</td></tr>
+<tr><td>19</td><td>新增设置页（语言 / 主题入口迁入）</td><td class="mono">51d8085</td><td>见 4.3.15</td></tr>
+<tr><td>20</td><td>删除探针台页面</td><td class="mono">7d66c66</td><td>见 4.3.16</td></tr>
+<tr><td>21</td><td>信息页 / 定位页底部流程按钮改为「下一步 → 定位 / 下一步 → 执行」</td><td class="mono">5b4da7c</td><td>见 4.3.17</td></tr>
+<tr><td>22</td><td>页头去掉 item 类型标签（「动力软管组件 2」）</td><td class="mono">337e6bf</td><td>见 4.3.18</td></tr>
+<tr><td>23</td><td>样品测试「段内步骤」按段显示（1 / 3），后台仍是一条流程</td><td class="mono">680a6ed</td><td>见 4.3.19</td></tr>
+<tr><td>24</td><td>运行页胶囊待机不再写「进行中」；试验列表整行可点</td><td class="mono">4752613</td><td>见 4.3.20</td></tr>
+<tr><td>25</td><td>窗口默认 1280×820 不再强制撑大；运行页/定位页小窗口适配</td><td class="mono">26e7313</td><td>见 4.3.21</td></tr>
+<tr><td>26</td><td>热电偶校准页实时读数精简、两校准页头部冗余说明删除</td><td class="mono">c0efc72</td><td>见 4.3.22</td></tr>
+<tr><td>27</td><td>定位页点「定位」后把该行高度/距离回填到「目标位置」</td><td class="mono">93bde60</td><td>见 4.3.23</td></tr>
+<tr><td>28</td><td>校准报告标题改「热电偶/热流校准报告」，两类校准报告不显示样品名称</td><td class="mono">6f07bbf</td><td>见 4.3.24</td></tr>
+<tr><td>29</td><td>试验对象化批 0：新增 TestRun / RunStore（run.json + raw.jsonl、草稿与存档、状态机），引擎/CoreBridge/Saver 接线，runs 目录不入 git</td><td class="mono"><span class="mono">63c0eca</span></td><td>见 4.3.25</td></tr>
+</table>
+
+<h3>4.3.1 批 2-C · 左菜单按原型一模一样（2026-12-24）</h3>
+<p>用户定调：<b>外观必须与原型一模一样，功能细节可以不同</b>（要兼顾现有功能）。原三点差异（分组标题、条目高度、无图标/无 badge、三级可展开树）全部按原型重做，菜单从 <code>TreeView</code> 改成自绘。</p>
+<table>
+<tr><th>项</th><th>原型（index.html）</th><th>改后实现</th></tr>
+<tr><td>结构</td><td>扁平：工作台 + 4 组（试验/校准/数据/设备）共 10 项，无展开三角</td><td>同；<code>NavRoutes</code> 改 <code>Menu()</code> 返回 <code>(分组键, 条目)</code>，删 <code>NavNode</code> 与 <code>RenderNode</code></td></tr>
+<tr><td>条目高度</td><td><code>.nav-item</code> 32 高、圆角 6、外 1/8、内 0/9</td><td>同（原 30）</td></tr>
+<tr><td>图标</td><td><code>.ico</code> 15 宽、13 号、居中，每项一个单字符（▦ ＋ ≡ ⎙ ◇ ◆ ∿ ⌗ ◎ ⚙）</td><td>同，按 <code>NavSpec.Icon</code> 取</td></tr>
+<tr><td>分组标题</td><td><code>.nav-grp</code> 10.5 号灰、上 12 下 4、左右 16</td><td>同（原来是「功能菜单」13 号 + 「① 试验业务」带序号）</td></tr>
+<tr><td>角标 badge</td><td>试验列表带数字</td><td>同，数字 = <code>Ui\data\RYDATA\*.xlsx</code> 实际文件数；选中时随条目转蓝底白字</td></tr>
+<tr><td>悬停/选中</td><td><code>:hover</code> 浅灰底；<code>.on</code> 浅蓝底 + 蓝字 + 600</td><td>同（<code>Ui.Nav.Item.Hover.Background</code> / <code>Ui.Nav.Item.Selected.Background</code> + <code>Primary.Accent.Brush</code>）</td></tr>
+<tr><td>面包屑分隔符</td><td><code>.crumb</code> 用 <code>/</code></td><td>同（<code>NavRoutes.CrumbSeparator=" / "</code>，<code>ChromeController.UpdateCrumb</code> 按它分段）</td></tr>
+<tr><td>默认首页</td><td>工作台</td><td>同（原默认「通讯诊断」）；返回兜底页同步改工作台</td></tr>
+</table>
+<p>菜单 10 项与现有页面的映射（缺页面也不丢入口）：</p>
+<table>
+<tr><th>菜单项</th><th>落到</th><th>说明</th></tr>
+<tr><td>工作台 ▦</td><td><code>PageDashboard</code></td><td>原「主菜单」枢纽页，批 5 再换 dashboard 版式</td></tr>
+<tr><td>新建试验 ＋</td><td><code>PageNewTest</code></td><td>试验类型列表页</td></tr>
+<tr><td>试验列表 ≡（badge）</td><td><code>PageRunList</code></td><td>该页五个按钮（基本信息/位置定位/样品测试/热电偶校准/报告查询）保留，四流程页入口仍可达</td></tr>
+<tr><td>报告 ⎙</td><td>—（<code>Action=openReports</code>）</td><td>直接打开 <code>RYREPT2</code> 目录，与页内「报告查询」同一口径；批 4 再换列表页</td></tr>
+<tr><td>热电偶校准 ◇ / 热流校准 ◆</td><td><code>PageTempCal</code> / <code>PageHeatCal</code></td><td>批 3 统一版式</td></tr>
+<tr><td>曲线 ∿ / 采集参数 ⌗</td><td><code>PageTrend</code> / <code>PageAcqParams</code></td><td>批 4 重排</td></tr>
+<tr><td>通讯诊断 ◎</td><td><code>PageStatus</code></td><td>批 4 重排；语言/主题切换入口本期仍在此页</td></tr>
+<tr><td>设置 ⚙</td><td>—</td><td>暂无页面，点击在状态栏提示「待建」；批 5 建页</td></tr>
+<tr><td>（不进菜单）</td><td><code>PageBasicInfo</code>/<code>PageLocation</code>/<code>PageSampleRun</code></td><td><code>InNav=false</code> 只留路由与面包屑；<code>NavListController.HighlightKey</code> 把这三页的高亮挂到「试验列表」（与原型 exp/* 保持 tests 选中一致）</td></tr>
+</table>
+<div class="okbox">批 2-C 验证：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109（2 个 FAILED 是 PT100 断线哨兵既有基线，与本批无关）；<code>--smoke</code> 18 项全 OK、<code>LANG En ok</code>/<code>LANG Zh ok</code>/<code>SMOKE DONE</code>；截图确认默认落在工作台、点「试验列表」后面包屑与高亮、badge 蓝底白字均正确。</div>
+
+<h3>4.3.2 批 2-B-2 · 定位页按原型 exp/loc（1d6fef1）</h3>
+<p>原型顺序：页头卡 → 单条橙色警告条 → <code>g-2-1</code>（2fr / 1fr）两栏 → 页底结果提示。改动后：</p>
+<table>
+<tr><th>区块</th><th>原型</th><th>改后实现</th></tr>
+<tr><td>页头卡</td><td>样品号 + 类型标签 + 依据·日期 + 状态/已用时/剩余 + 四个 Tab</td><td><code>UiExpHead</code> + <code>ExpHeadBinder.Attach(..., "loc")</code></td></tr>
+<tr><td>警告条</td><td>橙色左侧 2px 竖线 + 浅底</td><td><code>BorderThickness="2,0,0,0"</code> + <code>Ui.Callout.Warn.Background</code>，文案讲“先在下方表格点定位按钮，再下发坐标”</td></tr>
+<tr><td>左卡「位置定位」</td><td>副标题 + 右上「设备归位」+ 坐标表（备注/高度/距离/操作，三行带「定位」）+ 安全移动、热容系数两个单格 + 破折号</td><td>同；「定位」按钮只回填目标位置两轴（<b>不挂旋转</b>），安全移动行不放按钮</td></tr>
+<tr><td>按钮行</td><td>下发坐标（主）/ 读取坐标 / 保存坐标 + 上限提示</td><td>同；提示文字保留「第 4 字上限 12000」，实测值与下发值相等即停，8 秒兜底</td></tr>
+<tr><td>右卡「当前位置（实时）」</td><td>⟳ 刷新 + 在线 tag + 高度/距离/旋转三读数 + 卡内「目标位置」两读数</td><td>同；读数仍走 <code>Live*</code> 绑定，未改换算</td></tr>
+<tr><td>页底</td><td>无</td><td>结果提示 + AR 原始报文小字与等宽只读框 + 功能说明（原型没有，属功能视图，待定是否迁诊断页）</td></tr>
+</table>
+<div class="note"><b>技术坑：</b><code>UiCard</code> 的卡头整体塌陷，改成代码里写 <code>ApplyHeader()</code> 仍不显示，根因未查明。改为在页面内直接用 <code>Border + Grid</code> 手写卡头（12px 内距、<code>MinHeight=38</code>、下边线），此后所有卡头正常。本页之后的页面都用这个写法。</div>
+<div class="okbox">验证：编译 0 个错误；<code>--smoke</code> 中 <code>PageLocation</code> OK；截图 <code>loc_b22f.png</code> 版式与原型一致。</div>
+
+<h3>4.3.3 批 2-B-2 · 信息页按原型 exp/info（1b37984）</h3>
+<table>
+<tr><th>区块</th><th>原型</th><th>改后实现</th></tr>
+<tr><td>「试验基本信息」卡</td><td>10 项 4 列 <code>form-grid</code>，字段名在输入框上方、单位在右下角</td><td>同；字段仍绑 <code>BasicInfo</code> 十项，保存键 <code>SCANSHUC1..10</code> 不变</td></tr>
+<tr><td>检测依据</td><td>置灰下拉，只有国标一项可选</td><td>同：<code>ComboBox IsEnabled=False</code>、<code>SelectedIndex=0</code> 固定 <code>GB/T 29592-2013</code>；美式 AC 20-135 项保留但不可选（温度联动本期不做）</td></tr>
+<tr><td>「试验边界条件」卡</td><td>8 项 4 列 + 水流速率、阶段时间两张<i>虚线子卡</i> + 一条 info 提示</td><td>同；虚线用 <code>Rectangle RadiusX/RadiusY + StrokeDashArray="3 2"</code>（<code>Border</code> 不支持虚线）；阶段时间四格仍是 <code>SCANSHUC37/38/39/40</code></td></tr>
+<tr><td>按钮行</td><td>只有 保存 / 定位 →</td><td>同；原型无「返回」，回退走顶栏；「定位 →」新增 <code>GoLoc</code> 事件跳定位页</td></tr>
+</table>
+<div class="okbox">验证：编译 0 个错误；<code>--smoke</code> 中 <code>PageBasicInfo</code> OK；截图 <code>info_b22b.png</code> 检测依据显示国标、虚线子卡与提示齐备。</div>
+
+<h3>4.3.4 批 2-B-3 · 运行页按原型 exp/run（5d17be7）</h3>
+<table>
+<tr><th>区块</th><th>原型</th><th>改后实现</th></tr>
+<tr><td>阶段胶囊</td><td>温度段 / 热流段 / 样品段三段，当前段蓝、已过段绿、未到灰</td><td><code>DataTrigger Binding="{Binding Stage.StageIndex}"</code> 控制 border/底色/圆点/文字；新增只读 <code>StageBoardViewModel.StageIndex</code>（Temp→0、Heat→1、Sample/Result→2）</td></tr>
+<tr><td>左栏输出控制卡</td><td>三个 toggle 开关 + 右侧 开始试验/停止/重新开始/设备归位/报告</td><td>同；<code>SetOutput</code> 不再写文字状态，改为 <code>b.Tag="on"/"off"</code> 由模板换色与滑杆</td></tr>
+<tr><td>实时读数卡</td><td>卡头「实时读数 + 阶段 · 报警：正常」+ 18 号等宽读数 + 小色块</td><td>同；读数仍来自 <code>GatedLiveView</code> 闸门后的真实值</td></tr>
+<tr><td>右栏「段内步骤」卡</td><td>卡头 + 「三段流程」tag + 步骤列表 + 底部“流程自动推进”说明</td><td><code>FlowProgressView ShowHeader="False"</code> 复用既有步骤控件，不新建流程逻辑</td></tr>
+<tr><td>曲线块</td><td>分单位曲线</td><td>沿用既有 <code>ChartBox</code> / 三张 <code>SampleCharts</code>，按单位分组不改</td></tr>
+<tr><td>「重新开始」</td><td>位于运行页</td><td>同：仅把阶段与步骤归位（<code>ResetStage()</code>），不动试验数据、不发 PLC；<b>运行中置灰</b>，停止/结束后才可点</td></tr>
+<tr><td>「流程时长」GroupBox</td><td>原型没有</td><td>删除；阶段时长统一在信息页阶段时间子卡维护，ini 键不变</td></tr>
+</table>
+<div class="okbox">验证：编译 0 个错误；<code>--smoke</code> 中 <code>PageSampleRun</code> OK；截图 <code>run_b23.png</code> 版式成型。<br>另：本轮“美式温度联动”因牵连过广已撤回，检测依据侧下拉置灰、默认只选国标。</div>
+
+<h3>4.3.5 批 2-B-4 · 结果页骨架 + 页面按业务改名（b862537）</h3>
+<p><b>结果页</b>（用户口径“哪个简单用哪个”：页内只读列报告关键信息、或直接打开 xlsx）：</p>
+<table>
+<tr><th>区块</th><th>实现</th></tr>
+<tr><td>页头卡</td><td><code>UiExpHead ActiveTab="result"</code>；<code>ExpHeadBinder.ViewOfTab</code> 补 <code>"result" → "PageResult"</code>，页签可跳</td></tr>
+<tr><td>四格关键值</td><td>平均热流速率 W / 峰值温度 ℃ + 通道名 / 热电偶平均 ℃ / 数据行数（取自本次试验内存数据，七路平均按全 7 路）</td></tr>
+<tr><td>按钮行</td><td>⎙ 打开报告目录（主）/ 打开数据表目录 / 重新读取 + 提示文字</td></tr>
+<tr><td>「试验信息」只读</td><td>两列 kv：样品名称…防火时间、预热/温度段、热流段、报告口径说明；改值需回基本信息页</td></tr>
+<tr><td>「试验边界条件」只读</td><td>9 项 <code>BC1..BC9</code> + 单位</td></tr>
+<tr><td>「报告与数据文件」</td><td>扫 <code>RYREPT2</code>/<code>RYDATA</code>，优先文件名带样品名，没有则列最近 10 个；每行 文件名/类别/时间/「打开」，直接 <code>Process.Start</code> 打开 xlsx</td></tr>
+<tr><td>路由</td><td><code>Nav.Create</code> 加 <code>PageResult</code>；<code>NavRoutes</code> 加隐藏路由 <code>nav.result</code>（高亮挂试验列表）；<code>Lang</code> 加 <code>nav.result</code>=结果/Result</td></tr>
+</table>
+<div class="note">启动时若用直达方式进本页，<code>CoreBridge</code> 尚未载入 ini，页面值会全是「—」；因此进页后再挂一个 1 秒的一次性 <code>DispatcherTimer</code> 补填一次（截图 <code>result_b24.png</code> 取证 / <code>result_b24b.png</code> 修好后）。<br>「检测依据」统一成国标的动作原在信息页 Loaded 里做，现挪到 <code>Interop\CoreBridge.cs</code> 载入 ini 之后执行一次，使信息页、结果页、报告表头同一口径。</div>
+<p><b>页面改名</b>（去掉旧工程窗体号，按业务命名）：</p>
+<table>
+<tr><th>原</th><th>现</th><th>说明</th></tr>
+<tr><td><code>PageAForm4</code></td><td><code>PageDashboard</code></td><td>工作台枢纽页（批 5 再换 dashboard 版式）</td></tr>
+<tr><td><code>PageForm6</code></td><td><code>PageNewTest</code></td><td>新建试验（试验类型列表）</td></tr>
+<tr><td><code>PageForm1A</code></td><td><code>PageRunList</code></td><td>试验列表（五个入口按钮保留）</td></tr>
+</table>
+<p>同步改：6 个文件 <code>git mv</code>、类名与 <code>x:Class</code>、<code>Nav.Create</code> 工厂、<code>NavRoutes</code> 路由与隐藏行、菜单表与 <code>HighlightKey</code>、面包屑、默认首页、<code>SmokeRunner</code> 清单、<code>ChromeController.GoBack</code> 兜底，共 15 个源文件。</p>
+<div class="okbox">验证：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109（2 个 FAILED 为 PT100 断线哨兵既有基线）；<code>--smoke</code> 18 项全 OK，其中 <code>PageDashboard</code>/<code>PageNewTest</code>/<code>PageRunList item=hose2</code> 均按新名通过；截图 <code>result_b24b.png</code> 结果页数值完整。</div>
+
+
+<h3>4.3.6 批 2-B-5 · 试验列表按原型 tests（72ed635）</h3>
+<table>
+<tr><th>项</th><th>实现</th></tr>
+<tr><td>卡片结构</td><td>一张卡：卡头（标题 + 搜索框 + 状态筛选 + 「＋新建试验」）→ 表头 → 平铺表 → 页脚说明；不再按样品分组堆多张卡</td></tr>
+<tr><td>数据源</td><td>只扫文件名：<code>RYDATA</code> 一个文件一行（<code>Regex (\d{8}_\d{6})</code> 取时间戳，后缀即类型）；同时间戳在 <code>RYREPT2</code> 有报告记「完成」，否则「仅数据」。不建索引、不按样品去重</td></tr>
+<tr><td>列</td><td>试验编号 / 试验类型 / 开始时间 / 报告 / 状态 / 操作（「打开」有报告进结果页、无报告进运行页带 <code>item=</code>）</td></tr>
+</table>
+
+<h3>4.3.7 批 2-B-6 · 代码规范 + 去底层标识 + 窗口适配（cbeef13）</h3>
+<table>
+<tr><th>项</th><th>实现</th></tr>
+<tr><td>《代码规范》</td><td>新增 <code>Doc\01_总览\代码规范.html</code>（10 章，含「4.1 UI 层红线：业务页面不许出现寄存器号/指令字/FINS 报文/十六进制原文，只有通讯诊断页与日志豁免」对照表、4.2 版式必须能压缩、4.3 已知控件坑）；<code>Doc\index.html</code> 加入口，维护规则变成「先改规范，再改代码」</td></tr>
+<tr><td>定位页去标识</td><td>删页尾「AR 原始报文 A276~A281（0x0114）+ A322~A327（0x0142）」整块与「界面只发动作名」说明块；四处 ToolTip / 提示改业务说法；<code>DescribeDm0024</code> 文案去掉 DM0018/0x/0096~0098；<code>Dm0074Display</code> 由 <code>X4</code> 改十进制</td></tr>
+<tr><td>窗口</td><td><code>MainWindow</code> 默认 1680×1000 + <code>WindowState=Maximized</code>，<code>AppShell.Init()</code> 按 <code>SystemParameters.WorkArea</code> 夹取；<code>app.manifest</code> 补 <code>compatibility/supportedOS</code>（缺这段 Windows 会忽略 <code>dpiAwareness=permonitorv2</code>）</td></tr>
+<tr><td>自适应</td><td>试验列表六列改全 star（1.15/1/1.05/0.9/0.85/0.6），卡头搜索框 180→160、筛选 120→108，窄窗口整体压缩</td></tr>
+</table>
+<div class="note"><b>「右侧被裁」是取证假象，不是界面问题</b>：本机屏幕 150% 缩放，从外部用 <code>PrintWindow</code> 取窗口尺寸拿到的是逻辑尺寸（只有真实像素的 2/3），所以截出来的图右边永远缺一块。改为程序内 <code>RenderTargetBitmap</code> 自渲染整窗后，状态列、操作列、定位页右栏全部在窗口内（截图 <code>runlist_self.png</code> / <code>loc_self.png</code>）。截图钩子（<code>AFD_START_VIEW</code>/<code>AFD_SHOT</code>）交付前须删——<b>2026-12-25 已全部删除</b>（批 6-7 + 批 6-24，全仓 0 命中）。</div>
+
+<h3>4.3.8 批 2-B-7 · 工作台按原型 dashboard（ce4c699）</h3>
+<table>
+<tr><th>区块</th><th>原型</th><th>实现</th></tr>
+<tr><td>当前试验卡</td><td>卡头「当前试验 + 类型·阶段 + 运行中标签」→ 四格读数 → 进度条 → 按钮行</td><td>同；读数绑 <code>Live</code>（进水温度/出水温度/热流/油站压力），进度 = <code>Status.ElapsedMs ÷ 本机试验时长</code>，右侧「已用/剩余」，按钮「进入试验」→ 运行页</td></tr>
+<tr><td>状态概览 KPI</td><td>四个 KPI（运行中/完成/中断/待出报告）</td><td><b>整行删除</b>（用户口径：与当前试验卡、状态概览重复，重复指标宁可删掉不另造同义指标）</td></tr>
+<tr><td>最近报告卡</td><td>新起一张卡，放在设备健康前</td><td>同；扫 <code>RYREPT2</code> 取最近 5 份（文件名 <code>标题_yyyyMMdd_HHmmss</code> 从尾部认两段时间戳），列 报告编号/试验类型/生成时间/查看（<code>Process.Start</code> 打开 xlsx），右侧「全部 →」进试验列表</td></tr>
+<tr><td>设备健康卡</td><td>状态灯+名称 / 地址 / 在线 / 最后一帧 / 成功 / 错误</td><td>两行：可编程主控（FINS/TCP，<code>Live.PlcOk</code>）、油站采集（Modbus TCP，<code>Status.ModbusOk</code>）；后三列主站本期没有统计出口，界面留「—」并在页脚说明，不在界面里编数</td></tr>
+</table>
+<div class="note">删掉旧窗体那一套：居中大标题 <code>Aircraft Materials Fire Test</code>、四个大按钮（燃油火焰冲击/基本信息/样品测试/报告查询）、返回/退出。页面只读，不写任何运行状态（新建 <code>ViewModels\Pages\DashboardViewModel.cs</code>，10 秒补刷一次报告列表）。</div>
+
+
+<h3>4.3.9 批 2-B-8 · 新建试验按原型 new（47e1826）</h3>
+<table>
+<tr><th>区块</th><th>原型</th><th>实现</th></tr>
+<tr><td>试验类型卡</td><td>卡头「试验类型 + 单选」→ <code>.type-grid</code> 4 列、<code>.type-card</code> 高 96、圆角 9、悬停蓝边、选中蓝边 + 浅蓝底</td><td>同；6 个 <code>RadioButton</code>（<code>GroupName=TestType</code>）套一张 <code>TypeCard</code> 模板，默认选中「动力软管组件」</td></tr>
+<tr><td>按钮行卡</td><td>一张只有 <code>btn-row</code> 的卡：下一步（primary）+ 取消</td><td>同；下一步「填写基本信息」→ 信息页带 <code>item=</code>，取消 → 试验列表</td></tr>
+<tr><td>向导字段</td><td>原型这一步只选类型</td><td>同；批次、温度、时长等一律留给信息页填，<b>不在前一步重复收集</b>（用户口径）</td></tr>
+<tr><td>可用类型</td><td>原型 6 个都能点</td><td><b>按用户纠正改口径</b>：这里选的试验类型是<b>功能模块</b>，只有三块——样品测试 / 热电偶校准 / 热流校准；「动力软管组件」这类是<b>样品名称</b>，属样品测试的样品属性，在信息页填，不当类型、也不拿它判断能否下一步（<code>5400269</code>）</td></tr>
+<tr><td>下一步路由</td><td>原型都进 <code>exp/info</code></td><td>按类型走：样品测试 → 信息页、热电偶校准 → 热电偶校准页、热流校准 → 热流校准页；按钮文案随选中类型变</td></tr>
+</table>
+<div class="note">踩坑记录：<code>IsChecked="True"</code> 写在 XAML 上，<code>InitializeComponent</code> 期间就会触发 <code>Checked</code>，那时按钮和提示还没构造出来，直接 <code>NullReferenceException</code>（表现为状态栏「页面打开失败: PageNewTest」）。处理办法是在回调里判空跳过，<code>Loaded</code> 里再统一同步一次。</div>
+
+
+<h3>4.3.10 批 2-B-9 · 校准两页按原型 calPage（含热流页双曲线）</h3>
+<p>热电偶校准 <code>PageTempCal</code> 与热流校准 <code>PageHeatCal</code> 换成同一套版式：<b>头部卡 → g-side 两栏（左 1fr 读数卡 + 曲线块 / 右 296 段内步骤卡）</b>。取数与判定一处未动：<code>GatedLiveView</code> 闸门、阶段看板、开始试验双边把关、自动导出、ini 键全部原样。</p>
+<table>
+<tr><th>区块</th><th>原型 <code>calPage(mode)</code></th><th>改后实现</th></tr>
+<tr><td>头部卡</td><td>一行 <code>card-bd</code>：左边标题 + 样品号 tag + 类型 tag + 「上次校准 / 有效期」hint；右边 ▶开始 / ■停止 / ⌂设备归位 / ⎙报告</td><td>同形态：左标题（热电偶校准 / 热流校准）右侧挂<b>样品名称</b> tag（<code>SampleTag</code>，每秒取 <code>Env.BasicInfo.SampleName</code>，没填显示「未填样品名称」）——样品名称是样品属性，不当试验类型；下一行「预燃等待 N s · 热电偶/热流燃烧 N s + 保存」（<code>Cond.CalPreBurnSeconds</code> / <code>Cond.CalBurnSeconds</code>／<code>Cond.HeatBurnSeconds</code>，保存气泡 <code>CondToast</code> 照旧）；右侧四个按钮 <code>▶ 开始</code>（<code>StartTest</code>）/ <code>■ 停止</code>（<code>StopTest</code>）/ <code>⌂ 设备归位</code>（<code>Origin</code>）/ <code>⎙ 校准报告</code>（<code>OpenReport</code>，打开报告目录）。「上次校准 / 有效期」本地无字段、不编假数据；类型 tag 省略（页面标题本身即类型）</td></tr>
+<tr><td>读数卡</td><td>卡头「实时读数 + <code>stageReadoutCards(si)</code>」</td><td>热电偶页 16 项：7 路热电偶 + 热电偶平均值 + 水流速率 / 进水口 / 出水口 / 热流速率 / 热通量 + 流体压力 / 温度 / 流量；热流页 8 项：进水 / 出水 / 水流速率 / 热流速率 / 热通量 / 流体压力 / 流体温度 / 流体流量。每项一张浅底小卡（<code>Panel.Background.Brush</code> + <code>Divider.Line.Brush</code>，圆角 8），键 11.5 号灰、值 17 号等宽 SemiBold，与运行页读数观感一致</td></tr>
+<tr><td>输出开关</td><td>原型校准页没有输出控制</td><td>并成三个 toggle（供气 / 点火 / 喷油）挂在读数卡<b>卡头右侧</b>：文字=回读状态，<code>Tag=on/off</code> 驱动开关条，点击走基类 <code>GasToggle</code>/<code>IgniteToggle</code>/<code>OilToggle</code>（回读决定发开还是发关）。原「供气/点火/喷油 开·关」六个按钮删除</td></tr>
+<tr><td>曲线块</td><td>热电偶页单卡 300 高；热流页 <code>pane-row</code> 两张并排各 150 高（热流速率 / 热通量）</td><td>热电偶页一张卡固定 <b>360</b> 高（≈ 原型卡头 38 + 图 300），<code>StageChartView</code> 拉伸填满；热流页两张并排卡固定 <b>230</b> 高，卡左标题「热流速率 W」/「热通量 kW/m²」，卡右当前值（<code>Top.HeatRateDisplay</code> / <code>Top.HeatFluxDisplay</code>）。两张都<b>常显</b>，无数据时由控件自己画「等待本段数据」，不再叠提示文字、不塌卡。曲线区高度固定不撑满，底部留白与原型一致</td></tr>
+<tr><td>右栏</td><td>「段内步骤」卡 + <code>stageSteps(si,2)</code></td><td>手写卡头 + <code>FlowProgressView FlowId="TEMP"/"HEAT" ShowHeader="False"</code> + 底部一行说明；步骤推进逻辑复用既有控件</td></tr>
+<tr><td>采集表</td><td>原型没有表格</td><td>两张 <code>DataGrid</code> 删除；<code>Flows.TempRows</code> / <code>HeatRows</code> 仍在后台累积，导出与报告完全不受影响（<code>FlowGrid =&gt; null</code>，贴底逻辑自动失效）</td></tr>
+<tr><td>页尾</td><td>原型无</td><td>原「流程时长」<code>GroupBox</code> 与「返回」按钮删除（时长并进头部卡，回退走顶栏面包屑）</td></tr>
+</table>
+<div class="note"><b>口径说明：</b>校准页读数的闸门口径不变——本页流程没在跑时，属于本流程的读数显示占位横杠；现场实时值（热电偶、流体压力/温度/流量、水流与热流）仍照运行页直显，方便待机时就看出线有没有断。为此 <code>StageBoardViewModel</code> 新增 <code>IdleKind</code>（默认 <code>Temp</code>）：待机时按哪个段出读数项，热流校准页设 <code>Heat</code>，样品页/热电偶页不用设、行为与改版前一致。</div>
+<div class="note"><b>踩坑记录：</b>XAML 注释里出现连续两个减号（写作引号占位的双横杠）会直接 <code>MC3000: An XML comment cannot contain '--'</code>，编译不过；注释里要写占位符就换说法（「占位横杠」）。同一批还踩了自己写文件时把 <code>&lt;remarks&gt;</code> 或 <code>&lt;/content&gt;</code> 残留在 .cs 末尾的坑，报 <code>CS8803 顶级语句必须位于命名空间和类型声明之前</code>，写文件后要顺手看一眼文件尾部。</div>
+<div class="okbox">验证（提交 <code>2b4d0f9</code>）：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109（2 个 FAILED 仍是 PT100 断线哨兵既有基线）；exe 内自渲染截图 <code>tempcal_b33.png</code>、<code>heatcal_b33.png</code> 两页版式与原型一致。</div>
+<div class="note"><b>热流页曲线数据源：</b><code>StageBoardViewModel</code> 新增 <code>_sHeatRate</code> / <code>_sHeatFlux</code> 两条每秒缓冲与 <code>HeatRateSeries</code> / <code>HeatFluxSeries</code>（单位不同各画一张，缺值不连线）；进热流段时清空重来，供气/进水/出水原缓冲照旧喂，样品测试页热流段那张图不受影响。报告口径不变——热流校准报告仍是进/出口水温两条曲线。</div>
+
+<h3>4.3.11 批 2-B-10 · 统一按钮外观（1025479）</h3>
+<p>根因：项目从没接管全局 <code>Button</code> 模板，<code>Themes\Theme.Light.xaml</code> / <code>Theme.Dark.xaml</code> 合并的是旧工控皮肤程序集；页面里又只有零散的 <code>Style</code>（如 <code>RunBtnSm</code>）没写 <code>BasedOn</code>，所以「查看 / 全部 → / 刷新」这类按钮全落回 WPF 默认灰渐变立体外观。</p>
+<table>
+<tr><th>项</th><th>做法</th></tr>
+<tr><td>新增主题字典</td><td><code>Themes\Ui.Buttons.xaml</code>：<code>UiBtnBase</code>（高 28、内距 0 12、字号 12.5、圆角 6、1px 分隔线边、hover 叠 0.35 浅底、pressed 0.86、disabled 0.45）+ 隐式 <code>Button</code> 样式 + <code>UiBtnPrimary</code>（主色底白字）/ <code>UiBtnDanger</code>（白底红字红边）/ <code>UiBtnSm</code>（高 24 / 小字号）/ <code>UiBtnGhost</code>（透明底主色字）</td></tr>
+<tr><td>挂载</td><td>两份主题在 <code>Tokens.*.xaml</code> 之后合并该字典，两套主题共用一份；必须写在 <code>&lt;ResourceDictionary.MergedDictionaries&gt;</code> 之内</td></tr>
+<tr><td>页面清理</td><td>9 个页面把手工涂的 <code>Background="{DynamicResource Primary.Accent.Brush}"</code> 换成 <code>Style="{StaticResource UiBtnPrimary}"</code>，红字红边换 <code>UiBtnDanger</code>，并删掉标签里重复的颜色属性；<code>DashBtnSm</code> / <code>LocBtnSm</code> / <code>RunBtnSm</code> 改 <code>BasedOn="{StaticResource UiBtnSm}"</code>；<code>CalToggle</code> / <code>ToggleBtn</code> 自带模板的开关保留</td></tr>
+</table>
+<div class="note"><b>红线：</b>页面里新增按钮一律走 <code>UiBtnPrimary</code> / <code>UiBtnDanger</code> / <code>UiBtnSm</code> / <code>UiBtnGhost</code>，不许留 WPF 默认外观，也不许在标签里手涂背景色和前景色。</div>
+
+<h3>4.3.12 批 2-B-11 · 新建试验改「选试验样品」（451013a）</h3>
+<p>口径纠正过两次，最终定论：<b>试验类型是功能模块（样品测试 / 热电偶校准 / 热流校准），「动力软管组件」这类是样品名称</b>；新建试验页列的是<b>所有试验样品</b>，不列热电偶/热流那两个功能模块。</p>
+<table>
+<tr><th>项</th><th>改后</th></tr>
+<tr><td>卡片</td><td>卡头「试验样品 · 单选」，<code>UniformGrid Columns="4"</code> 放 6 张 <code>TypeCard</code>（<code>GroupName="SamplePick"</code>，<code>Tag</code>=样品名，<code>Checked</code> 回调判空）：动力软管组件 / 动力火焰穿透 / 航空座椅垫 / 镁合金座椅 / 货舱衬垫 / 隔音隔热抗烧穿，默认选中第一张</td></tr>
+<tr><td>下一步</td><td><code>GoNext</code> 先把选中样品写进 <code>Env.BasicInfo.SampleName</code>，再进 <code>PageBasicInfo</code>；原来按样品向热电偶/热流页分流的三选一路由删掉</td></tr>
+</table>
+<div class="note"><b>踩坑：</b><code>IsChecked="True"</code> 写在 XAML 会在 <code>InitializeComponent()</code> 期间触发 <code>Checked</code>，此时后续控件还没构造，回调里要判空，否则 <code>NullReferenceException</code>。</div>
+
+<h3>4.3.13 批 2-B-12 · 报告改页面列表 + 全链路带样品名称（fa45886）</h3>
+<table>
+<tr><th>项</th><th>改后</th></tr>
+<tr><td>左菜单「报告」</td><td>从「打开报告目录」改成路由进新页 <code>PageReportList</code>（<code>Nav.cs</code> 加 case、<code>NavRoutes.cs</code> 改 View）</td></tr>
+<tr><td>报告页版式</td><td>对齐原型 <code>reports</code>：一张卡 → 卡头（「报告列表」+ 搜索 + 刷新）→ 七列表头（样品名称 / 报告类型 / 报告编号 / 生成时间 / 格式 / 状态 / 操作，比例 1.3 / 1.1 / 1.0 / 1.1 / 0.55 / 0.6 / 0.75）→ 一报告一行 → 页脚命名说明；行内 <code>预览</code>（默认程序打开 xlsx）/ <code>导出</code>（打开报告目录）都用 ghost 小按钮；状态固定「完成」标签</td></tr>
+<tr><td>报告命名</td><td><code>ReportService.GenerateReport</code> 改成 <code>报告类型_样品名称_yyyyMMdd_HHmmss.xlsx</code>（样品名为空退回旧式）；数据表 <code>ExportTable</code> 命名不变</td></tr>
+<tr><td>样品名称回填</td><td>工作台「最近报告」与试验列表都<b>新增样品名称列</b>，值统一从同时间戳的报告文件名中段解析：<code>^(.*?)(\d{8})_(\d{6})$</code> 先切尾部时间戳，再按第一个下划线切成类型 + 样品；旧报告文件名没有样品名，该列显示占位横杠</td></tr>
+<tr><td>锁文件</td><td>Excel 打开时留下的 <code>~$xxx.xlsx</code> 一律跳过，不再当成一行假报告（曾出现类型列显示 <code>~$</code> 的行）</td></tr>
+</table>
+<div class="note"><b>工作台解析修正：</b>加样品名称后，<code>DashboardViewModel</code> 不能把「报告类型_样品名称」整段当类型，必须按 <code>_</code> 取第一段为类型、第二段为样品名称。</div>
+
+<h3>4.3.14 批 2-B-13 · 通讯诊断页按原型 diag（ee491c4）</h3>
+<table>
+<tr><th>区块</th><th>原型 <code>diag</code></th><th>改后实现</th></tr>
+<tr><td>链路卡三张</td><td>PLC / Modbus / RS485 并排，LED + 标题 + 在线标签 + 地址 + 备注</td><td>同形态：<code>FINS/TCP · 50 words 轮询</code>、<code>Modbus TCP · 192.168.1.11:502 · 192.168.1.12:502</code>、<code>COM1 · 9600-8N1</code>；PLC 灯与标签四态（在线绿 / 启动中 / 仿真模式黄 / 离线红），油站灯与标签走 <code>Status.ModbusOk</code> 绑定，RS485 灰「预留」</td></tr>
+<tr><td>当前应答帧</td><td>原始帧 + kv（解析区间 / 采样值 / 状态字）</td><td>卡头右侧「结束码 xxxx」标签；帧文本 <code>Status.Label2T0</code>、解析区间 <code>D0000 .. D0049 · 50 words</code>、寄存器值 <code>Status.Label2T1</code></td></tr>
+<tr><td>PLC 配置</td><td>型号 / 起始 / 批量</td><td><code>CP1H-XA40DR-A</code> / <code>D0000 · 50 words</code> / <code>D006E ~ D0075 · 8 words</code> + 结束码</td></tr>
+<tr><td>运行日志</td><td>卡头带日志目录 + 打开按钮；表格 时间 / level / src / message</td><td>表头 时间 / 级别 / 来源 / 内容；行区只追加最近 200 行（行数超上限从头部丢，避免每秒重建上百个控件），来源固定 <code>UI</code>（日志文件里的 <code>[UI]</code> 标签界面这份文本没带），含「失败 / 错误 / 超时 / 无应答 / WARN / ERR」的行记 WARN 黄标签；右上 <code>打开</code> 按钮打开 <code>bin\Ui\logs</code></td></tr>
+<tr><td>界面设置卡</td><td>原型诊断页没有</td><td>原「界面设置（语言 / 主题）」整块从本页删除，入口后续统一放设置页；本页只读，不发指令、不写寄存器</td></tr>
+</table>
+<div class="okbox">验证（提交 <code>ee491c4</code>）：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109（2 个 FAILED 仍是 PT100 断线哨兵既有基线）；截图 <code>diag_b41.png</code> 三卡 + 两卡 + 日志表与原型 <code>diag</code> 一致。</div>
+<h3>4.3.15 批 2-B-14 · 设置页按原型 settings（51d8085）</h3>
+<table>
+<tr><th>区块</th><th>原型 <code>settings</code></th><th>改后实现</th></tr>
+<tr><td>界面</td><td>主题 seg（浅色 / 深蓝）+ 语言 seg（中文 / English）+ hint</td><td>主题两个按钮，当前项走 <code>UiBtnPrimary</code>、另一项 <code>UiBtnSm</code>，点击立即 <code>Theme.ApplyTheme</code>；语言 中文 高亮、English 置灰并挂 <code>ToolTip</code>「本期不做语言切换，后续单独迭代」</td></tr>
+<tr><td>路径</td><td>ini / 数据 / 试验表 / 日志 / 采集配置 + hint</td><td><code>Ui\config\IniSetting.ini</code>、<code>Ui\data\RYDATA</code>、<code>Ui\data\RYREPT2</code>、<code>Ui\logs</code>、<code>Modbus\config\modbus.json</code>，按程序目录显示相对路径，悬停看完整路径；hint 保留「日志按天、10M 换新、清理只清 5 天前」</td></tr>
+<tr><td>关于</td><td>版本 / 应用名 / callout</td><td>版本 <code>v2.0</code>（与顶栏品牌块同一口径）、应用名、一条改版说明</td></tr>
+<tr><td>入口</td><td>左菜单「设置」</td><td><code>NavRoutes</code> 里该项原本 View 为空（点击只弹状态栏提示），改为 <code>View="PageSettings"</code>；<code>Nav.Create</code> 加 case</td></tr>
+</table>
+<div class="okbox">验证（提交 <code>51d8085</code>）：编译 <code>已成功生成。/ 0 个错误</code>，自检 107/109 基线；<code>--smoke</code> 全 <code>OK</code> + <code>SMOKE DONE</code>；截图 <code>settings_b43.png</code> 三卡与原型 <code>settings</code> 一致。</div>
+
+<h3>4.3.16 批 2-B-15 · 删除探针台页面（7d66c66）</h3>
+<p>探针台入口此前已从导航移除（用户明确以后不用），本轮把代码一起清掉：<code>Views\PageProbeConsole.xaml</code> / <code>.xaml.cs</code> 两个文件删除，<code>Nav.Create</code> 去掉 <code>"PageProbeConsole"</code> 分支；全工程再无 <code>PageProbeConsole</code> 引用。编译 0 错，自检 107/109 基线，冒烟全 OK。</p>
+<div class="note"><b>格窗口截图当时仍靠 TEMP-SHOT 钩子：</b><code>Shell\AppShell.xaml.cs</code> 里的 <code>AFD_START_VIEW</code> / <code>AFD_SHOT</code> / <code>dpi.txt</code> 临时钩子是当时唯一可靠的截图通道。<b>现已全部删除</b>（2026-12-25 复查：<code>AppShell.xaml.cs</code> 无任何 <code>AFD_</code> 分支、全仓 0 命中），本段仅作历史记录。</div>
+<h3>4.3.17 批 2-B-16 · 流程「下一步」按钮（<span class="mono">5b4da7c</span>）</h3>
+<p>用户口径：把流程跳转按钮的名字统一成「下一步 → 目标页」，而不是只写目标页名。改动两处，协议 / 流程逻辑一律不动：</p>
+<ul>
+<li><b>信息页</b> <code>Views\PageBasicInfo.xaml</code>：底部按钮文案 <code>定位 →</code> 改为 <code>下一步 → 定位</code>，<code>Click="GoLoc"</code> 与跳转目标（<code>PageLocation</code> + <code>item=</code> 本试验）不变；<code>ToolTip</code> 同步改为「下一步：进本试验的定位页（位置定位）」。</li>
+<li><b>定位页</b> <code>Views\PageLocation.xaml</code>：在最外层 Grid 的 <code>Row="4"</code>（原有空行）加一行按钮 <code>下一步 → 执行</code>，<code>ColumnSpan="2"</code>、左对齐、<code>Margin="0,12,0,0"</code>，落在「尚未下发。」结果提示下方；<code>PageLocation.xaml.cs</code> 新增 <code>GoRun</code>：<code>Nav.Go(this, "PageSampleRun", "item=" + _item)</code>，直接进本试验的执行页。</li>
+<li>两页按钮都走隐式 <code>UiBtnBase</code> 白底样式（与用户截图里那个白底细边按钮一致），只有信息页的「保存」仍是 <code>UiBtnPrimary</code>。</li>
+</ul>
+<div class="note"><b>验证：</b>编译 <code>已成功生成。 / 0 个错误</code>；自检 <code>107/109</code> 基线（PT100 断线哨兵既有 2 项）；<code>--smoke</code> 末行 <code>SMOKE DONE</code>、无 FAIL；截图 <code>basic_b45.png</code>（按钮显示「下一步 → 定位」）、<code>loc_b45.png</code>（底部新增「下一步 → 执行」）。</div>
+<h3>4.3.18 批 2-B-17 · 页头去掉 item 类型标签（<span class="mono">337e6bf</span>）</h3>
+<p>用户截图指认：信息页页头出现「(样品名称) + 动力软管组件 2」两个像样品的字样，互相矛盾，要求去掉后者。这个标签的来历是旧工程的多套样品分组名（<code>hose</code> / <code>hose2</code> / <code>penetration</code> / <code>seat</code> …），由 <code>NavRoutes.ItemLabel(item)</code> 映射得到；现在试验类型只有「样品测试 / 热电偶校准 / 热流校准」三类、样品名称由操作员在信息页手填，这个 item 名既没有业务语义，又和样品名称打架。</p>
+<ul>
+<li><code>Controls\Ui\UiExpHead.xaml</code>：删掉标题右侧的 <code>ui:UiTag x:Name="TypeTag"</code> 标签块。</li>
+<li><code>Controls\Ui\UiExpHead.xaml.cs</code>：<code>TypeName</code> / <code>TypeKind</code> 两个依赖属性连注册带访问器一并删除（全工程已无引用，不留死属性）。</li>
+<li><code>Controls\Ui\ExpHeadBinder.cs</code>：去掉 <code>_head.TypeName = NavRoutes.ItemLabel(_item);</code>，文件头注释同步说明；页头标题仍取 <code>Env.BasicInfo.SampleName</code>，副标题仍是「检测依据 · 检测日期」。</li>
+<li>顺带把页头轮询从 1.5 s 改成 1.0 s：<code>b46</code> 截图里页头显示「（未填样品名称）」而下方输入框已有值，是取样时机偏早的竞态；1 s 轮询后 <code>b47</code> 正常显示 <code>CWN570-001</code>。</li>
+</ul>
+<div class="note"><b>验证：</b>编译 0 错；自检 <code>107/109</code> 基线；<code>--smoke</code> 末行 <code>SMOKE DONE</code>、无 FAIL；截图 <code>basic_b47.png</code>：页头只剩「CWN570-001 / GB/T 29592-2013 · 2026.11」。<br><b>留下的同类残留：</b>面包屑与试验列表里的 item 名（如「试验列表 / 动力软管组件 2 / 基本信息」）还在，等用户确认是否一起改。</div>
+<h3>4.3.19 批 2-B-18 · 段内步骤按段显示（<span class="mono">680a6ed</span>）</h3>
+<p>用户口径（两张截图对比：原型一张卡只列本段 6 步、卡头标「1 / 3」；我们一张卡把整条 18 步全列出来）：<b>「风格改成一样，只是显示分段，流程后台还是一个」</b>。也就是只改显示层，引擎、步号、报告口径一条都不动。</p>
+<ul>
+<li><code>Services\FlowDefinitions.cs</code>：新增 <code>TestFlowSegment</code>（段名 + 起止步号，1-based 含首尾），<code>TestFlowDefinition</code> 加 <code>Segments</code> 属性；MAIN 分三段——段 1 步 1~5（预热 + 温度段）、段 2 步 6~8（热流段）、段 3 步 9~18（样品段，含最后的回位与结束）；TEMP / HEAT 各一段。新增 <code>SegmentOf(def, step)</code> 返回「第几段 + 段对象」。</li>
+<li><code>Controls\FlowProgressView.xaml.cs</code>：刷新时按当前步所在段只渲染该段步骤，序号用段内 1..k（和原型一致），进度条、<code>第 x/y 步</code>、停止时的 <code>停在第 x/y 步</code> 全部按段内计数；新增只读依赖属性 <code>SegmentLabel</code>（<code>1 / 3</code>），没分段或单段流程为空串。</li>
+<li>顺带把「还没轮到的步」的「待执行」副行去掉（原型一行只有序号 + 步骤名），只在当前步显示进行中/剩余时间、已过的步显示已完成。</li>
+<li><code>Views\PageSampleRun.xaml</code>：右栏卡头右上角原来写死的「三段流程」改成绑定 <code>Progress.SegmentLabel</code>，空串时整块胶囊隐藏。</li>
+</ul>
+<div class="note"><b>验证：</b>编译 0 错；自检 <code>107/109</code> 基线；<code>--smoke</code> 末行 <code>SMOKE DONE</code>、无 FAIL；截图 <code>run_b51.png</code>：卡头「段内步骤 1 / 3」，只列第 1 段 5 步（开始试验 / 预热 3 秒 / 切到温度校准 / 等设备温度位到位 / 温度段保温 10 秒），待执行行只剩序号 + 步名。</div>
+<h3>4.3.20 批 2-B-19 · 胶囊待机状态 + 试验列表整行可点（<span class="mono">4752613</span>）</h3>
+<p>用户两件事一起提：（1）截图圈出运行页第 1 段胶囊写着「进行中」并蓝框，批「一进来就是进行中？？？！！！」——待机状态不该有任何一段在跑；（2）「试验列表改成整行可以点击进入」。两件都是显示/交互层，不动流程引擎。</p>
+<ul>
+<li><b>根因</b>：<code>PageSampleRun.xaml</code> 三段胶囊的副文字与高亮完全由 <code>Stage.StageIndex</code> 驱动（<code>Value="0"</code> → 写「进行中」），而 <code>StageBoardViewModel.StageIndex</code> 在待机（<code>Kind.None</code>）时兜底返回 0，于是待机也高亮第 1 段并写「进行中」。</li>
+<li><code>ViewModels\Flow\StageBoardViewModel.cs</code>：<code>StageIndex</code> 加 <code>Kind.None =&gt; -1</code>（待机三段都不高亮）；新增只读属性 <code>IsRunning</code>，在 <code>ApplySnapshot</code> 里按 <code>Phase == Running || Stopping</code> 赋值，<code>ResetStage</code> 置 <code>false</code>。</li>
+<li><code>Views\PageSampleRun.xaml</code>：三段胶囊副文字默认「待开始」，只在「<code>StageIndex</code> 等于本段 <b>且</b> <code>IsRunning</code> 为真」的 <code>MultiDataTrigger</code> 下才写「进行中」并上强调色；已过的段仍按原逻辑写「已完成」。</li>
+<li><code>Views\PageRunList.xaml.cs</code>：行 <code>Border</code> 加透明背景（让命中测试覆盖整行）、手形光标、悬停浅底，<code>MouseLeftButtonUp</code> 调同一个 <code>GoRun</code>（有报告进结果页、无报告进执行页，与原「打开」口径一致）；「打开」按钮保留，按钮自己吃掉点击，不会连跳两次。</li>
+</ul>
+<div class="note"><b>验证：</b>编译 0 错；自检 <code>107/109</code> 基线；<code>--smoke</code> 末行 <code>SMOKE DONE</code>、无 FAIL；截图 <code>run_b52.png</code>：待机时三段全部「待开始」、无蓝框；<code>runlist_b52.png</code>：列表版式不变。</div>
+<h3>4.3.21 批 2-B-20 · 窗口不再强制撑大 + 小窗口逐页验证（<span class="mono">26e7313</span>）</h3>
+<p>用户口径：<b>「缩小窗口一样显示正常，这就是适配，你为啥非得窗口拉那么大」</b>。也就是要求验证一律在小窗口下做，而不是每次都把窗口拉成 1680 宽截图。</p>
+<ul>
+<li><b>根因</b>：<code>Shell\AppShell.xaml.cs</code> 在 <code>Init</code> 里把窗口强撑到 1680×1000（<code>Math.Max(owner.Width, 1680)</code>），且 <code>MainWindow.xaml</code> 写死 <code>WindowState="Maximized"</code>，所以窗口永远大、窄窗口状态从来没被验证过。</li>
+<li><code>MainWindow.xaml</code>：<code>Width=1280 Height=820 WindowState="Normal"</code>，加 <code>MinWidth=960 MinHeight=600</code>；最大化由用户自己点。</li>
+<li><code>Shell\AppShell.xaml.cs</code>：删掉撑大逻辑，默认 1280×820，只在工作区更小时往回收；新增截图钩子环境变量 <code>AFD_WIN_W</code> / <code>AFD_WIN_H</code>，取证脚本可指定窗口尺寸。</li>
+<li><code>Views\PageSampleRun.xaml</code>：整页包进 <code>ScrollViewer</code>（<code>RunScroll</code>），窗口够高时无滚动条、<code>*</code> 行照常铺满；<code>FitViewport()</code> 按视口高度回填 <code>MainGrid.MinHeight</code>（下限 520），窗口变矮改滚动而不裁内容。输出控制卡的操作按钮组由 <code>StackPanel</code> 改 <code>WrapPanel</code>（窄窗口折行，不再被右边界裁掉），按钮 Padding 14,5→12,4、间距 10→8/6。</li>
+<li>曲线最小高度下调（主曲线 170→110，样品段三小图 140→100），小窗口优先保证「输出控制 + 实时读数 + 曲线」都能进一屏。</li>
+<li><code>Views\PageLocation.xaml</code>：当前位置的三个读数（高度 / 距离 / 旋转）由三列等分 <code>Grid</code> 改 <code>WrapPanel</code>（每格 <code>MinWidth=78</code>），窄窗口折成两行、读数不再被裁；宽窗口仍是一行三格。</li>
+</ul>
+<div class="note"><b>验证（全部在 <code>1100×700</code> 小窗口下取证）：</b>运行页 / 信息页 / 定位页 / 试验列表 / 工作台 / 报告 / 新建试验 / 热电偶校准 / 热流校准 / 通讯诊断 / 设置 / 结果页 12 页逐张截图过；输出控制 8 个按钮全可见、定位页三个读数完整、表格与卡片无横向裁切；内容比视口高的页（信息 / 工作台 / 结果）由页面自己的滚动区承接到视口外。<b>大窗口回归：</b><code>1500×900</code> 下运行页按钮回到一行靠右、定位页三读数回到一行三格，版式未退化。编译 0 错、自检 <code>107/109</code> 基线、<code>--smoke</code> 末行 <code>SMOKE DONE</code>。</div>
+<h3>4.3.22 批 2-B-21 · 热电偶校准页只留七路热电偶 + AVG，头部冗余说明删除（<span class="mono">c0efc72</span>）</h3>
+<p>用户口径：<b>「热电偶校准页把 这些字段删掉吧。只留热电偶和AVG」</b>。</p>
+<ul>
+<li><b>删掉的 8 项</b>：水流速率 L/min、进水口温度 ℃、出水口温度 ℃、热流速率 W、热通量 kW/m²、流体压力 bar、流体温度 ℃、流体流量 L/min。热电偶校准只看七路热电偶，进/出水与热流这组读数在本页没有用（要看这些量就是热流校准页）。</li>
+<li><b>保留的 8 格</b>：1#~7# 热电偶 ℃ + 热电偶平均值 ℃（<code>Avg.AvgFiveDisplay</code>，中间 5 项均值）。读数卡由 <code>UniformGrid Columns="4"</code> 的 16 格 4 行收成 8 格 2 行，左边卡片矮下来，曲线卡所在的 <code>*</code> 行自动吃掉多出来的高度。</li>
+<li><b>数据侧一行没动</b>：<code>StageBoardViewModel</code> 的取数闸门、瞬时值表、报告计算段与平均值结算口径全部不变，只是界面不再显示这几格，数据表与报告照旧。</li>
+<li><b>热流校准页不动</b>：<code>PageHeatCal</code> 的进水/出水温度、水流量、热流速率、热通量 8 格照旧保留，该页就是要看这些量。</li>
+<li><b>两页头部卡的「一段流程：预燃 → 定位到位 → 燃烧计时 → 结束（不回原点）」说明删除</b>：这段文字与右栏「段内步骤」列出的 6 步完全重复；窄窗口（1100 宽）下它只剩几个字，<code>TextTrimming</code> 在右对齐 + 列宽不足时还会从左边裁字，越修越难看，索性删掉。删后头部卡只留「标题 + 样品名称标签 + 预燃等待 / 燃烧 时长 + 保存」与右侧四个动作按钮，窄窗口不再挤压。</li>
+</ul>
+<div class="note"><b>验证：</b><code>1100×700</code> 与 <code>1280×820</code> 两档截图：热电偶校准页读数卡两行 8 格、曲线卡铺满剩余高度；热流校准页 8 格与双曲线卡版式未变、头部不再挤压。编译 0 错、自检 <code>107/109</code> 基线。（<code>tempcal_b62</code> / <code>heatcal_b62</code>）</div>
+<h3>4.3.23 批 2-B-22 · 定位页点「定位」把该行坐标回填「目标位置」（<span class="mono">93bde60</span>）</h3>
+<p>用户口径：<b>「点击 定位 后 坐标要显示到 目标 坐标」</b>（截图里点「定位」后右栏目标位置两格还是 <code>--</code>）。原型 <code>locPage</code> 是点定位就把该行 <code>lc.target.h / lc.target.d</code> 写进目标位置两格，所以按原型对齐。</p>
+<ul>
+<li><b>目标位置两格改口径</b>：原来第二格是「与实到距离之差」（数据源 PLC 回读的 0074 减 A 区实到距离），改成原型的「高度坐标 / 距离坐标」，分别绑 <code>Env.TargetHeightText</code> / <code>Env.TargetDistText</code>，待机仍是 <code>--</code>。</li>
+<li><b>点「定位」回填</b>：三个定位按钮各自带一个取值委托（温度行 <code>D_Data1/D_Data2</code>、热流行 <code>D_Data3/D_Data4</code>、样品行 <code>D_Data5/D_Data6</code>），点击瞬间取该行坐标，<b>模式字下发成功后</b>才调 <code>Env.SetTarget(h,d)</code> 回填；下发失败不回填，避免目标位置显示一个没发出去的坐标。</li>
+<li><b>差值没丢</b>：距离格的 ToolTip 改成动态文案「目标 x − 实到 y = gap（0 表示已经走到）」，数据仍是那条脉冲原值相减的口径；实到值没读回来时提示「实到值还没读回来」。</li>
+<li><b>安全移动位置（只有高度一轴）</b>按原型不设定位按钮，因此不参与回填。</li>
+</ul>
+<div class="note"><b>验证：</b><code>1100×700</code> 与 <code>1280×820</code>：点温度校准位置行后目标位置显示 <code>4295 / 3685</code>，与该行输入框一致；未点前保持 <code>--</code>。编译 0 错、自检 <code>107/109</code>、<code>--smoke</code> 末行 <code>SMOKE DONE</code>。（<code>loc_b63</code> 未回填 / <code>loc_b64t</code> / <code>loc_b64w</code> 回填后）</div>
+<h3>4.3.24 批 2-B-23 · 校准报告不再是「防火试验报告」、不带样品名称（<span class="mono">6f07bbf</span>）</h3>
+<p>用户口径：<b>「热流校准报告，里面不应叫防火试验报告，温度校准也一样，这两个校准跟样品无关，不要显示样品名。样品测试报告才要加 样品编号或样品名」</b>。</p>
+<ul>
+<li><b>标题（模板 A1）</b>：模板 <code>Assets\Legacy\检测报告.xlsx</code> 的 A1 原文是「防火试验测试报告」。现在按报告类型分别写：热电偶校准 → 「热电偶校准报告」，热流校准 → 「热流校准报告」，样品测试保留模板原文「防火试验测试报告」。只改文字，字体/边框/合并区不动。</li>
+<li><b>样品名称整块清空</b>：两类校准报告的 A2（「样品名称」标签）与 B2（值）都写空；样品测试报告照旧 B2 = 信息页样品名称。</li>
+<li><b>文件名</b>：<code>ReportService.GenerateReport</code> 只有 <code>mode = sample</code> 才把样品名拼进名字；校准报告文件名就是「热电偶校准报告_yyyyMMdd_HHmmss / 热流校准报告_yyyyMMdd_HHmmss」。样品测试仍是「检测报告_样品名称_时间」。</li>
+<li><b>报告列表 / 工作台</b>不受影响：样品列按文件名中段解析，校准报告没有这一段就显示占位横杠。之前已经生成的旧报告（文件名带样品段、标题是防火试验报告）保持原样不动。</li>
+</ul>
+<table>
+<tr><th>报告</th><th>文件名</th><th>A1 标题</th><th>A2 / B2</th></tr>
+<tr><td>热电偶校准</td><td class="mono">热电偶校准报告_20261224_145527.xlsx</td><td>热电偶校准报告</td><td>空 / 空</td></tr>
+<tr><td>热流校准</td><td class="mono">热流校准报告_20261224_145528.xlsx</td><td>热流校准报告</td><td>空 / 空</td></tr>
+<tr><td>样品测试</td><td class="mono">检测报告_动力软管组件_20261224_145528.xlsx</td><td>防火试验测试报告</td><td>样品名称 / 动力软管组件</td></tr>
+</table>
+<div class="note"><b>验证：</b>临时用 <code>--reportprobe</code>（200 行假数据）出了三份真实 xlsx，再用 Excel 读 A1/A2/B2 对上表逐格核对；探针验完即删，重编译 0 错、自检 <code>107/109</code>、<code>--smoke</code> 末行 <code>SMOKE DONE</code>。</div>
+
+<h3>4.3.25 批 6 · 试验对象化 批 0：试验实例模型与过程数据落盘（<span class="mono">63c0eca</span>）</h3>
+<p>用户口径（2026-12-24）：<b>「试验现在是一个对象，新建试验是一个新实例，试验绑定自己的数据；二进制/JSON 都行，以后会考虑 sqlite；校准不算试验、不进试验列表；过程数据不入 git」</b>。本批只做模型层与落盘，界面仍是老样子，后续批 1~4 再换页面。</p>
+<ul>
+<li><b>TestRun</b>（<code>Services\TestRun.cs</code>）：一个实例一份元数据。字段 <code>schema=1 / runId（yyyyMMdd_HHmmss）/ kind=sample / sample / state / draft / createdAt·startedAt·endedAt·archivedAt / durationSec / basic（SCANSHUC1..9+40 快照）/ data{format,file,rows,bytes} / report / log[]</code>。状态词表六个（2026-12-25 批 6-47 加 <code>abnormal 异常</code>）：<code>new 未开始 / running 进行中 / completed 已完成 / abnormal 异常 / aborted 已中止 / interrupted 已中断</code>，只加枚举不改结构。「异常」= 流程走完了但数据不合口径（温度段燃烧不足 120 秒，没有热电偶平均值）。</li>
+<li><b>草稿与存档分开</b>：同一时刻只有一条 <code>draft=true</code>；点「开始」即自动存档（draft 转 false），未开始的草稿可在信息页手动存档，存档后状态仍是「未开始」。丢弃（=覆盖）只允许丢草稿，删整个实例目录（批 2 接新建试验的三选弹窗时用）。</li>
+<li><b>RunStore</b>（<code>Services\RunStore.cs</code>）是唯一读写入口：<code>Load()</code> 冷启动扫一次恢复历史（残留 running 判 interrupted 并落盘），运行期全部走 <code>CreateDraft / Archive / Discard / BeginIfSample / NotifyFlowFinished / AttachReport</code>，改完抛 <code>Changed</code> 事件——<b>内存为真源 + 通知，不每秒扫盘</b>。</li>
+<li><b>目录</b>：<code>bin\Ui\data\runs\&lt;runId&gt;\run.json</code>（原子写：.tmp + rename 覆盖）+ <code>raw.jsonl</code>（一秒一行、只追加、<code>FileShare.ReadWrite</code> 允许外部只读）。<code>raw.jsonl</code> 一行：<code>{"s":秒,"t":"hh:mm:ss.fff","T":[7 路],"water":{in,out,rate},"heat":{rate,flux},"fluid":{p,t,flow}}</code>。</li>
+<li><b>接线（三个口子）</b>：<code>FlowTable.AppendRaw</code> 新增 <code>RawRowAppended</code> 事件（RunStore 只挂 MAIN 那张表）；<code>TestFlowEngine.FlowStarted</code> 广播启动成功（RunStore 只认 MAIN，校准不建实例）；<code>CoreBridge.RequestExport</code> 两个分支在 Saver 之前先调 <code>Runs.NotifyFlowFinished(reason)</code>（关火那次流程还在跑，RunStore 判 <code>Engine.IsBusy</code> 跳过，等真正收尾再落终态）。样品测试报告落盘后由 Saver 回填 <code>run.report</code>。</li>
+<li><b>不入 git</b>：<code>.gitignore</code> 增 <code>AeroFuelDetect/bin/Ui/data/runs/</code>（run.json 与 raw.jsonl 都不跟踪）。</li>
+</ul>
+<div class="note"><b>验证：</b>临时探针 <code>--runprobe</code> 驱动 RunStore 走完整生命周期，<b>23 项全 PASS</b>（新建草稿 / 存档 / 再建草稿 / 开始自动存档 / raw.jsonl 3 行 / 收口完成 / durationSec 与 data.rows·bytes 对得上），探针验完即删；重编译 0 错、<code>--smoke</code> 末行 <code>SMOKE DONE</code>。</div>
+
+<h3>4.4 批 2 剩余（计划）</h3>
+<div class="note">信息页、定位页、运行页、结果页、试验列表、工作台、新建试验七项已做完并各自提交（<code>1d6fef1</code> / <code>1b37984</code> / <code>5d17be7</code> / <code>b862537</code> / <code>72ed635</code> / <code>ce4c699</code> / <code>47e1826</code>）。剩下：</div>
+<ol>
+<li><b>已做完</b>：校准两页 <code>PageTempCal</code> / <code>PageHeatCal</code>（原型 <code>calPage</code>）统一版式，<code>GatedLiveView</code> 闸门与取数口径不动（见 4.3.10）。</li>
+<li><b>已做完</b>：通讯诊断 <code>PageStatus</code>（见 4.3.14）与设置页 <code>PageSettings</code>（见 4.3.15），语言 / 主题入口已落到设置页。外围只剩「结果页补曲线与校准表」待用户确认（用户口径是结果页只读列报告信息、不优先做页内关键值表格，故暂不做）。</li>
+<li>结果页原型还有<b>温度与热流两张曲线</b>、前后校准表（<code>calPre</code> 1#~7# / <code>calPost</code> AVG-T1~T7，最右 AVG 取中间 5 项）与结论签字块，是否补回待定。</li>
+<li>用户已明确“曲线页与曲线设置页内容先不改”，<code>PageTrend</code> / <code>PageAcqParams</code> 本轮跳过。</li>
+</ol>
+<div class="note">运行页与校准页的既有阶段看板、闸门、曲线同源三项属于<b>保留</b>范围，只换外层排版，不改取数与判定。</div>
+
+<h3>4.5 批 3 · 校准两页统一（计划）</h3>
+<p>一套 calPage 版式两页共用：头部卡（样品号/类型/上次校准/有效期 + 开始/停止/回原点/报告）+ 读数卡 + 曲线 + 步骤卡。<code>GatedLiveView</code> 闸门原样保留。</p>
+
+<h3>4.6 批 4 · 数据区四页（计划）</h3>
+<p><code>trend</code>（通道/数据源分段 + 自动 Y + 单图多图 + 四个读数；曲线页既有逻辑不重写）、<code>acq</code>（模块表 + 标定表 + 模块状态）、<code>reports</code>（一张平铺表，一报告一行）、<code>diag</code>（三链路卡 + 帧解析 + PLC 配置 + 日志表）。</p>
+
+<h3>4.7 批 5 · 外围页与探针台删除（部分完成）</h3>
+<p><code>dashboard</code>（<code>ce4c699</code>）、<code>tests</code>（<code>72ed635</code>）已换版；<code>new</code> 与 <code>settings</code> 待做。探针台 <code>PageProbeConsole</code> 已移出导航，页面/VM/装配引用待删（先 grep 引用再删文件）。</p>
+
+<h2>5 保留与舍弃清单</h2>
+<table>
+<tr><th>原型元素</th><th>处置</th><th>理由</th></tr>
+<tr><td>“演示原型 · 仅界面与跳转”提示、toast 里的“演示操作”</td><td>不做</td><td>那是原型自述，不是产品功能</td></tr>
+<tr><td>报告“预览 / 导出”按钮</td><td>改“打开文件 / 另存为”</td><td>直接调系统打开 xlsx，不做页内预览</td></tr>
+<tr><td>工作台 18 步假进度条</td><td>不做</td><td>换成真实流程步骤与当前阶段</td></tr>
+<tr><td>设置页“三套主题令牌”</td><td>只保留浅色/深蓝两套</td><td>与 <code>Themes</code> 实际一致；主题切换本身延后单独做</td></tr>
+<tr><td>语言切换（中/英）</td><td>本期不做，以后单独做</td><td>页面文案要全量补 key，会拖慢壳层</td></tr>
+<tr><td>试验列表搜索</td><td>只做状态筛选 + 样品号前缀</td><td>怎么简单怎么来</td></tr>
+<tr><td>探针台</td><td>删除</td><td>用户明确以后不用</td></tr>
+<tr><td>旧壳页 <code>PageDashboard/PageRunList/PageNewTest</code></td><td>退役出导航，代码暂留</td><td>先不动文件，确认无用后再删</td></tr>
+<tr><td>列表/报告的数据索引</td><td>扫目录文件名</td><td>命名已含时间；<b>一个文件一行，不按样品或内容去重合并</b>（每个试验的数据独有一份）</td></tr>
+<tr><td>校准表列名</td><td>后校准 <code>AVG-Tn</code>、前校准 <code>1#~7#</code></td><td>沿用现有口径，不随原型一刀切</td></tr>
+</table>
+
+<h2>6 功能回归清单（每批必跑）</h2>
+<table>
+<tr><th>功能点</th><th>页面</th><th>验证方式</th></tr>
+<tr><td>导航树切换、面包屑、树高亮</td><td>全部</td><td><code>--smoke</code> 逐页比对 <code>View</code> 与面包屑文本</td></tr>
+<tr><td>中英切换（壳层 + 当前页 + VM 动态文字）</td><td>全部</td><td><code>--smoke</code> 的 <code>LANG En ok</code> / <code>LANG Zh ok</code></td></tr>
+<tr><td>供气/点火/喷油单按钮切换 + DM001A 回读文字</td><td>样品测试 / 校准两页</td><td>启动程序人工点一次，看按钮文字与状态栏回读灯</td></tr>
+<tr><td>DM0018 温/热/样到位与步骤推进</td><td>样品测试</td><td>仿真下走到“标记已到位”（AutomationId <code>BtnArrived</code>）</td></tr>
+<tr><td>“读取设备数据”闸门（非本页流程显示 <code>--</code>）</td><td>热电偶/热流校准</td><td>一页在跑、切到另一页看是否为 <code>--</code></td></tr>
+<tr><td>三类报告生成（样品/热电偶/热流）</td><td>样品测试 / 校准两页</td><td>跑满数据后看 <code>RYREPT2</code> 是否落盘、Excel 能打开</td></tr>
+<tr><td>IniSetting 三键保存（水流速率、三段时长）</td><td>样品测试</td><td>改值保存 → 重开程序看是否回读</td></tr>
+<tr><td>Modbus 仿真开关与状态栏提示</td><td>状态监视</td><td>看 <code>modbus.json</code> 的 <code>simulate</code> 与顶栏提示</td></tr>
+<tr><td>曲线页通道/数据源/历史文件</td><td>曲线</td><td><code>--smoke</code> 的历史文件检查段</td></tr>
+</table>
+
+<h2>7 变更记录</h2>
+<table>
+<tr><th>日期</th><th>批次</th><th>改动</th><th class="mono">提交</th><th>验证</th><th>回退</th></tr>
+<tr><td>2026-12-24</td><td>批 0-1</td><td>壳层拆分：新增 AppShell，MainWindow 只留窗口生命周期与采样泵</td><td class="mono">69123c9</td><td>编译 0 错；smoke 全 OK；截图一致</td><td><code>git revert 69123c9</code></td></tr>
+<tr><td>2026-12-24</td><td>批 0-2</td><td>导航与面包屑改为数据表驱动（NavRoutes）</td><td class="mono">0fb4acd</td><td>编译 0 错；smoke 面包屑逐字一致</td><td><code>git revert 0fb4acd</code></td></tr>
+<tr><td>2026-12-24</td><td>批 0-3</td><td>新增 Ui 令牌与 UiCard/UiReadout/UiKpi/UiTag 控件</td><td class="mono">4abaf39</td><td>编译 0 错；smoke 18 项全 OK</td><td><code>git revert 4abaf39</code></td></tr>
+<tr><td>2026-12-24</td><td>批 1-A</td><td>顶栏 52 / 侧栏 216 / 品牌块 / 版本行 / 状态栏 30 / 面包屑末段加粗 / 返回按钮改矢量箭头 / 6 个壳层令牌</td><td class="mono">b791c39</td><td>编译 0 错；smoke 全 OK；截图对照原型</td><td><code>git revert b791c39</code></td></tr>
+<tr><td>2026-12-24</td><td>批 1-B</td><td>导航三样式（30 高、圆角 6、悬停/选中、矢量三角）</td><td class="mono">4979a00</td><td>编译 0 错；smoke 全 OK</td><td><code>git revert 4979a00</code></td></tr>
+<tr><td>2026-12-24</td><td>（用户 WIP 入库）</td><td>阶段看板 + 燃烧曲线仿真等 21 文件，由助手代提</td><td class="mono">7c6deac</td><td>编译 0 错</td><td><code>git revert 7c6deac</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-A</td><td>新增页头卡控件 <code>UiExpHead</code></td><td class="mono">d6b38f0</td><td>编译 0 错</td><td><code>git revert d6b38f0</code></td></tr>
+<tr><td>2026-12-24</td><td>改名</td><td><code>PageForm1B→PageBasicInfo</code>、<code>PageForm1D→PageSampleRun</code>、<code>PageForm1DWork→PageSampleRunWork</code>（5 文件 <code>git mv</code> + 14 处引用）</td><td class="mono">78d3e27</td><td>编译 0 错；smoke 全 OK</td><td><code>git revert 78d3e27</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-1</td><td>页头卡接入信息/定位/运行三页，删两页大标题；修 <code>Card</code> 样式键误当背景刷</td><td class="mono">5e3978e</td><td>编译 0 错；smoke 18 项全 OK；三页截图</td><td><code>git revert 5e3978e</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-C</td><td>左菜单按原型扁平化（32 高、图标、分组标题、badge、无展开三角）；面包屑改「/」；默认页改工作台</td><td class="mono">1c71354</td><td>编译 0 错；smoke 18 项全 OK；截图确认外观</td><td><code>git revert 1c71354</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-7</td><td>工作台按原型 <code>dashboard</code>；KPI 去重、最近报告独立行</td><td class="mono">ce4c699</td><td>编译 0 错；截图对照</td><td><code>git revert ce4c699</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-8</td><td>新建试验按原型 <code>new</code>（先三模块卡，后改样品卡）</td><td class="mono">47e1826</td><td>编译 0 错；截图对照</td><td><code>git revert 47e1826</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-9</td><td>校准两页按原型 <code>calPage</code> 换版</td><td class="mono">822ae7b</td><td>编译 0 错；两页截图</td><td><code>git revert 822ae7b</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-9</td><td>校准两页收口：样品名称标签、按钮文案、热流页双曲线卡、曲线区固定高度</td><td class="mono">2b4d0f9</td><td>编译 0 错；自检 107/109；<code>tempcal_b33</code> / <code>heatcal_b33</code></td><td><code>git revert 2b4d0f9</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-10</td><td>统一按钮外观（<code>Ui.Buttons.xaml</code> 五样式 + 两主题挂载 + 9 页按钮切样式）</td><td class="mono">1025479</td><td>编译 0 错；<code>dash_b35</code> 确认默认立体按钮消失</td><td><code>git revert 1025479</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-11</td><td>新建试验改「选试验样品」六张样品卡，下一步写样品名称</td><td class="mono">451013a</td><td>编译 0 错；<code>new_b36</code></td><td><code>git revert 451013a</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-12</td><td>报告改页面列表 <code>PageReportList</code>；报告命名带样品名称；工作台 / 试验列表加样品名称列；过滤 <code>~$</code> 锁文件</td><td class="mono">fa45886</td><td>编译 0 错；自检 107/109；<code>reports_b38</code> / <code>runlist_b38</code> / <code>dash_b38</code></td><td><code>git revert fa45886</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-13</td><td>通讯诊断页按原型 <code>diag</code> 重排（三链路卡 + 应答帧/PLC 配置 + 日志表）</td><td class="mono">ee491c4</td><td>编译 0 错；自检 107/109；<code>diag_b41</code></td><td><code>git revert ee491c4</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-14</td><td>新增设置页（主题 浅色/深蓝、语言 中文/English 置灰、路径、关于），左菜单「设置」改为路由进本页</td><td class="mono">51d8085</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>settings_b43</code></td><td><code>git revert 51d8085</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-15</td><td>删除探针台页面 <code>PageProbeConsole</code>（文件 + 路由分支）</td><td class="mono">7d66c66</td><td>编译 0 错；自检 107/109；冒烟全 OK</td><td><code>git revert 7d66c66</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-16</td><td>信息页「定位 →」改「下一步 → 定位」；定位页底部加「下一步 → 执行」（新增 <code>GoRun</code> 跳执行页）</td><td class="mono">5b4da7c</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>basic_b45</code> / <code>loc_b45</code></td><td><code>git revert 5b4da7c</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-17</td><td>页头删 item 类型标签（UiExpHead 去 UiTag、删 TypeName/TypeKind 属性、Binder 不再赋 ItemLabel）；轮询 1.5s → 1.0s</td><td class="mono">337e6bf</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>basic_b47</code></td><td><code>git revert 337e6bf</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-18</td><td>段内步骤按段显示：FlowDefinitions 加 Segments（MAIN 三段 / TEMP·HEAT 单段）、FlowProgressView 只渲染当前段并按段内计数、卡头显示 SegmentLabel；待执行行不再写状态字</td><td class="mono">680a6ed</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>run_b51</code></td><td><code>git revert 680a6ed</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-19</td><td>运行页胶囊待机状态修正（StageIndex 待机 -1 + IsRunning + XAML MultiDataTrigger，三段默认「待开始」）；试验列表整行可点（Transparent 命中 + 手形光标 + 悬停浅底 + 同一跳转）</td><td class="mono">4752613</td><td>编译 0 错；自检 107/109；冒烟全 OK；<code>run_b52</code> / <code>runlist_b52</code></td><td><code>git revert 4752613</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-20</td><td>窗口默认 1280×820、不再强制撑大到 1680×1000（去掉 Maximized）；运行页整页 ScrollViewer + 输出控制按钮 WrapPanel + 曲线最小高下调；定位页三读数改 WrapPanel；截图钩子支持 AFD_WIN_W/H</td><td class="mono">26e7313</td><td>编译 0 错；自检 107/109；冒烟全 OK；12 页 1100×700 截图 + 1500×900 回归</td><td><code>git revert 26e7313</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-21</td><td>热电偶校准页实时读数只留 1#~7# + 热电偶平均值（删水流 / 水温 / 热流 / 压力 / 流量 8 格）；两校准页头部「一段流程」冗余说明删除</td><td class="mono">c0efc72</td><td>编译 0 错；自检 107/109；<code>tempcal_b62</code> / <code>heatcal_b62</code></td><td><code>git revert c0efc72</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-22</td><td>定位页点「定位」回填目标位置（高度/距离两格改绑 Env.Target*，下发成功才回填；差值移到距离格 ToolTip）</td><td class="mono">93bde60</td><td>编译 0 错；自检 107/109；冒烟 OK；<code>loc_b64t</code> / <code>loc_b64w</code></td><td><code>git revert 93bde60</code></td></tr>
+<tr><td>2026-12-24</td><td>批 2-B-23</td><td>校准报告 A1 改「热电偶/热流校准报告」、A2/B2 样品名称清空；校准报告文件名不再带样品名（只有样品测试报告带）</td><td class="mono">6f07bbf</td><td>编译 0 错；自检 107/109；冒烟 OK；三份真实 xlsx 逐格核对</td><td><code>git revert 6f07bbf</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-0</td><td>试验对象化批 0：TestRun / RunStore（run.json + raw.jsonl、草稿与存档、五状态机、启动恢复判中断）；FlowTable.RawRowAppended / Engine.FlowStarted / CoreBridge 收尾三处接线；报告路径回填实例；runs 目录不入 git</td><td class="mono">63c0eca</td><td>编译 0 错；<code>--smoke</code> SMOKE DONE；<code>--runprobe</code> 23/23 PASS（验完即删）</td><td><code>git revert 63c0eca</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-1</td><td>工作台当前试验卡绑试验实例：类型 / 样品 / 编号 / 开始时间 / 已用 + 状态胶囊；刚建未跑显示「未开始」，进度条仅真在跑时出现；空态给「＋ 新建试验」，有实例给「打开执行页」</td><td class="mono">e9a60e7</td><td>编译 0 错；<code>--smoke</code> SMOKE DONE；1100×700 空态 / 未开始态截图</td><td><code>git revert e9a60e7</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-2</td><td>试验列表换源到试验实例（RunStore.Items + Changed 通知、5 状态筛选、running 置顶、时长按秒走）；点击规则（有 running 一律回运行页，否则未开始→信息页 / 终态→结果页）；新建守卫（running 置灰 + 草稿三选 存档 / 丢弃二次确认 / 取消）；信息页加「存档」并回写实例基本信息；CoreBridge 加 IniLoaded 事件修「ini 晚到把样品名冲回旧值」</td><td class="mono">6b541db</td><td>编译 0 错；<code>--smoke</code> SMOKE DONE；1100×700 截图（列表三状态、信息页样品跟随实例）</td><td><code>git revert 6b541db</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-3</td><td>结果页按实例取数：run= 参数解析 → run.json 元信息 + 实例身份条（编号/状态/开始/时长/报告）、试验信息取实例 basic 快照；新增「原始数据」卡读 raw.jsonl（首屏 200 行 + 加载更多 + 导出 xlsx + 实例目录），KPI 取该实例数据；RunStore.ReadRawRows 统一解析，页面不碰 JSONL 格式</td><td class="mono">1e5f82e</td><td>编译 0 错；<code>--smoke</code> SMOKE DONE；1100×700 截图（20 行原始数据、KPI 与实例一致）</td><td><code>git revert 1e5f82e</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-4</td><td>校准页「校准｜定位」页签：定位内容抽成 <code>Controls\LocationPanel</code>（<code>PageLocation</code> 变薄壳，只留页头卡与「下一步 → 执行」），热电偶校准 / 热流校准页顶部加两页签，切页签只切显示、校准流程本体不动；定位面板只有一块、坐标只有一份，所有流程共享</td><td class="mono">51b72f3</td><td>编译 0 错；<code>--smoke</code> SMOKE DONE；1100×700 截图（校准页签、定位页签、热流校准页签、定位页外壳）</td><td><code>git revert 51b72f3</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-5</td><td>面包屑去掉旧工程 item 分组名：占位符改显示「试验类型」（样品测试），不再出现「动力软管组件 2」这类分组键</td><td class="mono">f1ca1a9</td><td>编译 0 错；<code>--smoke</code> SMOKE DONE；1100×700 截图面包屑为「试验列表 / 样品测试 / 结果」</td><td><code>git revert f1ca1a9</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-6</td><td>校准页页头去掉样品名称标签（校准与样品无关，只留功能模块名）；试验列表补「规格型号 / 操作员」两列（规格型号取 SCANSHUC3，操作员新增 SCANSHUC41 + 信息页「操作员」格），列宽重排为十列自适应</td><td class="mono">fe11e83</td><td>编译 0 错；1100×700 截图：列表十列、信息页操作员格、校准页无样品标签</td><td><code>git revert fe11e83</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-7</td><td>清理截图取证钩子：删除 AppShell 的 AFD_START_VIEW / AFD_START_QUERY / AFD_SHOT / AFD_WIN_W / AFD_WIN_H 与 dpi.txt 取证，删除校准页 AFD_CAL_TAB、定位面板 AFD_LOC_TARGET；应用默认仍落工作台，产品代码不再有任何 AFD_ 环境变量分支</td><td class="mono">a5a0e82</td><td>编译 0 错（AFD_ 检索 0 命中）；<code>--smoke</code> SMOKE DONE</td><td><code>git revert a5a0e82</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-8</td><td>左菜单「试验列表」角标口径修正：原来数 Ui\data\RYDATA\*.xlsx（老数据表文件数，73），现改为试验实例数 Runs.Items.Count，随 Runs.Changed 只刷这一格；0 条不显示角标</td><td class="mono">3fed0e7</td><td>编译 0 错；实机截图：无记录无角标、有一条记录角标为 1</td><td><code>git revert 3fed0e7</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-9</td><td>校准/定位页签去掉 WPF 默认虚线焦点框（UiBtnBase 统一 FocusVisualStyle=Null），两个页签固定同高 28、同字号 12.5，切换不再跳尺寸</td><td class="mono">9a18b5b</td><td>编译 0 错；--smoke SMOKE DONE；1100×700 下连切 5 次两页均无虚线框、无尺寸跳动</td><td><code>git revert 9a18b5b</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-10</td><td>构建产物收敛：WpfAppUI.csproj 把 Platform（AnyCPU→x64）与 OutputPath 无条件钉到 ..\bin，不带 -p:Platform=x64 的 dotnet build 不再生成 WpfUiClient\bin\Debug\net10.0-windows，.gitignore 补 WpfUiClient/bin/</td><td class="mono">73fe74e</td><td>删掉多余目录后分两种方式编译：均只有 ..\bin 产物，WpfUiClient\bin 不存在；--smoke SMOKE DONE</td><td><code>git revert 73fe74e</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-11</td><td>校准两页页签顺序改为「定位 ｜ 校准」，默认仍停在校准正文；两个页签显式 FocusVisualStyle=Null</td><td class="mono">ce37f15</td><td>编译 0 错；实机鼠标点切：定位在前、切换正常、点过无虚线框</td><td><code>git revert ce37f15</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-12</td><td>草稿冲突三选框按钮文字被裁（按钮遮挡）：DialogButton() 改 Height=28、竖直内边距归零，原 UiBtnGhost 仅 24 高再吃 5+5 内边距只剩 14，装不下 12.5 号字</td><td class="mono">e059ec9</td><td>编译 0 错、冒烟 OK；实机弹框截图核对三个按钮文字完整、不再被按钮框切头切尾</td><td><code>git revert e059ec9</code></td></tr>
+<tr><td>2026-12-24</td><td>批 6-13</td><td>工作台「最近报告」卡头「全部 →」误接试验列表：改接报告列表页（PageReportList），处理函数由 GoRunList 改名 GoReportList</td><td class="mono">3dbd2c5</td><td>编译 0 错、冒烟 OK；实机点「全部 →」落在报告页、左导航「报告」高亮</td><td><code>git revert 3dbd2c5</code></td></tr>
+<tr><td>—</td><td>批 2 剩余 ~ 批 5</td><td>待做，每批完成后在此追加一行</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-14</td><td>视觉对齐原型 + 颜色令牌化：新建 Themes\Tokens.Ui.Light/Dark.xaml（88 键，深浅一一对应：Surface / Text / Line / Accent / State / Chart / Radius / Pad / Size / Shadow），删除旧 Tokens.Light/Dark；在本文件用同名键覆盖共享库 Hmi.Themes 旧值（Primary.Accent→#2E7CF6 等 12 个），页面零改动换色；状态色收敛为原型一套（#22A06B / #D9880B / #D93B3B + 同色浅底）；卡片圆角 8→9、内距 14→12、页边距 20→16,14,16,20、主按钮 28→30、输入 28→30 且圆角 6；卡片统加 Ui.Card.Shadow 柔光；StageBoardViewModel 七路曲线色、PageStatus 警告色、AppShell 白字全部收进令牌</td><td class="mono">未提交</td><td>编译 0 错、冒烟 SMOKE DONE；1100×700（150% DPI）实机截 5 页（工作台 / 试验列表 / 热电偶校准 / 热流校准 / 报告），卡片柔光与原型主色到位；深浅令牌键数 88 = 88 无缺键</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-15</td><td>颜色偏差复查（用户口径「颜色差别太大」）：①七路通道色从 Tableau 旧色换成原型 TC_COLORS（#2E7CF6/#22A06B/#D93B3B/#E8A33D/#8B5CF6/#14B8C4/#98A2AE，深色主题对应 #4C8DFF/#3FCB92/#F06A6A/#E9A94A/#A78BFA/#38D3DE/#68799A）；②热电偶/热流校准读数块改成原型样式（9×9 通道小方块 + 数值同色 18 号等宽 + 白卡底），没值（--）由 ValueBrushConverter 退回三级灰；③状态胶囊语义纠正为 进行中=绿 / 已完成=蓝 / 已中止=红（原来反了），并去掉 1px 描边（原型 .tag 无边框）；④行内操作统一 ghost（无底无边、字色二级灰）：试验列表「打开」、工作台「查看」；⑤卡头「＋ 新建试验」改 24 高蓝底主色（新增 UiBtnSmPrimary）；⑥报告页「格式」列改蓝色胶囊 XLSX；⑦顶栏设备状态胶囊由主色边框改中性边线 + 二级灰字。颜色全部走令牌，页面零写死</td><td class="mono">未提交</td><td>编译 0 错、冒烟 SMOKE DONE；1100×700 实机截图与原型并排比对，校准页 8 个读数块颜色与原型逐一对应；试验列表标签配色已改但本机无 run 数据，未做有数据截图</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-16</td><td>字体颜色向原型靠拢（用户口径「字体颜色很重要，原型图好看柔和多了」）：①量化比对确认正文两边都是 #1F2329，偏硬的是「辅助文字」——我们统一用二级灰 #61666D，原型统一用三级灰 #8A9099，于是把表头、日期时间列、说明/副标题/单位、空值与占位这类辅助文字从 Gray.Text 批量改指 Ui.Text.Tertiary（XAML 61 处 + code-behind 13 处，页面零写死色值）；②刻意保留二级灰的：左导航条目/图标/徽标与分组小标题、ghost 按钮字、顶栏状态胶囊、状态栏（原型对应 tx2 #61666D，压浅会失真）；③试验列表「时长」列按原型 .num 语义改回正文墨色等宽；④字体族覆盖为原型同款「Segoe UI, Microsoft YaHei」（共享库默认 Microsoft YaHei UI，在本工程 token 里同名键覆盖，不动共享库）；⑤窗口根加 TextOptions.TextFormattingMode=Ideal，字缘按浏览器式线性排版渲染，笔画更细更柔</td><td class="mono">未提交</td><td>编译 0 错、冒烟 SMOKE DONE、AFD_ 系列钩子 0 命中；像素取样复测：表头 ink #8A9099 = 原型 #8A9099，正文 #1F2329 = 原型 #1F2329，生成时间列 ≈#8A9099；Ideal 排版后同一正文区域覆盖像素 1262→1166（笔画更细）；与原型并排比对图 3 组</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-17</td><td>按实机反馈修两处：①读数块数值「模糊」——根因是批 6-16 在窗口根加的 <code>TextOptions.TextFormattingMode="Ideal"</code>，150% 缩放下大号数字被线性排版糊化，已删除该属性，恢复默认 Display 排版（清晰优先）；字体族 Segoe UI, Microsoft YaHei 与三级灰分层保留；②报告编号不要加粗：工作台「最近报告」编号列去掉 FontWeight=SemiBold、报告列表编号列改 Normal（试验列表「试验编号」按原样保留加粗）</td><td class="mono">未提交</td><td>编译 0 错、冒烟 SMOKE DONE、AFD_ 钩子 0 命中；150% DPI（144dpi RenderTargetBitmap）放大截图核对「0.0 ℃」笔画清晰、无糊边；报告编号已为非加粗</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-18</td><td>「太黑了」整改：①回退批 6-16 的自有字体族覆盖（Segoe UI, Microsoft YaHei），恢复共享库默认 Microsoft YaHei UI——YaHei UI 笔画比 YaHei 细一档，正文/标题在 150% 屏上不再发黑发重，删掉 Tokens.Ui.Light/Dark 里的 Font.Ui.Family 同名键；②三处开关样式（运行页 ToggleBtn、热电偶/热流校准 CalToggle）的关闭态轨道色由 Gray.Text.Brush(#61666D) 改为 Ui.State.Idle(#98A2AE)，对齐原型 .toggle .t-sw{background:var(--idle)}，开关胶囊不再是一坨深灰；③批 6-17 已删的 Ideal 排版保持不再启用</td><td class="mono">未提交</td><td>编译 0 错、冒烟 SMOKE DONE、AFD_ 钩子 0 命中；150% DPI 截样品测试运行页「输出控制」卡，与旧版同区域并排：标题与开关文字笔画明显变细、轨道由深灰转为浅灰蓝</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-26 性能基线</td><td>新增 <code>--bench</code> 无人值守跑分（<code>Diagnostics\BenchRunner.cs</code>，产物 <code>bin\bench.txt</code>）：曲线页灌 2000 / 12000 点各连画 40 帧，量单帧耗时、单帧分配字节、gen0 次数，另单独量纯取快照成本。改前基线：2000 点 0.76 ms / 81.2 KB；12000 点 1.13 ms / 237.7 KB / gc0=2；快照 93.8 KB 每次（页面 500 ms 取两次 → 约 376 KB/s 垃圾）</td><td class="mono">未提交</td><td>bench.txt 末行 BENCH DONE；基线数字可复现</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-27 快照零分配</td><td><code>TrendFeedViewModel</code> 改环形缓冲 + 复用视图 <code>TrendSnapshot</code>：快照按 <code>_start + i</code> 回绕直读 ring，返回同一个实例反复重绑（契约：只到下一拍有效），<code>AddTrendPoint</code> 满容量只挪起点不搬数据；<code>TrendPoint.EmptyModules</code> 提为 public，不再每点一个空字典；调用点 <code>.Length</code> 全改 <code>.Count</code>。改后快照 0.00 ms / 0.0 KB</td><td class="mono">未提交</td><td>bench 快照行 alloc=0.0KB；冒烟 SMOKE DONE（18 项 OK）</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-28 绘制元素复用池</td><td><code>TrendPainter</code> 加 <code>TrendPaintPool</code>（按画布分池，<code>ConditionalWeakTable</code> 挂 Canvas）：<code>BeginFrame</code> 把上一帧 Line/TextBlock/Polyline 按类型收回，替代两处 <code>Children.Clear()</code>；<code>PlotLine</code> 点直接攒进 <code>PointCollection</code>、凑满一段当场 <code>Flush()</code>；窗口外点用二分 + 碰到右端即收工；<code>DrawMini</code> 文字显式复位 Width/TextAlignment 防复用残留。折线那份 PointCollection 也一并回收（Clear 保留容量），稳态不再为点数组分配。改后 12000 点 0.67~0.79 ms / 40.2 KB / gc0=0~1</td><td class="mono">未提交</td><td>bench 复测两轮；baseline 对比单帧耗时 −32%、分配 −83%；冒烟 18 OK</td><td>残余约 40 KB/帧来自 WPF 布局与渲染内部，非本工程代码可省</td></tr>
+<tr><td>2026-12-25</td><td>批 6-29 全局心跳 TickHub</td><td>新增 <code>Services\TickHub.cs</code>：全进程一个 1 秒 <code>DispatcherTimer</code>，<code>Subscribe</code> 返 token，派发走订阅快照数组（回调里退订不破坏遍历、每拍零分配），无人订阅自动停表，回调异常写状态日志。改接 5 处各开各 1 秒定时器的控件：<code>FlowProgressView</code>、<code>GatedLiveView</code>、<code>ExpHeadBinder</code>、<code>PageStatus</code>、<code>PageRunList</code>（1 秒定时器 5 → 1）</td><td class="mono">未提交</td><td>编译 0 警告 0 错误；冒烟 18 OK SMOKE DONE；bench 未退化（12000 点 0.67 ms / 40.5 KB / gc0=0）</td><td>曲线页 1 秒「擦十字线」是单次延时回调（Stop/Start），不是周期心跳，保留原样</td></tr>
+<tr><td>2026-12-25</td><td>批 6-30 重复小工具收口</td><td>新增 <code>Controls\Ui\UiRes.cs</code>：<code>Brush(key[, fallback])</code> 三档 + 缓存版 <code>Mono</code>；替换 <code>PageReportList</code>/<code>PageRunList</code>/<code>PageStatus</code> 里三份 <code>BrushOr</code>、两份 <code>MonoFont</code>，以及 <code>FlowProgressView</code>/<code>StageChartView</code> 各自那份 <code>Token</code>。顺带消掉「每建一行 new 一个 FontFamily」</td><td class="mono">未提交</td><td>编译 0 警告 0 错误；冒烟 18 OK；全工程已无 <code>BrushOr/Token(key)/MonoFont</code> 定义残留</td><td>字体族统一走令牌 <code>Font.Mono.Family</code>（=Consolas），缺键兜底写作「Consolas, Microsoft YaHei UI」</td></tr><tr><td>2026-12-25</td><td>批 6-31 存档放开（可重复点）</td><td>「存档」按钮只放开可用性：<code>SyncArchiveButton</code> 判据由「草稿才可存」改为 <code>run.State == RunState.New</code>，点几次都能点，<b>按钮文字与提示口径不变</b>（不引入“重新存档”这类新词，点完提示统一为「已存档：试验 xxx（基本信息 N 项 + 边界条件 M 项，共 X 项），状态仍是「未开始」」）。存档只留一条路径：删掉 <code>RunStore.Archive</code>（只翻 Draft 标志、边界条件不进实例），新建试验页「存档旧草稿」与信息页「存档」都走 <code>RunStore.SaveInfo</code>（写基本 11 项 + 边界 16 项、落 Draft、记日志、广播 Changed）。INI 相关逻辑本轮不动</td><td class="mono">未提交</td><td>编译 0 警告 0 错误；冒烟 18 OK SMOKE DONE；日志 11:36:50 记录过一次重新点存档</td><td>用户口径：只放开、不改名</td></tr>
+<tr><td>2026-12-25</td><td>批 6-32 输出开关即时响应</td><td>供给/点火/喷油三开关点击后不等回读：<code>ShowOutPending</code> 除记 pending 外直接写 <code>b.Tag</code>（本帧变色）；<code>ActAsync</code> 改为返回“指令最终是否成功”（抢不到命令槽也算失败）；<code>ToggleOut</code> 改 async，基准取「有 pending 就按点击目标取反」（连点两次不会重复发同一条），成功 → <code>ConfirmOutPending</code> 保持 10 秒到回读追上，失败 → <code>DropOutPending</code> 立刻按 <code>OutReadback</code> 回落。三个页面共用基类 <code>SyncOut</code>，每拍按 DM001A 校正</td><td class="mono">未提交</td><td>编译 0 警告 0 错误；冒烟 18 OK</td><td>日志可验：成功「供气 开：…」，失败「供气 失败：…」随即弹回灰</td></tr>
+<tr><td>2026-12-25</td><td>批 6-33 页头页签带 run</td><td>信息页/运行页调 <code>ExpHeadBinder.Navigate</code> 时补传 <code>_runId</code>（原来只有定位页/结果页传了），<code>PageSampleRun</code> 新增 <code>_runId</code> 字段（<code>AdoptRun</code> 取 <code>run.RunId ?? nav run</code>）；「下一步 → 定位」（<code>GoLoc</code>）同样拼 <code>&amp;run=</code>。修的是打开历史实例后点页头页签会落到「当前/第一条」实例的问题</td><td class="mono">未提交</td><td>编译 0 警告 0 错误；冒烟 OK；grep <code>ExpHeadBinder.Navigate</code> 与 <code>Nav.Go(this, "Page…")</code> 全量核对跳转点</td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-34 一致性修正</td><td>试验列表「时长」列前景由 <code>Ui.Text.Primary</code>（最黑档）改回 <code>Ui.Text.Secondary</code>；信息页「保存」ToolTip 去掉“十项”（实际写 11 项含操作员，改为「基本信息 + 九项边界条件」）；热流校准页脚注按实际报告改为「进 / 出口水温 + 热流速率两张图」；清两处过时注释（<code>PageSampleRun.xaml</code> 的 SetOutput、<code>PageTrend</code> 的旧工程 8/17 列 CSV）</td><td class="mono">未提交</td><td>编译 0 警告 0 错误；冒烟 18 OK</td><td>不再出现“说的和做的不一样”的提示</td></tr>
+<tr><td>2026-12-25</td><td>批 6-35 功能回归手段</td><td>新增全工程资源键扫描（xaml 内 <code>DynamicResource/StaticResource</code> 引用 vs <code>x:Key</code> 定义）：354 个键 0 缺失；业务侧与旧分支 <code>feat/auto-flow-module</code> 做 Services/Interop/ViewModels 定向 diff，确认删除项均为死代码或去兼容分支（<code>SegmentTracker</code> 判据已并入 CoreBridge、旧 CSV 格式解析按“不要兼容”删除）</td><td class="mono">未提交</td><td>键缺失 0；smoke 18 OK</td><td>脚本为一次性诊断，未入库</td></tr><tr><td>2026-12-25</td><td>批 6-36 进行中直达运行页</td><td><code>PageRunList.OpenRun</code> 把 <code>RunState.Running</code> 从信息页分支拆出：点列表里「进行中」那条直接 <code>Nav.Go(…"PageSampleRun", "item=" + DefaultItem + "&amp;run=" + r.RunId)</code>，不弹提示；点别的行仍提示「有试验正在运行」并跳回那条运行页；未开始 → 信息页、终态 → 结果页的分流不变</td><td class="mono">未提交</td><td>编译 0 警告 0 错误；冒烟 18 OK</td><td>用户口径：运行中的试验进入直接到运行页</td></tr>
+<tr><td>2026-12-25</td><td>批 6-37 热流段两张图</td><td>运行页热流段原先把进 / 出水温度挤在一张图里：<code>StageBoardViewModel.ChartVisible</code> 收窄为只给温度段，新增 <code>HeatChartsVisible</code>（换段与复位都发通知）；<code>SeriesNames(Kind.Heat)</code> 的进水 / 出水两条删除，不再混进单图；<code>PageSampleRun.xaml</code> 新增 <code>HeatCharts</code>（两列，左「热流速率 W」右「热通量 kW/m²」，各一根 Y 轴、各带段内标题），<code>Tick</code> 里按段渲染 <code>HeatRateChart</code> / <code>HeatFluxChart</code></td><td class="mono">未提交</td><td>编译 0 警告 0 错误；冒烟 18 OK</td><td>用户口径：热流速率和热通量是分开的，左右各一个</td></tr>
+<tr><td>2026-12-25</td><td>批 6-38 段胶囊进段即切</td><td>原来段名只有燃烧步才写进 <code>ActiveSegment</code>，切位 / 等位那几步（6/7、9/10、12/13、15/16）段名为空，胶囊和看板只能停在上一段，要等燃烧步才跳。改法：<code>TestFlowSegment</code> 加 <code>BoardKind</code>（Temp / Heat / Sample，MAIN 三段 + TEMP 单段 + HEAT 单段都标了）；<code>FlowState.Snapshot</code> 新增 <code>PlanKind</code>＝按 <code>SegmentOf(def, Step)</code> 取段类型（只在 Running / Stopping 给值）；<code>StageBoardViewModel.Decide</code> 先用 <code>PlanKind</code>，为空才回落到段名。<b>业务段 <code>ActiveSegment</code>、<code>Segment</code> 一个字节没改</b>（段数据结算 / 落盘 / 均值照旧）。用户口径：热流只有第一次那一段（6~8），回热流位、回温度位的保温仍归样品段，胶囊不会从 3 打回 2。顺手删 <code>Kind.Heat</code> 分支里已经没人用的 <code>Append(WaterIn/WaterOut)</code></td><td class="mono">未提交</td><td>编译 0 警告 0 错误；冒烟 18 OK</td><td>上一段一结束、进下一段切位步就切段</td></tr>
+<tr><td>2026-12-25</td><td>批 6-39 段定义扩成 5 段</td><td>用户口径：样品段后面再加「回热流段」「回温度段」。MAIN 的 Segments 由 3 段改 5 段：1~5 预热+温度段（Temp）/ 6~8 热流段（Heat）/ 9~11 样品段（Sample）/ 12~14 回热流段（Heat）/ 15~18 回温度段（Temp），一段一个胶囊，胶囊与看板不再靠段内细分补丁对齐——<code>TestFlowPart</code> / <code>Parts</code> 整个删掉，<code>BoardKindAt</code> 只回本段自己的 <code>BoardKind</code>；<code>Decide</code> 里 <code>PlanKind</code> 提到最前（5 段每段类型唯一，不再出现“看板切了胶囊不动”）；<code>StageBoardViewModel</code> 新增 <code>Stages</code>（5 个 <code>StagePill</code>：待开始 / 进行中 / 已完成）与 <code>RefreshCurves()</code>；<code>PageSampleRun.xaml</code> 胶囊条从 3 个硬编码 Border 换成 <code>ItemsControl + UniformGrid</code> 模板；同类型相邻段（热流段 → 回热流段）换段时清空本段曲线重画，不延续上一段</td><td class="mono">未提交</td><td>编译 0 警告 0 错误；冒烟 18 OK；bench DONE</td><td>5 段一路往后走，胶囊不回退</td></tr>
+<tr><td>2026-12-25</td><td>批 6-40 结束自动跳结果页 + 结果页贴报告曲线</td><td>用户口径：跑完自动进结果页，结果页把报告的曲线贴进来。改法：<code>PageSampleRun</code> 记上一拍相位 <code>_lastPhase</code>，只在「运行中 / 收尾中 → 结束」的转场那一拍 <code>Nav.Go(PageResult, item + run)</code>，从结果页点「运行」页签回看不重复弹回；<code>PageResult</code> 新增「试验曲线」卡：左七路热电偶（℃）、右热流速率（W），数据取本实例 <code>raw.jsonl</code> 全量行（表格仍只先读 200 行，曲线走 <code>CurveRows()</code> 单独取全量），颜色复用 <code>StageBoardViewModel.SeriesBrush()</code> 的 <code>Ui.Chart.Series*</code> 令牌、页面不写死颜色；<code>Loaded</code> 排到布局后再补画一次、窗口 <code>SizeChanged</code> 用同一份线组重画；点数不足只写一句原因，不画半截</td><td class="mono">未提交</td><td>编译 0 警告 0 错误；冒烟 18 OK</td><td>结束即进结果页；曲线与报告同口径</td></tr>
+<tr><td>2026-12-25</td><td>批 6-41 样品 / 热电偶报告的热流速率图按数据定轴</td><td>用户反馈：最新那份报告里热流图还是 0~400、负段被裁成“掉到 0”、标题还是「热流密度/时间曲线」。根因：这三类报告（sample / cal / heatreport）共用一份 <code>检测报告.xlsx</code>，之前只把轴与标题的修法写进了 <code>isHeat</code>（热流校准报告）那条分支，样品与热电偶走的是通用分支，只把 SERIES 里的 <code>1800</code> 换成实际行数，模板写死的 Y 轴原样留着。改法（<code>ExcelReportWriter</code> 通用分支）：单线热流图 Y 轴按「原始数据」M 列实测 min/max 上下各留 10%、分 5 格（271 这份数据 −376.63~351.52 → 轴 −450~425、刻度 175）；SERIES 改 <code>=SERIES(原始数据!$M$1,,原始数据!$M$2:$M$n,1)</code>（不给时刻文本当 X 值，用点序号）；X 轴标签按 <code>n/10</code> 抽稀；关掉模板误留的 X 轴标题 <code>)</code>；图内不加标题（标题由图上方的 A33 承载），A33 文案「热流密度/时间曲线」→「热流速率 / 时间曲线」；7 线温度图 Y 轴交给 Excel 自动伸缩。全程只在还是旧文案时才改，不硬改别的模板。验证：拿 <code>20261225_141138</code> 那份报告的真实数据在 Excel 里逐条设同一组参数、落盘重开核对（轴 −450~425、A33 新文案、标签抽稀 9），修好的副本放 <code>bin\Ui\data\RYREPT2\_曲线修正示例</code></td><td class="mono">未提交</td><td>编译 0 警告 0 错误；真实报告数据端到端核对通过</td><td>负段看得见，标题与横轴不再乱</td></tr>
+<tr><td>2026-12-25</td><td>批 6-42 结果页缓存图片 + P1/P2 八条修复</td><td>结果页：<code>raw.jsonl</code> 全量只读一次（曲线与 KPI 共用 <code>_rowsAll</code>，表格仍只放首屏 200 行），窗口拖动不再重读盘；两张曲线改成离屏渲染成 2 倍像素位图贴 <code>Image</code>（<code>Shot()</code>，宽度变化不到 15% 只缩放不重画），位图万一空白自动回退到画布现画；「原始数据」卡移到页面最末（用户口径）。运行页：胶囊只有正常跑完（Done）才五段全绿，中途停止 / 故障停机当前段标「已停止」（<code>Ui.State.Warn</code>），后面的段不亮，段号靠 <code>_lastPlanIndex</code> 记住；热流段「进水 / 出水」改取流程行 <code>WaterIn/WaterOut</code>（之前取热电偶缓冲，永远 --）；<code>PrepareBuffers</code> 清 <code>_sHeatRate/_sHeatFlux</code>，热流段 → 回热流段不再累积；结果看板七个平均只认第一次温度段（<code>_tempMeansLocked</code>），回温度段结束不覆盖；结果页四格 KPI 按全量行算（之前只算首屏 200 行）；<code>RunStore.AttachReport(path, runId)</code> 按停止那一刻抓下来的编号挂实例（报告异步落盘时“运行中”早已收掉，之前会挂到第一条已完成实例）；结果页新增文件区轮询：报告没落盘就每 2 秒刷一次，落盘即停、最多 2 分钟。第 10 条（5 胶囊窄窗口挤压）按用户口径不处理</td><td class="mono">未提交</td><td>编译 0 警告 0 错误（运行中的实例占着 exe，冒烟待重启后跑）</td><td>结果页不再重读盘；停止不再全绿；报告不再挂错实例</td></tr>
+<tr><td>2026-12-25</td><td>批 6-43 过程数据按段分开存（raw.json）+ 结果页按段 + 曲线只取样品段</td><td>用户口径“json 你不能把数据分开吗？‘温度段’{…,data:[]}，‘回温度段’：{}”。做法：<code>FlowRowPacket</code> 增加 <code>Segment</code>（<code>SegmentSink</code> 把当前段名带进每一行）→ <code>SampleRow.Segment</code> → <code>CoreBridge</code> 抄进行；<code>RunStore</code> 不再逐行追加 <code>raw.jsonl</code>，改为 <code>raw.json</code>：<code>{ "runId": "…", "segments": [ { "name": "温度段", "from": "…", "to": "…", "data": [ { "s","t","T","water","heat","fluid" } ] } ] }</code>，内存按段累加、每 5 秒 / 段结束 / 收口整份原子落盘（先 <code>.tmp</code> 再 rename），第二轮同名段自动叫「回热流段 / 回温度段」，五段互不混；<code>ReadRawSegments(runId)</code> 按段读回，旧实例只有 <code>raw.jsonl</code> 的走 <code>ReadLegacyRaw</code> 当一段「旧数据（未分段）」只读显示。结果页：<code>LoadSegments()</code> 一次读盘 → 原始数据区按段分块（每段先一行 <code>—— 样品段 360 行（14:31:02 ~ 14:37:02） ——</code> 标题）；曲线与四格 KPI 只取「样品段」（与报告同口径，之前是五段连成一串），没有样品段才退回全部行；<code>RawSub</code> 显示「段数 + 行数」，导出用同一份 <code>_display</code>。同批还含第 11 条口径修正：<code>StageBoardViewModel.Settle</code> 只结算热流段 / 样品段，热电偶平均值改读 <code>AverageViewModel.Averages</code>（温度段满 120 秒才出值，段末不兜底），删 <code>_tempMeans/_tempSegStart/CalcTempMeans/TempDone</code></td><td class="mono">未提交</td><td>编译 0 警告 0 错误；<code>--smoke</code> 26 行 / 18 OK / 0 FAIL / SMOKE DONE。新的 <code>raw.json</code> 只有真跑一轮流程才产生，本轮无实例未做端到端</td><td>原始数据按段看得清；结果页曲线与报告口径一致</td></tr>
+<tr><td>2026-12-25</td><td>批 6-44 结果页曲线改直画 + 段数据不足 120 秒提示</td><td>现场反馈“曲线卡一片空白，热流段的曲线呢”。原因：曲线走的是离屏 <code>RenderTargetBitmap</code> 贴 <code>Image</code> 的路子，页面一加载量不到画布宽就整卡空白，兜底画布又被 <code>Collapsed</code>，结果一张图都不出。改法：删掉位图那套（<code>Shot / IsBlank / ShowCurves / CurveTempImg / CurveHeatImg / _shotDone</code>），结果页直接摆两个 <code>StageChartView</code>（与运行页同一套控件，元素复用只填顶点），<code>Fill</code> 里 <code>DrawCurves()</code> 画一次，窗口尺寸变化由 <code>CurveGrid.SizeChanged</code> 按内存数组重画（不读盘）；曲线取数口径不变：样品段优先，没有样品段用最后一段有数据的段，副标题写明是哪一段（<code>149 行 · 样品段 · 七路热电偶 / 热流速率</code>）。段数据不足 120 秒的提示：原始数据区每段标题前加判断 —— <code>—— 温度段 9 行（15:33:39 ~ 15:33:47）· 燃烧时间不足 120 秒，不进报告 ——</code>，一行都没有的段写 <code>0 行（燃烧时间不足 120 秒，这段没有数据、不进报告）</code>；曲线区同样给 <code>温度段 没有数据（燃烧时间不足 120 秒）</code>（<code>StageChartView.Render</code> 增加可选 <code>emptyTip</code>，没有数据时不再笼统写“等待本段数据…”）</td><td class="mono">未提交</td><td>编译 0 警告 0 错误；用临时 <code>--shotresult</code> 打开本机实例 <code>20261225_153322</code> 截图核对：左图七路热电偶 982~1206 ℃、右图热流速率 −452~452 W 正常出线，原始数据区五个段标题与 120 秒提示都对；临时诊断已删，删后再编译 0/0、<code>--smoke</code> 18 OK 0 FAIL</td><td>结果页曲线真的看得见；短段一眼知道为什么没数据</td></tr>
+<tr><td>2026-12-25</td><td>批 6-45 同一份数据不存两处：样品流程不再另导「实时数据 xlsx」</td><td>现场截图指出 <code>Ui\data\RYDATA\实时数据_*.xlsx</code> 与实例 <code>raw.json</code> 是同一份每秒数据存了两处。改法：<code>ReportAutoSaver.ExportAsync</code> 里的「实时数据 xlsx」只给不建试验实例的校准流程出（判定 <code>mode != "sample"</code>，即 thermo / cal / heatreport）；样品测试（mode=sample）只写 <code>runs\&lt;runId&gt;\raw.json</code>，日志改记「全过程数据已写进实例 raw.json（N 行），不再另导实时数据 xlsx」。中途停止 / 燃烧不足 120 秒不出报告时，提示也改成「过程数据仍在实例 raw.json 里」。同步把页内提示与注释里的「全程进 RYDATA」改成按流程说法（样品流程 → 实例 raw.json，校准流程 → 实时数据 xlsx）；<code>Doc\02_协议与设备\数值计算口径.html</code> 的落盘规则改成「落盘只有一份，不重复存」，写明 RYDATA 现在只剩校准流程的实时数据与结果页按需导出的 xlsx。历史 RYDATA 里的旧「实时数据」文件不删，只是后续样品流程不再产生</td><td class="mono">未提交</td><td>编译 0 警告 0 错误</td><td>同一份数据只落一份；需要表格时结果页一键导出</td></tr>
+<tr><td>2026-12-25</td><td>批 6-46 报告口径收口（120 秒门槛 + 只吃样品段）</td><td>用户贴报告截图质问“温度段燃烧不足（9 秒），报告还有数据？”。① 热电偶平均值补回 120 秒门槛：<code>SegmentSink.EndSegment</code> 只在“本段结算秒数 ≥ <code>MinReportSeconds</code>(120)”时才 <code>TryAverage</code> 出均值包，不足只写一条日志、界面保持 <code>--</code>；② 报告表格只收样品段：<code>BeginSegment(segment, thermoAverage, report)</code> 加 <code>report</code> 开关，只有样品段 true（<code>inReport = report &amp;&amp; 段秒数 ≥ 120</code>），原来三个燃烧段各 30 行拼成 90 行的问题消失；③ 报告「实验前校准数据」七路只认 <code>tcAverages</code>，没有就整块空；「试验后校准数据」整块留空，删 <code>PostAvg</code>/<code>MeanFive</code>。落盘不动：<code>raw.json</code> 照旧五段。</td><td class="mono">未提交</td><td>编译 0 警告 0 错误；<code>--smoke</code> 18 OK 0 FAIL；历史实例 <code>20261225_153322</code> 重出报告：报告行 = 样品段 149 行，校准块全空，原始数据页 <code>A1:Q150</code></td><td>—</td></tr>
+<tr><td>2026-12-25</td><td>批 6-47 试验状态补「异常」</td><td>用户口径：“报告不完整就判异常”。① <code>RunState</code> 新增 <code>abnormal</code>（显示「异常」，列表红胶囊）；② <code>SegmentSink</code> 记 <code>IncompleteReason</code>（报告不完整的原因：温度段不满 120 秒 → 实验前校准数据缺失，样品段不满 120 秒 → 报告表格没有数据），<code>PageWorkBase.EndSegment</code> 调 <code>Bridge.MarkAbnormal</code>；<code>ReportAutoSaver</code> 遇「报告表格没数据 / 报告生成失败」调 <code>Runs.FlagReportIncomplete</code> 事后改判；③ <code>RunStore.NotifyFlowFinished</code>：流程本来判「已完成」但有 <code>AbnormalReason</code> 时改判 <code>Abnormal</code>（手停/回原点照旧判已中止），<code>run.json</code> 的 log 里带“判异常：温度段燃烧不足 120 秒”；④ 试验列表状态筛选加「异常」，结果页提示语说明原因；手停 / 回原点仍判已中止，不顶成异常。</td><td class="mono">未提交</td><td>编译 0 警告 0 错误；<code>--smoke</code> 18 OK 0 FAIL</td><td>—</td></tr>
+</table>
+
+<footer>
+项目：<code>D:\esstesting\燃油检测\Esstesting-Aircraft\AeroFuelDetect</code>　分支：<code>feat/auto-flow-ui</code>　原型：<code>D:\esstesting\productdesign\prototype\index.html</code>（2026-12-23 定型，只读）<br>
+本文件与 <a href="Git分支操作记录.html">Git 分支操作记录</a> 同属 <code>Doc\06_设计记录</code>，入口见 <a href="../index.html">Doc 首页</a>。
+</footer>
+
+</body>
+</html>
+

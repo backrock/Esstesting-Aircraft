@@ -102,15 +102,15 @@ namespace WpfAppUI.Controls.Ui
                 var on = key == ActiveTab;
                 if (on)
                 {
-                    button.SetResourceReference(Control.BackgroundProperty, "Primary.Accent.Brush");
-                    button.SetResourceReference(Control.ForegroundProperty, "OnAccent.Text.Brush");
-                    button.SetResourceReference(Control.BorderBrushProperty, "Primary.Accent.Brush");
+                    button.SetResourceReference(Control.BackgroundProperty, "Ui.Accent");
+                    button.SetResourceReference(Control.ForegroundProperty, "Ui.Text.OnAccent");
+                    button.SetResourceReference(Control.BorderBrushProperty, "Ui.Accent");
                 }
                 else
                 {
                     button.Background = System.Windows.Media.Brushes.Transparent;
-                    button.SetResourceReference(Control.ForegroundProperty, "Gray.Text.Brush");
-                    button.SetResourceReference(Control.BorderBrushProperty, "Divider.Line.Brush");
+                    button.SetResourceReference(Control.ForegroundProperty, "Ui.Text.Secondary");
+                    button.SetResourceReference(Control.BorderBrushProperty, "Ui.Line.Border");
                 }
 
                 // Foreground 是继承属性，文字直接跟按钮走；这里只额外改粗细

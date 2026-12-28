@@ -9,7 +9,7 @@
          面板本体在 Controls\LocationPanel（热电偶校准 / 热流校准的「定位」页签嵌同一块），
          坐标只有一份（Env.D_Data1..7），所有流程共享。 -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Margin="20">
+        <Grid Margin="{DynamicResource Ui.Page.Margin}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>

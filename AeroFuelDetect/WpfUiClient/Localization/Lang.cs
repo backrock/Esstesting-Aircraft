@@ -154,7 +154,6 @@ namespace WpfAppUI.Localization
             ["温度校准"] = "Temperature calibration",
             ["热流校准"] = "Heat-flux calibration",
             ["安全移动"] = "Safe move",
-            ["热容系数"] = "Heat capacity",
 
             // Form1D
             ["气流速度"] = "Air velocity",
@@ -162,6 +161,48 @@ namespace WpfAppUI.Localization
             ["振动"] = "Vibration",
             ["压力"] = "Pressure",
             ["流量"] = "Flow",
+            ["水流量"] = "Water flow",
+            ["进水"] = "Inlet",
+            ["出水"] = "Outlet",
+            ["进口温度"] = "Inlet temp",
+            ["出口温度"] = "Outlet temp",
+            ["热流速率"] = "Heat rate",
+            ["热通量"] = "Heat flux",
+            ["待机"] = "Standby",
+            ["温度段（七个热电偶）"] = "Temperature stage (7 thermocouples)",
+            ["仿真模式"] = "Simulation mode",
+            ["启动中"] = "Starting",
+            ["实时"] = "Live",
+
+            // ---------- 流程步骤名（FlowDefinitions 里 Name(...) 那一串，显示在段内步骤列表） ----------
+            ["温度校准 0096"] = "Temperature calibration 0096",
+            ["温度校准定位 0096"] = "Temperature calibration position 0096",
+            ["热流校准 0097"] = "Heat-flux calibration 0097",
+            ["热流校准定位 0097"] = "Heat-flux calibration position 0097",
+            ["回温度校准 0096"] = "Return temperature calibration 0096",
+            ["回热流校准 0097"] = "Return heat-flux calibration 0097",
+            ["样品测试 0098"] = "Sample test 0098",
+            ["等 DM0018 十位（温度到位）"] = "Wait DM0018 bit 1 (temperature in place)",
+            ["等 DM0018 百位（热流到位）"] = "Wait DM0018 bit 2 (heat-flux in place)",
+            ["等 DM0018 千位（样品到位）"] = "Wait DM0018 bit 3 (sample in place)",
+            ["流程结束（不回原点）"] = "Flow finished (no homing)",
+            ["预热 + 温度段"] = "Preheat + temperature stage",
+
+            // ---------- XAML 里的整段说明文字（一个属性一句，必须整句对上才翻） ----------
+            ["保存（写 config\\modbus.json）"] = "Save (writes config\\modbus.json)",
+            ["报告来自 Ui\\data\\RYREPT2，一个文件一行；文件名格式「报告类型_样品名称_日期_时间」，旧文件没有样品名称时该列显示占位横杠。"] =
+                "Reports come from Ui\\data\\RYREPT2, one file per report; the file name is “type_sample_date_time”, older files without a sample name show a dash in that column.",
+            ["打开 runs\\<试验编号> 目录（run.json + raw.json）"] = "Open the runs\\<run id> folder (run.json + raw.json)",
+            ["切到英文：页面上的固定文字整块换英文；切回中文即原样还原"] =
+                "Switch to English: fixed texts on every page change as a whole; switching back restores Chinese.",
+            ["数据源自动切换：127.0.0.1:502 从站 APP 汇总口优先，读不到自动落到 192.168.1.11/.12 主站模块，不需要手动开关。本页直接改引擎的 config\\modbus.json（唯一采集配置），地址与标定改完重启程序生效。"] =
+                "Data source switches automatically: slave aggregate 127.0.0.1:502 first, falling back to master modules 192.168.1.11/.12, no manual switch needed. This page edits the engine's config\\modbus.json (the only acquisition config); address and calibration changes take effect after restart.",
+            ["一条试验一行（Ui\\data\\runs 下每个实例一份 run.json）；校准不是试验，不进本表。"] =
+                "One row per test run (each instance keeps its own run.json under Ui\\data\\runs); calibration runs are not tests and are not listed here.",
+            ["主题切换立即生效，整机（含顶栏、日志、曲线）一起换色；语言切换也立即生效，所有页面一起切换，不用重启。"] =
+                "Theme switch applies instantly to the whole app (top bar, log, charts); language switch also applies instantly to every page, no restart needed.",
+            ["最近报告来自 Ui\\data\\RYREPT2，一个报告一个文件。最后一帧与通讯计数由主站进程统计，界面本期留空。"] =
+                "Recent reports come from Ui\\data\\RYREPT2, one file per report. The last frame and link counters are produced by the master process and are left blank in this version.",
             ["剩余"] = "Remaining",
             ["状态"] = "State",
             ["进水温度"] = "Water in",
@@ -199,6 +240,9 @@ namespace WpfAppUI.Localization
             ["温度段"] = "Temperature stage",
             ["热流段"] = "Heat-flux stage",
             ["样品段"] = "Sample stage",
+            ["回热流段"] = "Return heat-flux stage",
+            ["回温度段"] = "Return temperature stage",
+            ["已停止"] = "Stopped",
 
             // operation page
 
@@ -260,6 +304,7 @@ namespace WpfAppUI.Localization
             // ---------- 流程进度 ----------
             ["流程进度"] = "Flow progress",
             ["未开始"] = "Not started",
+            ["未连接"] = "Not connected",
             ["标记已到位"] = "Mark as arrived",
             ["设备迟迟没反馈到位时，人工确认后继续下一步"] =
                 "If the device never reports arrival, confirm manually to advance",
@@ -392,8 +437,8 @@ namespace WpfAppUI.Localization
             ["尚未下发。"] = "Not sent yet.",
             ["功能：界面只发动作名（MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST / SEND_POSITION）与参数；寄存器、字数、FINS 报文均由 C++ 引擎决定。"] =
                 "What it does: the UI only sends an action name (MODE_TEMP_CAL / MODE_HEAT_CAL / MODE_SAMPLE_TEST / SEND_POSITION) plus parameters; registers, word counts and FINS frames are decided by the C++ engine.",
-            ["「定位」只发一个模式字（0096/0097/0098=0001），机构按 PLC 里已存的这组坐标移动；「保存」先把上面 8 个数回写 IniSetting.ini，再写成 D006E..D0075 八连字（第 8 字恒 0000，热容系数只写 ini 不下发）。PLC 无应答时坐标仍保存在 ini，不会丢。"] =
-                "“Locate” sends only one mode word (0096/0097/0098=0001) and the mechanism moves to the coordinates already stored in the PLC; “Save” first writes the 8 values above back to IniSetting.ini, then writes them as the 8-word block D006E..D0075 (word 8 is always 0000; the heat-capacity factor is written to ini only, never sent). If the PLC does not respond the coordinates are still kept in ini and nothing is lost.",
+            ["「定位」只发一个模式字（0096/0097/0098=0001），机构按 PLC 里已存的这组坐标移动；「保存」先把上面 8 个数回写 IniSetting.ini，再写成 D006E..D0075 八连字（第 8 字恒 0000）。PLC 无应答时坐标仍保存在 ini，不会丢。"] =
+                "“Locate” sends only one mode word (0096/0097/0098=0001) and the mechanism moves to the coordinates already stored in the PLC; “Save” first writes the 8 values above back to IniSetting.ini, then writes them as the 8-word block D006E..D0075 (word 8 is always 0000). If the PLC does not respond the coordinates are still kept in ini and nothing is lost.",
 
             // placeholder page
 
@@ -426,6 +471,278 @@ namespace WpfAppUI.Localization
             ["停止"] = "Stop",
             ["只终止本次流程，不下发任何指令，设备保持当前状态"] =
                 "Ends this run only; no command is sent and the equipment stays as it is",
+            // ============ 2026-12-28 补全：XAML 字面量覆盖（按页面分组，键必须与 XAML 原文逐字一致）============
+            // ---- 通用字段名（多个页面共用，只出现一次）----
+            ["刷新"] = "Refresh",
+            ["报告"] = "Report",
+            ["报告编号"] = "Report No.",
+            ["样品名称"] = "Sample name",
+            ["试验编号"] = "Test No.",
+            ["试验类型"] = "Test type",
+            ["开始时间"] = "Started",
+            ["时长"] = "Duration",
+            ["规格型号"] = "Model / spec",
+            ["操作员"] = "Operator",
+            ["检测日期"] = "Test date",
+            ["检测依据"] = "Test standard",
+            ["燃油类型"] = "Fuel type",
+            ["防火时间"] = "Fire resistance time",
+            ["环境温度"] = "Ambient temperature",
+            ["环境湿度"] = "Ambient humidity",
+            ["设备编号"] = "Device No.",
+            ["试验边界条件"] = "Test conditions",
+            ["生成时间"] = "Generated",
+            ["报告类型"] = "Report type",
+            ["操作"] = "Action",
+            ["打开"] = "Open",
+            ["预览"] = "Preview",
+            ["导出"] = "Export",
+            ["完成"] = "Completed",
+            ["备注"] = "Note",
+            ["取消"] = "Cancel",
+            // ---- 流程页共用（温校 / 热流 / 样品）----
+            ["段内步骤"] = "Stage steps",
+            ["实时读数"] = "Live readings",
+            ["供气"] = "Air supply",
+            ["点火"] = "Ignition",
+            ["喷油"] = "Fuel injection",
+            ["预燃等待"] = "Pre-burn wait",
+            ["校准"] = "Calibration",
+            ["⌂ 设备归位"] = "⌂ Home device",
+            ["■ 停止"] = "■ Stop",
+            ["▶ 开始"] = "▶ Start",
+            ["▶ 开始试验"] = "▶ Start test",
+            ["↺ 重新开始"] = "↺ Restart",
+            ["⎙ 校准报告"] = "⎙ Calibration report",
+            ["⎙ 报告"] = "⎙ Report",
+            ["⎙ 打开报告目录"] = "⎙ Open report folder",
+            ["点一下切换：回读是开就发关，回读是关就发开"] = "Click to toggle: sends off when the read-back is on, and on when it is off",
+            ["只终止本页自动流程，不下发任何设备指令（设备停在原地）"] =
+                "Stops this page's automatic sequence only; no device command is sent and the equipment stays put",
+            ["只终止本页自动流程，不下发任何 PLC 指令（设备停在原地）"] =
+                "Stops this page's automatic sequence only; no PLC command is sent and the equipment stays put",
+            ["流程在跑先停流程；没跑就发归位动作（安全队列）"] =
+                "Stops the running sequence first; if idle, sends the home action (safety queue)",
+            ["流程在跑先停流程；没跑就发 STOP_TEST（安全队列）"] =
+                "Stops the running sequence first; if idle, sends STOP_TEST (safety queue)",
+            ["保存流程时长到本地配置，不下发设备"] = "Saves the step durations to the local config; nothing is sent to the device",
+            ["导出是自动的（结束就落盘）：点击打开报告与数据表所在目录。"] =
+                "Export is automatic (written on finish): click to open the report and data folder.",
+            ["定位面板：温度校准 / 热流校准 / 样品测试位置，与定位页同一份坐标"] =
+                "Positioning panel: temperature / heat-flux / sample positions, the same coordinates as the positioning page",
+            // ---- 温度校准页 ----
+            ["曲线 · 七路热电偶 ℃"] = "Curve · 7 thermocouples ℃",
+            ["热电偶燃烧"] = "Thermocouple burn",
+            ["热电偶平均值 ℃"] = "Thermocouple average ℃",
+            ["1# 热电偶 ℃"] = "Thermocouple 1 ℃",
+            ["2# 热电偶 ℃"] = "Thermocouple 2 ℃",
+            ["3# 热电偶 ℃"] = "Thermocouple 3 ℃",
+            ["4# 热电偶 ℃"] = "Thermocouple 4 ℃",
+            ["5# 热电偶 ℃"] = "Thermocouple 5 ℃",
+            ["6# 热电偶 ℃"] = "Thermocouple 6 ℃",
+            ["7# 热电偶 ℃"] = "Thermocouple 7 ℃",
+            ["燃烧满 120 秒才进表格，结束或手停时结算热电偶平均值并出报告。"] =
+                "Only rows after 120 s of combustion enter the table; on finish or manual stop the thermocouple averages are settled and a report is produced.",
+            // ---- 热流校准页 ----
+            ["热通量 kW/m²"] = "Heat flux kW/m²",
+            ["热流燃烧"] = "Heat-flux burn",
+            ["燃烧满 120 秒才进表格，结束或手停时出热流校准报告（进 / 出口水温 + 热流速率两张图）。"] =
+                "Only rows after 120 s of combustion enter the table; on finish or manual stop a heat-flux calibration report is produced (two charts: inlet/outlet water temperature and heat-flux rate).",
+            // ---- 定位面板 ----
+            ["↑ 下发坐标"] = "↑ Send coordinates",
+            ["只读一次当前位置"] = "Read the current position once, read-only",
+            ["热流距上限 12000（50 单位 ≈ 1 厘米），超出时按上限下发并回填界面"] =
+                "Heat flux is capped at 12000 (50 units ≈ 1 cm); larger values are clamped and written back to the form",
+            ["从本地配置文件读回坐标，只填界面，不下发设备"] =
+                "Loads coordinates from the local config into the form only; nothing is sent to the device",
+            ["保存坐标"] = "Save coordinates",
+            ["只把八个坐标下发给设备，本地配置文件不动"] = "Sends the 8 coordinates to the device only; the local config is left alone",
+            ["十进制整数，不支持小数和负数；50 单位 ≈ 1 厘米"] = "Decimal integers only, no fractions or negatives; 50 units ≈ 1 cm",
+            ["读取坐标"] = "Read coordinates",
+            ["目标位置"] = "Target position",
+            ["只把坐标存到本地，不下发设备，设备离线也能存"] =
+                "Stores coordinates locally only; nothing is sent, works with the device offline",
+            ["上电后原点尚未建立时，绝对定位可能不生效：机构只旋转、不前进/不升高。先点「设备归位」再定位。"] =
+                "If the origin is not established after power-up, absolute positioning may not take effect: the head only rotates and never advances or rises. Click “Home device” before locating.",
+            ["回原点：把当前机构归位（原「原点」按钮）"] = "Back to origin: homes the mechanism (the old “Origin” button)",
+            // ---- 外壳（窗口按钮 / 状态字说明）----
+            ["最小化"] = "Minimize",
+            ["关闭"] = "Close",
+            ["后退"] = "Back",
+            ["回读状态字（只读）：DM0018 是位置加权字，十位==1 温度到位、百位==1 热流计到位、千位==1 样品到位；DM001A 是输出侧加权字，个位==1 风机（供气）通、十位==1 点火通、百位==1 循环油门（喷油）通，其余数值（含 2）都算断。每秒刷新一次。"] =
+                "Read-back status words (read-only): DM0018 is the position weighting word — tens==1 temperature in place, hundreds==1 heat-flux meter in place, thousands==1 sample in place; DM001A is the output weighting word — units==1 blower (air supply) on, tens==1 ignition on, hundreds==1 circulation fuel pump (injection) on; any other value (including 2) counts as off. Refreshed once per second.",
+            // ---- 采集参数页 ----
+            ["保存（写 config\\modbus.json）"] = "Save (writes config\\modbus.json)",
+            ["数据源自动切换：127.0.0.1:502 从站 APP 汇总口优先，读不到自动落到 192.168.1.11/.12 主站模块，不需要手动开关。本页直接改引擎的 config\\modbus.json（唯一采集配置），地址与标定改完重启程序生效。"] =
+                "The data source switches automatically: the APP aggregate slave at 127.0.0.1:502 is preferred; when it cannot be read the engine falls back to the master modules at 192.168.1.11/.12, no manual switch needed. This page edits the engine's config\\modbus.json (the only acquisition config); address and calibration changes take effect after a restart.",
+            // ---- 基本信息页 ----
+            ["边界条件只写入基本信息与参数文件，不向 PLC 下发。"] =
+                "Test conditions go into basic info and the parameter file only; nothing is sent to the PLC.",
+            ["存档"] = "Archive",
+            ["信息写入报告表头，不向 PLC 下发"] = "Written to the report header only; nothing is sent to the PLC",
+            ["只进试验列表与试验记录（SCANSHUC41），不进报告模板"] =
+                "Goes into the test list and test record (SCANSHUC41), not into the report template",
+            ["热流速率与热通量都用这一项；填 0 时该行按假值处理，接口表格留空。"] =
+                "Used for both heat-flux rate and heat flux; 0 marks that row as dummy data and leaves the report table empty.",
+            ["下一步 → 定位"] = "Next → Positioning",
+            ["一次写回：基本信息 + 九项边界条件到 IniSetting.ini"] =
+                "Written back in one go: basic info + nine test conditions into IniSetting.ini",
+            ["阶段时间"] = "Stage time",
+            ["与样品测试页的样品段时长为同一个值（SCANSHUC40，按秒）"] =
+                "Same value as the sample stage duration on the sample test page (SCANSHUC40, in seconds)",
+            ["试验基本信息"] = "Basic test info",
+            ["下一步：进本试验的定位页（位置定位）"] = "Next: opens this run's positioning page",
+            ["到位判定：到位标志变 1 后先等 6 秒，位置连续 3 秒不变即停读（最长 180 秒）。"] =
+                "Arrival check: after the arrival flag turns 1, wait 6 s; stop reading once the position has been unchanged for 3 s (180 s maximum).",
+            ["把这一版表单值（基本信息 + 边界条件）写进这条未开始的试验，并落掉草稿标记；改完可以再点一次刷新"] =
+                "Writes this form (basic info + test conditions) into this not-yet-started run and clears the draft flag; refresh again after editing",
+            // ---- 工作台 ----
+            ["还没有生成过报告。"] = "No report has been generated yet.",
+            ["当前没有进行中的试验，也没有未开始的新试验。点下方「＋ 新建试验」开始一条。"] =
+                "No test is running and no new test is waiting. Click “+ New Test” below to start one.",
+            ["错误"] = "Error",
+            ["当前试验"] = "Current test",
+            ["已用"] = "Used",
+            ["工作台"] = "Dashboard",
+            ["通讯方式"] = "Link",
+            ["＋ 新建试验"] = "+ New Test",
+            ["油站压力"] = "Oil station pressure",
+            ["查看"] = "View",
+            ["最近报告来自 Ui\\data\\RYREPT2，一个报告一个文件。最后一帧与通讯计数由主站进程统计，界面本期留空。"] =
+                "The latest report comes from Ui\\data\\RYREPT2, one file per report. The last frame and link counters are kept by the master process; this page leaves them blank for now.",
+            ["最近报告"] = "Latest report",
+            ["通讯状态"] = "Link status",
+            ["最后一帧"] = "Last frame",
+            ["打开执行页"] = "Open run page",
+            ["全部 →"] = "All →",
+            ["试验进度"] = "Test progress",
+            ["设备健康"] = "Device health",
+            ["成功"] = "Success",
+            // ---- 定位页 / 新建试验页 ----
+            ["下一步：进本试验的执行页（样品测试运行）"] = "Next: opens this run's execution page (sample test)",
+            ["下一步 → 执行"] = "Next → Run",
+            ["单选"] = "Single choice",
+            ["试验样品"] = "Test sample",
+            ["新建试验"] = "New test",
+            ["下一步 → 基本信息"] = "Next → Basic info",
+            // ---- 报告列表 ----
+            ["格式"] = "Format",
+            ["没有匹配的报告文件。"] = "No matching report files.",
+            ["报告列表"] = "Report list",
+            ["报告来自 Ui\\data\\RYREPT2，一个文件一行；文件名格式「报告类型_样品名称_日期_时间」，旧文件没有样品名称时该列显示占位横杠。"] =
+                "Reports come from Ui\\data\\RYREPT2, one row per file; the name format is “type_sample_date_time”. Files without a sample name show a dash in that column.",
+            ["按样品名称、报告类型、报告编号搜索"] = "Search by sample name, report type or report number",
+            // ---- 结果页 ----
+            ["试验曲线"] = "Test curves",
+            ["热电偶平均"] = "Thermocouple average",
+            ["报告口径"] = "Report scope",
+            ["报告与数据表都由程序自动生成，这里只打开所在目录"] =
+                "Reports and data sheets are generated automatically; this button only opens the folder",
+            ["报告只取样品段计算段：到燃烧满设定秒数起 1 秒一条；热通量与热流速率用真实实时值，任一为 0 的行按假值不参与计算。"] =
+                "The report takes only the calculation section of the sample stage: one row per second from the moment combustion reaches the set duration; heat flux and heat-flux rate use the real live values, and rows where either is 0 are treated as dummy and excluded.",
+            ["加载更多"] = "Load more",
+            ["报告与数据文件"] = "Report and data files",
+            ["预热 / 温度段"] = "Preheat / temperature stage",
+            ["报告口径 · 全量过程数据"] = "Report scope · full process data",
+            ["打开 runs\\<试验编号> 目录（run.json + raw.json）"] = "Open the runs\\<test id> folder (run.json + raw.json)",
+            ["导出原始数据"] = "Export raw data",
+            ["试验信息"] = "Test info",
+            ["峰值温度"] = "Peak temperature",
+            ["只读，改值请回基本信息页"] = "Read-only; change values on the basic info page",
+            ["RY data：每秒一行原始数据，报告只用其中的计算段"] =
+                "RY data: one raw row per second; the report uses only the calculation section",
+            ["原始数据"] = "Raw data",
+            ["数据行数"] = "Rows",
+            ["试验结果"] = "Test results",
+            ["实例目录"] = "Run folder",
+            ["T1–T7 七路平均"] = "T1–T7 average (7 channels)",
+            ["重新扫一遍报告/数据目录与本页数值"] = "Rescans the report/data folders and this page's values",
+            ["平均热流速率"] = "Mean heat-flux rate",
+            ["1 行 / 秒"] = "1 row / s",
+            ["IniSetting.ini · 只读"] = "IniSetting.ini · read-only",
+            ["重新读取"] = "Reload",
+            ["把这条实例的 raw.json 导出一份 xlsx 数据表"] = "Exports this run's raw.json as an xlsx data sheet",
+            ["还没有这个样品的报告或数据文件。"] = "No report or data file for this sample yet.",
+            ["打开数据表目录"] = "Open data folder",
+            // ---- 试验列表 ----
+            ["试验列表"] = "Test runs",
+            ["一条试验一行（Ui\\data\\runs 下每个实例一份 run.json）；校准不是试验，不进本表。"] =
+                "One row per test (one run.json per instance under Ui\\data\\runs); calibrations are not tests and are not listed here.",
+            ["还没有试验记录。"] = "No test records yet.",
+            // ---- 样品测试页 ----
+            ["· 报警：正常"] = "· Alarm: normal",
+            ["已停止"] = "Stopped",
+            ["流程自动推进：段结束自动出报告，无需手动完成本段。"] =
+                "The sequence advances automatically: a report is produced when a stage ends, no manual completion needed.",
+            ["流程停止或结束后才可点：只把阶段与步骤归位，不清试验数据、不发 PLC"] =
+                "Enabled only after the sequence stops or finishes: resets the stage and step only, keeps the data and sends nothing to the PLC",
+            ["热流速率  W"] = "Heat-flux rate  W",
+            ["输出控制"] = "Output control",
+            ["进行中"] = "Running",
+            ["待开始"] = "Not started",
+            ["流量（油管）  L/min"] = "Flow (fuel line)  L/min",
+            ["温度（进口 / 出口）  ℃"] = "Temperature (in / out)  ℃",
+            ["压力（进口 / 出口）  bar"] = "Pressure (in / out)  bar",
+            ["已完成"] = "Finished",
+            ["已中止"] = "Aborted",
+            ["已中断"] = "Interrupted",
+            ["异常"] = "Abnormal",
+            // ---- 设置页 ----
+            ["本期不做语言切换，后续单独迭代"] = "Language switching is not part of this release; it will be a separate iteration",
+            ["航空器材料燃烧测试方法 2.0"] = "Aircraft Materials Fire Test 2.0",
+            ["主题切换立即生效，整机（含顶栏、日志、曲线）一起换色；两套令牌与 WPF 主题库一致。语言切换本期不做。"] =
+                "Theme switching applies immediately to the whole app (top bar, log, curves); both token sets match the WPF theme library. Language switching is not part of this release.",
+            ["运行日志"] = "Run log",
+            ["试验数据"] = "Test data",
+            ["主题"] = "Theme",
+            ["深蓝"] = "Dark blue",
+            ["路径"] = "Path",
+            ["参数文件"] = "Parameter file",
+            ["应用"] = "Apply",
+            ["设置"] = "Settings",
+            ["日志按天一份，达到 10M 换新；清理脚本手动执行，只清 5 天前的日志，绝不动试验数据。"] =
+                "One log file per day, a new one every time it reaches 10 MB; the cleanup script is run manually and only removes logs older than 5 days, never test data.",
+            ["语言"] = "Language",
+            ["中文"] = "Chinese",
+            ["版本"] = "Version",
+            ["浅色"] = "Light",
+            ["本界面按已定型原型逐页对齐，尺寸随窗口压缩自适应；底层取数、判定、报告口径与旧工程一致，改版只动呈现层。"] =
+                "This UI follows the finalized prototype page by page and reflows as the window narrows; data access, decisions and report scope match the legacy project, only the presentation layer changed.",
+            ["采集配置"] = "Acquisition config",
+            ["关于"] = "About",
+            ["界面"] = "Interface",
+            // ---- 状态监视 / 通讯诊断 ----
+            ["级别"] = "Level",
+            ["批量"] = "Batch",
+            ["预留"] = "Reserved",
+            ["起始"] = "Start",
+            ["还没有日志行。"] = "No log lines yet.",
+            ["来源"] = "Source",
+            ["解析区间"] = "Parse range",
+            ["型号"] = "Model",
+            ["正式引擎不读 COM1，只在命令行探针里用；压力 / 流量走 Modbus TCP。"] =
+                "The production engine does not read COM1 (command-line probe only); pressure and flow come over Modbus TCP.",
+            ["离线"] = "Offline",
+            ["寄存器值"] = "Register value",
+            ["结束码"] = "End code",
+            ["RS485 仪表总线"] = "RS485 instrument bus",
+            ["可编程主控（PLC）"] = "Programmable controller (PLC)",
+            ["内容"] = "Content",
+            ["FINS/TCP · 50 words 轮询"] = "FINS/TCP · 50-word poll",
+            ["PLC 配置"] = "PLC config",
+            ["通讯诊断"] = "Link diagnostics",
+            ["三态：启动中 → 在线 → 无应答。启动中只是等上电就绪，不弹故障、不记通信中断。"] =
+                "Three states: starting → online → no reply. Starting only means waiting for power-up readiness; no fault is raised and no link loss is logged.",
+            ["油站采集（网口模块）"] = "Oil station acquisition (Ethernet module)",
+            ["当前应答帧"] = "Current reply frame",
+            // ---- 曲线页 ----
+            ["出口流量"] = "Outlet flow",
+            ["进口流量"] = "Inlet flow",
+            ["出口压力"] = "Outlet pressure",
+            ["进口压力"] = "Inlet pressure",
+            // 2026-12-28 收尾两条：与 XAML 原文空格数必须一致
+            ["设备归位"] = "Home device",
+            ["热通量  kW/m²"] = "Heat flux  kW/m²",
         };
 
         private static string? Lookup(string zh)
@@ -460,7 +777,30 @@ namespace WpfAppUI.Localization
         private sealed class Slots { public readonly Dictionary<string, object?> Values = new(); }
         private static readonly ConditionalWeakTable<DependencyObject, Slots> Originals = new();
 
+        static Lang()
+        {
+            // DataTemplate / 代码现生成的行、按钮在“切语言那一刻”还不存在，Lang.Set 的整树扫描够不到它们，
+            // 于是加载进树时按当前语言套一次（只处理元素自身，不递归，开销很小）。
+            EventManager.RegisterClassHandler(typeof(FrameworkElement), FrameworkElement.LoadedEvent,
+                new RoutedEventHandler((sender, _) =>
+                {
+                    if (IsEnglish) ApplySelf(sender as DependencyObject);
+                }));
+        }
+
         public static void Apply(DependencyObject? root)
+        {
+            if (root == null) return;
+            ApplySelf(root);
+
+            foreach (var child in LogicalTreeHelper.GetChildren(root))
+            {
+                if (child is DependencyObject d) Apply(d);
+            }
+        }
+
+        /// <summary>只处理这一个元素自身的文案，不向下递归。</summary>
+        private static void ApplySelf(DependencyObject? root)
         {
             if (root == null) return;
 
@@ -518,11 +858,6 @@ namespace WpfAppUI.Localization
             {
                 foreach (var item in tc.Items)
                     if (item is TabItem ti) Apply(ti);
-            }
-
-            foreach (var child in LogicalTreeHelper.GetChildren(root))
-            {
-                if (child is DependencyObject d) Apply(d);
             }
         }
 

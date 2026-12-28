@@ -92,7 +92,7 @@ namespace WpfAppUI.Shell
                 FontWeight = isLast ? FontWeights.SemiBold : FontWeights.Normal
             };
             run.SetResourceReference(TextElement.ForegroundProperty,
-                                     isLast ? "Primary.Text.Brush" : "Gray.Text.Brush");
+                                     isLast ? "Ui.Text.Primary" : "Ui.Text.Tertiary");
             _crumb.Inlines.Add(run);
         }
 

@@ -20,13 +20,13 @@ namespace WpfAppUI.Interop
                                           // 每行白丢 0~300 ms，累积下来变成 1.4~1.5 秒一行（102/104/105…）。
                                           // 现在守住 1 秒网格，行行 +1 秒。
 
-        // 2 分钟平均值：每收一帧就把 T1..T7 各自累进本段累加器（T1 只加 T1、T2 只加 T2 …），
-        // 与表格完全无关。段末用「Σ ÷ 帧数」结算，所以不需要回扫表格的 120 行。
+        // 热电偶平均值（报告「实验前校准数据」）：只吃“本段燃烧满 120 秒之后”的秒均值，
+        // 由 SegmentSink 在结算每一秒时调 AddSecondAverage 逐行喂进来（T1 只加 T1、T2 只加 T2 …），
+        // 帧数按行加权累加，段末用「Σ ÷ 帧数」结算。120 秒之前的帧一律不进这里。
         private readonly double[] _avgSumT = new double[7];
         private int _avgN;
 
-        // 本段已结算的秒数：判“燃烧满 120 秒才进报告表格”。
-        // 2026-12-18 起不再有 120 秒冻结窗口：热电偶均值整段累加，段末（燃烧结束/手停）结算一次。
+        /// <summary>本段已结算的秒数：判“燃烧满 120 秒才进报告表格”，也判“从第 120 行起才累加热电偶均值”。</summary>
         private int _segSeconds;
 
         // 段末残余帧不再补行（2026-12-15 口径：表格只留整秒行），所以没有“还有未结算样本吗”的对外查询。
@@ -34,15 +34,13 @@ namespace WpfAppUI.Interop
         /// <summary>刚结算那一秒的网格起点（表格“时间”列取它）。</summary>
         internal long LastSecondBaseTs => _lastSecondBaseTs;
 
-        /// <summary>一帧进累加器：同时进秒累加器与 2 分钟累加器（一帧算一次，绝不做跨通道相加）。</summary>
+        /// <summary>一帧进秒累加器。热电偶均值不在这里累加：它只认满 120 秒之后的秒均值（见 AddSecondAverage）。</summary>
         internal void AddFrame(double[] t7, long ts)
         {
             for (var i = 0; i < 7; i++)
             {
                 _sumT[i] += t7[i];
-                _avgSumT[i] += t7[i];       // 整段累加，段末一次结算
             }
-            _avgN++;
             if (_sumN == 0)
                 _sumBaseTs = (_nextBaseTs > 0 && ts - _nextBaseTs < 1000) ? _nextBaseTs : ts;
             _sumN++;
@@ -76,6 +74,17 @@ namespace WpfAppUI.Interop
         /// <summary>本段已经结算过多少秒（判“燃烧满 120 秒才进报告表格”）。</summary>
         internal int SegmentSeconds => _segSeconds;
 
+        /// <summary>
+        /// 把一行秒均值按帧数加权累进热电偶均值累加器（只有满 120 秒之后的行才该进来，
+        /// 判断在 SegmentSink 那一侧做，这里只认数）。
+        /// </summary>
+        internal void AddSecondAverage(double[] avg7, int frames)
+        {
+            if (frames <= 0) return;
+            for (var i = 0; i < 7; i++) _avgSumT[i] += avg7[i] * frames;
+            _avgN += frames;
+        }
+
         /// <summary>段累加器结算成 7 个通道的平均值（Σ ÷ 帧数），不碰表格。</summary>
         internal bool TryAverage(out double[] avg, out int frames)
         {
@@ -91,7 +100,7 @@ namespace WpfAppUI.Interop
             return true;
         }
 
-        /// <summary>清空热电偶平均值的累加器（只在“开始试验”时调用；流程中途换段不清）。</summary>
+        /// <summary>清空热电偶平均值的累加器（只在“开始试验”和“换段”时调用）。</summary>
         internal void ResetAverage()
         {
             _avgN = 0;
@@ -108,11 +117,13 @@ namespace WpfAppUI.Interop
         }
 
         /// <summary>
-        /// 换段时清段内计数（段内秒数从 0 起）。热电偶均值不在这里清：整条流程累加，只在“开始试验”时归零。
+        /// 换段时清段内计数（段内秒数从 0 起），并清热电偶均值累加器：
+        /// 均值只认温度段满 120 秒之后的行，别的段的秒均值不能留到下一次结算。
         /// </summary>
         internal void ResetHeat()
         {
             _segSeconds = 0;
+            ResetAverage();
         }
     }
 }

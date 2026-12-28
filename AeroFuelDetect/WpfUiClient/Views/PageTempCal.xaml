@@ -10,79 +10,9 @@
          左 1fr：实时读数卡（卡头右侧三个输出开关）+ 曲线块；右 296：段内步骤卡。
          功能一处不动：Gated 闸门、流程时长保存气泡、开始试验双边把关、自动导出、字段绑定路径都照旧。 -->
     <views:FlowTestPageBase.Resources>
-        <Style x:Key="CalCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
-        </Style>
-        <Style x:Key="CalCardHead" TargetType="Border">
-            <Setter Property="Padding" Value="12,0"/>
-            <Setter Property="MinHeight" Value="38"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
-            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-        </Style>
-        <Style x:Key="CalHeadTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12.5"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style x:Key="CalHeadSub" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style x:Key="CalKey" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
-        </Style>
-        <Style x:Key="CalValue" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="Consolas"/>
-            <Setter Property="FontSize" Value="17"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="0,2,0,0"/>
-        </Style>
 
         <!-- 输出控制三开关（与运行页同一套外观）：Tag=on/off 决定开关条与配色 -->
-        <Style x:Key="CalToggle" TargetType="Button">
-            <Setter Property="Height" Value="28"/>
-            <Setter Property="Padding" Value="10,0"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource Primary.Text.Brush}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="6" BorderThickness="1"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                Background="{TemplateBinding Background}"
-                                Padding="{TemplateBinding Padding}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border x:Name="Track" Width="24" Height="13" CornerRadius="7"
-                                        Background="{DynamicResource Gray.Text.Brush}">
-                                    <Grid>
-                                        <Ellipse x:Name="Knob" Width="9" Height="9" Fill="White"
-                                                 HorizontalAlignment="Left" Margin="2,0,0,0"/>
-                                    </Grid>
-                                </Border>
-                                <ContentPresenter Margin="7,0,0,0" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Tag" Value="on">
-                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource Ok.State.Brush}"/>
-                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-                                <Setter TargetName="Knob" Property="Margin" Value="0,0,2,0"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Ok.State.Brush}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource Ok.State.Brush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </views:FlowTestPageBase.Resources>
+        </views:FlowTestPageBase.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -100,7 +30,7 @@
                     Click="TabCal_Click" FocusVisualStyle="{x:Null}"/>
         </StackPanel>
 
-        <Grid x:Name="CalBody" Grid.Row="1" Margin="20,12,20,20">
+        <Grid x:Name="CalBody" Grid.Row="1" Margin="{DynamicResource Ui.Page.Margin}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -111,7 +41,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- ① 头部卡：标题 + 流程时长（可编辑，保存写回 ini）+ 右侧四个动作按钮 -->
-        <Border Grid.Row="0" Grid.ColumnSpan="2" Style="{StaticResource CalCard}">
+        <Border Grid.Row="0" Grid.ColumnSpan="2" Style="{StaticResource Ui.Card.Panel}">
             <Grid Margin="12,8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -123,23 +53,23 @@
                     <!-- 头部只有功能模块名：校准跟样品无关，不挂样品名称标签（2026-12-24） -->
                     <TextBlock Text="热电偶校准" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                        <TextBlock Text="预燃等待" Style="{StaticResource CalHeadSub}"/>
+                        <TextBlock Text="预燃等待" Style="{StaticResource Ui.HeadSub}"/>
                         <TextBox Width="56" Height="24" Margin="6,0,0,0" Padding="4,0"
                                  VerticalContentAlignment="Center" FontSize="12"
                                  Text="{Binding Cond.CalPreBurnSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="s" Style="{StaticResource CalHeadSub}" Margin="4,0,14,0"/>
-                        <TextBlock Text="热电偶燃烧" Style="{StaticResource CalHeadSub}"/>
+                        <TextBlock Text="s" Style="{StaticResource Ui.HeadSub}" Margin="4,0,14,0"/>
+                        <TextBlock Text="热电偶燃烧" Style="{StaticResource Ui.HeadSub}"/>
                         <TextBox Width="56" Height="24" Margin="6,0,0,0" Padding="4,0"
                                  VerticalContentAlignment="Center" FontSize="12"
                                  Text="{Binding Cond.CalBurnSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="s" Style="{StaticResource CalHeadSub}" Margin="4,0,10,0"/>
+                        <TextBlock Text="s" Style="{StaticResource Ui.HeadSub}" Margin="4,0,10,0"/>
                         <Button x:Name="SaveCondBtn" Content="保存" Padding="10,1" FontSize="12"
                                 ToolTip="保存流程时长到本地配置，不下发设备" Click="BtnSaveConditions_Click"/>
                         <Popup x:Name="CondToast" PlacementTarget="{Binding ElementName=SaveCondBtn}" Placement="Bottom"
                                StaysOpen="True" AllowsTransparency="True" IsHitTestVisible="False"
                                HorizontalOffset="-40" VerticalOffset="4">
-                            <Border Background="{DynamicResource Panel.Background.Brush}"
-                                    BorderBrush="{DynamicResource Gray.Text.Brush}"
+                            <Border Background="{DynamicResource Ui.Surface.Panel}"
+                                    BorderBrush="{DynamicResource Ui.Text.Secondary}"
                                     BorderThickness="1" CornerRadius="6" Padding="10,6" MaxWidth="320" IsHitTestVisible="False">
                                 <TextBlock x:Name="CondResult" TextWrapping="Wrap" FontSize="11.5"/>
                             </Border>
@@ -169,24 +99,24 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <Border Grid.Row="0" Style="{StaticResource CalCard}">
+            <Border Grid.Row="0" Style="{StaticResource Ui.Card.Panel}">
                 <StackPanel>
-                    <Border Style="{StaticResource CalCardHead}">
+                    <Border Style="{StaticResource Ui.Card.PanelHead}">
                         <DockPanel LastChildFill="True">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="GasBtn" Style="{StaticResource CalToggle}" Content="供气"
+                                <Button x:Name="GasBtn" Style="{StaticResource Ui.ToggleSm}" Content="供气"
                                         Margin="0,0,8,0" Click="GasToggle"
                                         ToolTip="点一下切换：回读是开就发关，回读是关就发开"/>
-                                <Button x:Name="IgniteBtn" Style="{StaticResource CalToggle}" Content="点火"
+                                <Button x:Name="IgniteBtn" Style="{StaticResource Ui.ToggleSm}" Content="点火"
                                         Margin="0,0,8,0" Click="IgniteToggle"
                                         ToolTip="点一下切换：回读是开就发关，回读是关就发开"/>
-                                <Button x:Name="OilBtn" Style="{StaticResource CalToggle}" Content="喷油"
+                                <Button x:Name="OilBtn" Style="{StaticResource Ui.ToggleSm}" Content="喷油"
                                         Click="OilToggle"
                                         ToolTip="点一下切换：回读是开就发关，回读是关就发开"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="实时读数" Style="{StaticResource CalHeadTitle}"/>
-                                <TextBlock Text="{Binding Stage.Title}" Style="{StaticResource CalHeadSub}" Margin="9,0,0,0"/>
+                                <TextBlock Text="实时读数" Style="{StaticResource Ui.HeadTitle}"/>
+                                <TextBlock Text="{Binding Stage.Title}" Style="{StaticResource Ui.HeadSub}" Margin="9,0,0,0"/>
                             </StackPanel>
                         </DockPanel>
                     </Border>
@@ -195,30 +125,30 @@
                         <!-- 七路热电偶 + 平均值（与运行页同一套阶段值，Gated 闸门在 VM 里） -->
                         <!-- 只留七路热电偶 + 平均值（AVG）：水流 / 热流那些项热电偶校准用不上（用户 2026-12-24 口径） -->
                         <UniformGrid Columns="4">
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="1# 热电偶 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.T1Display}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="2# 热电偶 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.T2Display}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="3# 热电偶 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.T3Display}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="4# 热电偶 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.T4Display}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="5# 热电偶 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.T5Display}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="6# 热电偶 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.T6Display}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="7# 热电偶 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Live.T7Display}" Style="{StaticResource CalValue}"/></StackPanel></Border>
-                            <Border Margin="0,0,10,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource Panel.Background.Brush}" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="1"><StackPanel><TextBlock Text="热电偶平均值 ℃" Style="{StaticResource CalKey}"/><TextBlock Text="{Binding Avg.AvgFiveDisplay}" Style="{StaticResource CalValue}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,9" CornerRadius="{DynamicResource Ui.Radius.Card}" Background="{DynamicResource Ui.Surface.Card}" BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="1"><StackPanel><StackPanel Orientation="Horizontal"><Border Width="9" Height="9" CornerRadius="3" Background="{DynamicResource Ui.Chart.Series1}" VerticalAlignment="Center"/><TextBlock Text="1# 热电偶 ℃" Margin="7,0,0,0" Style="{StaticResource Ui.Key}" VerticalAlignment="Center"/></StackPanel><TextBlock Text="{Binding Live.T1Display}" Style="{StaticResource Ui.Value}" Foreground="{Binding Live.T1Display, Converter={StaticResource Ui.ValueBrush}, ConverterParameter=Ui.Chart.Series1}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,9" CornerRadius="{DynamicResource Ui.Radius.Card}" Background="{DynamicResource Ui.Surface.Card}" BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="1"><StackPanel><StackPanel Orientation="Horizontal"><Border Width="9" Height="9" CornerRadius="3" Background="{DynamicResource Ui.Chart.Series2}" VerticalAlignment="Center"/><TextBlock Text="2# 热电偶 ℃" Margin="7,0,0,0" Style="{StaticResource Ui.Key}" VerticalAlignment="Center"/></StackPanel><TextBlock Text="{Binding Live.T2Display}" Style="{StaticResource Ui.Value}" Foreground="{Binding Live.T2Display, Converter={StaticResource Ui.ValueBrush}, ConverterParameter=Ui.Chart.Series2}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,9" CornerRadius="{DynamicResource Ui.Radius.Card}" Background="{DynamicResource Ui.Surface.Card}" BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="1"><StackPanel><StackPanel Orientation="Horizontal"><Border Width="9" Height="9" CornerRadius="3" Background="{DynamicResource Ui.Chart.Series3}" VerticalAlignment="Center"/><TextBlock Text="3# 热电偶 ℃" Margin="7,0,0,0" Style="{StaticResource Ui.Key}" VerticalAlignment="Center"/></StackPanel><TextBlock Text="{Binding Live.T3Display}" Style="{StaticResource Ui.Value}" Foreground="{Binding Live.T3Display, Converter={StaticResource Ui.ValueBrush}, ConverterParameter=Ui.Chart.Series3}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,9" CornerRadius="{DynamicResource Ui.Radius.Card}" Background="{DynamicResource Ui.Surface.Card}" BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="1"><StackPanel><StackPanel Orientation="Horizontal"><Border Width="9" Height="9" CornerRadius="3" Background="{DynamicResource Ui.Chart.Series4}" VerticalAlignment="Center"/><TextBlock Text="4# 热电偶 ℃" Margin="7,0,0,0" Style="{StaticResource Ui.Key}" VerticalAlignment="Center"/></StackPanel><TextBlock Text="{Binding Live.T4Display}" Style="{StaticResource Ui.Value}" Foreground="{Binding Live.T4Display, Converter={StaticResource Ui.ValueBrush}, ConverterParameter=Ui.Chart.Series4}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,9" CornerRadius="{DynamicResource Ui.Radius.Card}" Background="{DynamicResource Ui.Surface.Card}" BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="1"><StackPanel><StackPanel Orientation="Horizontal"><Border Width="9" Height="9" CornerRadius="3" Background="{DynamicResource Ui.Chart.Series5}" VerticalAlignment="Center"/><TextBlock Text="5# 热电偶 ℃" Margin="7,0,0,0" Style="{StaticResource Ui.Key}" VerticalAlignment="Center"/></StackPanel><TextBlock Text="{Binding Live.T5Display}" Style="{StaticResource Ui.Value}" Foreground="{Binding Live.T5Display, Converter={StaticResource Ui.ValueBrush}, ConverterParameter=Ui.Chart.Series5}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,9" CornerRadius="{DynamicResource Ui.Radius.Card}" Background="{DynamicResource Ui.Surface.Card}" BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="1"><StackPanel><StackPanel Orientation="Horizontal"><Border Width="9" Height="9" CornerRadius="3" Background="{DynamicResource Ui.Chart.Series6}" VerticalAlignment="Center"/><TextBlock Text="6# 热电偶 ℃" Margin="7,0,0,0" Style="{StaticResource Ui.Key}" VerticalAlignment="Center"/></StackPanel><TextBlock Text="{Binding Live.T6Display}" Style="{StaticResource Ui.Value}" Foreground="{Binding Live.T6Display, Converter={StaticResource Ui.ValueBrush}, ConverterParameter=Ui.Chart.Series6}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,9" CornerRadius="{DynamicResource Ui.Radius.Card}" Background="{DynamicResource Ui.Surface.Card}" BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="1"><StackPanel><StackPanel Orientation="Horizontal"><Border Width="9" Height="9" CornerRadius="3" Background="{DynamicResource Ui.Chart.Series7}" VerticalAlignment="Center"/><TextBlock Text="7# 热电偶 ℃" Margin="7,0,0,0" Style="{StaticResource Ui.Key}" VerticalAlignment="Center"/></StackPanel><TextBlock Text="{Binding Live.T7Display}" Style="{StaticResource Ui.Value}" Foreground="{Binding Live.T7Display, Converter={StaticResource Ui.ValueBrush}, ConverterParameter=Ui.Chart.Series7}"/></StackPanel></Border>
+                            <Border Margin="0,0,10,10" Padding="10,9" CornerRadius="{DynamicResource Ui.Radius.Card}" Background="{DynamicResource Ui.Surface.Card}" BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="1"><StackPanel><StackPanel Orientation="Horizontal"><Border Width="9" Height="9" CornerRadius="3" Background="{DynamicResource Ui.Text.Primary}" VerticalAlignment="Center"/><TextBlock Text="热电偶平均值 ℃" Margin="7,0,0,0" Style="{StaticResource Ui.Key}" VerticalAlignment="Center"/></StackPanel><TextBlock Text="{Binding Avg.AvgFiveDisplay}" Style="{StaticResource Ui.Value}" Foreground="{Binding Avg.AvgFiveDisplay, Converter={StaticResource Ui.ValueBrush}, ConverterParameter=Ui.Text.Primary}"/></StackPanel></Border>
                         </UniformGrid>
                     </StackPanel>
                 </StackPanel>
             </Border>
 
             <!-- 曲线块按原型固定 300 高（待机也是完整空坐标系，控件自己画“等待本段数据”） -->
-            <Border Grid.Row="1" x:Name="ChartBox" Style="{StaticResource CalCard}" Padding="8" Margin="0,12,0,0" Height="360">
+            <Border Grid.Row="1" x:Name="ChartBox" Style="{StaticResource Ui.Card.Panel}" Padding="8" Margin="0,12,0,0" Height="360">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="曲线 · 七路热电偶 ℃" Style="{StaticResource CalKey}" Margin="2,0,0,4"/>
+                    <TextBlock DockPanel.Dock="Top" Text="曲线 · 七路热电偶 ℃" Style="{StaticResource Ui.Key}" Margin="2,0,0,4"/>
                     <controls:StageChartView x:Name="StageChart" VerticalAlignment="Stretch"/>
                 </DockPanel>
             </Border>
         </Grid>
 
         <!-- ③ 右栏：段内步骤 -->
-        <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource CalCard}" Margin="12,12,0,0">
+        <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Ui.Card.Panel}" Margin="12,12,0,0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -226,12 +156,12 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Style="{StaticResource CalCardHead}">
+                <Border Grid.Row="0" Style="{StaticResource Ui.Card.PanelHead}">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="段内步骤" Style="{StaticResource CalHeadTitle}"/>
+                        <TextBlock Text="段内步骤" Style="{StaticResource Ui.HeadTitle}"/>
                         <Border Background="{DynamicResource Ui.Callout.Info.Background}" CornerRadius="10"
                                 Padding="7,1" Height="19" VerticalAlignment="Center" Margin="9,0,0,0">
-                            <TextBlock Text="热电偶校准" FontSize="11" Foreground="{DynamicResource Primary.Accent.Brush}"/>
+                            <TextBlock Text="热电偶校准" FontSize="11" Foreground="{DynamicResource Ui.Accent}"/>
                         </Border>
                     </StackPanel>
                 </Border>
@@ -240,8 +170,8 @@
                     <controls:FlowProgressView x:Name="Progress" FlowId="TEMP" ShowHeader="False"/>
                 </ScrollViewer>
 
-                <Border Grid.Row="2" Padding="12,9" BorderBrush="{DynamicResource Divider.Line.Brush}" BorderThickness="0,1,0,0">
-                    <TextBlock Style="{StaticResource CalHeadSub}" TextWrapping="Wrap"
+                <Border Grid.Row="2" Padding="12,9" BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="0,1,0,0">
+                    <TextBlock Style="{StaticResource Ui.HeadSub}" TextWrapping="Wrap"
                                Text="燃烧满 120 秒才进表格，结束或手停时结算热电偶平均值并出报告。"/>
                 </Border>
             </Grid>
@@ -251,7 +181,7 @@
         <!-- 定位页签内容：与定位页同一块面板（坐标只有一份，所有流程共享） -->
         <ScrollViewer x:Name="LocBody" Grid.Row="1" Visibility="Collapsed"
                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <controls:LocationPanel Margin="20,12,20,20"/>
+            <controls:LocationPanel Margin="{DynamicResource Ui.Page.Margin}"/>
         </ScrollViewer>
     </Grid>
 </views:FlowTestPageBase>

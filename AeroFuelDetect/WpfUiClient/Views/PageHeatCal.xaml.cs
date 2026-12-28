@@ -87,15 +87,16 @@ namespace WpfAppUI.Views
             if (vm is not null)
             {
                 var live = vm.Live;
-                _stage.FeedLive(live.PlcOk, live.T1, live.T2, live.T3, live.T4, live.T5, live.T6, live.T7,
-                                live.TrendP, live.TrendPOut, live.TrendT, live.TrendTOut, live.TrendF);
+                _stage.FeedLive(live.Frame);
             }
             _stage.ApplySnapshot(AppHost.Current.Engine.GetState(FlowId));
             // 两张曲线卡常显（跟原型一致：待机也留完整空坐标系，页面版式不跳动）；
-            // 没有数据时由控件自己画“等待本段数据”，不再叠一层提示文字。
+            // 没有数据时由控件自己画提示文字：流程没跑就说“试验未开始”，
+            // 流程在跑但本段还没攒够两个点才是“等待本段数据…”。
             // 热流速率 W / 热通量 kW/m² 单位不同，各自一张，各喂各自的缓冲。
-            HeatRateChart.Render(_stage.HeatRateSeries, "W");
-            HeatFluxChart.Render(_stage.HeatFluxSeries, "kW/m²");
+            var emptyTip = _stage.IsRunning ? Localization.Lang.Pick("等待本段数据…", "Waiting for this stage…") : Localization.Lang.Pick("试验未开始", "Test not started");
+            HeatRateChart.Render(_stage.HeatRateSeries, "W", emptyTip: emptyTip);
+            HeatFluxChart.Render(_stage.HeatFluxSeries, "kW/m²", emptyTip: emptyTip);
             RefreshOutputs();
         }
 
@@ -106,15 +107,9 @@ namespace WpfAppUI.Views
         private void RefreshOutputs()
         {
             var s = AppHost.Current.Status;
-            SetOutput(GasBtn, s.Out1, "供气");
-            SetOutput(IgniteBtn, s.Out2, "点火");
-            SetOutput(OilBtn, s.Out3, "喷油");
-        }
-
-        private static void SetOutput(Button b, bool on, string name)
-        {
-            b.Content = name;
-            b.Tag = on ? "on" : "off";
+            SyncOut(GasBtn, s.Out1, "供气");
+            SyncOut(IgniteBtn, s.Out2, "点火");
+            SyncOut(OilBtn, s.Out3, "喷油");
         }
 
         protected override void OpenReportTarget(FlowPageVm page)

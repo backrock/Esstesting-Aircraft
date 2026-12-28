@@ -6,10 +6,11 @@
 // 字段只增不改：以后要加字段（操作员、备注、多段明细…）直接往 basic 或新键里加，
 // 老文件照样能读；存储实现以后换 sqlite 时，测试列表/界面不用动。
 //
-// state 只有五个（用户口径，枚举可扩）：new / running / completed / aborted / interrupted
+// state 只有六个（用户口径，枚举可扩）：new / running / completed / abnormal / aborted / interrupted
 //   new        未开始（含已存档的未开始）
 //   running    进行中
 //   completed  已完成
+//   abnormal   异常（流程走完但数据不合口径：温度段燃烧不足 120 秒，没有热电偶平均值）
 //   aborted    已中止（手停 / 回原点 / 关火 / 异常停止）
 //   interrupted 已中断（启动时发现上次运行没收尾）
 // draft=true 表示“当前草稿”：同一时刻只有一条，点开始即自动转 false（=自动存档）。
@@ -26,35 +27,28 @@ namespace WpfAppUI.Services
         public const string New = "new";
         public const string Running = "running";
         public const string Completed = "completed";
+        /// <summary>流程走完了但数据不合口径（温度段燃烧不足 120 秒，无热电偶平均值）。</summary>
+        public const string Abnormal = "abnormal";
         public const string Aborted = "aborted";
         public const string Interrupted = "interrupted";
 
-        /// <summary>状态 → 中文显示（列表 / 工作台 / 结果页共用这一处映射）。</summary>
-        public static string Zh(string state) => state switch
+        /// <summary>状态 → 显示词（列表 / 工作台 / 结果页共用这一处映射，按当前语言取词）。</summary>
+        public static string Zh(string state) => Localization.Lang.Translate(state switch
         {
             Running => "进行中",
             Completed => "已完成",
+            Abnormal => "异常",
             Aborted => "已中止",
             Interrupted => "已中断",
             _ => "未开始"
-        };
-
-        /// <summary>状态 → 英文显示（语言切换本期不做，先留好）。</summary>
-        public static string En(string state) => state switch
-        {
-            Running => "Running",
-            Completed => "Done",
-            Aborted => "Aborted",
-            Interrupted => "Interrupted",
-            _ => "Not started"
-        };
+        });
     }
 
     /// <summary>过程数据描述（run.json 里的 data 段）。</summary>
     public sealed class RunDataInfo
     {
         [JsonPropertyName("format")] public string Format { get; set; } = "jsonl";
-        [JsonPropertyName("file")] public string File { get; set; } = "raw.jsonl";
+        [JsonPropertyName("file")] public string File { get; set; } = "raw.json";
         [JsonPropertyName("rows")] public int Rows { get; set; }
         [JsonPropertyName("bytes")] public long Bytes { get; set; }
     }
@@ -75,6 +69,11 @@ namespace WpfAppUI.Services
         [JsonPropertyName("durationSec")] public double DurationSec { get; set; }
         /// <summary>基本信息快照（SCANSHUC1..9 + 40 的口径，键名就是 ini 键）。</summary>
         [JsonPropertyName("basic")] public Dictionary<string, string> Basic { get; set; } = new();
+        /// <summary>
+        /// 边界条件快照（SCANSHUC21..29 + 30/31/33 + 37..40，共 16 项）。
+        /// 2026-12-25：原来只存基本信息，边界条件只在内存里，跑完就没记录；现在信息页「存档」一并存这份。
+        /// </summary>
+        [JsonPropertyName("cond")] public Dictionary<string, string> Cond { get; set; } = new();
         [JsonPropertyName("data")] public RunDataInfo Data { get; set; } = new();
         [JsonPropertyName("report")] public string? Report { get; set; }
         /// <summary>关键事件：新建 / 开始（自动存档）/ 存档 / 结束原因，结果页照它讲过程。</summary>

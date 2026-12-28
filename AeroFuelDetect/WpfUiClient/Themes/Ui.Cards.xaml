@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        卡片与卡内文字原子样式。原来是两个校准页的 CalCard/CalCardHead/CalHeadTitle/CalHeadSub/CalKey/CalValue
+        与试验列表/运行页的 RunCard/RunHint 各自定义一遍，取值逐字节相同，统一收在这里，页面只引用。
+        Ui.Card.Panel        带描边+圆角+阴影的卡片外框
+        Ui.Card.PanelHead    卡片头部条（底边分隔线）
+        Ui.HeadTitle         卡片标题
+        Ui.HeadSub           卡片头部右侧的辅助说明
+        Ui.Key               键名（小号三级灰）
+        Ui.Value             键值（等宽大号数字）
+        Ui.Hint              提示文字（自动换行）
+    -->
+
+    <Style x:Key="Ui.Card.Panel" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Ui.Radius.Card}"/>
+        <Setter Property="Effect" Value="{DynamicResource Ui.Card.Shadow}"/>
+    </Style>
+
+    <!-- 列表/运行页的卡片：圆角 8、不投影（原型列表行就是这个观感，两个页面原来各自写死 "8"） -->
+    <Style x:Key="Ui.Card.Row" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+
+    <Style x:Key="Ui.Card.PanelHead" TargetType="Border">
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="MinHeight" Value="38"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    </Style>
+
+    <Style x:Key="Ui.HeadTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <Style x:Key="Ui.HeadSub" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <Style x:Key="Ui.Key" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
+    </Style>
+
+    <Style x:Key="Ui.Value" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Consolas"/>
+        <Setter Property="FontSize" Value="18"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Margin" Value="0,2,0,0"/>
+    </Style>
+
+    <Style x:Key="Ui.Hint" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+</ResourceDictionary>

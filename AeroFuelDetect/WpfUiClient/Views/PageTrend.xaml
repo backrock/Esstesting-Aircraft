@@ -12,7 +12,7 @@
 
         <Border Grid.Row="0" Style="{DynamicResource Card}" Padding="10,6" Margin="0,0,0,2">
             <WrapPanel>
-                <TextBlock Text="通道：" VerticalAlignment="Center" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                <TextBlock Text="通道：" VerticalAlignment="Center" Foreground="{DynamicResource Ui.Text.Tertiary}"/>
                 <RadioButton x:Name="RbP" Content="压力" GroupName="ch" IsChecked="True" Margin="4,0,10,0"
                              VerticalAlignment="Center" Checked="ChanChanged"/>
                 <RadioButton x:Name="RbT" Content="温度" GroupName="ch" Margin="0,0,10,0"
@@ -22,7 +22,7 @@
                 <RadioButton x:Name="RbAll" Content="全部（三条分格）" GroupName="ch" Margin="0,0,20,0"
                              VerticalAlignment="Center" Checked="ChanChanged"/>
 
-                <TextBlock Text="数据源：" VerticalAlignment="Center" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                <TextBlock Text="数据源：" VerticalAlignment="Center" Foreground="{DynamicResource Ui.Text.Tertiary}"/>
                 <RadioButton x:Name="RbLive" Content="实时采集" GroupName="src" IsChecked="True" Margin="4,0,10,0"
                              VerticalAlignment="Center" Checked="SourceChanged"/>
                 <RadioButton x:Name="RbHist" Content="历史文件（CSV）" GroupName="src"
@@ -58,7 +58,7 @@
                            FontSize="{DynamicResource Font.Heading.Size}" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
 
                 <!-- 新增四格：按“进口+出口”成对排列——压力一对、流量一对；字号比上面三格小一号 -->
-                <Border Width="1" Background="{DynamicResource Gray.Text.Brush}" Margin="0,4,12,4" Opacity="0.5"/>
+                <Border Width="1" Background="{DynamicResource Ui.Text.Secondary}" Margin="0,4,12,4" Opacity="0.5"/>
 
                 <Ellipse Width="8" Height="8" Fill="{DynamicResource Blue.Series.Brush}" VerticalAlignment="Center" Opacity="0.6"/>
                 <TextBlock Text="进口压力 " Style="{DynamicResource Card.Title}" Margin="6,0,0,0"/>
@@ -80,17 +80,17 @@
                 <TextBlock Text="{Binding Live.TrendFOutText}" Foreground="{DynamicResource Green.Series.Brush}" FontFamily="{DynamicResource Font.Mono.Family}"
                            FontSize="{DynamicResource Font.Body.Size}" FontWeight="Bold" Margin="0,0,18,0" VerticalAlignment="Center"/>
 
-                <TextBlock x:Name="SrcInfo" Foreground="{DynamicResource Gray.Text.Brush}"
+                <TextBlock x:Name="SrcInfo" Foreground="{DynamicResource Ui.Text.Tertiary}"
                            VerticalAlignment="Center" TextWrapping="Wrap"/>
             </WrapPanel>
         </Border>
 
-        <Border Grid.Row="2" BorderBrush="{DynamicResource Gray.Text.Brush}" BorderThickness="1">
+        <Border Grid.Row="2" BorderBrush="{DynamicResource Ui.Text.Secondary}" BorderThickness="1">
             <Grid>
-                <Canvas x:Name="ChartCanvas" Background="{DynamicResource Panel.Background.Brush}" ClipToBounds="True"/>
+                <Canvas x:Name="ChartCanvas" Background="{DynamicResource Ui.Surface.Panel}" ClipToBounds="True"/>
                 <TextBlock x:Name="EmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center"
                            TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center"
-                           Foreground="{DynamicResource Gray.Text.Brush}"/>
+                           Foreground="{DynamicResource Ui.Text.Tertiary}"/>
 
                 <!-- 当前值小看板：由工具栏「小看板」按钮开合，三块独立小曲线（压力/流量/温度）。
                      纯展示，不吃鼠标事件，只有右上角那个 ✕ 能点。 -->
@@ -113,7 +113,7 @@
                             <TextBlock Text="{Binding Live.TrendPText}" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Blue.Series.Brush}"
                                        FontFamily="{DynamicResource Font.Mono.Family}" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <Canvas x:Name="MiniP" Height="130" ClipToBounds="True" Background="{DynamicResource Panel.Background.Brush}"/>
+                        <Canvas x:Name="MiniP" Height="130" ClipToBounds="True" Background="{DynamicResource Ui.Surface.Panel}"/>
 
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,2">
                             <Ellipse Width="8" Height="8" Fill="{DynamicResource Green.Series.Brush}" VerticalAlignment="Center"/>
@@ -121,7 +121,7 @@
                             <TextBlock Text="{Binding Live.TrendFText}" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Green.Series.Brush}"
                                        FontFamily="{DynamicResource Font.Mono.Family}" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <Canvas x:Name="MiniF" Height="130" ClipToBounds="True" Background="{DynamicResource Panel.Background.Brush}"/>
+                        <Canvas x:Name="MiniF" Height="130" ClipToBounds="True" Background="{DynamicResource Ui.Surface.Panel}"/>
 
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,2">
                             <Ellipse Width="8" Height="8" Fill="{DynamicResource Red.Series.Brush}" VerticalAlignment="Center"/>
@@ -129,7 +129,7 @@
                             <TextBlock Text="{Binding Live.TrendTText}" FontSize="{DynamicResource Font.Caption.Size}" Foreground="{DynamicResource Red.Series.Brush}"
                                        FontFamily="{DynamicResource Font.Mono.Family}" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <Canvas x:Name="MiniT" Height="130" ClipToBounds="True" Background="{DynamicResource Panel.Background.Brush}"/>
+                        <Canvas x:Name="MiniT" Height="130" ClipToBounds="True" Background="{DynamicResource Ui.Surface.Panel}"/>
                     </StackPanel>
                     <!-- 右下角拖拽手柄：上下拖改三块小曲线的高度（60~320 像素），切页后保持。 -->
                     <Thumb Width="18" Height="18"
@@ -139,7 +139,7 @@
                         <Thumb.Template>
                             <ControlTemplate TargetType="Thumb">
                                 <Border Background="{DynamicResource Hover.State.Brush}" CornerRadius="3">
-                                    <Path Data="M 6,12 L 12,6 M 9,13 L 13,9" Stroke="{DynamicResource Gray.Text.Brush}" StrokeThickness="1.2"/>
+                                    <Path Data="M 6,12 L 12,6 M 9,13 L 13,9" Stroke="{DynamicResource Ui.Text.Secondary}" StrokeThickness="1.2"/>
                                 </Border>
                             </ControlTemplate>
                         </Thumb.Template>
@@ -149,7 +149,7 @@
             </Grid>
         </Border>
 
-        <TextBlock x:Name="Foot" Grid.Row="3" Margin="6,4,0,0" Foreground="{DynamicResource Gray.Text.Brush}"
+        <TextBlock x:Name="Foot" Grid.Row="3" Margin="6,4,0,0" Foreground="{DynamicResource Ui.Text.Tertiary}"
                    TextWrapping="Wrap"/>
     </Grid>
 </Page>

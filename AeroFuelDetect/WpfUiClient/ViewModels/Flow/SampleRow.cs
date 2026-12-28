@@ -42,6 +42,10 @@ namespace WpfAppUI.ViewModels
             ? Flow.ToString("F2", CultureInfo.InvariantCulture) : "--";
         public string State { get; set; } = "";
 
+        /// <summary>这一行属于哪一段（温度段 / 热流段 / 样品段 / 回热流段 / 回温度段）；空 = 不在段内。
+        /// 全过程数据按这个字段分段落盘、分段读取（结果页只画样品段曲线，报告只取样品段）。</summary>
+        public string Segment { get; set; } = "";
+
         // 段分隔行已取消（CoreBridge 不再往表格插“—— 热流段 ——”行），Note 只作 CSV 第 20 列留空占位。
         public string Note { get; set; } = "";
         /// <summary>表格第一列：数据行显示这一行的采集时刻（hh:mm:ss.fff），

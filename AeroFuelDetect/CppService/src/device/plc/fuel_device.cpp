@@ -961,12 +961,9 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
         out.rawChannels["t9"] = static_cast<int>(w[W_T9]);
         out.rawChannels["t10"] = static_cast<int>(w[W_T10]);
 
-        // 进水 / 出水温度：照旧工程 Form1D 的 LabelDT12 / LabelDT14，x0.01 ℃。
-        // 现场实测 DM12=2221 -> 22.21 ℃、DM14=2212 -> 22.12 ℃。
-        out.channels["t_water_in"] = w[W_WATER_IN] * 0.01;
-        out.channels["t_water_out"] = w[W_WATER_OUT] * 0.01;
-        // 液温：旧工程 Form1D 的 LabelDT16，同一口径 x0.01 ℃。
-        out.channels["t_liquid"] = w[W_LIQUID] * 0.01;
+        // DM000C / DM000E / DM0010 是状态加权字 1 / 2 / 3（不是水温，见 plc_types.h 说明），
+        // 所以这里不输出 t_water_in / t_water_out / t_liquid：
+        // 进水、出水温度只认 T8 / T9（DM0007 / DM0008，x0.1）。
 
         out.statusOutRaw = w[W_OUT_STATUS];
         out.statusLimitRaw = w[W_LIMIT_STATUS];

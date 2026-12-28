@@ -28,12 +28,29 @@ namespace WpfAppUI.ViewModels
         private double _t5; public double T5 { get => _t5; set { if (Set(ref _t5, value)) OnPropertyChanged(nameof(T5Display)); } }
         private double _t6; public double T6 { get => _t6; set { if (Set(ref _t6, value)) OnPropertyChanged(nameof(T6Display)); } }
         private double _t7; public double T7 { get => _t7; set { if (Set(ref _t7, value)) OnPropertyChanged(nameof(T7Display)); } }
-        private double _t8; public double T8 { get => _t8; set => Set(ref _t8, value); }
-        // 旧 Form1D LabelT9：DM0008 ×0.1。1.1 版顶部「出水口温度」就是它的段内均值。
-        private double _t9; public double T9 { get => _t9; set => Set(ref _t9, value); }
+        // T8 / T9 = PLC 的 DM0007 / DM0008（×0.1），就是进水 / 出水那两路传感器。
+        // 这两个字段只给“帧环”（每秒结算的原始帧）用；界面上那两格走下面的
+        // WaterIn / WaterOut —— 由每秒行写、1 Hz 刷新，与设备侧“每秒一个字”对齐。
+        private double _t8;
+        public double T8 { get => _t8; set => Set(ref _t8, value); }
+        private double _t9;
+        public double T9 { get => _t9; set => Set(ref _t9, value); }
 
-        private double _waterIn; public double WaterIn { get => _waterIn; set { if (Set(ref _waterIn, value)) OnPropertyChanged(nameof(WaterInDisplay)); } }
-        private double _waterOut; public double WaterOut { get => _waterOut; set { if (Set(ref _waterOut, value)) OnPropertyChanged(nameof(WaterOutDisplay)); } }
+        // 进水口 / 出水口温度：唯一来源是 CoreBridge 每秒推一次的采样行
+        // （FlowRowPacket.WaterIn / WaterOut，数值就是那一秒的 T8 / T9）。
+        // 不跟 PlcOk 联动：换段、定位时串口忙会瞬时断，保持上一个值比刷成 “--” 有用。
+        private double _waterIn = double.NaN;
+        public double WaterIn
+        {
+            get => _waterIn;
+            set { if (Set(ref _waterIn, value)) OnPropertyChanged(nameof(WaterInDisplay)); }
+        }
+        private double _waterOut = double.NaN;
+        public double WaterOut
+        {
+            get => _waterOut;
+            set { if (Set(ref _waterOut, value)) OnPropertyChanged(nameof(WaterOutDisplay)); }
+        }
 
         private double _pressure; public double Pressure { get => _pressure; set => Set(ref _pressure, value); }
         private double _flow; public double Flow { get => _flow; set => Set(ref _flow, value); }
@@ -43,8 +60,8 @@ namespace WpfAppUI.ViewModels
         // 中段“水流速率 L/min”与表格第 11 列共用这一个值，由 BC9（SCANSHUC29）驱动：
         // 手填框是唯一来源，报告第 29 号字段也取 BC9，三处不会各说各话。
         private double _waterRate; public double WaterRate { get => _waterRate; set { if (Set(ref _waterRate, value)) OnPropertyChanged(nameof(WaterRateDisplay)); } }
-        private double _heatFlux; public double HeatFlux { get => _heatFlux; set { if (Set(ref _heatFlux, value)) OnPropertyChanged(nameof(HeatFluxDisplay)); } }
-        private double _heatRate; public double HeatRate { get => _heatRate; set { if (Set(ref _heatRate, value)) OnPropertyChanged(nameof(HeatRateDisplay)); } }
+        private double _heatFlux = double.NaN; public double HeatFlux { get => _heatFlux; set { if (Set(ref _heatFlux, value)) OnPropertyChanged(nameof(HeatFluxDisplay)); } }
+        private double _heatRate = double.NaN; public double HeatRate { get => _heatRate; set { if (Set(ref _heatRate, value)) OnPropertyChanged(nameof(HeatRateDisplay)); } }
         private double _airVelocity; public double AirVelocity { get => _airVelocity; set => Set(ref _airVelocity, value); }
 
         // ---- 网口模块（以太网 I/O，192.168.1.11/.12）自己的实时值 ----
@@ -134,6 +151,15 @@ namespace WpfAppUI.ViewModels
 
         public string TrendTOutText => double.IsFinite(_trendTOut) ? _trendTOut.ToString("F1") + " ℃" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
 
+        /// <summary>
+        /// 看板每秒要的一整帧：七路热电偶 + PLC 状态 + 样品段进出口压力/温度、流量。
+        /// 三个试验页原来各写一行 13 个实参，现在取这一份传进去即可。
+        /// </summary>
+        public LiveFrame Frame => new(
+            PlcOk,
+            new Thermocouples(T1, T2, T3, T4, T5, T6, T7),
+            TrendP, TrendPOut, TrendT, TrendTOut, TrendF);
+
         // Link state of the two acquisition paths. The trend page uses these to
         // decide whether a live curve is legitimate or must stay on history/sim.
         private bool _plcOk;
@@ -195,12 +221,13 @@ namespace WpfAppUI.ViewModels
         // 进/出水不再跟 PlcOk 联动：定位/换段时串口忙会导致 PlcOk 瞬时 false，
         // 一 false 就把已经出来的温度显示成 “--”，看上去就是“消失了”。
         // 有值就一直显示到下次试验开始清 0 为止。
-        public string WaterInDisplay => double.IsFinite(WaterIn) ? WaterIn.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string WaterOutDisplay => double.IsFinite(WaterOut) ? WaterOut.ToString("F1", CultureInfo.InvariantCulture) : "--";
+        public string WaterInDisplay => double.IsFinite(_waterIn) && _waterIn > 0 ? _waterIn.ToString("F1", CultureInfo.InvariantCulture) : "--";
+        public string WaterOutDisplay => double.IsFinite(_waterOut) && _waterOut > 0 ? _waterOut.ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string WaterRateDisplay => PlcOk ? WaterRate.ToString("F1", CultureInfo.InvariantCulture) : "--";
         // 旧 LabelHOT 用 Strings.Format(...,"0.00")，所以热流速率显示两位小数。
-        public string HeatRateDisplay => double.IsFinite(HeatRate) ? HeatRate.ToString("F2", CultureInfo.InvariantCulture) : "--";
-        public string HeatFluxDisplay => PlcOk ? HeatFlux.ToString("F2", CultureInfo.InvariantCulture) : "--";
+        public string HeatRateDisplay => double.IsFinite(_heatRate) ? _heatRate.ToString("F2", CultureInfo.InvariantCulture) : "--";
+        // 热通量同理：只认每秒行给的真值，还没收到行就是 “--”（不再有 PlcOk 依赖）。
+        public string HeatFluxDisplay => double.IsFinite(_heatFlux) ? _heatFlux.ToString("F2", CultureInfo.InvariantCulture) : "--";
         public string PressureDisplay => double.IsFinite(_trendP) ? _trendP.ToString("F2", CultureInfo.InvariantCulture) : "--";
         // 三个试验页的流体温度/压力/流量只认曲线（网口 I/O 模块）那一份，曲线没值就显示 “--”，
         // 不再回退 PLC 串口的字（两套系统互不相干，回退会让人以为串口也能出流量温度）。

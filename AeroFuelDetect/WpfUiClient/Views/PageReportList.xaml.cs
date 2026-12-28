@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using WpfAppUI.Services;
+using WpfAppUI.Controls.Ui;
 
 namespace WpfAppUI.Views
 {
@@ -44,9 +45,16 @@ namespace WpfAppUI.Views
             InitializeComponent();
             Loaded += (_, _) =>
             {
+                // 表体是代码拼出来的（格式胶囊、状态、预览/导出按钮），Lang.Apply 翻不到，
+                // 只能订阅语言切换事件自己重画一遍；离开页面就摘掉。
+                Localization.Lang.Changed += OnLangChanged;
                 Scan();
             };
+            Unloaded += (_, _) => Localization.Lang.Changed -= OnLangChanged;
         }
+
+        /// <summary>语言切了：表头由 Lang.Apply 负责，表体这几处硬拼的字重画一次。</summary>
+        private void OnLangChanged(object? sender, EventArgs e) => Rebuild();
 
         /// <summary>扫报告目录，按时间倒序排（一个文件一行）。</summary>
         private void Scan()
@@ -113,7 +121,7 @@ namespace WpfAppUI.Views
             var host = new Border
             {
                 Padding = new Thickness(12, 6, 12, 6),
-                BorderBrush = BrushOr("Divider.Line.Brush", Color.FromRgb(0xE5, 0xE7, 0xEB)),
+                BorderBrush = UiRes.Brush("Ui.Line.Border", Color.FromRgb(0xE5, 0xE7, 0xEB)),
                 BorderThickness = new Thickness(0, 0, 0, 1)
             };
 
@@ -140,9 +148,9 @@ namespace WpfAppUI.Views
             var no = new TextBlock
             {
                 Text = r.No,
-                FontFamily = MonoFont(),
+                FontFamily = UiRes.Mono,
                 FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
+                FontWeight = FontWeights.Normal,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
@@ -153,18 +161,26 @@ namespace WpfAppUI.Views
             {
                 Text = r.Created,
                 FontSize = 12,
-                Foreground = BrushOr("Gray.Text.Brush", Colors.Gray),
+                Foreground = UiRes.Brush("Ui.Text.Tertiary", Color.FromRgb(0x8A,0x90,0x99)),
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(created, 3);
             grid.Children.Add(created);
 
-            var fmt = new TextBlock
+            // 格式：原型是蓝色小胶囊（.tag.acc），不是灰文字
+            var fmt = new Border
             {
-                Text = r.Format,
-                FontSize = 12,
-                Foreground = BrushOr("Gray.Text.Brush", Colors.Gray),
-                VerticalAlignment = VerticalAlignment.Center
+                CornerRadius = new CornerRadius(999),
+                Padding = new Thickness(8, 2, 8, 2),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = UiRes.Brush("Ui.Accent.Soft", Color.FromRgb(0xE8, 0xF1, 0xFE)),
+                Child = new TextBlock
+                {
+                    Text = r.Format.ToUpperInvariant(),
+                    FontSize = 11,
+                    Foreground = UiRes.Brush("Ui.Accent", Color.FromRgb(0x2E, 0x7C, 0xF6))
+                }
             };
             Grid.SetColumn(fmt, 4);
             grid.Children.Add(fmt);
@@ -176,12 +192,12 @@ namespace WpfAppUI.Views
                 Padding = new Thickness(8, 2, 8, 2),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
-                Background = BrushOr("Ui.Tag.Success.Background", Color.FromRgb(0xE8, 0xF6, 0xEE)),
+                Background = UiRes.Brush("Ui.State.Ok.Soft", Color.FromRgb(0xE8, 0xF6, 0xEE)),
                 Child = new TextBlock
                 {
-                    Text = "完成",
+                    Text = Localization.Lang.Translate("完成"),
                     FontSize = 11,
-                    Foreground = BrushOr("Ui.Success.Brush", Color.FromRgb(0x22, 0xA0, 0x6B))
+                    Foreground = UiRes.Brush("Ui.State.Ok", Color.FromRgb(0x22, 0xA0, 0x6B))
                 }
             };
             Grid.SetColumn(tag, 5);
@@ -192,8 +208,8 @@ namespace WpfAppUI.Views
                 Orientation = Orientation.Horizontal,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            ops.Children.Add(GhostBtn("预览", () => OpenFile(r.Path)));
-            ops.Children.Add(GhostBtn("导出", () => ReportService.OpenFolder(ReportService.ReportDir, out _)));
+            ops.Children.Add(GhostBtn(Localization.Lang.Translate("预览"), () => OpenFile(r.Path)));
+            ops.Children.Add(GhostBtn(Localization.Lang.Translate("导出"), () => ReportService.OpenFolder(ReportService.ReportDir, out _)));
             Grid.SetColumn(ops, 6);
             grid.Children.Add(ops);
 
@@ -271,11 +287,6 @@ namespace WpfAppUI.Views
                 return null;
             }
         }
-
-        private static FontFamily MonoFont() => new FontFamily("Consolas, Microsoft YaHei UI");
-
-        private static Brush BrushOr(string key, Color fallback)
-            => Application.Current?.TryFindResource(key) as Brush ?? new SolidColorBrush(fallback);
 
         private void OnFilterChanged(object s, TextChangedEventArgs e)
         {

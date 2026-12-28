@@ -24,6 +24,7 @@ namespace WpfAppUI
     {
         private readonly DispatcherTimer _pollTimer;
         private readonly bool _smokeMode;
+        private readonly bool _benchMode;
         private readonly ShutdownCoordinator _shutdown = new();
         private bool _closing;      // 关窗后不再重启采样定时器
 
@@ -35,6 +36,7 @@ namespace WpfAppUI
             Hmi.Themes.WindowChromeFix.Attach(this);
 
             _smokeMode = Environment.GetCommandLineArgs().Contains("--smoke");
+            _benchMode = Environment.GetCommandLineArgs().Contains("--bench");
 
             // 窗口自己的 VM 只装状态栏那两块；页面各自建自己的 DataContext。
             DataContext = new ViewModels.Pages.MainWindowVm(AppHost.Current.Status, AppHost.Current.Watch);
@@ -71,6 +73,7 @@ namespace WpfAppUI
             _pollTimer.Start();
 
             if (_smokeMode) new SmokeRunner(ContentFrame, Crumb).Begin();
+            else if (_benchMode) new BenchRunner(ContentFrame).Begin();
         }
 
         // ---------------- 对外转发给外壳（Nav / SmokeRunner / 页面提示用） ----------------

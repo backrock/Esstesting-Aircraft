@@ -4,9 +4,9 @@
 // 谁在调用：流程的“后台事务”（SampleTestWork / ThermoCalWork），在它那一拍里
 // 从 FrameRing 取帧、喂进来。UI 线程一次都不碰它。
 //
-// 它只做数字：一帧进 SampleAggregator → 满 1 秒出一行 → （仅温度段）满 120 秒结算热电偶均值 →
-// 段结束只做定版：进/出水按段内窗口定值；不补不满一秒的残余行（表格只留整秒行）；
-// 热电偶平均值不满 120 秒不出（短段保持 --，见 EndSegment 注释）。
+// 它只做数字：一帧进 SampleAggregator → 满 1 秒出一行 → （仅温度段）从第 120 行起把秒均值累进
+// 热电偶均值累加器，段末结算一次 → 段结束只做定版：进/出水按段内窗口定值；不补不满一秒的残余行
+// （表格只留整秒行）；热电偶平均值不满 120 秒不出（短段保持 --，见 EndSegment 注释）。
 // 口径由流程给：BeginSegment 的 thermoAverage 决定这一段算不算热电偶均值，本类不自作判断。
 // 结果全部打包成 FlowRowPacket / FlowAvgPacket 交回调用方，由调用方扔进队列给界面。
 // =============================================================================
@@ -26,8 +26,15 @@ namespace WpfAppUI.Interop
         private long _lastTs;
         /// <summary>本段是否要算热电偶平均值：只有温度段是 true（每流程只算一次）。</summary>
         private bool _thermoAverage;
+        /// <summary>本段的行要不要进报告表格：只有样品段给 true（报告只吃样品段那批）。</summary>
+        private bool _reportSegment;
         /// <summary>报告表的“测试秒数”：只有燃烧满 120 秒之后的行才计数，从 1 起。</summary>
         private int _reportSeconds;
+        /// <summary>本轮报告不完整的原因（该出均值 / 该进报告的段没满 120 秒）：有值试验判异常。</summary>
+        internal string? IncompleteReason { get; private set; }
+
+        /// <summary>报告表格的门槛：本段燃烧满这么多秒，从下一秒起才进报告（口径 120 s）。</summary>
+        internal const int MinReportSeconds = 120;
 
         /// <summary>当前段名（"温度段"/"热流段"/"样品段"…）；null 表示不在任何段里。</summary>
         internal string? Segment { get; private set; }
@@ -39,16 +46,19 @@ namespace WpfAppUI.Interop
         /// <summary>一次“开始试验”的起点：热电偶均值与进/出水累加器都归零（流程中途不再清）。</summary>
         internal void ResetForNewRun()
         {
+            IncompleteReason = null;
             _agg.ResetAverage();
             _agg.ResetHeat();
         }
 
-        /// <summary>进入试验段：清空全部累加器（与旧工程复位处一致），从这一帧起算。
-        /// thermoAverage=true 表示这一段要算热电偶平均值（只有温度段给 true，每流程只算一次）。</summary>
-        internal void BeginSegment(string segment, bool thermoAverage)
+        /// <summary>进入试验段：清空段内计数（与旧工程复位处一致），从这一帧起算。
+        /// thermoAverage=true 表示这一段要算热电偶平均值（只有第一次温度段给 true，每流程只算一次）。
+        /// report=true 表示这一段的行可以进报告表格（只有样品段给 true，其余段只落盘、不进报告）。</summary>
+        internal void BeginSegment(string segment, bool thermoAverage, bool report = false)
         {
             Segment = segment;
             _thermoAverage = thermoAverage;
+            _reportSegment = report;
             _lastTs = 0;
             _reportSeconds = 0;      // 报告表的“测试秒数”从 1 起，每段重新数
             _agg.ResetHeat();
@@ -71,20 +81,42 @@ namespace WpfAppUI.Interop
         }
 
         /// <summary>
-        /// 段结束（燃烧倒计时完 / 手停）：热电偶平均值到这里才结算一次（整段 Σ÷帧数），
-        /// 不再“满 120 秒就冻结”。段末不满 1 秒的帧照旧丢弃。
+        /// 段结束（燃烧倒计时完 / 手停）：热电偶平均值到这里结算一次（只算满 120 秒之后那些行）。
+        /// 口径（用户 2026-12-28 定）：本段结算秒数满 120 秒才出值——120 秒之前的帧不进累加器，
+        /// 从第 120 行起每一秒的秒均值都按帧数加权累进，段末 Σ÷帧数结算；不足 120 秒一律不出，
+        /// 界面七个格子与 AVG 保持 "--"、报告对应项留空，不拿短段数据凑一个“半段均值”。
+        /// 段末不满 1 秒的帧照旧丢弃。
         /// </summary>
         internal void EndSegment(List<FlowAvgPacket> avgs, List<FlowNotePacket> notes)
         {
             if (!Active) return;
 
-            if (_thermoAverage && _agg.TryAverage(out var v, out var n))
+            var secs = _agg.SegmentSeconds;      // 本段结算秒数（不满 120 秒的段一律按“报告不完整”记）
+            var seg = Segment;
+
+            if (_thermoAverage)
             {
-                avgs.Add(new FlowAvgPacket(v[0], v[1], v[2], v[3], v[4], v[5], v[6], n, true));
+                if (secs >= MinReportSeconds && _agg.TryAverage(out var v, out var n))
+                {
+                    avgs.Add(new FlowAvgPacket(v[0], v[1], v[2], v[3], v[4], v[5], v[6], n, true));
+                    notes.Add(new FlowNotePacket(
+                        $"燃烧结束（倒计时完 / 手停），热电偶平均值结算：满 {MinReportSeconds} 秒之后共累加 {n} 帧，" +
+                        $"1#={v[0]:F1} 2#={v[1]:F1} 3#={v[2]:F1} 4#={v[3]:F1} " +
+                        $"5#={v[4]:F1} 6#={v[5]:F1} 7#={v[6]:F1} ℃", false));
+                }
+                else
+                {
+                    IncompleteReason = $"「{seg}」燃烧 {secs} 秒，不足 {MinReportSeconds} 秒：实验前校准数据缺失（报告不完整）";
+                    notes.Add(new FlowNotePacket(
+                        $"本段燃烧 {secs} 秒，不足 {MinReportSeconds} 秒：不出热电偶平均值（界面保持 --，报告该项留空，本轮试验判异常）。", false));
+                }
+            }
+            else if (_reportSegment && secs < MinReportSeconds)
+            {
+                // 样品段不满 120 秒：一行都没进报告表格，报告没有数据 → 报告不完整，本轮判异常。
+                IncompleteReason = $"「{seg}」燃烧 {secs} 秒，不足 {MinReportSeconds} 秒：报告表格没有数据（报告不完整）";
                 notes.Add(new FlowNotePacket(
-                    $"燃烧结束（倒计时完 / 手停），热电偶平均值结算：累加 {n} 帧，" +
-                    $"1#={v[0]:F1} 2#={v[1]:F1} 3#={v[2]:F1} 4#={v[3]:F1} " +
-                    $"5#={v[4]:F1} 6#={v[5]:F1} 7#={v[6]:F1} ℃", false));
+                    $"本段燃烧 {secs} 秒，不足 {MinReportSeconds} 秒：报告表格没有数据（本轮试验判异常）。", false));
             }
 
             Segment = null;
@@ -93,7 +125,8 @@ namespace WpfAppUI.Interop
         }
 
         /// <summary>
-        /// 算完这一秒：出表格一行 + 更新顶部三格 + （仅温度段）满 120 秒时结算一次热电偶平均值。
+        /// 算完这一秒：出表格一行 + 更新顶部三格 + （仅温度段）第 120 行起把这一秒的七路均值累进
+        /// 热电偶均值累加器（段末才结算成平均值）。
         /// 只在有真实帧时被调用（Feed 满 1 秒那一刻），不再有“收段补行、手上没帧”的调用。
         /// </summary>
         /// <param name="f">刚满这一秒的那一帧：压力/流体温度/流量/水流速率用它，作为本行的时间点</param>
@@ -102,7 +135,7 @@ namespace WpfAppUI.Interop
                                 List<FlowRowPacket> rows, List<FlowAvgPacket> avgs,
                                 List<FlowNotePacket> notes)
         {
-            if (!_agg.TakeSecond(out var avg, out _)) return;
+            if (!_agg.TakeSecond(out var avg, out var frames)) return;
             // 表格“时间”列：取这一秒网格的起点（上一秒起点 + 1 秒），保证行行相差整整 1 秒。
             var when = DateTimeOffset.FromUnixTimeMilliseconds(_agg.LastSecondBaseTs).LocalDateTime;
 
@@ -128,17 +161,21 @@ namespace WpfAppUI.Interop
             var heatRate = HeatCalc.Watts(waterRate, t8, t9);
             var heatFlux = HeatCalc.FluxKwM2(heatRate);
 
-            // 燃烧满 120 秒才进报告表格（表格/报告口径）；120 秒之前每秒一条只进“全过程数据”
-            // （RYDATA，从到位那刻起，段段都记）。报告表的“测试秒数”从 1 起。
-            var inReport = _agg.SegmentSeconds >= 120;
+            // 报告表格的口径：只有样品段的行、且本段燃烧满 120 秒之后才进报告（第 120 行起，测试秒数从 1 起）。
+            var inReport = _reportSegment && _agg.SegmentSeconds >= MinReportSeconds;
             var testSeconds = inReport ? ++_reportSeconds : _agg.SegmentSeconds;
+
+            // 热电偶平均值：只认“燃烧满 120 秒之后”的行（本秒已结算到第 120 行及以后），
+            // 把这一秒的七路均值按本秒帧数加权累进，段末 EndSegment 再 Σ÷帧数结算。
+            if (_thermoAverage && _agg.SegmentSeconds >= MinReportSeconds)
+                _agg.AddSecondAverage(avg, frames);
 
             rows.Add(new FlowRowPacket(when,
                 avg[0], avg[1], avg[2], avg[3], avg[4], avg[5], avg[6],
                 t8, t9, waterRate,
                 heatRate, heatFlux,
                 pressure, fluidTemp, flow,
-                testSeconds, inReport));
+                testSeconds, inReport, Segment ?? ""));
         }
     }
 }

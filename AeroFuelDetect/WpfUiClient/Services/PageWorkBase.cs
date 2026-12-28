@@ -216,14 +216,15 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>起一个倒计时（秒数由页面给，可为 0＝立刻过去）。段名非空表示这一步是试验段。
-        /// thermoAverage=true 表示这一段要算热电偶平均值：两条流程各自只在温度段给 true，每流程只算一次。</summary>
-        protected void WaitSeconds(int seconds, string? segment = null, bool thermoAverage = false)
+        /// thermoAverage=true 表示这一段要算热电偶平均值：只在温度段给 true，每流程只算一次。
+        /// report=true 表示这一段的行进报告表格（只有样品段给 true）；其余段照样落盘，只是不进报告。</summary>
+        protected void WaitSeconds(int seconds, string? segment = null, bool thermoAverage = false, bool report = false)
         {
             var ms = Math.Max(0, seconds) * 1000L;
             DeadlineMs = Environment.TickCount64 + ms;
             State.BeginWait(ms);
             lock (State.Mu) State.ActiveSegment = segment;
-            if (!string.IsNullOrEmpty(segment)) StartSegment(segment!, thermoAverage);
+            if (!string.IsNullOrEmpty(segment)) StartSegment(segment!, thermoAverage, report);
         }
 
         protected bool WaitUp() => DeadlineMs > 0 && Environment.TickCount64 >= DeadlineMs;
@@ -260,8 +261,9 @@ namespace WpfAppUI.Services
                     State.GateActive = false;
                     State.ManualArrival = false;
                 }
-                // 到位了不改窗口：关窗判据在 C++（fuel_device.cpp "关窗的唯一判据" 段）：
-                // 读数==目标即关、8 秒没相等兜底关、180 秒安全网。WPF 不再自己判差值、也不再续读。
+                // 到位了不改窗口：关窗判据全在 C++（fuel_device.cpp "关窗的唯一判据" 段）：
+                // 到位标志变 1 后再等 6 秒、三轴位置连续 3 秒不变才关，最长 180 秒安全网。
+                // WPF 不比目标、不续读，也不提前关窗。
             }
             return on;
         }
@@ -293,18 +295,18 @@ namespace WpfAppUI.Services
         // 段（试验数据）的开与关：全部在后台线程里，UI 只收结果
         // =====================================================================
 
-        private void StartSegment(string segment, bool thermoAverage)
+        private void StartSegment(string segment, bool thermoAverage, bool report)
         {
-            _sink.BeginSegment(segment, thermoAverage);
+            _sink.BeginSegment(segment, thermoAverage, report);
             Bridge.SetCapture(true);
             _out2Prev = SnapshotFlag("out2");
 
             _noteBuf.Clear(); _avgBuf.Clear(); _rowBuf.Clear();
             _noteBuf.Add(new FlowNotePacket("—— " + Localization.Lang.Translate(segment) + " ——", true));
             _noteBuf.Add(new FlowNotePacket(
-                $"{FlowDefinitions.StepNameAt(Def, _enteredStep)}：开始按秒记录试验数据（全程进 RYDATA）。"
-                + "燃烧满 120 秒后才进报告表格。"
-                + (thermoAverage ? "本段算热电偶平均值，燃烧结束或手停时结算一次。" : "本段只记数据，不算热电偶平均值。"), false));
+                $"{FlowDefinitions.StepNameAt(Def, _enteredStep)}：开始按秒记录试验数据，全过程每秒一条照样落盘。"
+                + (report ? "燃烧满 120 秒后才进报告表格。" : "本段不进报告表格。")
+                + (thermoAverage ? "本段算热电偶平均值，燃烧满 120 秒才结算一次。" : "本段不算热电偶平均值。"), false));
             Publish();
         }
 
@@ -318,6 +320,8 @@ namespace WpfAppUI.Services
             if (!_sink.Active) return;
             _rowBuf.Clear(); _avgBuf.Clear(); _noteBuf.Clear();
             _sink.EndSegment(_avgBuf, _noteBuf);
+            // 报告不完整（该出热电偶均值的温度段 / 该进报告的样品段没满 120 秒）：本轮试验判异常，不是“已完成”。
+            if (_sink.IncompleteReason is { } why) Bridge.MarkAbnormal(why);
             if (!string.IsNullOrEmpty(log)) _noteBuf.Add(new FlowNotePacket(log!, false));
             Publish();
             Bridge.SetCapture(false);

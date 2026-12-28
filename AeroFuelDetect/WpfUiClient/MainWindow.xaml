@@ -6,7 +6,7 @@
         MinWidth="960" MinHeight="600"
         WindowStartupLocation="CenterScreen" Icon="Assets/app.ico"
         Background="{DynamicResource Window.Background.Brush}"
-        Foreground="{DynamicResource Primary.Text.Brush}"
+        Foreground="{DynamicResource Ui.Text.Primary}"
         FontFamily="{DynamicResource Font.Ui.Family}"
         FontSize="{DynamicResource Font.Body.Size}"
         WindowStyle="None" ResizeMode="CanResize"
@@ -23,7 +23,7 @@
     </WindowChrome.WindowChrome>
 
     <Border x:Name="RootBorder"
-            BorderBrush="{DynamicResource Divider.Line.Brush}"
+            BorderBrush="{DynamicResource Ui.Line.Border}"
             BorderThickness="1">
         <Border.Style>
             <Style TargetType="{x:Type Border}">

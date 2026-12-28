@@ -35,14 +35,21 @@ namespace WpfAppUI.Views
         protected override System.Windows.Controls.Primitives.Popup? ConditionsToast => null;
         protected override ObservableCollection<SampleRow> RowsOf(FlowPageVm page) => page.Flows.SampleRows;
 
-        /// <summary>阶段看板：本页自己的，1 秒按流程快照换段、按每秒整行喂曲线。</summary>
-        private readonly StageBoardViewModel _stage = new();
+        /// <summary>阶段看板：本页自己的，1 秒按流程快照换段、按每秒整行喂曲线。
+        /// 结果区七个平均直接用全局 AverageViewModel 的定版值（口径只有一份）。</summary>
+        private readonly StageBoardViewModel _stage = new() { Avg = AppHost.Current.AvgMain };
 
         private readonly DispatcherTimer _ui = new() { Interval = TimeSpan.FromSeconds(1) };
 
         /// <summary>页头卡接线器 + 本页所属试验类型（页签跳转要带上 item）。</summary>
         private ExpHeadBinder? _expHead;
         private string _expItem = "hose";
+        /// <summary>本页对应的试验编号（页头页签跳走时要带上，别的页才认得是哪条试验）。</summary>
+        private string? _runId;
+
+        /// <summary>上一拍看到的流程相位：只有“运行中 → 结束”这一拍才自动跳结果页，
+        /// 从结果页点「运行」页签回来时相位仍是结束，不再往回弹（2026-12-25 用户口径）。</summary>
+        private TestFlowPhase _lastPhase = TestFlowPhase.Idle;
 
         /// <summary>页面内容最小高度（小于这个数就滚动）：页头 + 胶囊 + 输出控制 + 读数 + 曲线最小高之和的下限。</summary>
         private const double MinContentHeight = 520;
@@ -109,15 +116,16 @@ namespace WpfAppUI.Views
             var run = string.IsNullOrEmpty(runId)
                 ? runs.Current
                 : runs.Items.FirstOrDefault(r => string.Equals(r.RunId, runId, StringComparison.Ordinal));
+            _runId = run?.RunId ?? runId;      // 页头页签跳转要把这条试验带走
             if (run is null || string.IsNullOrWhiteSpace(run.Sample)) return;
             AppHost.Current.Env.BasicInfo.SampleName = run.Sample;
         }
 
         private void OnIniLoaded() => AdoptRun();
 
-        /// <summary>页头卡四个页签：信息 / 定位 / 运行 / 结果（结果页下一批接入，本批只提示）。</summary>
+        /// <summary>页头卡四个页签：信息 / 定位 / 运行 / 结果（跳走时带上本页这条试验的 run）。</summary>
         private void OnExpTab(object? sender, string tab)
-            => ExpHeadBinder.Navigate(this, tab, _expItem, "PageSampleRun");
+            => ExpHeadBinder.Navigate(this, tab, _expItem, "PageSampleRun", _runId);
 
         /// <summary>每秒一条全过程行（任何燃烧段都有）：只认 MAIN，别的流程的包不进这个看板。</summary>
         private void OnRowOfMain(string flow, SampleRow row)
@@ -134,27 +142,50 @@ namespace WpfAppUI.Views
             {
                 var live = vm.Live;
                 // 样品段那三张小图要的进出口压力/温度、流量也一起喂。
-                _stage.FeedLive(live.PlcOk, live.T1, live.T2, live.T3, live.T4, live.T5, live.T6, live.T7,
-                                live.TrendP, live.TrendPOut, live.TrendT, live.TrendTOut, live.TrendF);
+                _stage.FeedLive(live.Frame);
             }
-            _stage.ApplySnapshot(AppHost.Current.Engine.GetState(FlowId));
+            var state = AppHost.Current.Engine.GetState(FlowId);
+            _stage.ApplySnapshot(state);
+            var phase = state.Phase;
+            // 空图提示：流程没跑就是“试验未开始”，跑起来但本段还没攒够两个点才是“等待本段数据…”。
+            // 下面六张小图共用这一句，不再各写一遍。
+            var emptyTip = _stage.IsRunning ? Localization.Lang.Pick("等待本段数据…", "Waiting for this stage…") : Localization.Lang.Pick("试验未开始", "Test not started");
             // 重新开始：只有流程停止/结束/待机时才可点（运行中用不了）。
-            var phase = AppHost.Current.Engine.GetState(FlowId).Phase;
             RestartBtn.IsEnabled = phase is not (TestFlowPhase.Running or TestFlowPhase.Stopping);
             StageChart.Visibility = _stage.ChartVisible ? Visibility.Visible : Visibility.Collapsed;
-            // 待机/预热/样品段没有单张曲线，整块曲线框一起收起来，只留上面那排大字号实时值。
+            // 待机/预热/热流段/样品段没有单张曲线，整块曲线框一起收起来，只留上面那排大字号实时值。
             ChartBox.Visibility = StageChart.Visibility;
-            if (_stage.ChartVisible) StageChart.Render(_stage.Series, _stage.ChartUnit, _stage.BandLow, _stage.BandHigh);
+            if (_stage.ChartVisible) StageChart.Render(_stage.Series, _stage.ChartUnit, _stage.BandLow, _stage.BandHigh, emptyTip: emptyTip);
+
+            // 热流段换成两张图：热流速率（W）与热通量（kW/m²）单位不同，左右各一张（2026-12-25 用户口径）。
+            HeatCharts.Visibility = _stage.HeatChartsVisible ? Visibility.Visible : Visibility.Collapsed;
+            if (_stage.HeatChartsVisible)
+            {
+                HeatRateChart.Render(_stage.HeatRateSeries, "W", null, null, emptyTip);
+                HeatFluxChart.Render(_stage.HeatFluxSeries, "kW/m²", null, null, emptyTip);
+            }
 
             // 样品段换成三张小图：压力、温度各两条线，流量一条线，各自一根 Y 轴。
             SampleCharts.Visibility = _stage.SampleChartsVisible ? Visibility.Visible : Visibility.Collapsed;
             if (_stage.SampleChartsVisible)
             {
-                PressureChart.Render(_stage.PressureSeries, "bar", null, null);
-                TempChart.Render(_stage.TempSeries, "℃", null, null);
-                FlowChart.Render(_stage.FlowSeries, "L/min", null, null);
+                PressureChart.Render(_stage.PressureSeries, "bar", null, null, emptyTip);
+                TempChart.Render(_stage.TempSeries, "℃", null, null, emptyTip);
+                FlowChart.Render(_stage.FlowSeries, "L/min", null, null, emptyTip);
             }
             RefreshOutputs();
+
+            // 本轮跑完（运行中 → 结束）就直接把页面交到结果页：报告、曲线、原始数据都在那一页
+            // （2026-12-25 用户口径）。只在这一拍跳一次，回看运行页不会再弹回去。
+            if (phase is TestFlowPhase.Done && _lastPhase is TestFlowPhase.Running or TestFlowPhase.Stopping)
+            {
+                _lastPhase = phase;
+                AppHost.Current.Status.AppendLog("本轮试验结束，自动跳转结果页。");
+                AppHost.Current.Nav.Go(this, "PageResult",
+                    string.IsNullOrEmpty(_runId) ? "item=" + _expItem : "item=" + _expItem + "&run=" + _runId);
+                return;
+            }
+            _lastPhase = phase;
         }
 
         /// <summary>
@@ -164,16 +195,9 @@ namespace WpfAppUI.Views
         private void RefreshOutputs()
         {
             var s = AppHost.Current.Status;
-            SetOutput(GasBtn, s.Out1, "供气");
-            SetOutput(IgniteBtn, s.Out2, "点火");
-            SetOutput(OilBtn, s.Out3, "喷油");
-        }
-
-        private static void SetOutput(Button b, bool on, string name)
-        {
-            // 原型是“开关条 + 名称”：按钮里只放名称，通/断由 Tag="on"/"off" 驱动模板换色和滑块位置。
-            b.Content = name;
-            b.Tag = on ? "on" : "off";
+            SyncOut(GasBtn, s.Out1, "供气");
+            SyncOut(IgniteBtn, s.Out2, "点火");
+            SyncOut(OilBtn, s.Out3, "喷油");
         }
 
         protected override void OnPageLoaded(FlowPageVm page)

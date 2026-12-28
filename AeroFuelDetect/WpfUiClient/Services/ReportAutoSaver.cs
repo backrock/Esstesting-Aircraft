@@ -59,7 +59,10 @@ namespace WpfAppUI.Services
             if (!_flows.ReportArmed) return;
             _flows.ReportArmed = false;
             if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0) return;
-            _ = ExportAsync(why, withReport);
+            // 停止这一刻的实例编号先抓下来：报告是异步出的，等它落盘时「运行中」已经被收掉，
+            // 不带编号会挂到列表第一条已完成实例上。
+            var runId = AppHost.Current.Runs.Running?.RunId;
+            _ = ExportAsync(why, withReport, runId);
         }
 
         /// <summary>
@@ -98,7 +101,7 @@ namespace WpfAppUI.Services
             };
         }
 
-        private async Task ExportAsync(string why, bool withReport)
+        private async Task ExportAsync(string why, bool withReport, string? runId)
         {
             try
             {
@@ -117,25 +120,38 @@ namespace WpfAppUI.Services
 
                 _status.AppendLog($"试验结束（{why}）：全过程 {rawRows.Count} 行、报告表格 {reportRows.Count} 行，开始导出…");
 
-                // 1) RYDATA：全过程实时数据（0~120 秒也在内，每个燃烧段都记）
-                // 简表口径跟流程走：样品测试 17 列全字段；热电偶校准只看热电偶；热流校准不含热电偶。
-                var rawMode = mode switch
+                // 1) 实时数据 xlsx：只给“不建试验实例”的流程（热电偶校准 / 热流校准）出。
+                //    样品测试（mode=sample）的全过程数据已经按段写进 runs\<runId>\raw.json，
+                //    再往 RYDATA 导一份一模一样的 xlsx 就是同一份数据存两处（用户 2026-12-25 口径：不存两份）。
+                //    样品那轮的 xlsx 需要时在结果页「导出原始数据」按需出。
+                if (mode != "sample")
                 {
-                    "cal" => "thermo",      // 报告口径 cal（模板检测报告），实时简表仍是 thermo 七路热电偶
-                    "thermo" => "thermo",
-                    "heatreport" => "heat",
-                    _ => "data"
-                };
-                var table = await Task.Run(() => ReportService.ExportTable(rawRows, rawMode,
-                    (flowTable.ExportTitle is null ? "" : flowTable.ExportTitle) + "实时数据"));
-                _status.AppendLog(table.Ok ? "实时数据已导出：" + table.Path : "实时数据导出失败：" + table.Error);
+                    // 简表口径跟流程走：热电偶校准只看热电偶；热流校准不含热电偶。
+                    var rawMode = mode switch
+                    {
+                        "cal" => "thermo",      // 报告口径 cal（模板检测报告），实时简表仍是 thermo 七路热电偶
+                        "thermo" => "thermo",
+                        "heatreport" => "heat",
+                        _ => "data"
+                    };
+                    var table = await Task.Run(() => ReportService.ExportTable(rawRows, rawMode,
+                        (flowTable.ExportTitle is null ? "" : flowTable.ExportTitle) + "实时数据"));
+                    _status.AppendLog(table.Ok ? "实时数据已导出：" + table.Path : "实时数据导出失败：" + table.Error);
+                }
+                else
+                {
+                    _status.AppendLog($"样品测试的全过程数据已写进实例 raw.json（{rawRows.Count} 行），不再另导实时数据 xlsx。");
+                }
 
                 // 2) 检测报告：只看报告表格有没有数据——有就出，没有就不出
                 if (!withReport || reportRows.Count == 0)
                 {
                     _status.AppendLog(reportRows.Count == 0
-                        ? "报告表格无数据（燃烧不足 120 秒），按要求不出检测报告。"
-                        : "中途停止：只保存数据 Excel，按要求不出检测报告。");
+                        ? "报告表格无数据（燃烧不足 120 秒），按要求不出检测报告（过程数据仍在实例 raw.json 里）。"
+                        : "中途停止：按要求不出检测报告（过程数据仍在实例 raw.json 里）。");
+                    // 样品流程该出报告却没有数据 = 报告不完整，这条试验判异常（不是已完成）。
+                    if (withReport && mode == "sample" && reportRows.Count == 0)
+                        AppHost.Current.Runs.FlagReportIncomplete(runId, "报告表格无数据（样品段燃烧不足 120 秒）");
                     return;
                 }
 
@@ -148,14 +164,15 @@ namespace WpfAppUI.Services
                     "heatreport" => null,
                     _ => _avgMain
                 };
-                var tcAvg = liveAvg is { AvgReady: true }
-                    ? new[] { liveAvg.AvgT1, liveAvg.AvgT2, liveAvg.AvgT3, liveAvg.AvgT4, liveAvg.AvgT5, liveAvg.AvgT6, liveAvg.AvgT7 }
-                    : null;
+                var tcAvg = liveAvg is { AvgReady: true } ? liveAvg.Averages : null;
                 var report = await Task.Run(() => ReportService.GenerateReport(
                     reportRows, _env.BasicInfo, BuildTestInfo(), mode, tcAvg));
                 _status.AppendLog(report.Ok ? "检测报告已生成：" + report.Path : "检测报告生成失败：" + report.Error);
-                // 报告归属该次试验实例（只有样品测试报告带样品名，也只回填样品测试的实例）。
-                if (report.Ok && mode == "sample") AppHost.Current.Runs.AttachReport(report.Path);
+                // 样品测试没出成报告 = 报告不完整，这条试验判异常。
+                if (!report.Ok && mode == "sample")
+                    AppHost.Current.Runs.FlagReportIncomplete(runId, "报告生成失败：" + report.Error);
+                // 报告归属该次试验实例：按停止那一刻抓下来的编号挂，不再靠“运行中 / 第一条已完成”猜。
+                if (report.Ok && mode == "sample") AppHost.Current.Runs.AttachReport(report.Path, runId);
             }
             catch (Exception ex)
             {

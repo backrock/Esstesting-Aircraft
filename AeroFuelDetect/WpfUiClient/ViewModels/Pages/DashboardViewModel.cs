@@ -57,6 +57,17 @@ namespace WpfAppUI.ViewModels
             status.PropertyChanged += OnStatusChanged;
             // 试验实例有增删改（新建 / 开始 / 结束 / 存档）即刻重画本卡，不轮询。
             _runs.Changed += OnRunsChanged;
+            // 这份 VM 是全应用单例，语言一换就把卡片上几句拼好的文案重算一遍（RunTag / 进度 / 副标题）。
+            Localization.Lang.Changed += OnLangChanged;
+            Refresh();
+        }
+
+        private void OnLangChanged(object? s, EventArgs e)
+        {
+            OnPropertyChanged(nameof(RunTag));
+            OnPropertyChanged(nameof(ProgressLabel));
+            OnPropertyChanged(nameof(SubTitle));
+            // 设备健康那张表的设备名与在线/离线也是这里拼的，切语言后重填一次。
             Refresh();
         }
 
@@ -122,7 +133,7 @@ namespace WpfAppUI.ViewModels
         /// <summary>真在跑才算「进行中」；刚建没跑的一律「未开始」（用户 2026-12-24 口径）。</summary>
         public bool Running => _runs.Running is not null;
 
-        public string RunTag => Running ? "进行中" : HasRun ? "未开始" : "待机";
+        public string RunTag => Localization.Lang.Translate(Running ? "进行中" : HasRun ? "未开始" : "待机");
 
         public string RunKindText => CurrentRun?.KindText ?? "—";
 
@@ -147,7 +158,9 @@ namespace WpfAppUI.ViewModels
         public System.Windows.Visibility NewRunVisibility => HasRun ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
 
         /// <summary>当前试验卡头的副标题：设备状态 · 试验时长。</summary>
-        public string SubTitle => $"{Status.DeviceState} · 试验时长 {_cond.TestMinutes} 分钟";
+        public string SubTitle => Localization.Lang.IsEnglish
+            ? $"{Status.DeviceState} · Duration {_cond.TestMinutes} min"
+            : $"{Status.DeviceState} · 试验时长 {_cond.TestMinutes} 分钟";
 
         /// <summary>UiTag 的状态串：ok = 绿胶囊，none = 灰胶囊。</summary>
         public string RunState => Running ? "ok" : "none";
@@ -163,7 +176,9 @@ namespace WpfAppUI.ViewModels
             }
         }
 
-        public string ProgressLabel => $"已用 {Status.ElapsedText} / 剩余 {Status.RemainingText}";
+        public string ProgressLabel => Localization.Lang.IsEnglish
+            ? $"Elapsed {Status.ElapsedText} / Left {Status.RemainingText}"
+            : $"已用 {Status.ElapsedText} / 剩余 {Status.RemainingText}";
 
         /// <summary>扫 RYREPT2 取最近报告；文件名里的 yyyyMMdd_HHmmss 是排序与显示依据，后缀即试验类型。</summary>
         public void Refresh()
@@ -206,17 +221,17 @@ namespace WpfAppUI.ViewModels
             Health.Clear();
             Health.Add(new HealthRow
             {
-                Name = "可编程主控（PLC）",
+                Name = Localization.Lang.Translate("可编程主控（PLC）"),
                 Led = Live.PlcOk ? "ok" : "",
                 Addr = "FINS/TCP",
-                Online = Live.PlcOk ? "在线" : "离线",
+                Online = Localization.Lang.Translate(Live.PlcOk ? "在线" : "离线"),
             });
             Health.Add(new HealthRow
             {
-                Name = "油站采集（网口模块）",
+                Name = Localization.Lang.Translate("油站采集（网口模块）"),
                 Led = Status.ModbusOk ? "ok" : "",
                 Addr = "Modbus TCP",
-                Online = Status.ModbusOk ? "在线" : "离线",
+                Online = Localization.Lang.Translate(Status.ModbusOk ? "在线" : "离线"),
             });
         }
 

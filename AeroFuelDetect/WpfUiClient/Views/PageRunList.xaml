@@ -8,22 +8,11 @@
          数据源换成试验实例（RunStore.Items，内存为真源 + Changed 通知），不再扫 RYDATA 文件名；
          校准（热电偶/热流）不建实例，所以本表只有样品测试。 -->
     <Page.Resources>
-        <Style x:Key="RunCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
-        </Style>
         <Style x:Key="RunTh" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style x:Key="RunHint" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style x:Key="RunBtnSm" TargetType="Button" BasedOn="{StaticResource UiBtnSm}">
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -31,9 +20,9 @@
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="20">
+        <StackPanel Margin="{DynamicResource Ui.Page.Margin}">
 
-            <Border Style="{StaticResource RunCard}">
+            <Border Style="{StaticResource Ui.Card.Row}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -42,17 +31,18 @@
 
                     <!-- 卡头 38 高、12 内距、下边线（原型 .card-hd） -->
                     <Border Grid.Row="0" MinHeight="38" Padding="12,0"
-                            BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Divider.Line.Brush}">
+                            BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Ui.Line.Border}">
                         <DockPanel LastChildFill="True">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBox x:Name="SearchBox" Width="160" Height="28" Margin="0,0,8,0"
+                                <TextBox x:Name="SearchBox" Width="160" Margin="0,0,8,0"
                                          Padding="8,0" VerticalContentAlignment="Center" FontSize="12"
                                          TextChanged="OnFilterChanged"/>
-                                <ComboBox x:Name="StatusFilter" Width="108" Height="28" Margin="0,0,8,0"
+                                <ComboBox x:Name="StatusFilter" Width="108" Margin="0,0,8,0"
                                           FontSize="12" SelectionChanged="OnFilterChanged"/>
                                 <Button x:Name="RefreshBtn" Style="{StaticResource RunBtnSm}" Content="刷新"
                                         Margin="0,0,8,0" Click="OnRefresh"/>
-                                <Button x:Name="BtnNew" Style="{StaticResource RunBtnSm}" Click="GoNew">
+                                <Button x:Name="BtnNew" Style="{StaticResource UiBtnSmPrimary}" VerticalAlignment="Center"
+                                        Click="GoNew">
                                     <TextBlock x:Name="BtnNewText" Text="＋ 新建试验"/>
                                 </Button>
                             </StackPanel>
@@ -64,8 +54,8 @@
                     <StackPanel Grid.Row="1">
                         <!-- 表头：十列全按比例分（1 / 0.85 / 0.95 / 0.95 / 0.65 / 1.35 / 0.7 / 0.45 / 0.75 / 0.5），.cs 里 BuildRow 必须用同一组比例 -->
                         <Border Padding="12,7" BorderThickness="0,0,0,1"
-                                Background="{DynamicResource Panel.Background.Brush}"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                Background="{DynamicResource Ui.Surface.Panel}"
+                                BorderBrush="{DynamicResource Ui.Line.Border}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="1*"/>
@@ -92,13 +82,13 @@
                         </Border>
 
                         <StackPanel x:Name="RowHost"/>
-                        <TextBlock x:Name="EmptyHint" Margin="12,18" Style="{StaticResource RunHint}"
+                        <TextBlock x:Name="EmptyHint" Margin="12,18" Style="{StaticResource Ui.Hint}"
                                    Text="还没有试验记录。" Visibility="Collapsed"/>
                     </StackPanel>
                 </Grid>
             </Border>
 
-            <TextBlock x:Name="FootHint" Margin="0,12,0,0" Style="{StaticResource RunHint}"
+            <TextBlock x:Name="FootHint" Margin="0,12,0,0" Style="{StaticResource Ui.Hint}"
                        Text="一条试验一行（Ui\data\runs 下每个实例一份 run.json）；校准不是试验，不进本表。"/>
         </StackPanel>
     </ScrollViewer>

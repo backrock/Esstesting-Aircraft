@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using System.Windows;
@@ -24,6 +25,53 @@ namespace WpfAppUI.Views
     public abstract class FlowTestPageBase : Page
     {
         private string _item = "hose";
+
+        // ---- 输出开关的“点一下先亮”状态（三个开关 + 两个校准页共用这套） ----
+        // 点下去这一帧就把开关条切到目标状态；下发成功的话一直保持到 DM001A 回读追上来
+        // （最多 10 秒），下发失败立刻按回读回落。这样不靠“确认开”才有反应，也不会
+        // 因为回读慢把刚点开的状态打回去。
+        private static readonly TimeSpan OutHold = TimeSpan.FromMilliseconds(1600);
+        private static readonly TimeSpan OutOkHold = TimeSpan.FromSeconds(10);
+        private readonly Dictionary<Button, (bool On, DateTime Until)> _pendingOut = new();
+
+        /// <summary>
+        /// 点击瞬间就把开关条点亮到目标状态（不等回读、也不等下一次定时刷新），
+        /// 同时记下 1.6 秒的保持窗口，让下一秒的回读别把它盖回去。
+        /// </summary>
+        protected void ShowOutPending(Button b, bool target)
+        {
+            _pendingOut[b] = (target, DateTime.UtcNow + OutHold);
+            b.Tag = target ? "on" : "off";     // 立刻点亮：这一帧就变，不等确认
+        }
+
+        /// <summary>下发成功：把保持窗口拉长，等回读追上来再交给回读。</summary>
+        protected void ConfirmOutPending(Button b, bool target)
+            => _pendingOut[b] = (target, DateTime.UtcNow + OutOkHold);
+
+        /// <summary>下发失败：立刻按回读真相回落，不等保持窗口自己结束。</summary>
+        protected void DropOutPending(Button b, bool readback)
+        {
+            _pendingOut.Remove(b);
+            b.Tag = readback ? "on" : "off";
+        }
+
+        /// <summary>
+        /// 按回读刷新开关条：回读已经和点击目标一致 → 交给回读；还没追上 → 保持显示目标状态
+        /// （窗口过了就回落到回读真相）。三个页面原来各写一份一模一样的 SetOutput，现在都走这里。
+        /// </summary>
+        protected void SyncOut(Button b, bool readback, string name)
+        {
+            // 开关文字每秒重设一次，必须按当前语言取词，否则切到英文后会被这里刷回中文。
+            b.Content = WpfAppUI.Localization.Lang.Translate(name);
+            var on = readback;
+            if (_pendingOut.TryGetValue(b, out var pending))
+            {
+                if (readback == pending.On) _pendingOut.Remove(b);        // 回读追上了，以后跟回读走
+                else if (DateTime.UtcNow < pending.Until) on = pending.On; // 还在保持窗口里，显示点击的目标
+                else _pendingOut.Remove(b);                                // 窗口过了，按回读真相
+            }
+            b.Tag = on ? "on" : "off";
+        }
 
         // ---- 子类必须声明的差异 ----
         protected abstract string FlowId { get; }          // MAIN / CAL
@@ -109,49 +157,73 @@ namespace WpfAppUI.Views
             }), System.Windows.Threading.DispatcherPriority.Background);
         }
 
-        /// <summary>一个按钮动作：抢命令槽 → 提交动作 → 写日志 → 失败时占状态栏 5 秒。</summary>
-        private Task<bool> ActAsync(Button button, string act, string label, bool safetyCommand = false)
+        /// <summary>
+        /// 一个按钮动作：抢命令槽 → 提交动作 → 写日志 → 失败时占状态栏 5 秒。
+        /// 返回值 = 这条指令最终是否成功（抢不到命令槽也算失败），输出开关用它决定要不要立刻回落。
+        /// </summary>
+        private async Task<bool> ActAsync(Button button, string act, string label, bool safetyCommand = false)
         {
-            return AppHost.Current.Ui.RunAsync(button, AppHost.Current.Status, async () =>
+            var ok = false;
+            var ran = await AppHost.Current.Ui.RunAsync(button, AppHost.Current.Status, async () =>
             {
                 var result = await AppHost.Current.Core.SubmitActionAsync(act, null, 15000);
                 if (!IsLoaded) return;
-                var (ok, detail) = result;
-                var text = ok ? $"{label}：{detail}" : $"{label} 失败：{detail}";
+                var (success, detail) = result;
+                ok = success;
+                var text = success ? $"{label}：{detail}" : $"{label} 失败：{detail}";
                 AppHost.Current.Status.AppendLog(text);
                 // 失败同时占状态栏 5 秒（ShowMessage 自带清屏），成功不打扰状态栏。
-                if (!ok) AppHost.Current.Nav.Host?.ShowMessage(text);
+                if (!success) AppHost.Current.Nav.Host?.ShowMessage(text);
             }, safetyCommand);
+            return ran && ok;
         }
 
-        // 供 XAML 直接绑定的处理函数（方法名与两个页面的 XAML 保持一致）。
-        protected async void GasOn(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT1_ON", "供气 开");
-        protected async void GasOff(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT1_OFF", "供气 关", true);
-        protected async void IgniteOn(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT2_ON", "点火 开");
-        protected async void IgniteOff(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT2_OFF", "点火 关", true);
-        protected async void OilOn(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT3_ON", "喷油 开");
-        protected async void OilOff(object s, RoutedEventArgs e) => await ActAsync((Button)s, "OUT3_OFF", "喷油 关", true);
+        /// <summary>三个输出通道：指令前缀、回读位置、中文名都在这里对应一次，页面不再成对硬编码字符串。</summary>
+        protected enum OutChannel { Gas, Ignite, Oil }
+
+        /// <summary>输出通道的指令代码：开 = ON，关 = OFF（OUT1/OUT2/OUT3 对应供气/点火/喷油）。</summary>
+        private static string OutCode(OutChannel ch, bool on) => ch switch
+        {
+            OutChannel.Gas => on ? "OUT1_ON" : "OUT1_OFF",
+            OutChannel.Ignite => on ? "OUT2_ON" : "OUT2_OFF",
+            _ => on ? "OUT3_ON" : "OUT3_OFF"
+        };
+
+        private static string OutName(OutChannel ch, bool on) => ch switch
+        {
+            OutChannel.Gas => on ? "供气 开" : "供气 关",
+            OutChannel.Ignite => on ? "点火 开" : "点火 关",
+            _ => on ? "喷油 开" : "喷油 关"
+        };
+
+        private static bool OutReadback(OutChannel ch) => ch switch
+        {
+            OutChannel.Gas => AppHost.Current.Status.Out1,
+            OutChannel.Ignite => AppHost.Current.Status.Out2,
+            _ => AppHost.Current.Status.Out3
+        };
 
         // ---- 单按钮版（样品测试页用）：按钮文字就是当前状态，点一下切到相反状态 ----
         // 判据一律用 DM001A 的回读（Out1/Out2/Out3），不用“上一次点了什么”：
         // 回读是通 → 发关（走安全队列）；回读是断 → 发开。回读每秒刷一次，文字跟它走。
-        protected async void GasToggle(object s, RoutedEventArgs e)
+        protected async Task<bool> ToggleOut(OutChannel ch, Button button)
         {
-            var on = AppHost.Current.Status.Out1;
-            await ActAsync((Button)s, on ? "OUT1_OFF" : "OUT1_ON", on ? "供气 关" : "供气 开", on);
+            // 基准：刚点过还没被回读追上的，按点击目标算；否则按 DM001A 回读算。
+            // 连点两次不会被回读拖成"又发一条开"，第二次就是关。
+            var on = _pendingOut.TryGetValue(button, out var pending) ? pending.On : OutReadback(ch);
+            var target = !on;                  // 目标 = 取反：断 → 发开，通 → 发关
+            ShowOutPending(button, target);    // 点下去这一帧就切过去，不等回读确认
+            var ok = await ActAsync(button, OutCode(ch, target), OutName(ch, target), on);
+            if (ok) ConfirmOutPending(button, target);          // 成功：保持到回读追上来
+            else DropOutPending(button, OutReadback(ch));       // 失败：立刻回到回读真相
+            return ok;
         }
 
-        protected async void IgniteToggle(object s, RoutedEventArgs e)
-        {
-            var on = AppHost.Current.Status.Out2;
-            await ActAsync((Button)s, on ? "OUT2_OFF" : "OUT2_ON", on ? "点火 关" : "点火 开", on);
-        }
+        protected async void GasToggle(object s, RoutedEventArgs e) => await ToggleOut(OutChannel.Gas, (Button)s);
 
-        protected async void OilToggle(object s, RoutedEventArgs e)
-        {
-            var on = AppHost.Current.Status.Out3;
-            await ActAsync((Button)s, on ? "OUT3_OFF" : "OUT3_ON", on ? "喷油 关" : "喷油 开", on);
-        }
+        protected async void IgniteToggle(object s, RoutedEventArgs e) => await ToggleOut(OutChannel.Ignite, (Button)s);
+
+        protected async void OilToggle(object s, RoutedEventArgs e) => await ToggleOut(OutChannel.Oil, (Button)s);
 
         /// <summary>
         /// 停止按钮：只把本页的自动流程终止掉，不发任何 PLC 指令（与旧工程的停止按钮同义）。
@@ -264,7 +336,7 @@ namespace WpfAppUI.Views
             var error = Services.TestConditions.Validate(page.Cond, checkBoundary: false);
             if (error != null)
             {
-                ConditionsText.Foreground = Hmi.Themes.ThemeBrushes.Get("Error.State.Brush");
+                ConditionsText.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.State.Err");
                 ConditionsText.Text = error;
                 ShowConditionsToast(TimeSpan.FromSeconds(3));   // 失败留 3 秒，够看清原因
                 return;
@@ -285,7 +357,7 @@ namespace WpfAppUI.Views
             if (!IsLoaded) return;
             if (result.saved)
             {
-                ConditionsText.Foreground = Hmi.Themes.ThemeBrushes.Get("Gray.Text.Brush");
+                ConditionsText.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.Text.Tertiary");
                 ConditionsText.Text = Localization.Lang.Pick(
                     "已保存 " + result.count + " 项到 Ui\\config\\IniSetting.ini。",
                     "Saved " + result.count + " item(s) to Ui\\config\\IniSetting.ini.");
@@ -295,7 +367,7 @@ namespace WpfAppUI.Views
             }
             else
             {
-                ConditionsText.Foreground = Hmi.Themes.ThemeBrushes.Get("Error.State.Brush");
+                ConditionsText.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.State.Err");
                 ConditionsText.Text = Localization.Lang.Pick("保存失败：" + result.detail, "Save failed: " + result.detail);
                 ShowConditionsToast(TimeSpan.FromSeconds(3));   // 失败留 3 秒
                 AppHost.Current.Status.AppendLog("试验边界条件保存失败：" + result.detail);

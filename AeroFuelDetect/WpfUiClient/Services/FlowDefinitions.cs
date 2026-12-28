@@ -42,6 +42,10 @@ namespace WpfAppUI.Services
         public string Name { get; init; } = "";
         public int FromStep { get; init; } = 1;
         public int ToStep { get; init; } = 1;
+
+        /// <summary>这一段在看板上算哪一类量：Temp / Heat / Sample（空 = 看板不按段切）。
+        /// 段名是给人看的（“预热 + 温度段”），看板只认这个。</summary>
+        public string BoardKind { get; init; } = "";
     }
 
     public sealed class TestFlowDefinition
@@ -71,6 +75,15 @@ namespace WpfAppUI.Services
         public IReadOnlyList<string> StepNames { get; init; } = Array.Empty<string>();
         /// <summary>当前步的段名（试验段才非 null，由流程循环自己标）。</summary>
         public string? Segment { get; init; }
+
+        /// <summary>当前步按“步号区间”落在哪一段：Temp / Heat / Sample（不分段或不在跑时为空）。
+        /// 与 <see cref="Segment"/> 不同，这个从本段第一步就成立——切位、等位那几步也算在本段里，
+        /// 所以运行页的段胶囊和看板一进段就切过来，不用等燃烧步（用户口径 2026-12-25）。</summary>
+        public string PlanKind { get; init; } = "";
+
+        /// <summary>当前步属于第几段（0 起，MAIN 现为 5 段：温度 / 热流 / 样品 / 回热流 / 回温度），
+        /// 只给阶段胶囊着色；不分段或不在跑时 -1。</summary>
+        public int PlanIndex { get; init; } = -1;
     }
 
     /// <summary>
@@ -104,29 +117,49 @@ namespace WpfAppUI.Services
             return (def.Segments.Count, def.Segments[^1]);
         }
 
-        /// <summary>把“（页面配置）/（按试验时长）”这类占位换成页面里真实填的值；两页各用自己那套。</summary>
+        /// <summary>这一步的看板该显示哪类量（就是所在段的 BoardKind）。</summary>
+        public static string BoardKindAt(TestFlowDefinition? def, int step)
+            => SegmentOf(def, step).Segment?.BoardKind ?? "";
+
+        /// <summary>把“（页面配置）/（按试验时长）”这类占位换成页面里真实填的值；两页各用自己那套。
+        /// 带变量的句子按当前语言各写一份；纯名字（开始试验、温度校准 0096 这类）走词典。</summary>
         public static string HintedName(string raw, ConditionsViewModel cond)
         {
             if (string.IsNullOrEmpty(raw)) return raw;
             var pre = Math.Max(0, cond.CalPreBurnSeconds);
+            var en = Localization.Lang.IsEnglish;
             return raw switch
             {
-                "预燃等待（页面配置）" => $"预燃等待 {pre} 秒",
-                "燃烧计时（热电偶，页面配置）" => $"热电偶燃烧计时 {Math.Max(0, cond.CalBurnSeconds)} 秒",
-                "燃烧计时（热流，页面配置）" => $"热流燃烧计时 {Math.Max(0, cond.HeatBurnSeconds)} 秒",
-                "样品段（按试验时长）" => $"样品段 {HoldText(Math.Clamp(cond.SampleSeconds, 0, 36000))}",
-                "预热（页面设定）" => $"预热 {HoldText(Math.Clamp(cond.PreheatSeconds, 0, 36000))}",
-                "温度段（页面设定）" => $"温度段保温 {HoldText(Math.Clamp(cond.TempHoldSeconds, 0, 36000))}",
-                "热流段（页面设定）" => $"热流段保温 {HoldText(Math.Clamp(cond.HeatHoldSeconds, 0, 36000))}",
-                _ => raw
+                "预燃等待（页面配置）" => en ? $"Pre-burn wait {pre} s" : $"预燃等待 {pre} 秒",
+                "燃烧计时（热电偶，页面配置）" => en
+                    ? $"Thermocouple burn timer {Math.Max(0, cond.CalBurnSeconds)} s"
+                    : $"热电偶燃烧计时 {Math.Max(0, cond.CalBurnSeconds)} 秒",
+                "燃烧计时（热流，页面配置）" => en
+                    ? $"Heat-flux burn timer {Math.Max(0, cond.HeatBurnSeconds)} s"
+                    : $"热流燃烧计时 {Math.Max(0, cond.HeatBurnSeconds)} 秒",
+                "样品段（按试验时长）" => en
+                    ? $"Sample stage {HoldText(Math.Clamp(cond.SampleSeconds, 0, 36000))}"
+                    : $"样品段 {HoldText(Math.Clamp(cond.SampleSeconds, 0, 36000))}",
+                "预热（页面设定）" => en
+                    ? $"Preheat {HoldText(Math.Clamp(cond.PreheatSeconds, 0, 36000))}"
+                    : $"预热 {HoldText(Math.Clamp(cond.PreheatSeconds, 0, 36000))}",
+                "温度段（页面设定）" => en
+                    ? $"Temperature hold {HoldText(Math.Clamp(cond.TempHoldSeconds, 0, 36000))}"
+                    : $"温度段保温 {HoldText(Math.Clamp(cond.TempHoldSeconds, 0, 36000))}",
+                "热流段（页面设定）" => en
+                    ? $"Heat-flux hold {HoldText(Math.Clamp(cond.HeatHoldSeconds, 0, 36000))}"
+                    : $"热流段保温 {HoldText(Math.Clamp(cond.HeatHoldSeconds, 0, 36000))}",
+                _ => Localization.Lang.Translate(raw)
             };
         }
 
-        /// <summary>秒数在面板上按“几分几秒”显示，整分钟就不带“0 秒”。</summary>
+        /// <summary>秒数在面板上按“几分几秒”显示，整分钟就不带“0 秒”；英文用 min / s。</summary>
         private static string HoldText(int seconds)
         {
-            if (seconds < 60) return $"{seconds} 秒";
-            return seconds % 60 == 0 ? $"{seconds / 60} 分" : $"{seconds / 60} 分 {seconds % 60} 秒";
+            var en = Localization.Lang.IsEnglish;
+            if (seconds < 60) return en ? $"{seconds} s" : $"{seconds} 秒";
+            if (seconds % 60 == 0) return en ? $"{seconds / 60} min" : $"{seconds / 60} 分";
+            return en ? $"{seconds / 60} min {seconds % 60} s" : $"{seconds / 60} 分 {seconds % 60} 秒";
         }
 
         private static Dictionary<string, TestFlowDefinition> Build()
@@ -157,12 +190,15 @@ namespace WpfAppUI.Services
                         Name("温度段（页面设定）"),
                         Name("流程结束（不回原点）")
                     },
-                    // 三段：预热 + 温度段 / 热流段 / 样品段（样品段含最后的回位与结束）。
+                    // 五段（2026-12-25 用户口径）：样品段后面再加“回热流段 / 回温度段”，
+                    // 回位 + 保温各算一段，一步一段，胶囊按 5 个走；看板类型跟着段的 BoardKind 换。
                     Segments = new[]
                     {
-                        new TestFlowSegment { Name = "预热 + 温度段", FromStep = 1, ToStep = 5 },
-                        new TestFlowSegment { Name = "热流段", FromStep = 6, ToStep = 8 },
-                        new TestFlowSegment { Name = "样品段", FromStep = 9, ToStep = 18 }
+                        new TestFlowSegment { Name = "预热 + 温度段", BoardKind = "Temp", FromStep = 1, ToStep = 5 },
+                        new TestFlowSegment { Name = "热流段", BoardKind = "Heat", FromStep = 6, ToStep = 8 },
+                        new TestFlowSegment { Name = "样品段", BoardKind = "Sample", FromStep = 9, ToStep = 11 },
+                        new TestFlowSegment { Name = "回热流段", BoardKind = "Heat", FromStep = 12, ToStep = 14 },
+                        new TestFlowSegment { Name = "回温度段", BoardKind = "Temp", FromStep = 15, ToStep = 18 }
                     }
                 },
                 // 2026-12-18：热电偶校准与热流校准拆成两条独立流程、两页两张表；
@@ -180,7 +216,7 @@ namespace WpfAppUI.Services
                         Name("燃烧计时（热电偶，页面配置）"),
                         Name("流程结束（不回原点）")
                     },
-                    Segments = new[] { new TestFlowSegment { Name = "热电偶校准", FromStep = 1, ToStep = 6 } }
+                    Segments = new[] { new TestFlowSegment { Name = "热电偶校准", BoardKind = "Temp", FromStep = 1, ToStep = 6 } }
                 },
                 ["HEAT"] = new TestFlowDefinition
                 {
@@ -195,7 +231,7 @@ namespace WpfAppUI.Services
                         Name("燃烧计时（热流，页面配置）"),
                         Name("流程结束（不回原点）")
                     },
-                    Segments = new[] { new TestFlowSegment { Name = "热流校准", FromStep = 1, ToStep = 6 } }
+                    Segments = new[] { new TestFlowSegment { Name = "热流校准", BoardKind = "Heat", FromStep = 1, ToStep = 6 } }
                 }
             };
 

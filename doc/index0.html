@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Doc 目录索引 · 航空燃油检测上位机</title>
+<style>
+:root{--ink:#1c1f23;--sub:#5c6672;--line:#dfe3e8;--acc:#0f5fa8;--bg:#f6f7f9;--warn:#a8451b;--ok:#1d6f42}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 40px 80px;background:#fff;color:var(--ink);font:15px/1.75 "Microsoft YaHei","Segoe UI",system-ui,sans-serif;max-width:1200px}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:21px;margin:40px 0 10px;padding:6px 10px;background:#eef3f8;border-left:4px solid var(--acc)}
+h3{font-size:16.5px;margin:24px 0 8px;color:#22303c}
+.lead{color:var(--sub);font-size:13.5px;border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 22px}
+table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:var(--bg);font-weight:600}
+td.mono,th.mono,pre{font-family:Consolas,"Cascadia Mono",monospace}
+td.mono{font-size:12.5px}
+pre{margin:10px 0 16px;padding:12px 14px;background:#0f1620;color:#e6edf3;border-radius:6px;overflow-x:auto;font-size:12.5px;line-height:1.7}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12.5px;background:#eef1f4;padding:1px 4px;border-radius:3px}
+.note{border-left:3px solid var(--warn);background:#fdf6f2;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#4a2e20}
+.ok{border-left:3px solid var(--ok);background:#f2f8f4;padding:8px 14px;margin:12px 0;font-size:13.5px;color:#1d3f2a}
+.toc{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 18px;margin:18px 0 8px;font-size:13.5px}
+.toc a{color:var(--acc);text-decoration:none;margin-right:16px;line-height:2}
+.sep{margin:52px 0 0;border:none;border-top:3px double #c9d3dd}
+h4{font-size:15px;margin:20px 0 6px;color:#2a3a48}
+h5{font-size:14px;margin:16px 0 6px;color:#33475a}
+footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>航空燃油检测上位机 · 文档</h1>
+<p class="lead">同一个主题只有一本，不再按“当时写在哪”分散。<b>要改行为，先看对应那一本</b>；旧文件全部移到 <code>99_归档_合并前\</code>（只作对照，不再维护）。</p>
+
+<h2 id="i1">正文（8 本）</h2>
+<table>
+<tr><th>册</th><th>管什么</th><th>什么时候看</th></tr>
+<tr><td><a href="01_总览/项目总览.html">01 项目总览</a></td><td>运行构成、四个运行目录、术语、硬约束、构建与验收、未闭合项</td><td>第一次接手 / 要动构建</td></tr>
+<tr><td><a href="02_协议与设备/设备通信协议.html">02 设备通信协议</a></td><td>端口拓扑、HostLink（COM2）帧与 DM 表、下发报文与写白名单、A 区当前位置按需读与窗口规则、Modbus RTU/TCP、附录 A：PLC 地址总表</td><td>任何碰帧、地址、指令字、采集口径的活</td></tr>
+<tr><td><a href="02_协议与设备/数值计算口径.html">02 数值计算口径</a></td><td>工程量换算：热电偶、水温水流量、热流速率/热通量、标定与除数出处</td><td>对数字、对报告、对旧工程口径</td></tr>
+<tr><td><a href="03_架构与代码/工程与代码结构.html">03 工程与代码结构</a></td><td>目录布局、C++ 与 WPF 文件索引（职责 + 归属 + 行数）、对外接口、全链路调用、配置与落盘、页面清单、附录 A：代码规范</td><td>找“这段代码在哪” / 加一个按钮要动几处</td></tr>
+<tr><td><a href="03_架构与代码/线程与数据流.html">03 线程与数据流</a></td><td>八条常驻线程、300 ms 一拍、时段累加、界面刷新源、流程状态机、一条动作落 PLC 的泳道、附录 A：早期线程图</td><td>怀疑卡顿、丢帧、跨线程、谁该持锁</td></tr>
+<tr><td><a href="04_现场/现场操作.html">04 现场操作</a></td><td>开机顺序、每天怎么跑、停机与拷日志、常见故障处置</td><td>上机操作 / 现场培训</td></tr>
+<tr><td><a href="05_问题与变更/遗留问题与审计.html">05 遗留问题与审计</a></td><td>编号化问题清单（Q/S/R/D/G）、附录 A 结构审计（#1~#22）、附录 B 线程改造提案</td><td>“这个坑以前踩过没有”</td></tr>
+<tr><td><a href="05_问题与变更/变更记录.html">05 变更记录</a></td><td>UI 改版流水、附录 A 设计与配置取舍、附录 B Git 分支记录</td><td>“这个行为是哪天、为什么改的”</td></tr>
+</table>
+
+<h2 id="i2">存档</h2>
+<table>
+<tr><th>册</th><th>说明</th></tr>
+<tr><td><a href="06_旧工程存档/旧工程存档.html">06 旧工程存档</a></td><td>旧上位机（1.0 / 1.1）的界面、时序与字面量证据；含<a href="06_旧工程存档/旧线程图/自动化线程交互图.html">旧线程交互图</a>、<a href="06_旧工程存档/旧线程图/自动化线程归属与请求队列.html">旧线程归属与队列</a></td></tr>
+<tr><td class="mono">99_归档_合并前\</td><td>合并前的 12 份单项文档，按原目录保留，只作对照，不再维护</td></tr>
+</table>
+
+<h2 id="i3">怎么改文档（约定）</h2>
+<ul>
+<li>一个主题只写进它那一本；发现两本都在讲同一件事，就合并，不留副本。</li>
+<li>新结论写进正文对应小节；改了行为要同时更新《变更记录》的日期条目。</li>
+<li>协议、帧、地址一律大写十六进制；报数字段给完整请求帧（含 FCS 与 <code>*</code>）。</li>
+<li>每本开头有目录，页内锚点用 <code>id</code>；合并进来的旧册统一挂在“附录”下，id 前缀 <code>A1-</code>/<code>A2-</code>。</li>
+</ul>
+
+<footer>版本 2026-12-28 · 合并说明：原《协议与报文》+《PLC总表》→《设备通信协议》；《工程与代码结构》+《代码规范》→《工程与代码结构》；《流程与线程_代码级全景》+《线程与流程图》→《线程与数据流》；《遗留问题》+《代码审计》+《线程模型改造方案》→《遗留问题与审计》；《UI改版记录》+《设计与配置》+《Git分支操作记录》→《变更记录》。</footer>
+</body>
+</html>

@@ -122,8 +122,7 @@ namespace WpfAppUI.Services
                     heat_cal_d = I("SCANSHUC14", 0),
                     sample_h = I("SCANSHUC15", 0),
                     sample_d = I("SCANSHUC16", 0),
-                    safe_move = I("SCANSHUC17", 0),
-                    heat_capacity = I("SCANSHUC18", 0)
+                    safe_move = I("SCANSHUC17", 0)
                 },
                 test = new
                 {

@@ -1,6 +1,6 @@
 {
   "modbus_tcp": {
-    "simulate": false,
+    "simulate": true,
     "poll_ms": 400,
     "t1_from_pt100": false,
     "devices": [

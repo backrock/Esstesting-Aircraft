@@ -16,13 +16,13 @@
 
     <!-- 基础：白底、灰边、黑字 -->
     <Style x:Key="UiBtnBase" TargetType="Button">
-        <Setter Property="Height" Value="28"/>
+        <Setter Property="Height" Value="{DynamicResource Ui.Size.Button}"/>
         <Setter Property="Padding" Value="12,0"/>
         <Setter Property="FontSize" Value="12.5"/>
-        <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+        <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Foreground" Value="{DynamicResource Primary.Text.Brush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Primary}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -33,7 +33,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
-                        <Border x:Name="Bd" CornerRadius="6"
+                        <Border x:Name="Bd" CornerRadius="{DynamicResource Ui.Radius.Control}"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}">
@@ -43,8 +43,8 @@
                                               RecognizesAccessKey="True"/>
                         </Border>
                         <!-- 悬停只加一层极浅的底，不抢主色按钮的底色 -->
-                        <Border x:Name="Hover" CornerRadius="6"
-                                Background="{DynamicResource Ui.Tag.Accent.Background}"
+                        <Border x:Name="Hover" CornerRadius="{DynamicResource Ui.Radius.Control}"
+                                Background="{DynamicResource Ui.Accent.Soft}"
                                 Opacity="0" IsHitTestVisible="False"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -69,16 +69,16 @@
 
     <!-- 主操作：蓝底白字 -->
     <Style x:Key="UiBtnPrimary" TargetType="Button" BasedOn="{StaticResource UiBtnBase}">
-        <Setter Property="Background" Value="{DynamicResource Primary.Accent.Brush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Primary.Accent.Brush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource OnAccent.Text.Brush}"/>
+        <Setter Property="Background" Value="{DynamicResource Ui.Accent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Ui.Accent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ui.Text.OnAccent}"/>
     </Style>
 
     <!-- 停止类：白底红字红边 -->
     <Style x:Key="UiBtnDanger" TargetType="Button" BasedOn="{StaticResource UiBtnBase}">
-        <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Error.State.Brush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Error.State.Brush}"/>
+        <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Ui.State.Err}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ui.State.Err}"/>
     </Style>
 
     <!-- 小号：卡头、表格行内 -->
@@ -88,11 +88,18 @@
         <Setter Property="FontSize" Value="11.5"/>
     </Style>
 
-    <!-- 无底无边：预览 / 导出 / 链接样 -->
+    <!-- 无底无边：预览 / 导出 / 打开这类行内操作（贴原型 .btn.ghost：字色走二级灰，不抢主色） -->
     <Style x:Key="UiBtnGhost" TargetType="Button" BasedOn="{StaticResource UiBtnSm}">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{DynamicResource Primary.Accent.Brush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Secondary}"/>
+    </Style>
+
+    <!-- 小号主色：卡头「＋ 新建」这类 24 高蓝底按钮（贴原型 .btn.sm.primary） -->
+    <Style x:Key="UiBtnSmPrimary" TargetType="Button" BasedOn="{StaticResource UiBtnSm}">
+        <Setter Property="Background" Value="{DynamicResource Ui.Accent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Ui.Accent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ui.Text.OnAccent}"/>
     </Style>
 
 </ResourceDictionary>

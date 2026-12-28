@@ -94,16 +94,15 @@ namespace WpfAppUI.Views
             AppHost.Current.Env.BasicInfo.SampleName = run.Sample;
         }
 
-        /// <summary>「存档」按钮：只有未开始的草稿可点；存档后变「已存档」禁用。</summary>
+        /// <summary>
+        /// 「存档」按钮：未开始的试验随时可点（点几次都还是这个名字，不改文案）；
+        /// 点一次就把当前表单值写进这条试验，改完再点一次即为刷新。
+        /// </summary>
         private void SyncArchiveButton()
         {
             if (ArchiveBtn is null) return;
             var run = CurrentRun();
-            var canArchive = run is not null && run.Draft;
-            ArchiveBtn.IsEnabled = canArchive;
-            ArchiveBtn.Content = run is not null && !run.Draft && run.State == RunState.New
-                ? Localization.Lang.Pick("已存档", "Archived")
-                : Localization.Lang.Pick("存档", "Archive");
+            ArchiveBtn.IsEnabled = run is not null && run.State == RunState.New;
         }
 
         private void Archive(object s, RoutedEventArgs e)
@@ -111,21 +110,55 @@ namespace WpfAppUI.Views
             var run = CurrentRun();
             if (run is null)
             {
-                SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Gray.Text.Brush");
+                SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.Text.Tertiary");
                 SaveHint.Text = Localization.Lang.Pick("当前没有试验实例，无需存档。", "No run instance to archive.");
                 return;
             }
-            if (!AppHost.Current.Runs.Archive(run)) { SyncArchiveButton(); return; }
-            SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Gray.Text.Brush");
+            if (run.State != RunState.New)
+            {
+                SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.Text.Tertiary");
+                SaveHint.Text = Localization.Lang.Pick("只有「未开始」的试验能存档。", "Only a not-started run can be archived.");
+                return;
+            }
+
+            var env = AppHost.Current.Env;
+            var cond = AppHost.Current.Cond;
+            // 防火时间（秒）先同步给流程，保证存档里“防火时间 s”和 SCANSHUC40 是同一个数。
+            if (int.TryParse(env.BasicInfo.FireSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sec)
+                && sec > 0)
+                cond.SampleSeconds = sec;
+
+            // 值要进这条试验的记录（报告也照它讲条件），所以边界条件九项照样校验。
+            var error = TestConditions.Validate(cond);
+            if (error != null)
+            {
+                SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.State.Err");
+                SaveHint.Text = error;
+                AppHost.Current.Status.AppendLog("存档失败：" + error);
+                return;
+            }
+
+            if (!AppHost.Current.Runs.SaveInfo(run))
+            {
+                SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.State.Err");
+                SaveHint.Text = Localization.Lang.Pick("存档失败：这条试验已不在「未开始」状态。",
+                                                      "Archive failed: this run is no longer not-started.");
+                SyncArchiveButton();
+                return;
+            }
+
+            var rows = (run.Basic?.Count ?? 0) + (run.Cond?.Count ?? 0);
+            SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.Text.Tertiary");
             SaveHint.Text = Localization.Lang.Pick(
-                $"已存档：试验 {run.RunId} 状态仍是「未开始」，之后新建不会再覆盖它。",
-                $"Archived: run {run.RunId} stays Not started and will no longer be overwritten by a new test.");
+                $"已存档：试验 {run.RunId}"
+                + $"（基本信息 {run.Basic?.Count ?? 0} 项 + 边界条件 {run.Cond?.Count ?? 0} 项，共 {rows} 项），状态仍是「未开始」。",
+                $"Archived run {run.RunId}: {run.Basic?.Count ?? 0} basic + {run.Cond?.Count ?? 0} condition item(s), still not started.");
             SyncArchiveButton();
         }
 
-        /// <summary>页头卡四个页签：信息 / 定位 / 运行 / 结果（结果页下一批接入，本批只提示）。</summary>
+        /// <summary>页头卡四个页签：信息 / 定位 / 运行 / 结果（本页带 run 走，后面几页才认得是哪条试验）。</summary>
         private void OnExpTab(object? sender, string tab)
-            => ExpHeadBinder.Navigate(this, tab, _item, "PageBasicInfo");
+            => ExpHeadBinder.Navigate(this, tab, _item, "PageBasicInfo", _runId);
 
         private void Save(object s, RoutedEventArgs e)
         {
@@ -143,7 +176,7 @@ namespace WpfAppUI.Views
                 var error = TestConditions.Validate(cond);
                 if (error != null)
                 {
-                    SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Error.State.Brush");
+                    SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.State.Err");
                     SaveHint.Text = error;
                     AppHost.Current.Status.AppendLog("基本信息保存失败：" + error);
                     return;
@@ -153,7 +186,7 @@ namespace WpfAppUI.Views
                 var condCount = TestConditions.Save(cond);
                 // 这条实例自己的数据也跟着更新（试验是实例，绑定自己的信息快照）。
                 AppHost.Current.Runs.UpdateBasic(CurrentRun());
-                SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Gray.Text.Brush");
+                SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.Text.Tertiary");
                 SaveHint.Text = Localization.Lang.Pick(
                     $"已保存到 IniSetting.ini（基本信息 {basicCount} 项 + 边界条件 {condCount} 项），下次打开自动带入。",
                     $"Saved to IniSetting.ini ({basicCount} basic + {condCount} condition item(s)); loaded automatically next time.");
@@ -161,7 +194,7 @@ namespace WpfAppUI.Views
             }
             catch (Exception ex)
             {
-                SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Error.State.Brush");
+                SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.State.Err");
                 SaveHint.Text = Localization.Lang.Pick("保存失败：" + ex.Message, "Save failed: " + ex.Message);
                 AppHost.Current.Status.AppendLog("Form1B 保存失败：" + ex.Message);
             }
@@ -169,7 +202,9 @@ namespace WpfAppUI.Views
 
         private void GoBack(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageRunList", "item=" + _item);
 
-        /// <summary>原型 exp/info 底部「定位 →」：直接跳本试验的定位页。</summary>
-        private void GoLoc(object s, RoutedEventArgs e) => AppHost.Current.Nav.Go(this, "PageLocation", "item=" + _item);
+        /// <summary>原型 exp/info 底部「定位 →」：直接跳本试验的定位页（带上 run，定位页才知道是哪条）。</summary>
+        private void GoLoc(object s, RoutedEventArgs e)
+            => AppHost.Current.Nav.Go(this, "PageLocation",
+                "item=" + _item + (string.IsNullOrEmpty(_runId) ? "" : "&run=" + _runId));
     }
 }

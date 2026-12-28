@@ -50,7 +50,6 @@ namespace WpfAppUI.Interop
         internal FrameRing Frames => _frameRing;
         internal int TakeFrames(out SampleFrame[] frames, out long dropped)
             => _frameRing.Take(out frames, out dropped);
-        internal double HeatCapacity => _env.HeatCapacity;
 
         // 流程线程 → UI 线程：结算结果只以纯数据包过界，界面只负责插行 / 赋值。
         // 每个元素都带流程号（"MAIN" / "TEMP" / "HEAT"）：三条流程的数据各自独立，
@@ -183,7 +182,6 @@ namespace WpfAppUI.Interop
             }
             if (ini.TryGetProperty("position", out var p) && p.ValueKind == JsonValueKind.Object)
             {
-                _env.HeatCapacity = GetDouble(p, "heat_capacity", _env.HeatCapacity);
                 _env.SafeMove = GetDouble(p, "safe_move", _env.SafeMove);
                 _env.D_Data1 = GetString(p, "temp_cal_h", _env.D_Data1);
                 _env.D_Data2 = GetString(p, "temp_cal_d", _env.D_Data2);
@@ -193,16 +191,12 @@ namespace WpfAppUI.Interop
                 _env.D_Data6 = GetString(p, "sample_d", _env.D_Data6);
                 _env.D_Data7 = GetString(p, "safe_move", _env.D_Data7);
                 // The eighth frame word is always 0000 (old Form1C Button8:
-                // D_Data8 = HEX4W2(0)). The heat capacity 227 is stored in the ini
-                // and shown on screen, it is never sent as a coordinate.
+                // D_Data8 = HEX4W2(0)); it is never sent as a coordinate.
                 _env.D_Data8 = "0";
             }
             if (ini.TryGetProperty("test", out var t) && t.ValueKind == JsonValueKind.Object)
             {
                 _live.AirVelocity = GetDouble(t, "air_velocity", _live.AirVelocity);
-                // “平均热通量 kW/m2”在旧 Form1D 里从未被赋值（TextBox21 恒为 designer 的 "0"），
-                // 也没有可用公式，因此固定为 0，不再借用振动频率（旧代码此处误绑 vibration）。
-                _live.HeatFlux = 0;
                 // 试验边界条件九项（BC1..BC9）是现场手填，由 WPF 自己显示、自己保存到
                 // Ui\config\IniSetting.ini；这里不再每帧用 C++ 的 ini 快照回写输入框，
                 // 否则现场正在填的数会被 300ms 一次的快照冲掉。
@@ -457,9 +451,14 @@ namespace WpfAppUI.Interop
                 _live.T7 = GetDouble(ch, "t7", _live.T7);
                 _live.T8 = GetDouble(ch, "t8", _live.T8);
                 _live.T9 = GetDouble(ch, "t9", _live.T9);
-                // 进水 / 出水温度：1.1 版 Form1D 顶部两格（TextBox10 / TextBox11）显示的是
-                // LabelT8 / LabelT9（DM0007 / DM0008 ×0.1）的段内均值，不是 DM000C / DM000E 的真水温，
-            // 所以这里只取原始通道，顶部均值由流程线程按秒结算后推过来。
+                // 进水 / 出水那两格直接跟这两路通道：DM0007 / DM0008 就是每秒一个字，
+                // 待机（还没开始试验、没有每秒行）也必须有值，不能等流程行。
+                _live.WaterIn = _live.T8;
+                _live.WaterOut = _live.T9;
+                // 热流速率 / 热通量同源：Q = 69.745 × 流量 × (T9−T8)，只要水温和流量到手就能算，
+                // 不必等“每秒行”。通道一秒才更新一次，所以界面视觉上仍是 1 Hz 跳动。
+                _live.HeatRate = HeatCalc.Watts(_live.WaterRate, _live.T8, _live.T9);
+                _live.HeatFlux = HeatCalc.FluxKwM2(_live.HeatRate);
                 _status.O2 = GetDouble(ch, "o2_pct", _status.O2);
                 _status.CO = GetDouble(ch, "co_ppm", _status.CO);
             }
@@ -499,8 +498,7 @@ namespace WpfAppUI.Interop
             while (_avgQ.TryDequeue(out avg))
             {
                 var target = Target(avg.Flow);
-                target.Avg.SetComputedAverages(avg.P.T1, avg.P.T2, avg.P.T3, avg.P.T4, avg.P.T5,
-                                               avg.P.T6, avg.P.T7, avg.P.Frames, avg.P.Freeze);
+                target.Avg.SetComputedAverages(avg.P.Temps, avg.P.Frames, avg.P.Freeze);
                 if (avg.P.Freeze) target.Avg.AvgCountDownDone = true;
             }
 
@@ -509,9 +507,16 @@ namespace WpfAppUI.Interop
             {
                 var target = Target(item.Flow);
                 var row = item.P;
-                target.Avg.SetSecondAverages(row.T1, row.T2, row.T3, row.T4, row.T5, row.T6, row.T7);
+                target.Avg.SetSecondAverages(row.Temps);
                 // 顶部五格全部实时：这一秒的进水/出水/热流速率/热通量（不再有段内均值）
                 target.Top.Set(row.WaterRate, row.WaterIn, row.WaterOut, row.HeatRate, row.HeatFlux);
+                // 界面「实时值」的唯一写者就是这一秒的采样行：进/出水、热流速率、热通量
+                // 都按 1 Hz 刷新（与设备侧每秒一个字对齐）。各流程自己的 Top 只留给
+                // 报告与阶段看板内部用，界面上不再出现第二份同名读数。
+                _live.WaterIn = row.WaterIn;
+                _live.WaterOut = row.WaterOut;
+                _live.HeatRate = row.HeatRate;
+                _live.HeatFlux = row.HeatFlux;
 
                 var sample = new SampleRow
                 {
@@ -525,9 +530,11 @@ namespace WpfAppUI.Interop
                     HeatRate = row.HeatRate,
                     HeatFlux = row.HeatFlux,
                     Pressure = row.Pressure, FluidTemp = row.FluidTemp, Flow = row.Flow,
-                    State = "运行"
+                    State = "运行",
+                    Segment = row.Segment
                 };
-                // 每秒一条都进“全过程数据”（RYDATA）；只有燃烧满 120 秒之后的行进报告表格。
+                // 每秒一条都进“全过程数据”（样品流程按段落实例 raw.json；校准流程段末导 xlsx）；
+                // 只有样品段、燃烧满 120 秒之后的行进报告表格。
                 target.Table.AppendRaw(sample);
                 // 阶段看板（样品测试页的曲线 + 当前值）直接吃这一秒的整行：不分段、不等 120 秒。
                 RowTap?.Invoke(item.Flow, sample);
@@ -615,7 +622,14 @@ namespace WpfAppUI.Interop
         {
             _runSettled = false;
             _runOnlyData = false;
+            AbnormalReason = null;
         }
+
+        /// <summary>本轮试验的“不合口径”原因（温度段燃烧不足 120 秒这类）：有值时试验收口判异常。</summary>
+        internal string? AbnormalReason { get; private set; }
+
+        /// <summary>记一条不合口径的原因（只记第一条，后面同类不再重复）。</summary>
+        internal void MarkAbnormal(string reason) => AbnormalReason ??= reason;
 
         private void ApplyState(JsonElement c)
         {

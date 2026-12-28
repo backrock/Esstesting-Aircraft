@@ -186,18 +186,5 @@ namespace WpfAppUI.Navigation
                 if (!string.IsNullOrEmpty(spec.View)) map[spec.View] = spec;
             return map;
         }
-
-        /// <summary>试验类型（query 的 item 值）对应的显示名（试验页头卡也用它）。</summary>
-        public static string ItemLabel(string item) => item switch
-        {
-            "hose2" => Lang.Key("nav.hose2"),
-            "penetration" => Lang.Key("nav.penetration"),
-            "seat" => Lang.Key("nav.seat"),
-            "mgSeat" => Lang.Key("nav.mgSeat"),
-            "cargo" => Lang.Key("nav.cargo"),
-            "insulation" => Lang.Key("nav.insulation"),
-            "hose" => Lang.Key("nav.hose"),
-            _ => Lang.Key("nav.hose")
-        };
     }
 }

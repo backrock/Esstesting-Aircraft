@@ -11,16 +11,17 @@
          绑定路径、保存口径（SCANSHUC1..10 + 21..29 + 40）一律不动，只换版式。 -->
     <Page.Resources>
         <Style x:Key="InfoCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource Ui.Radius.Card}"/>
+            <Setter Property="Effect" Value="{DynamicResource Ui.Card.Shadow}"/>
         </Style>
         <!-- 卡头（原型 .card-hd：38 高、12.5 号 SemiBold、下边线、标题与副标题间距 9） -->
         <Style x:Key="InfoCardHead" TargetType="Border">
             <Setter Property="Padding" Value="12,0"/>
             <Setter Property="MinHeight" Value="38"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
         </Style>
         <Style x:Key="InfoHeadTitle" TargetType="TextBlock">
@@ -31,13 +32,13 @@
         <Style x:Key="InfoHeadSub" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="Normal"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <!-- 字段名（原型 .field label：11.5 灰） -->
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
         <!-- 字段输入（原型 .input：30 高、圆角 6、12.5 号，单位占右侧 9） -->
@@ -45,11 +46,11 @@
             <Setter Property="Height" Value="30"/>
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="Padding" Value="9,4,34,4"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
         </Style>
         <Style x:Key="FieldUnit" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Margin" Value="0,0,9,0"/>
@@ -57,30 +58,31 @@
         </Style>
         <!-- 虚线子卡（原型 card + border-style:dashed + box-shadow:none） -->
         <Style x:Key="SubCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource Ui.Radius.Card}"/>
+            <Setter Property="Effect" Value="{DynamicResource Ui.Card.Shadow}"/>
         </Style>
         <Style x:Key="SubCardHead" TargetType="Border">
             <Setter Property="Padding" Value="12,0"/>
             <Setter Property="MinHeight" Value="34"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
         </Style>
         <Style x:Key="Hint" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="LineHeight" Value="18"/>
         </Style>
         <Style x:Key="HintWarn" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
-            <Setter Property="Foreground" Value="{DynamicResource Warn.State.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.State.Warn}"/>
         </Style>
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="20">
+        <StackPanel Margin="{DynamicResource Ui.Page.Margin}">
 
             <!-- 试验页头卡（原型 expHead）：样品号 / 类型 / 检测依据·日期 + 状态·用时·剩余 + 四个页签 -->
             <ui:UiExpHead x:Name="ExpHead" Margin="0,0,0,12"/>
@@ -291,8 +293,8 @@
                         <!-- 虚线子卡用 Rectangle 画描边（Border 没有虚线属性），保持原型 dashed 观感 -->
                         <Grid Grid.Column="0" Margin="0,0,6,0">
                             <Rectangle RadiusX="8" RadiusY="8" StrokeThickness="1" StrokeDashArray="3 2"
-                                       Stroke="{DynamicResource Divider.Line.Brush}"
-                                       Fill="{DynamicResource Ui.Card.Background}"/>
+                                       Stroke="{DynamicResource Ui.Line.Border}"
+                                       Fill="{DynamicResource Ui.Surface.Card}"/>
                             <StackPanel>
                                 <Border Style="{StaticResource SubCardHead}">
                                     <TextBlock Text="水流速率" Style="{StaticResource InfoHeadTitle}" FontSize="12"/>
@@ -312,8 +314,8 @@
 
                         <Grid Grid.Column="1" Margin="6,0,0,0">
                             <Rectangle RadiusX="8" RadiusY="8" StrokeThickness="1" StrokeDashArray="3 2"
-                                       Stroke="{DynamicResource Divider.Line.Brush}"
-                                       Fill="{DynamicResource Ui.Card.Background}"/>
+                                       Stroke="{DynamicResource Ui.Line.Border}"
+                                       Fill="{DynamicResource Ui.Surface.Card}"/>
                             <StackPanel>
                                 <Border Style="{StaticResource SubCardHead}">
                                     <TextBlock Text="阶段时间" Style="{StaticResource InfoHeadTitle}" FontSize="12"/>
@@ -351,7 +353,7 @@
                                         </StackPanel>
                                     </Grid>
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
-                                               Text="到位判定：实际位置 = 下发值即停，8 秒未相等兜底。"/>
+                                               Text="到位判定：到位标志变 1 后先等 6 秒，位置连续 3 秒不变即停读（最长 180 秒）。"/>
                                 </StackPanel>
                             </StackPanel>
                         </Grid>
@@ -360,7 +362,7 @@
                     <!-- 边界条件说明（原型 cond.note2） -->
                     <Border Margin="12,12,12,12" Padding="11,9" CornerRadius="7"
                             Background="{DynamicResource Ui.Callout.Info.Background}"
-                            BorderBrush="{DynamicResource Primary.Accent.Brush}" BorderThickness="2,0,0,0">
+                            BorderBrush="{DynamicResource Ui.Accent}" BorderThickness="2,0,0,0">
                         <TextBlock TextWrapping="Wrap" FontSize="11.5" LineHeight="19"
                                    Text="边界条件只写入基本信息与参数文件，不向 PLC 下发。"/>
                     </Border>
@@ -370,13 +372,13 @@
             <!-- ============ 按钮行：保存 / 存档 / 下一步 → 定位 ============ -->
             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                 <Button Style="{StaticResource UiBtnPrimary}" Content="保存" Padding="14,5" Click="Save"
-                        ToolTip="一次写回：十项基本信息 + 九项边界条件到 IniSetting.ini"/>
+                        ToolTip="一次写回：基本信息 + 九项边界条件到 IniSetting.ini"/>
                 <Button x:Name="ArchiveBtn" Content="存档" Padding="14,5" Margin="8,0,0,0" Click="Archive"
-                        ToolTip="把这条未开始的试验存档（状态仍是未开始，不再被新建覆盖）"/>
+                        ToolTip="把这一版表单值（基本信息 + 边界条件）写进这条未开始的试验，并落掉草稿标记；改完可以再点一次刷新"/>
                 <Button Content="下一步 → 定位" Padding="14,5" Margin="8,0,0,0" Click="GoLoc"
                         ToolTip="下一步：进本试验的定位页（位置定位）"/>
                 <TextBlock x:Name="SaveHint" VerticalAlignment="Center" Margin="14,0,0,0" TextWrapping="Wrap"
-                           MaxWidth="900" Foreground="{DynamicResource Gray.Text.Brush}"/>
+                           MaxWidth="900" Foreground="{DynamicResource Ui.Text.Tertiary}"/>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

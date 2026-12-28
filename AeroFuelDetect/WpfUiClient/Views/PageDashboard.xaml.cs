@@ -29,8 +29,25 @@ namespace WpfAppUI.Views
             // 报告是新文件落盘才有的，进去先刷，之后每 10 秒补一次（没有新报告不会动界面）。
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
             _timer.Tick += (s, e) => Refill();
-            Loaded += (s, e) => { Refill(); _vm.Refresh(); _timer.Start(); };
-            Unloaded += (s, e) => _timer.Stop();
+            Loaded += (s, e) =>
+            {
+                Refill();
+                _vm.Refresh();
+                _timer.Start();
+                // 最近报告那张卡的行是 DataTemplate 现生成的，模板不理 Lang.Apply 自己那份缓存，
+                // 切语言后必须把当前这棵树再扫一遍，否则“查看”这类按钮还会是中文。
+                Localization.Lang.Changed += OnLangChanged;
+            };
+            Unloaded += (s, e) => { _timer.Stop(); Localization.Lang.Changed -= OnLangChanged; };
+        }
+
+        private void OnLangChanged(object? s, EventArgs e) => Localization.Lang.Apply(this);
+
+        /// <summary>最近报告表每行的“查看”按钮：模板实例化时按当前语言取词，切语言后重建的行也不会残留中文。</summary>
+        private void OnViewBtnLoaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is System.Windows.Controls.Button button)
+                button.Content = Localization.Lang.Translate("查看");
         }
 
         private void Refill()

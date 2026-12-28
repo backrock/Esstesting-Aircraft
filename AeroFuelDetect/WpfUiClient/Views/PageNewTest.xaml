@@ -9,15 +9,16 @@
          热电偶校准、热流校准是左侧菜单里的独立入口，不在这页建。 -->
     <Page.Resources>
         <Style x:Key="NewCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource Ui.Radius.Card}"/>
+            <Setter Property="Effect" Value="{DynamicResource Ui.Card.Shadow}"/>
         </Style>
         <Style x:Key="NewCardHead" TargetType="Border">
             <Setter Property="Padding" Value="12,0"/>
             <Setter Property="MinHeight" Value="38"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
         </Style>
         <Style x:Key="NewHeadTitle" TargetType="TextBlock">
@@ -27,7 +28,7 @@
         </Style>
         <Style x:Key="NewHeadSub" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
@@ -40,17 +41,17 @@
                     <ControlTemplate TargetType="RadioButton">
                         <Border x:Name="Bd" MinHeight="96" CornerRadius="9" Padding="12,14"
                                 BorderThickness="1"
-                                Background="{DynamicResource Ui.Card.Background}"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                Background="{DynamicResource Ui.Surface.Card}"
+                                BorderBrush="{DynamicResource Ui.Line.Border}">
                             <ContentPresenter VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Primary.Accent.Brush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Ui.Accent}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Primary.Accent.Brush}"/>
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ui.Tag.Accent.Background}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Ui.Accent}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ui.Accent.Soft}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -65,7 +66,7 @@
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="20">
+        <StackPanel Margin="{DynamicResource Ui.Page.Margin}">
 
             <!-- ① 试验样品（单选）：原型 new.t1~new.t6 六个样品 -->
             <Border Style="{StaticResource NewCard}">
@@ -110,7 +111,7 @@
                 <StackPanel Margin="12">
                     <!-- 守卫提示：有试验在跑时这行会亮出来（按钮同时置灰） -->
                     <TextBlock x:Name="GuardHint" Style="{StaticResource NewHeadSub}" TextWrapping="Wrap"
-                               Foreground="{DynamicResource Ui.Error.Brush}" Margin="0,0,0,10"
+                               Foreground="{DynamicResource Ui.State.Err}" Margin="0,0,0,10"
                                Visibility="Collapsed"/>
                     <StackPanel Orientation="Horizontal">
                         <Button Style="{StaticResource UiBtnPrimary}" x:Name="NextBtn" Content="下一步 → 基本信息" Padding="14,6" Margin="0,0,8,0"

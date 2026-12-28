@@ -46,7 +46,7 @@ namespace WpfAppUI
         /// <summary>试验结束自动导出，防重入标志在实例里。</summary>
         public ReportAutoSaver Saver { get; }
 
-        /// <summary>试验实例（TestRun）存储与索引：run.json + raw.jsonl，列表/工作台的数据源。</summary>
+        /// <summary>试验实例（TestRun）存储与索引：run.json + raw.json（按段分块），列表/工作台的数据源。</summary>
         public RunStore Runs { get; }
 
         /// <summary>主题切换，当前主题名在实例里。</summary>
@@ -107,7 +107,7 @@ namespace WpfAppUI
 
             // 试验实例存储：冷启动扫一次恢复历史；之后运行期全靠程序内调用 + Changed 事件。
             // 引擎启动成功只认 MAIN（样品测试）建/转实例，校准两条流程不建实例。
-            Runs = new RunStore(Flows, Env, Status);
+            Runs = new RunStore(Flows, Env, Cond, Status);
             Runs.Load();
             Engine.FlowStarted += id => Runs.BeginIfSample(id);
         }

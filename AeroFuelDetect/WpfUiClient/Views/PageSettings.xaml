@@ -9,10 +9,11 @@
          语言切换本期不做（English 置灰），主题只有浅色与深蓝两套。 -->
     <Page.Resources>
         <Style x:Key="SetCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Ui.Card.Background}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Divider.Line.Brush}"/>
+            <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource Ui.Radius.Card}"/>
+            <Setter Property="Effect" Value="{DynamicResource Ui.Card.Shadow}"/>
         </Style>
         <Style x:Key="SetTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12.5"/>
@@ -21,7 +22,7 @@
         </Style>
         <Style x:Key="SetK" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="SetV" TargetType="TextBlock">
@@ -32,13 +33,13 @@
         </Style>
         <Style x:Key="SetHint" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gray.Text.Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ui.Text.Tertiary}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="20">
+        <StackPanel Margin="{DynamicResource Ui.Page.Margin}">
 
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -50,7 +51,7 @@
                 <Border Grid.Column="0" Style="{StaticResource SetCard}" Margin="0,0,12,0">
                     <StackPanel>
                         <Border MinHeight="38" Padding="12,0" BorderThickness="0,0,0,1"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                BorderBrush="{DynamicResource Ui.Line.Border}">
                             <TextBlock Text="界面" Style="{StaticResource SetTitle}"/>
                         </Border>
                         <StackPanel Margin="12,12">
@@ -61,12 +62,12 @@
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                 <TextBlock Text="语言" Style="{StaticResource SetK}" Width="72"/>
-                                <Button x:Name="BtnLangZh" Content="中文" Margin="0,0,8,0"/>
-                                <Button x:Name="BtnLangEn" Content="English" IsEnabled="False"
-                                        ToolTip="本期不做语言切换，后续单独迭代"/>
+                                <Button x:Name="BtnLangZh" Content="中文" Margin="0,0,8,0" Click="PickLangZh"/>
+                                <Button x:Name="BtnLangEn" Content="English" Click="PickLangEn"
+                                        ToolTip="切到英文：页面上的固定文字整块换英文；切回中文即原样还原"/>
                             </StackPanel>
                             <TextBlock Margin="0,12,0,0" Style="{StaticResource SetHint}"
-                                       Text="主题切换立即生效，整机（含顶栏、日志、曲线）一起换色；两套令牌与 WPF 主题库一致。语言切换本期不做。"/>
+                                       Text="主题切换立即生效，整机（含顶栏、日志、曲线）一起换色；语言切换也立即生效，所有页面一起切换，不用重启。"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -75,7 +76,7 @@
                 <Border Grid.Column="1" Style="{StaticResource SetCard}">
                     <StackPanel>
                         <Border MinHeight="38" Padding="12,0" BorderThickness="0,0,0,1"
-                                BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                BorderBrush="{DynamicResource Ui.Line.Border}">
                             <TextBlock Text="路径" Style="{StaticResource SetTitle}"/>
                         </Border>
                         <StackPanel Margin="12,10">
@@ -113,7 +114,7 @@
             <Border Style="{StaticResource SetCard}" Margin="0,12,0,0">
                 <StackPanel>
                     <Border MinHeight="38" Padding="12,0" BorderThickness="0,0,0,1"
-                            BorderBrush="{DynamicResource Divider.Line.Brush}">
+                            BorderBrush="{DynamicResource Ui.Line.Border}">
                         <TextBlock Text="关于" Style="{StaticResource SetTitle}"/>
                     </Border>
                     <StackPanel Margin="12,10">
@@ -132,8 +133,8 @@
                             <TextBlock Grid.Row="1" Grid.Column="1" Text="航空器材料燃烧测试方法 2.0" Style="{StaticResource SetV}" FontFamily="Segoe UI"/>
                         </Grid>
                         <Border Margin="0,12,0,0" Padding="10,8" CornerRadius="6"
-                                Background="{DynamicResource Panel.Background.Brush}"
-                                BorderThickness="1" BorderBrush="{DynamicResource Divider.Line.Brush}">
+                                Background="{DynamicResource Ui.Surface.Panel}"
+                                BorderThickness="1" BorderBrush="{DynamicResource Ui.Line.Border}">
                             <TextBlock Style="{StaticResource SetHint}"
                                        Text="本界面按已定型原型逐页对齐，尺寸随窗口压缩自适应；底层取数、判定、报告口径与旧工程一致，改版只动呈现层。"/>
                         </Border>
