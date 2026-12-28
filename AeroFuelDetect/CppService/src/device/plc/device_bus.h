@@ -16,6 +16,12 @@
 //   4) 每个请求带 waitMs 超时（默认 2500ms），超时释放调用方，
 //      但不打断已经在设备上执行的帧（执行中途打断会写出半帧）。
 //
+// 对外边界（2026-12-28 收敛）：
+//   本类是 COM2 这条链对外的唯一门面。上层（CoreEngine / CommandRouter /
+//   DetectFlow）只 include 这个头，拿到的也只有它和 plc_types.h 里的纯数据；
+//   FuelDevice 这个类名在本头只做前置声明 —— 设备实例由本类自己 new，
+//   生命周期也由本类管，外面既不能换、也不能绕过总线直接调。
+//
 // 数据流：UI/流程引擎 -> DevBus::Post -> 设备线程 -> FuelDevice::WriteRegisters 等
 //       -> DevResult（含 PlcOpResult 与 DeviceSnapshot 快照）-> 调用方 Wait
 // ============================================================================
@@ -29,9 +35,13 @@
 #include <thread>
 #include <vector>
 
-#include "fuel_device.h"
+#include "../device_module.h"   // module::DeviceModule（Module() 的返回类型）
+#include "plc_types.h"          // PlcOpResult / DeviceSnapshot（纯数据，见文件头）
 
 namespace plc {
+
+class FuelDevice;   // 设备实现（帧/动作表/仿真）：上层不 include、只经本类访问
+class ActionMap;    // 动作表类型也只在实现里出现（上层拿引用即可）
 
 // 请求类型：轮询（只读快照）/ 单次读 / 单次写 / 批量写 / 按动作名执行（推荐）/ AR 位置读。
 enum class ReqKind { Poll = 0, Read = 1, Write = 2, Batch = 3, Action = 4, ArRead = 5 };
@@ -97,16 +107,23 @@ private:
     std::shared_ptr<DevResult> res_;
 };
 
-// 设备总线主类：持有唯一设备线程 + 三条队列（safety_ / ops_ / poll_）。
-// Attach 必须在 Start 之前调用，attach 之后不得更换 FuelDevice 实例。
+// 设备总线主类：持有唯一的设备线程 + 三条队列（safety_ / ops_ / poll_），
+// 并持有唯一的 FuelDevice 实例（Build 时创建，Stop 后不销毁，析构时才释放）。
 class DevBus {
 public:
-    ~DevBus() { Stop(); }
-    DevBus() = default;
+    ~DevBus();          // 析构时才释放设备：Stop 之后仍允许上级遍历模块做收尾
+    DevBus();
     DevBus(const DevBus&) = delete;
     DevBus& operator=(const DevBus&) = delete;
 
-    void Attach(FuelDevice* dev) { dev_ = dev; }
+    // 创建待驱动的设备实例（进程内唯一）。必须在 LoadConfig/Open/Start 之前调用，
+    // 之后不得再换实例 —— 换设备只改这一处，上层无感。
+    bool Build(std::string& err);
+
+    // 给 Engine 的模块注册表用（LoadConfig / Open / Start / Stop / ActionNames 都走它），
+    // 也让 Engine 查重动作名。返回指针在 DevBus 存活期间有效。
+    module::DeviceModule* Module() const;
+
     bool Start(std::string& err);
     void Stop();
     std::shared_ptr<DevCall> Post(const DevRequest& r);
@@ -133,6 +150,15 @@ public:
     bool Busy() const { return busy_.load(); }
     std::string BusyInfo() const;       // "读寄存器 压力采集" 之类的可读描述
 
+    // 设备属性：由总线对外回答，上层只问总线，不持有设备对象。
+    // 还没 Build 时按仿真处理。
+    bool Simulate() const;
+    bool WriteEnabled() const;
+
+    // 动作表（唯一一份，归设备模块持有）。上层查动作名/描述一律走这里，
+    // 不许自己 new 一份 ActionMap。没 Build 时调用属于程序错误，会直接崩，不静默兜底。
+    const ActionMap& Actions() const;
+
 private:
     // 每条优先级队列的上限（格）；满了就拒收，请求方 Wait 收到 rejected，结果槽被 Abandon。
     static constexpr size_t kMaxQueuedRequests = 256;
@@ -140,7 +166,7 @@ private:
     std::shared_ptr<DevCall> Pop();
     void Push(std::shared_ptr<DevCall> c);
 
-    FuelDevice* dev_ = nullptr;
+    std::unique_ptr<FuelDevice> dev_;   // 本类独占：创建、驱动、释放都在这里
     std::thread th_;
     std::atomic<bool> running_{false};
     std::atomic<bool> busy_{false};

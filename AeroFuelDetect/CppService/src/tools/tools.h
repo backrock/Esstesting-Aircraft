@@ -15,6 +15,9 @@
 #include "device/modbus/modbus_tcp.h"
 #include "serial/serial_port.h"
 #include "device/plc/hostlink.h"
+// 命令行工具是"内部诊断"，允许直接看设备实现（PreviewFrame / CoordToPulse / FuelDevice）；
+// 业务层（Router / DetectFlow / Engine）不允许 include 这个头。
+#include "device/plc/fuel_device.h"
 #include "device/analog/modbus_rtu.h"
 #include "selftest.h"
 #include "util/fileio.h"

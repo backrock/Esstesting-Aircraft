@@ -18,10 +18,10 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include "device/plc/device_bus.h"
-#include "device/plc/fuel_device.h"
-#include "device/modbus/modbus_hub.h"
+#include "device/plc/device_bus.h"   // PLC 唯一入口（含 PlcOpResult / DeviceSnapshot 纯数据）
 #include "util/json_min.h"
+
+namespace modbus { class ModbusHub; }   // 以太网模块门面：这里只做前置声明，实现头留在 .cpp
 
 struct DetectData {
     long long timestamp = 0;

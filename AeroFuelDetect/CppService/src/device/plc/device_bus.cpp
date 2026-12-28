@@ -10,10 +10,37 @@
 //   由上层决定是否重发。这一点直接关系到"一条指令只写一次"，务必保持。
 // =============================================================================
 #include "device_bus.h"
+#include "fuel_device.h"      // 设备实现（帧/动作表/仿真）：只在本 .cpp 里出现，头文件里只前置声明
 #include "business/result_table.h"
 #include <chrono>
 
 namespace plc {
+
+DevBus::DevBus() = default;
+
+// 析构时才释放设备实例。Stop() 故意不 reset：Engine 停机顺序里"停总线线程"之后
+// 还要遍历模块做 Stop()（plc 那个模块就是这个实例），提前释放会拿到悬空指针。
+DevBus::~DevBus() {
+    Stop();
+    dev_.reset();
+}
+
+// 建唯一设备实例。上层只知道"总线里有个设备"，不知道它是 FuelDevice。
+bool DevBus::Build(std::string& err) {
+    if (dev_) return true;
+    dev_.reset(new FuelDevice());
+    if (!dev_) { err = "device bus: 设备实例创建失败"; return false; }
+    return true;
+}
+
+// 模块注册表要的那一份：LoadConfig/Open/Start/Stop/ActionNames 都作用在这个实例上。
+module::DeviceModule* DevBus::Module() const {
+    return dev_.get();
+}
+
+bool DevBus::WriteEnabled() const { return dev_ ? dev_->WriteEnabled() : false; }
+
+const ActionMap& DevBus::Actions() const { return dev_->Actions(); }
 
 // 等结果。超时后：未开始的请求标记为"已取消"，已开始的标记为"结果未知"。
 // 两种超时都不会杀掉设备线程，设备线程会继续把当前这一帧做完。
@@ -71,7 +98,7 @@ bool DevCall::Done() const {
 
 bool DevBus::Start(std::string& err) {
     if (running_.load()) return true;
-    if (!dev_) { err = "device bus: no FuelDevice attached"; return false; }
+    if (!dev_) { err = "device bus: 设备还没建（先调 Build）"; return false; }
     running_ = true;
     th_ = std::thread(&DevBus::Loop, this);
     return true;
@@ -209,6 +236,10 @@ std::string DevBus::BusyInfo() const {
     if (busyTag_.empty()) return busyKind_;
     return busyKind_ + "：" + busyTag_;
 }
+
+// 仿真标志在 LoadConfig 时一次定死、之后只读，所以这里直接读设备、不加锁。
+// 还没 Attach 设备时按仿真处理（跟原来 CommandRouter 的兜底一致）。
+bool DevBus::Simulate() const { return dev_ ? dev_->Simulate() : true; }
 
 std::shared_ptr<DevCall> DevBus::Post(const DevRequest& r) {
     auto c = std::make_shared<DevCall>(r);

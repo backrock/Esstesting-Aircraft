@@ -11,6 +11,7 @@
 //   - plcFailStreak_ 用于抑制刷屏：PLC 掉线时不每拍都打错误日志。
 // =============================================================================
 #include "detect_flow.h"
+#include "device/modbus/modbus_hub.h"   // 只在 .cpp 里用到它的实现（取 JSON / 是否在线）
 #include <algorithm>
 #include <chrono>
 #include <cstdio>

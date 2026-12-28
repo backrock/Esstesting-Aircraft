@@ -1,6 +1,9 @@
 #include "config/config_bundle.h"
 #include "core_engine.h"
 #include "business/result_table.h"
+// 设备门面在这里落地：头文件里只做前置声明，设备实现只在 .cpp 里出现。
+#include "device/plc/device_bus.h"
+#include "device/modbus/modbus_hub.h"
 #include <windows.h>
 #include <vector>
 #include "serial/serial_port.h"
@@ -51,9 +54,16 @@ CoreEngine& CoreEngine::Instance() {
 
 // 设备模块注册表：新加一个 COM 口/总线，只在这里多注册一行。
 // 顺序 = Load/Open/Start 顺序；Stop 时非 plc 模块先停，plc（串口）最后关。
+// 两个设备都是"门面自己管实现"：Engine 拿到的只是 DeviceModule*，看不到
+// fuel_device / modbus_tcp 的实现头（那些只在各自的 .cpp 里出现）。
 CoreEngine::CoreEngine() {
-    modules_.push_back(&dev_);      // COM2 / PLC
-    modules_.push_back(&modbus_);   // Modbus TCP
+    std::string buildError;
+    bus_.reset(new plc::DevBus());
+    if (bus_->Build(buildError)) {
+        modules_.push_back(bus_->Module());   // COM2 / PLC
+    }
+    modbus_.reset(new modbus::ModbusHub());
+    modules_.push_back(modbus_.get());        // 以太网模块（Modbus TCP）
 }
 
 CoreEngine::~CoreEngine() { Stop(); }
@@ -61,6 +71,9 @@ CoreEngine::~CoreEngine() { Stop(); }
 bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
     std::lock_guard<std::mutex> lk(apiMu_);
     if (running_.load()) return true;
+    // 门面没建好就直接失败：绝不"少一个模块还能降级跑"，那样现场会以为 PLC 只是没响应。
+    if (!bus_ || !bus_->Module()) { err = "device bus: 设备实例未建立（DevBus::Build 失败）"; return false; }
+    if (!modbus_) { err = "modbus hub: 未建立"; return false; }
 
     const std::string cfgPath = ResolveConfigPath(cfgPathHint);
     jsonx::Value cfg;
@@ -144,27 +157,27 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
     // 试验参数（原 IniSetting.ini）完全归 WPF：C++ 不读文件、也不再接收推送。
     // 报告与 Excel 全部由 WPF 生成，C++ 不再写任何 CSV。
 
-    router_.Init(&dev_, &flow_);
+    router_.Init(&flow_);
 
     // ---------------- 自动化模块接线 ----------------
-    // 设备线程：串口句柄从此只归它。auto / 采集 / 手动一律投请求，不再直连 dev_。
-    bus_.Attach(&dev_);
+    // 设备线程：串口句柄从此只归它。auto / 采集 / 手动一律投请求，不再直连设备。
+    // 设备实例在 DevBus::Build 时就建好了，这里只上线它的线程。
     {
         std::string busErr;
-        if (!bus_.Start(busErr)) {
+        if (!bus_->Start(busErr)) {
             Logger::Instance().Error("device bus start failed: " + busErr);
             return false;
         }
     }
     // 手动动作与采集轮询也改投队列：从这一刻起只有设备线程碰串口。
-    router_.SetBus(&bus_);
-    flow_.SetBus(&bus_);
+    router_.SetBus(bus_.get());
+    flow_.SetBus(bus_.get());
 
     // Ethernet I/O modules (Modbus TCP): 配置已由 ModbusHub::Init 读自己的 Modbus\config\modbus.json，
     // 这里只做接线 + 启动。引擎不再读界面写的任何文件（唯一来源就是 modbus.json，
     // 界面要改就改这一份，改完重启生效）。
     if (cfg.get("modbus_tcp").isObject()) {
-        flow_.SetModbus(&modbus_);
+        flow_.SetModbus(modbus_.get());
     }
 
     // 各模块起自己的线程（PLC 的线程是 DevBus，已在上面上线）。
@@ -189,8 +202,8 @@ bool CoreEngine::Start(const std::string& cfgPathHint, std::string& err) {
 
     flow_.AcquireStart();
     running_ = true;
-    Logger::Instance().Info("acquisition started (simulate=" + std::string(dev_.Simulate() ? "true" : "false") +
-                            ", write_enabled=" + std::string(dev_.WriteEnabled() ? "true" : "false") + ")");
+    Logger::Instance().Info("acquisition started (simulate=" + std::string(bus_->Simulate() ? "true" : "false") +
+                            ", write_enabled=" + std::string(bus_->WriteEnabled() ? "true" : "false") + ")");
     return true;
 }
 
@@ -202,7 +215,7 @@ void CoreEngine::Stop() {
     // 停机顺序不能换：先停分发线程（把未处理的任务判失效）→ 清空设备请求 →
     // 停各模块线程 → 停采集 → 关串口（plc 模块最后）。
     router_.StopDispatch();
-    bus_.Stop();
+    bus_->Stop();
     for (auto* m : modules_) {
         if (std::string(m->Name()) != "plc") m->Stop();
     }

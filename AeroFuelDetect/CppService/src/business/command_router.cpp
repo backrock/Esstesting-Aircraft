@@ -17,10 +17,10 @@
 //     例：4220 = 84.4 厘米（每厘米 50 单位）。这一条最容易弄错，改代码前先看 ParseWordDecimal。
 // =============================================================================
 #include "command_router.h"
+#include "device/plc/hostlink.h"   // 只为 omron::FormatWord（日志里的 4 位十六进制显示），不组帧
 #include "business/result_table.h"
 #include <sstream>
 #include "../core/message_def.h"
-#include "device/plc/hostlink.h"
 #include "../util/logger.h"
 
 using util::Logger;
@@ -117,11 +117,9 @@ bool WordFromDecimal(const jsonx::Value& v, unsigned int& out) {
 }
 } // namespace
 
-void CommandRouter::Init(plc::FuelDevice* dev, DetectFlow* flow) {
-    dev_ = dev;
+void CommandRouter::Init(DetectFlow* flow) {
     flow_ = flow;
-    // 动作表就是内置表，不再读任何配置（没有 actions.map 覆盖这条路）。
-    actions_.LoadDefaults();
+    // 动作表归设备模块独有：这里不再 LoadDefaults，查表统一用 Table()（SetBus 时取到）。
     // 2026-12-01: 自动时序（SequenceRunner）已整体删除。任何到点自动下发帧的机制都不存在了，
     // 写设备只剩一条路：外部显式发一个动作名（界面按钮或命令行 --io-on/--io-off/--act）。
 }
@@ -231,7 +229,7 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
     if (cmd == rpc::kWrite) {
         if (!allowRawWrite_)
             return ErrorReply("raw register write is diagnostic-only; restart with --allow-raw-write");
-        if (!dev_) return ErrorReply("device not initialised");
+        if (!bus_) return ErrorReply("device not initialised");
         bool okAddr = false, okVal = false;
         const std::string reg = req.get("reg").asString(req.get("D_Channel").asString(""));
         const unsigned int addr = ParseRegisterLiteral(reg, true, okAddr);
@@ -252,7 +250,7 @@ std::string CommandRouter::HandleRequest(const std::string& requestLine) {
     if (cmd == rpc::kBatch) {
         if (!allowRawWrite_)
             return ErrorReply("raw batch write is diagnostic-only; restart with --allow-raw-write");
-        if (!dev_) return ErrorReply("device not initialised");
+        if (!bus_) return ErrorReply("device not initialised");
         const std::string startText = req.get("start").asString(req.get("D_Channel1").asString("006E"));
         bool okAddr = false;
         const unsigned int addr = ParseRegisterLiteral(startText, true, okAddr);
@@ -357,7 +355,12 @@ plc::PlcOpResult CommandRouter::WriteWords(const std::string& tag, unsigned int 
 
 
 bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* content, jsonx::Value*) {
-    const plc::ActionSpec* sp = actions_.Find(name);
+    if (!table_) {
+        Logger::Instance().Warn("ACTION: action table not ready (device bus not built)");
+        ReportActionResult(false, 0, name, "-", "动作表未就绪（设备总线未建立）");
+        return false;
+    }
+    const plc::ActionSpec* sp = table_->Find(name);
     if (!sp) {
         Logger::Instance().Warn("ACTION: unknown act \"" + name + "\"");
         ReportActionResult(false, 0, name, "-", "unknown action name");
@@ -448,11 +451,11 @@ bool CommandRouter::ExecuteAct(const std::string& name, const jsonx::Value* cont
         // [排查期 2026-12-16] 关掉：现场口径为"除 50 字主读外一律不读"，回读是每条写后多一帧读。
         // 排查结束把 kVerifyAfterWrite 改回 true 即可恢复（代码保留）。
         constexpr bool kVerifyAfterWrite = false;
-        if (kVerifyAfterWrite && r.ok && dev_ && haveAddr) {
-            if (dev_->Simulate()) {
+        if (kVerifyAfterWrite && r.ok && haveAddr) {
+            if (bus_ && bus_->Simulate()) {
                 Log("回读跳过 " + sp->name + " D" + sp->reg + "：模拟模式");
             } else if (!(bus_ && bus_->Running())) {
-                // 总线已停：回读跳过，绝不在本线程直调 dev_ 读串口。
+                // 总线已停：回读跳过，绝不在本线程直调设备读串口。
                 Warn("回读跳过 " + sp->name + " D" + sp->reg + "：设备总线未运行");
             } else {
                 plc::DevResult d = bus_->Read("verify:" + sp->name, addr, sp->count);
@@ -605,7 +608,8 @@ jsonx::Value CommandRouter::ButtonState() const {
     // UI 只拿"能不能点、是不是仿真"两个事实：动作名与寄存器地址全在 C++，
     // 界面按固定按钮调用动作名，不需要清单，也不需要地址。
     v.set("run", flow_ ? flow_->TestRunning() : false);
-    v.set("simulate", dev_ ? dev_->Simulate() : true);
+    // 仿真标志问设备总线（总线没上线前按仿真处理），路由不再持有 FuelDevice。
+    v.set("simulate", bus_ ? bus_->Simulate() : true);
     return v;
 }
 
@@ -703,7 +707,11 @@ void CommandRouter::NoteSubmitted(const std::string& text) {
 
 void CommandRouter::HandleSubmittedAct(const std::string& name, const jsonx::Value* content,
                                        unsigned int token) {
-    const plc::ActionSpec* sp = actions_.Find(name);
+    if (!table_) {
+        ResultTable::Instance().Complete(token, false, 3, "动作表未就绪（设备总线未建立）", "", "", "");
+        return;
+    }
+    const plc::ActionSpec* sp = table_->Find(name);
     if (!sp) {
         Logger::Instance().Warn("ACTION: unknown act \"" + name + "\"");
         ResultTable::Instance().Complete(token, false, 3, "unknown action name: " + name, "", "", "");

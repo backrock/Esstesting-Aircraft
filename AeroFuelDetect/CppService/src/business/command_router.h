@@ -16,16 +16,18 @@
 #include "business/detect_flow.h"
 #include "device/device_module.h"
 #include "device/plc/device_bus.h"
-#include "device/plc/fuel_device.h"
 #include "util/json_min.h"
 
 class CommandRouter {
 public:
-    void Init(plc::FuelDevice* dev, DetectFlow* flow);
+    // 路由只管调度与动作名，不再持有 FuelDevice：设备属性（是否仿真、写开关等）
+    // 一律问设备总线 DevBus，避免路由依赖 plc 设备实现。
+    void Init(DetectFlow* flow);
 
     // 设备线程（DevBus）。所有读写都必须投队列，由它独占串口执行；
     // 总线没在跑就直接拒绝，绝不退回 dev_ 直调（那条备用写路径已删除）。
-    void SetBus(plc::DevBus* bus) { bus_ = bus; }
+    // 动作表跟着总线一起接过来：表归设备模块独有，路由只借指针，不再自己建一份。
+    void SetBus(plc::DevBus* bus) { bus_ = bus; table_ = bus ? &bus->Actions() : nullptr; }
 
     // 各设备模块的一行状态：快照里附加 "modules" 段（只做展示，扁平字段不变）。
     void SetModules(const std::vector<module::DeviceModule*>* m) { modules_ = m; }
@@ -81,13 +83,13 @@ private:
     void ReportActionResult(bool ok, int code, const std::string& act,
                             const std::string& target, const std::string& detail);
 
-    plc::FuelDevice* dev_ = nullptr;
     plc::DevBus* bus_ = nullptr;
     DetectFlow* flow_ = nullptr;
     const std::vector<module::DeviceModule*>* modules_ = nullptr;
     bool allowRawWrite_ = false;
 
-    plc::ActionMap actions_;
+    // 动作表：只借设备模块那一份（SetBus 时取），路由自己不持有实例。
+    const plc::ActionMap* table_ = nullptr;
 
     // 日志环：UI 轮询 "logs?since=<cursor>"，不推送。
     mutable std::mutex logMu_;
