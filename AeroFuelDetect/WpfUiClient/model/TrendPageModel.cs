@@ -1,5 +1,5 @@
 using WpfAppUI.Model;
-namespace WpfAppUI.Pages
+namespace WpfAppUI.Model
 {
     /// <summary>
     /// 曲线页自己的 VM：页面级选择（通道、数据源、Y 轴自适应、小看板高度、

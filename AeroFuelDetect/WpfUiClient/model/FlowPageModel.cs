@@ -1,5 +1,5 @@
 using WpfAppUI.Model;
-namespace WpfAppUI.Pages
+namespace WpfAppUI.Model
 {
     /// <summary>
     /// 两条自动化流程页共用的页面 VM：两页要显示的东西是同一套（实时值、平均值、

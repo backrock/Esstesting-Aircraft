@@ -1,5 +1,5 @@
 using WpfAppUI.Model;
-namespace WpfAppUI.Pages
+namespace WpfAppUI.Model
 {
     /// <summary>
     /// 主窗口自己的 VM：窗口底部状态栏那一排（设备状态 / 回读灯 / 提示 / 用时 / CSV 路径）

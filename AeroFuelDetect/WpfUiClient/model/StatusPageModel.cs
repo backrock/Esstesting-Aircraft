@@ -1,5 +1,5 @@
 using WpfAppUI.Model;
-namespace WpfAppUI.Pages
+namespace WpfAppUI.Model
 {
     /// <summary>
     /// 设备状态页自己的 VM：只引用它要显示的两块——实时值和状态栏。

@@ -101,7 +101,7 @@ namespace WpfAppUI.Control
         {
             var en = Localization.Lang.IsEnglish;
             int pre = 0, burnThermo = 0, burnHeat = 0;
-            if (DataContext is Pages.FlowPageModel page)
+            if (DataContext is FlowPageModel page)
             {
                 pre = Math.Max(0, page.Cond.CalPreBurnSeconds);
                 burnThermo = Math.Max(0, page.Cond.CalBurnSeconds);
