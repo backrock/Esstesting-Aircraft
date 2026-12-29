@@ -15,7 +15,7 @@ namespace WpfAppUI.Services
     ///   1) 本程序自己的 curve_*.csv：ts,pressure,temperature,flow
     ///   2) 采集会话文件：idx,timestamp_ms,...,run,t1_c,...,pressure,flow,plc_ok,...
     /// </summary>
-    public sealed class TrendCsvStore
+    public sealed class TrendCsvService
     {
         private const string Header = "ts,pressure,temperature,flow";
         private string _day = "";

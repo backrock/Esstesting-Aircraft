@@ -20,7 +20,7 @@ namespace WpfAppUI.Pages
     ///
     /// 数据源两种（页面上的「数据源」单选）：
     ///   live  实时：来自 AppHost.Trend 里 300ms 采集的环形缓冲（C++ 侧也是 300ms 一帧），只取 Modbus TCP 实测值；
-    ///   hist  历史：操作员选一个 CSV，由 TrendCsvStore 解析后画出来。
+    ///   hist  历史：操作员选一个 CSV，由 TrendCsvService 解析后画出来。
     /// 约定：
     ///   - 曲线只用 Modbus TCP 的工程值；串口（PLC DM）数值不进曲线；
     ///   - 无数据时显示「-- 无数据」（英文模式为 "no data"），不画假线；
@@ -232,7 +232,7 @@ namespace WpfAppUI.Pages
                     return;
                 }
 
-                // 历史曲线归 WPF：本程序的 curve_*.csv 与采集会话文件都由 TrendCsvStore 解析
+                // 历史曲线归 WPF：本程序的 curve_*.csv 与采集会话文件都由 TrendCsvService 解析
                 // （旧工程的 RYdata / 17 列台架文件已不再兼容，用户口径：不留兼容分支）。
                 var loaded = new List<TrendPointModel>();
                 var sourceLabel = "";

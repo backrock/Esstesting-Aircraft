@@ -1,8 +1,8 @@
 // =============================================================================
-// 段累加器（2026-12-14 v5，从 CoreBridge 搬出来）
+// 段累加器（2026-12-14 v5，从 BridgeService 搬出来）
 //
 // 谁在调用：流程的“后台事务”（SampleTestWork / ThermoCalWork），在它那一拍里
-// 从 FrameRing 取帧、喂进来。UI 线程一次都不碰它。
+// 从 FrameRingService 取帧、喂进来。UI 线程一次都不碰它。
 //
 // 它只做数字：一帧进 SampleAggregator → 满 1 秒出一行 → （仅温度段）从第 120 行起把秒均值累进
 // 热电偶均值累加器，段末结算一次 → 段结束只做定版：进/出水按段内窗口定值；不补不满一秒的残余行
@@ -14,10 +14,9 @@ using System;
 using System.Collections.Generic;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
-namespace WpfAppUI.Interop
+namespace WpfAppUI.Services
 {
-    internal sealed class SegmentSink
+    internal sealed class SegmentService
     {
         /// <summary>秒级聚合器（数字全在它里面）：T1~T7 秒均值、120 秒热电偶均值、段内进/出水累计。</summary>
         private readonly SampleAggregator _agg = new();
@@ -156,13 +155,13 @@ namespace WpfAppUI.Interop
             // 2026-12-18 起一律用真实水流量，不再用固定热容 SCANSHUC18）：
             //     Q[W] = ρ·C·V̇·(出水 − 进水) ≈ 69.745 × V̇[L/min] × ΔT
             //     q[kW/m²] = Q / A / 1000，A = 0.0151613 m²（铜管外表面）
-            // 实现只在 Interop\HeatCalc.cs 一处，顶部实时格与表格瞬时值都调它。
+            // 实现只在 Interop\HeatCalcService.cs 一处，顶部实时格与表格瞬时值都调它。
             //
             // 进水/出水任一读到 0、水流量读到 0：说明这一拍没给真值（换段、定位瞬间），
             // 不算，宁可出 "--"，也不出 (0−19) 这种假数。
             // ------------------------------------------------------------------
-            var heatRate = HeatCalc.Watts(waterRate, waterIn, waterOut);
-            var heatFlux = HeatCalc.FluxKwM2(heatRate);
+            var heatRate = HeatCalcService.Watts(waterRate, waterIn, waterOut);
+            var heatFlux = HeatCalcService.FluxKwM2(heatRate);
 
             // 报告表格的口径：只有样品段的行、且本段燃烧满 120 秒之后才进报告（第 120 行起，测试秒数从 1 起）。
             var inReport = _reportSegment && _agg.SegmentSeconds >= MinReportSeconds;

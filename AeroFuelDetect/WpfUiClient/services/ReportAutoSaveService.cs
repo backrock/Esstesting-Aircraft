@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
     /// <summary>
@@ -15,9 +14,9 @@ namespace WpfAppUI.Services
     ///   热电偶校准 / 样品测试 → 只要有数据就同时出数据 Excel + 检测报告（同一模板）；
     ///   中途停止 / 关火 / 异常照样出，不再要求流程跑完 Done；一行数据都没有才两个都不出。
     ///   报告里的平均值用界面冻结的 T1..T7 + AVG，不另算。
-    /// 触发点有三个：流程结束、回原点、手动关火（都由 CoreBridge / TestFlowEngine 送进来）。
+    /// 触发点有三个：流程结束、回原点、手动关火（都由 BridgeService / FlowEngineService 送进来）。
     /// </summary>
-    public sealed class ReportAutoSaver
+    public sealed class ReportAutoSaveService
     {
         private int _busy;
         private readonly LiveValuesModel _live;
@@ -32,7 +31,7 @@ namespace WpfAppUI.Services
         private readonly StatusBarModel _status;
         private readonly TrendFeedModel _trend;
 
-        public ReportAutoSaver(LiveValuesModel live, AverageModel avgMain, AverageModel avgTemp,
+        public ReportAutoSaveService(LiveValuesModel live, AverageModel avgMain, AverageModel avgTemp,
                                AverageModel avgHeat, PositioningModel Pos, BasicInfoModel basic,
                                ConditionsModel cond, FlowRowsModel flows,
                                StatusBarModel status, TrendFeedModel trend)
@@ -150,11 +149,11 @@ namespace WpfAppUI.Services
                 if (!withReport || reportRows.Count == 0)
                 {
                     _status.AppendLog(reportRows.Count == 0
-                        ? $"报告表格无数据（燃烧不足 {Interop.SegmentSink.MinReportSeconds} 秒），按要求不出检测报告（过程数据仍在实例 raw.json 里）。"
+                        ? $"报告表格无数据（燃烧不足 {Services.SegmentService.MinReportSeconds} 秒），按要求不出检测报告（过程数据仍在实例 raw.json 里）。"
                         : "中途停止：按要求不出检测报告（过程数据仍在实例 raw.json 里）。");
                     // 样品流程该出报告却没有数据 = 报告不完整，这条试验判异常（不是已完成）。
                     if (withReport && mode == "sample" && reportRows.Count == 0)
-                        AppHost.Current.Runs.FlagReportIncomplete(runId, $"报告表格无数据（样品段燃烧不足 {Interop.SegmentSink.MinReportSeconds} 秒）");
+                        AppHost.Current.Runs.FlagReportIncomplete(runId, $"报告表格无数据（样品段燃烧不足 {Services.SegmentService.MinReportSeconds} 秒）");
                     return;
                 }
 

@@ -10,7 +10,6 @@ using WpfAppUI.Services;
 using WpfAppUI.Model;
 using WpfAppUI.Pages;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Pages
 {
     /// <summary>

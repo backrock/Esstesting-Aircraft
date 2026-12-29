@@ -1,5 +1,5 @@
 // =============================================================================
-// LiveValuesModel：界面上“实时值”这一块（页面只读，写的人只有 CoreBridge）
+// LiveValuesModel：界面上“实时值”这一块（页面只读，写的人只有 BridgeService）
 //   T1..T9 / WaterIn / WaterOut / WaterRate / HeatRate / HeatFlux /
 //   Pressure / FluidTemp / Flow，以及全部 *Display 占位逻辑（无值显示 "--"）。
 // 三条曲线页顶部的网口 I/O 数值（TrendP/T/F）及其文字也在这里，
@@ -31,7 +31,7 @@ namespace WpfAppUI.Model
         private double _t7; public double T7 { get => _t7; set { if (Set(ref _t7, value)) OnPropertyChanged(nameof(T7Display)); } }
         // 进水 / 出水就这一组字段：PLC 的 DM0007 / DM0008（×0.1），设备侧每秒更新一个字。
         // 原来还各有一份 T8 / T9 只给帧环转发，值与这里完全一样，2026-12-29 合并掉：
-        // 帧环在 CoreBridge 里用同一帧的局部量取数，界面这两格也只读这里，不再有第二份。
+        // 帧环在 BridgeService 里用同一帧的局部量取数，界面这两格也只读这里，不再有第二份。
         // 写者两个、值同源：每帧跟 PLC 通道（待机、还没出秒行时也有值），每秒再被采样行校正一次。
         // 不跟 PlcOk 联动：换段、定位时串口忙会瞬时断，保持上一个值比刷成 “--” 有用。
         private double _waterIn = double.NaN;

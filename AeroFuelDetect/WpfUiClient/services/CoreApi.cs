@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace WpfAppUI.Interop
+namespace WpfAppUI.Services
 {
     /// <summary>
     /// Direct in-process calls into CommonLib.dll.

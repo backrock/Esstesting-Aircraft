@@ -81,7 +81,7 @@ namespace WpfAppUI.Controls
                 return (false, 0, $"探针[{moment}] 读取 DM0018 失败：快照里没有 status_limit_raw。");
 
             var raw = rawElement.GetInt32();
-            var digits = Interop.PlcCoord.Digits(raw);
+            var digits = Services.PlcCoordService.Digits(raw);
             var d1 = digits[0];   // 千位 -> 样品
             var d2 = digits[1];   // 百位 -> 热流
             var d3 = digits[2];   // 十位 -> 温度

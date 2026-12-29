@@ -6,7 +6,6 @@ using System.Windows.Threading;
 using WpfAppUI.Navigation;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Pages
 {
     /// <summary>

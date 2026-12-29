@@ -21,14 +21,12 @@
 // 步号与 FlowDefinitionsModel 里的显示表一一对应（那边只管文字和总步数，不管顺序）。
 // =============================================================================
 using System.Threading;
-using WpfAppUI.Interop;
 using WpfAppUI.Services;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
-    internal sealed class PageSampleRunWork : PageWorkBase
+    internal sealed class PageSampleRunWork : PageWorkService
     {
         /// <summary>本品流程总步数（含第 1 步“开始试验”，它在 Start 里已经下发）。</summary>
         internal const int StepCount = 18;
@@ -36,9 +34,9 @@ namespace WpfAppUI.Services
         protected override string FlowId => "MAIN";
         protected override int PerStepLimit => StepCount;
 
-        internal PageSampleRunWork(CoreApi core, CoreBridge bridge, ConditionsModel cond,
+        internal PageSampleRunWork(CoreApi core, BridgeService bridge, ConditionsModel cond,
                                 FlowRowsModel flows, StatusBarModel status,
-                                ModeWatchModel watch, FlowState state)
+                                ModeWatchModel watch, FlowStateService state)
             : base(core, bridge, cond, flows, status, watch, state)
         {
         }

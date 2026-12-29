@@ -18,7 +18,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Hmi.Themes;
 using WpfAppUI.Localization;
-using WpfAppUI.Interop;
+using WpfAppUI.Services;
 
 namespace WpfAppUI.Shell
 {
@@ -28,7 +28,7 @@ namespace WpfAppUI.Shell
         public bool Confirmed { get; set; }
 
         /// <summary>展示“正在关闭”模态窗并把收尾结果回给窗口。</summary>
-        public void ShowWaitingWindow(Window owner, CoreBridge bridge, Action onFinished)
+        public void ShowWaitingWindow(Window owner, BridgeService bridge, Action onFinished)
         {
             // 这个窗只等收尾，不给关闭按钮：关不关只由收尾结果决定。
             var dlg = new DialogFrame(Lang.IsEnglish ? "Closing" : "正在关闭", showCloseButton: false)

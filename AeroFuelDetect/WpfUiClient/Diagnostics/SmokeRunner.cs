@@ -146,7 +146,7 @@ namespace WpfAppUI.Diagnostics
                 string expectedLastTick = "";
                 if (!string.IsNullOrEmpty(historyFile))
                 {
-                    // 曲线文件解析全在 WPF（TrendCsvStore），不再调 C++。
+                    // 曲线文件解析全在 WPF（TrendCsvService），不再调 C++。
                     var histPoints = new List<TrendPointModel>();
                     var histSource = "";
                     var histError = "";

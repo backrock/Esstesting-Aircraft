@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // ExpHeadBinder：把 UiExpHead（试验页头卡）接到当前试验的实时数据上
 //
 //   页头卡本身是纯视图控件：只吃依赖属性、点击只抛 TabClicked，不读任何业务状态。
@@ -46,8 +46,8 @@ namespace WpfAppUI.Controls.Ui
             var binder = new ExpHeadBinder(head, item);
             head.ActiveTab = activeTab;
             binder.Refresh();
-            // 1 秒心跳走全局 TickHub：样品名称等是操作员刚填的值，页头要尽快跟上（值不变时 Set 自动跳过，不重绘）。
-            binder._tick = Services.TickHub.Current.Subscribe(binder.Refresh);
+            // 1 秒心跳走全局 TickService：样品名称等是操作员刚填的值，页头要尽快跟上（值不变时 Set 自动跳过，不重绘）。
+            binder._tick = Services.TickService.Current.Subscribe(binder.Refresh);
             Lang.Changed += binder._onLangChange;
             return binder;
         }

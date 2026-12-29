@@ -9,12 +9,11 @@ using WpfAppUI.Services;
 using WpfAppUI.Model;
 using WpfAppUI.Pages;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Pages
 {
     /// <summary>
     /// 旧 Form1B：十项测试基本信息。现场手填后点“保存”写回 IniSetting.ini
-    /// （键 SCANSHUC1..10，语义按旧 Form1B.cs），下次启动 CoreBridge 自动带入；
+    /// （键 SCANSHUC1..10，语义按旧 Form1B.cs），下次启动 BridgeService 自动带入；
     /// 报告生成时由 ReportService 取 AppHost.BasicInfo，直接写进 检测报告.xlsx。
     ///
     /// 2026-12-23：九项“试验边界条件”（SCANSHUC21..29）从样品测试 / 热流校准 / 热电偶校准
@@ -56,7 +55,7 @@ namespace WpfAppUI.Pages
                 ExpHead.TabClicked += OnExpTab;
                 _expHead?.Dispose();
                 _expHead = ExpHeadBinder.Attach(ExpHead, _item, "info");
-                // 检测依据的“统一成国标”已在 CoreBridge 载入 ini 时做一次（见 CoreBridge.cs），
+                // 检测依据的“统一成国标”已在 BridgeService 载入 ini 时做一次（见 BridgeService.cs），
                 // 本页不再重复写值，只保证下拉回显与保存写回用的是同一份内存值。
             };
             Unloaded += (_, _) =>

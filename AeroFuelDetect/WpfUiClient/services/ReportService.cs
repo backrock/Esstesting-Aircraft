@@ -4,12 +4,11 @@ using System.Diagnostics;
 using System.IO;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
     /// <summary>
     /// Excel 与检测报告全部归 WPF：数据源就是界面每秒平均出来的一行行（SampleRowModel），
-    /// 不读 C++ 的任何 CSV。写 Excel 走 ExcelReportWriter（进程内 STA 线程 + 复用同一个隐藏 Excel），
+    /// 不读 C++ 的任何 CSV。写 Excel 走 ExcelReportService（进程内 STA 线程 + 复用同一个隐藏 Excel），
     /// 不再起 pwsh 进程跑 make_report.ps1 —— 那份脚本保留当命令行工具，程序里不再调用。
     ///
     /// 五种口径（与现场一致）：
@@ -101,7 +100,7 @@ namespace WpfAppUI.Services
 
                 // 全部进程内直写 Excel：复用同一个隐藏 Excel 实例，数据整块写，不逐格跨进程拷贝。
                 (bool Ok, string Error) res;
-                var writer = ExcelReportWriter.Instance;
+                var writer = ExcelReportService.Instance;
                 if (mode is "data" or "thermo" or "heat")
                     res = writer.WriteSimpleTableAsync(rows, mode, outPath).GetAwaiter().GetResult();
                 else if (mode is "sample" or "cal" or "heatreport")

@@ -1,13 +1,13 @@
 // =============================================================================
 // AppHost：进程内唯一的服务容器（不是“状态大杂烩”，只是装配点）
 //
-// 以前这些服务都是 static 工具类（CoreApi 的调用队列/命令槽、UiLogFile 的常开句柄、
-// TrendCsvStore 的按天游标、ReportAutoSaver 的防重入标志、ThemeHelper、Nav 的当前页、
-// TestFlowEngine 的单例），状态挂在进程上，谁都能改、谁也不知道谁改的。
+// 以前这些服务都是 static 工具类（CoreApi 的调用队列/命令槽、LogService 的常开句柄、
+// TrendCsvService 的按天游标、ReportAutoSaveService 的防重入标志、ThemeHelper、Nav 的当前页、
+// FlowEngineService 的单例），状态挂在进程上，谁都能改、谁也不知道谁改的。
 // 现在统一收进这一份实例：可变状态全部是实例字段，进程里只有一份。
 //
 // 运行时数据按“谁写谁读”拆成八个窄模型，各自一份、各自发通知，互相不转发：
-//   Live   —— 实时值（只读显示），写的人只有 CoreBridge
+//   Live   —— 实时值（只读显示），写的人只有 BridgeService
 //   Avg    —— 120 s 平均值 / 秒平均
 //   Pos    —— ini 环境值、定位坐标、基本信息表
 //   Cond   —— 试验条件、时长、边界条件、曲线轴范围
@@ -20,12 +20,10 @@
 // 取用方式：AppHost.Current —— 只是个"取当前实例"的无状态访问器（等价于
 // Application.Current 的用法），不保存任何状态。
 // =============================================================================
-using WpfAppUI.Interop;
-using WpfAppUI.Navigation;
 using WpfAppUI.Services;
+using WpfAppUI.Navigation;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
 namespace WpfAppUI
 {
     public sealed class AppHost
@@ -39,22 +37,22 @@ namespace WpfAppUI
         public UiCommandRunner Ui { get; }
 
         /// <summary>界面日志落盘（常开句柄、按天滚动）。</summary>
-        public UiLogFile Log { get; }
+        public LogService Log { get; }
 
         /// <summary>曲线 CSV 追加与历史读取。</summary>
-        public TrendCsvStore Curves { get; }
+        public TrendCsvService Curves { get; }
 
         /// <summary>试验结束自动导出，防重入标志在实例里。</summary>
-        public ReportAutoSaver Saver { get; }
+        public ReportAutoSaveService Saver { get; }
 
         /// <summary>试验实例（TestRunModel）存储与索引：run.json + raw.json（按段分块），列表/工作台的数据源。</summary>
-        public RunStore Runs { get; }
+        public RunService Runs { get; }
 
         /// <summary>主题切换，当前主题名在实例里。</summary>
         public ThemeHelper Theme { get; }
 
-        /// <summary>试验流程引擎（唯一一份编排器，不再有 TestFlowEngine.Instance）。</summary>
-        public TestFlowEngine Engine { get; }
+        /// <summary>试验流程引擎（唯一一份编排器，不再有 FlowEngineService.Instance）。</summary>
+        public FlowEngineService Engine { get; }
 
         /// <summary>导航状态：当前页/查询串/宿主窗口（页面在 Frame 里保活，不靠静态保存）。</summary>
         public Nav Nav { get; }
@@ -79,13 +77,13 @@ namespace WpfAppUI
         public TrendFeedModel Trend { get; }
 
         /// <summary>取数桥：快照、段累加器、采集状态都在它里面（依赖上面那些模型，自己不存数据）。</summary>
-        public CoreBridge Bridge { get; }
+        public BridgeService Bridge { get; }
 
         public AppHost()
         {
             Core = new CoreApi();
-            Log = new UiLogFile();
-            Curves = new TrendCsvStore();
+            Log = new LogService();
+            Curves = new TrendCsvService();
             Theme = new ThemeHelper();
             Nav = new Nav();
 
@@ -110,14 +108,14 @@ namespace WpfAppUI
             Trend = new TrendFeedModel();
 
             Ui = new UiCommandRunner(Core);
-            Bridge = new CoreBridge(Core, Live, AvgMain, AvgTemp, AvgHeat, TopMain, TopTemp, TopHeat,
+            Bridge = new BridgeService(Core, Live, AvgMain, AvgTemp, AvgHeat, TopMain, TopTemp, TopHeat,
                                     Pos, BasicInfo, Cond, Flows, Status, Watch, Trend);
-            Engine = new TestFlowEngine(Core, Bridge, Cond, Flows, Status, Watch);
-            Saver = new ReportAutoSaver(Live, AvgMain, AvgTemp, AvgHeat, Pos, BasicInfo, Cond, Flows, Status, Trend);
+            Engine = new FlowEngineService(Core, Bridge, Cond, Flows, Status, Watch);
+            Saver = new ReportAutoSaveService(Live, AvgMain, AvgTemp, AvgHeat, Pos, BasicInfo, Cond, Flows, Status, Trend);
 
             // 试验实例存储：冷启动扫一次恢复历史；之后运行期全靠程序内调用 + Changed 事件。
             // 引擎启动成功只认 MAIN（样品测试）建/转实例，校准两条流程不建实例。
-            Runs = new RunStore(Flows, Pos, BasicInfo, Cond, Status);
+            Runs = new RunService(Flows, Pos, BasicInfo, Cond, Status);
             Runs.Load();
             Engine.FlowStarted += id => Runs.BeginIfSample(id);
         }

@@ -1,5 +1,5 @@
-﻿// =============================================================================
-// 快照字段解析（原 CoreBridge.cs 的 tolerant JSON helpers，2026-12-14 拆出）
+// =============================================================================
+// 快照字段解析（原 BridgeService.cs 的 tolerant JSON helpers，2026-12-14 拆出）
 //
 // 纯函数：只读 JsonElement，不碰 VM、不碰状态、不碰设备。
 // 曲线源摘要、状态字文案、通道取值都在这里，改解析口径不用进桥接层。
@@ -10,9 +10,9 @@ using System.Globalization;
 using System.Text.Json;
 using WpfAppUI.Localization;
 
-namespace WpfAppUI.Interop
+namespace WpfAppUI.Services
 {
-    internal static class SnapshotMapper
+    internal static class SnapshotService
     {
         public static double GetDouble(JsonElement e, string name, double def)
         {

@@ -46,8 +46,8 @@ namespace WpfAppUI.Model
         public const int RawCapacity = 20000;
 
         /// <summary>
-        /// 每秒一条全过程行追加进来时同步抛一次（UI 线程）。试验实例（RunStore）挂在 MAIN 这张表上，
-        /// 把行按段追加进该次试验的 raw.json；界面看板另走 CoreBridge.RowTap，互不占用。
+        /// 每秒一条全过程行追加进来时同步抛一次（UI 线程）。试验实例（RunService）挂在 MAIN 这张表上，
+        /// 把行按段追加进该次试验的 raw.json；界面看板另走 BridgeService.RowTap，互不占用。
         /// </summary>
         public event System.Action<SampleRowModel>? RawRowAppended;
 

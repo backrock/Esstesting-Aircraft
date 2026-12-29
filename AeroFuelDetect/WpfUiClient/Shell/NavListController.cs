@@ -276,7 +276,7 @@ namespace WpfAppUI.Shell
                 "Settings page is not built yet (language / theme live on the Diagnostics page)."));
         }
 
-        /// <summary>试验列表角标：试验实例数（RunStore.Items，内存真源）。老的 RYDATA 文件数口径已废弃。</summary>
+        /// <summary>试验列表角标：试验实例数（RunService.Items，内存真源）。老的 RYDATA 文件数口径已废弃。</summary>
         private static int CountRuns()
         {
             try { return AppHost.Current.Runs.Items.Count; }

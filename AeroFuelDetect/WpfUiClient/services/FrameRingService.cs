@@ -1,6 +1,6 @@
 using System;
 
-namespace WpfAppUI.Interop
+namespace WpfAppUI.Services
 {
     /// <summary>
     /// 流程循环要用的那一帧：只留“记录口径”用得到的字段，不存 JSON、不存状态字、不存 AR 报文。
@@ -39,7 +39,7 @@ namespace WpfAppUI.Interop
     /// 满了覆盖最老的并记 dropped，取数时带回给调用方打日志——宁可标丢帧，也不能悄悄少算。
     /// 锁内只做索引与一次数组拷贝，不做任何运算、不做序列化。
     /// </summary>
-    internal sealed class FrameRing
+    internal sealed class FrameRingService
     {
         /// <summary>默认容量：3.3 帧/秒 × 180 秒 ≈ 600 帧，约 60 KB。</summary>
         public const int DefaultCapacity = 600;
@@ -50,7 +50,7 @@ namespace WpfAppUI.Interop
         private int _count;      // 当前条数
         private long _dropped;   // 从上一次取数以来被覆盖丢失的条数
 
-        public FrameRing(int capacity = DefaultCapacity)
+        public FrameRingService(int capacity = DefaultCapacity)
         {
             if (capacity < 8) capacity = 8;
             _buf = new SampleFrameModel[capacity];

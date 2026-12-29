@@ -1,7 +1,7 @@
 // =============================================================================
 // 主窗口（窗口层，只做四件事）
 //   1. 装配：服务容器（AppHost）、主题接管（WindowChromeFix）、外壳（AppShell.Init）；
-//   2. 一个 300 ms 的采样泵（CoreBridge.PullAsync）；
+//   2. 一个 300 ms 的采样泵（BridgeService.PullAsync）；
 //   3. 关窗收尾（ShutdownCoordinator）；
 //   4. --smoke 无人值守自检。
 //

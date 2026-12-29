@@ -23,18 +23,18 @@ namespace WpfAppUI.Services
     /// 口径与 make_report.ps1 完全一致（逐格对位、同一组数值、同一套删行/图表修正），
     /// ps1 保留不动，作为命令行工具和兜底：本类抛异常时 ReportService 会回落到 ps1。
     /// </summary>
-    public sealed class ExcelReportWriter : IDisposable
+    public sealed class ExcelReportService : IDisposable
     {
         private static readonly object Gate = new();
-        private static ExcelReportWriter? _instance;
+        private static ExcelReportService? _instance;
 
         /// <summary>全局单例：整个程序复用同一个隐藏 Excel 实例。</summary>
-        public static ExcelReportWriter Instance
+        public static ExcelReportService Instance
         {
             get
             {
                 if (_instance != null) return _instance;
-                lock (Gate) return _instance ??= new ExcelReportWriter();
+                lock (Gate) return _instance ??= new ExcelReportService();
             }
         }
 
@@ -43,7 +43,7 @@ namespace WpfAppUI.Services
         private System.Windows.Threading.Dispatcher? _disp;   // 只在 _thread 上创建
         private dynamic? _app;          // 只在 _thread 上创建/使用/释放
 
-        private ExcelReportWriter()
+        private ExcelReportService()
         {
             _thread = new Thread(Loop)
             {
@@ -352,7 +352,7 @@ namespace WpfAppUI.Services
                     double heatOut = cOut > 0 ? allOut / cOut : double.NaN;
 
                     // 热流速率：直接取每秒那一行里已经按真实物理量算好的 HeatRate
-                    // （Q = ρ·C·V̇·ΔT ≈ 69.745 × 真实水流量 × ΔT，见 Interop\HeatCalc.cs），
+                    // （Q = ρ·C·V̇·ΔT ≈ 69.745 × 真实水流量 × ΔT，见 Interop\HeatCalcService.cs），
                     // 不再用固定热容系数 227 乘温差（2026-12-28 起彻底去掉 SCANSHUC18）。
                     // 0 当假值（没流动 / 没温差那一拍），不参与平均；窗口里一个有效值都没有就返回 NaN，格子留空。
                     double MeanHeatRate(int from, int to)

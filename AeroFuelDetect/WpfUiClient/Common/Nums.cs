@@ -26,7 +26,7 @@ namespace WpfAppUI.Common
         /// <summary>热流速率、热通量：两位小数。</summary>
         public static string Heat(double value) => Finite(value) ? value.ToString("F2", Inv) : Empty;
 
-        /// <summary>流量、角度、坐标：一位小数（坐标是 plc::PlcCoord 换算完的工程量，不带单位后缀）。</summary>
+        /// <summary>流量、角度、坐标：一位小数（坐标是 plc::PlcCoordService 换算完的工程量，不带单位后缀）。</summary>
         public static string Flow(double value) => Finite(value) ? value.ToString("F1", Inv) : Empty;
 
         private static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);

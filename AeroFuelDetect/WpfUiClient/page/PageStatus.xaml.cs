@@ -49,8 +49,8 @@ namespace WpfAppUI.Pages
             // 进页先把日志铺满一次，再按秒增量追加。
             RebuildLog();
             UpdateLeds();
-            // 1 秒心跳走全局 TickHub（原来这一页自己开一个 DispatcherTimer）。
-            _tick ??= Services.TickHub.Current.Subscribe(OnTick);
+            // 1 秒心跳走全局 TickService（原来这一页自己开一个 DispatcherTimer）。
+            _tick ??= Services.TickService.Current.Subscribe(OnTick);
             Dispatcher.BeginInvoke(new Action(() => RootScroll.ScrollToTop()),
                                    DispatcherPriority.Background);
         }

@@ -1,5 +1,5 @@
 // =============================================================================
-// CoreBridge：WPF 与 CommonLib.dll 之间唯一的"取数桥"
+// BridgeService：WPF 与 CommonLib.dll 之间唯一的"取数桥"
 //
 // 职责：
 //   1) 启动 DLL 引擎（CoreApi 实例启动），把初始 state/config/ini 灌进八个窄模型；
@@ -21,19 +21,18 @@ using System.Globalization;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
-using static WpfAppUI.Interop.SnapshotMapper;
+using static WpfAppUI.Services.SnapshotService;
 using WpfAppUI.Services;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
-namespace WpfAppUI.Interop
+namespace WpfAppUI.Services
 {
     /// <summary>
     /// Pulls live data out of CommonLib.dll into the shared view model.
     /// The UI is a pure consumer: it polls the DLL every three seconds, it does not
     /// subscribe to anything and it never computes a register or a frame.
     /// </summary>
-    public sealed class CoreBridge
+    public sealed class BridgeService
     {
         private long _logCursor;
         private bool _started;
@@ -47,8 +46,8 @@ namespace WpfAppUI.Interop
         /// <summary>本轮收尾是否“只存数据、不出报告”（样品测试中途停止）。run 位/关火这些余波
         /// 也要沿用同一口径，否则停止之后还会补出一份报告。</summary>
         private bool _runOnlyData;
-        private readonly FrameRing _frameRing = new();
-        internal FrameRing Frames => _frameRing;
+        private readonly FrameRingService _frameRing = new();
+        internal FrameRingService Frames => _frameRing;
         internal int TakeFrames(out SampleFrameModel[] frames, out long dropped)
             => _frameRing.Take(out frames, out dropped);
 
@@ -97,7 +96,7 @@ namespace WpfAppUI.Interop
         private readonly ModeWatchModel _watch;
         private readonly TrendFeedModel _trend;
 
-        public CoreBridge(CoreApi core, LiveValuesModel live,
+        public BridgeService(CoreApi core, LiveValuesModel live,
                           AverageModel avgMain, AverageModel avgTemp, AverageModel avgHeat,
                           FlowTopModel topMain, FlowTopModel topTemp, FlowTopModel topHeat,
                           PositioningModel Pos, BasicInfoModel basic, ConditionsModel cond, FlowRowsModel flows,
@@ -453,9 +452,9 @@ namespace WpfAppUI.Interop
                 _live.WaterOut = frameWaterOut;
                 // 热流速率 / 热通量就在这一处算：只依赖“当前水流量 + 进/出水”，与上面两格同一节拍、
                 // 同一来源，待机也有值，不会出现“水温有数、热流却是 --”的口径分裂。
-                // 算法实现只在 Interop\HeatCalc.cs 一处；报告那一份由 SegmentSink 按秒行自己算，互不影响。
-                _live.HeatRate = HeatCalc.Watts(_live.WaterRate, frameWaterIn, frameWaterOut);
-                _live.HeatFlux = HeatCalc.FluxKwM2(_live.HeatRate);
+                // 算法实现只在 Interop\HeatCalcService.cs 一处；报告那一份由 SegmentService 按秒行自己算，互不影响。
+                _live.HeatRate = HeatCalcService.Watts(_live.WaterRate, frameWaterIn, frameWaterOut);
+                _live.HeatFlux = HeatCalcService.FluxKwM2(_live.HeatRate);
                 _status.O2 = GetDouble(ch, "o2_pct", _status.O2);
                 _status.CO = GetDouble(ch, "co_ppm", _status.CO);
             }

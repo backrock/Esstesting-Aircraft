@@ -6,14 +6,12 @@
 // 2026-12-18 从原来的合并 CAL 流程拆出；合并流程与“继续热流 / 回原点 / 停止”等待选择一并删除。
 // =============================================================================
 using System.Threading;
-using WpfAppUI.Interop;
 using WpfAppUI.Services;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
-    internal sealed class PageTempCalWork : PageWorkBase
+    internal sealed class PageTempCalWork : PageWorkService
     {
         /// <summary>本流程总步数（含第 1 步“开始试验”，它在 Start 里已经下发）。</summary>
         internal const int StepCount = 6;
@@ -21,9 +19,9 @@ namespace WpfAppUI.Services
         protected override string FlowId => "TEMP";
         protected override int PerStepLimit => StepCount;
 
-        internal PageTempCalWork(CoreApi core, CoreBridge bridge, ConditionsModel cond,
+        internal PageTempCalWork(CoreApi core, BridgeService bridge, ConditionsModel cond,
                                  FlowRowsModel flows, StatusBarModel status,
-                                 ModeWatchModel watch, FlowState state)
+                                 ModeWatchModel watch, FlowStateService state)
             : base(core, bridge, cond, flows, status, watch, state)
         {
         }

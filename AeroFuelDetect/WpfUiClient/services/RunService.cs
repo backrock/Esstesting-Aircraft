@@ -1,5 +1,5 @@
 // =============================================================================
-// RunStore：试验实例的存储与索引（2026-12-24 试验对象化 批 0）
+// RunService：试验实例的存储与索引（2026-12-24 试验对象化 批 0）
 //
 // 一个实例一个目录：bin\Ui\data\runs\<runId>\
 //   run.json    元数据（原子写：先落 .tmp 再 rename，断电不会留半截文件）
@@ -26,10 +26,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
-    public sealed class RunStore
+    public sealed class RunService
     {
         /// <summary>过程数据目录：bin\Ui\data\runs（整目录不入 git，见仓库 .gitignore）。</summary>
         public static string RunsDir => Path.Combine(AppContext.BaseDirectory, "Ui", "data", "runs");
@@ -59,7 +58,7 @@ namespace WpfAppUI.Services
         /// <summary>整份落盘的最短间隔（毫秒）：运行中不必每秒重写整份文件。</summary>
         private const int RawFlushMs = 5000;
 
-        public RunStore(FlowRowsModel flows, PositioningModel Pos, BasicInfoModel basic,
+        public RunService(FlowRowsModel flows, PositioningModel Pos, BasicInfoModel basic,
                         ConditionsModel cond, StatusBarModel status)
         {
             _flows = flows;
@@ -228,7 +227,7 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>
-        /// 流程收尾（CoreBridge.RequestExport 的两个分支都调这里）。
+        /// 流程收尾（BridgeService.RequestExport 的两个分支都调这里）。
         /// 只认 MAIN；关火那次导出时流程还在跑，跳过，等真正结束那一次再收。
         /// </summary>
         public void NotifyFlowFinished(string reason)

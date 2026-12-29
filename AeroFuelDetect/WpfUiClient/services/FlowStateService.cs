@@ -1,8 +1,8 @@
 // =============================================================================
-// 流程可变状态（原 TestFlowEngine.cs 的一部分，2026-12-14 拆出）
+// 流程可变状态（原 FlowEngineService.cs 的一部分，2026-12-14 拆出）
 //
 // 只装“会变的东西”：相位、步号、计时起点、Gate 人工放行、等待选择的握手。
-// 一把锁 `Mu` 管全部字段；执行循环（FlowRunner）和门面（TestFlowEngine）都锁它。
+// 一把锁 `Mu` 管全部字段；执行循环（FlowRunner）和门面（FlowEngineService）都锁它。
 // 不碰 CoreApi、不碰任何 VM，所以状态机可以脱离设备单独验证。
 // =============================================================================
 using System;
@@ -11,10 +11,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
-    internal sealed class FlowState
+    internal sealed class FlowStateService
     {
         internal readonly object Mu = new();
 

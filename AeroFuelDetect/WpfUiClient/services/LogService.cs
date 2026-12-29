@@ -12,7 +12,7 @@ namespace WpfAppUI.Services
     /// 写失败一律吞掉：日志不能反过来影响界面。
     /// 句柄、锁、当前日期都是这一份实例的状态（AppHost.Log），不是进程级静态。
     /// </summary>
-    public sealed class UiLogFile
+    public sealed class LogService
     {
         private readonly object _gate = new();
         private StreamWriter? _writer;

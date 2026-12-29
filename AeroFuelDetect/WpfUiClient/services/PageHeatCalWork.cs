@@ -7,14 +7,12 @@
 // 2026-12-18 从原来的合并 CAL 流程拆出。
 // =============================================================================
 using System.Threading;
-using WpfAppUI.Interop;
 using WpfAppUI.Services;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
-    internal sealed class PageHeatCalWork : PageWorkBase
+    internal sealed class PageHeatCalWork : PageWorkService
     {
         /// <summary>本流程总步数（含第 1 步“开始试验”，它在 Start 里已经下发）。</summary>
         internal const int StepCount = 6;
@@ -22,9 +20,9 @@ namespace WpfAppUI.Services
         protected override string FlowId => "HEAT";
         protected override int PerStepLimit => StepCount;
 
-        internal PageHeatCalWork(CoreApi core, CoreBridge bridge, ConditionsModel cond,
+        internal PageHeatCalWork(CoreApi core, BridgeService bridge, ConditionsModel cond,
                                  FlowRowsModel flows, StatusBarModel status,
-                                 ModeWatchModel watch, FlowState state)
+                                 ModeWatchModel watch, FlowStateService state)
             : base(core, bridge, cond, flows, status, watch, state)
         {
         }

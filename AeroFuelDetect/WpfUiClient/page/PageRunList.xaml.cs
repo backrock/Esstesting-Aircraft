@@ -1,7 +1,7 @@
 // =============================================================================
 // PageRunList：试验列表（试验实例口径，2026-12-24 批 6-2）
-//   数据源 = RunStore.Items（一条试验实例一行），不再扫 RYDATA 文件名：
-//     内存是唯一真源，RunStore.Changed 一到就重画；冷启动扫一次盘，右侧「刷新」按钮兜底。
+//   数据源 = RunService.Items（一条试验实例一行），不再扫 RYDATA 文件名：
+//     内存是唯一真源，RunService.Changed 一到就重画；冷启动扫一次盘，右侧「刷新」按钮兜底。
 //   状态词表：未开始 / 进行中 / 已完成 / 已中止 / 已中断（词表可扩展，见 RunState）。
 //   点击规则（用户口径）：
 //     有试验在跑  → 点任何一行都进那条正在跑的运行页，并提示「当前有试验正在运行」；
@@ -27,7 +27,7 @@ namespace WpfAppUI.Pages
     {
         private const string DefaultItem = "hose2";
 
-        private readonly RunStore _runs;
+        private readonly RunService _runs;
         private IDisposable? _tick;
         /// <summary>进行中那一行的「时长」文本块，每秒只改这一格，不整表重画。</summary>
         private readonly Dictionary<string, TextBlock> _durationCells = new(StringComparer.Ordinal);
@@ -49,7 +49,7 @@ namespace WpfAppUI.Pages
                 ApplyLang();
                 if (!_hooked) { _runs.Changed += OnRunsChanged; _hooked = true; }
                 Rebuild();
-                _tick ??= Services.TickHub.Current.Subscribe(TickRunning);   // 1 秒心跳走全局 TickHub
+                _tick ??= Services.TickService.Current.Subscribe(TickRunning);   // 1 秒心跳走全局 TickService
                 Lang.Changed += OnLangChanged;
             };
             Unloaded += (_, _) => { _tick?.Dispose(); _tick = null; Lang.Changed -= OnLangChanged; };

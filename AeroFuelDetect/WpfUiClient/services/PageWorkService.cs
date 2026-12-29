@@ -3,11 +3,11 @@
 //
 // 一个页面 = 两个文件：页面自己的 UI（xaml.cs，只摆控件、刷显示）＋ 这个后台 CS。
 // 后台 CS 里放这一页所有不需要 UI 的事情：
-//   取帧（从 FrameRing 整批取走）→ 累加 → 满 1 秒结算一行 → 温度段满 120 秒算一次热电偶均值 →
+//   取帧（从 FrameRingService 整批取走）→ 累加 → 满 1 秒结算一行 → 温度段满 120 秒算一次热电偶均值 →
 //   推进流程（下发动作、等到位、走倒计时、等操作员选择、停止、收口）。
 //
 // UI 线程一次都不参与统计：本类结算完只把纯数据包（FlowRowPacketModel / FlowAvgPacketModel /
-// FlowNotePacket）扔进 CoreBridge 的队列，由 UI 线程取走插行与赋值。
+// FlowNotePacket）扔进 BridgeService 的队列，由 UI 线程取走插行与赋值。
 //
 // 一条流程 = 一个线程 = 一个 while（外循环在子类里）；本类所有方法都是“一拍内做完、
 // 立刻返回”，没有一个会睡几十秒。唯一的时间推进是 20 ms 一拍。
@@ -18,21 +18,20 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
-using WpfAppUI.Interop;
+using WpfAppUI.Services;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
-    internal abstract class PageWorkBase
+    internal abstract class PageWorkService
     {
         protected readonly CoreApi Core;
-        protected readonly CoreBridge Bridge;
+        protected readonly BridgeService Bridge;
         protected readonly ConditionsModel Cond;
         protected readonly FlowRowsModel Flows;
         protected readonly StatusBarModel Status;
         protected readonly ModeWatchModel Watch;
-        protected readonly FlowState State;
+        protected readonly FlowStateService State;
 
         /// <summary>当前处理到第几步（就是界面上显示的步号，1 起）。0 表示流程走完了。</summary>
         protected int Stage = 2;
@@ -42,7 +41,7 @@ namespace WpfAppUI.Services
 
         protected TestFlowDefinition Def = new();
 
-        private readonly SegmentSink _sink;
+        private readonly SegmentService _sink;
         private readonly List<FlowRowPacketModel> _rowBuf = new();
         private readonly List<FlowAvgPacketModel> _avgBuf = new();
         private readonly List<FlowNotePacket> _noteBuf = new();
@@ -50,9 +49,9 @@ namespace WpfAppUI.Services
 
         private int _enteredStep = 0;
 
-        protected PageWorkBase(CoreApi core, CoreBridge bridge, ConditionsModel cond,
+        protected PageWorkService(CoreApi core, BridgeService bridge, ConditionsModel cond,
                                FlowRowsModel flows, StatusBarModel status,
-                               ModeWatchModel watch, FlowState state)
+                               ModeWatchModel watch, FlowStateService state)
         {
             Core = core;
             Bridge = bridge;
@@ -61,7 +60,7 @@ namespace WpfAppUI.Services
             Status = status;
             Watch = watch;
             State = state;
-            _sink = new SegmentSink();
+            _sink = new SegmentService();
         }
 
         protected abstract string FlowId { get; }
@@ -107,7 +106,7 @@ namespace WpfAppUI.Services
                 UiLog($"流程已停止：{def.Title}");
                 // 旧工程“停止”按钮只终止流程、不碰设备；回原点按钮才发 STOP_TEST。
                 // 2026-12-18 起手停也出检测报告，规则只剩一条：报告表格里有数据就出，没有就不出
-                // （判定在 ReportAutoSaver，全过程数据 RYDATA 无论有没有报告都落盘）。
+                // （判定在 ReportAutoSaveService，全过程数据 RYDATA 无论有没有报告都落盘）。
                 bool silent;
                 lock (State.Mu) silent = State.SilentStop;
                 if (silent)
@@ -306,8 +305,8 @@ namespace WpfAppUI.Services
             _noteBuf.Add(new FlowNotePacket("—— " + Localization.Lang.Translate(segment) + " ——", true));
             _noteBuf.Add(new FlowNotePacket(
                 $"{FlowDefinitionsModel.StepNameAt(Def, _enteredStep)}：开始按秒记录试验数据，全过程每秒一条照样落盘。"
-                + (report ? $"燃烧满 {Interop.SegmentSink.MinReportSeconds} 秒后才进报告表格。" : "本段不进报告表格。")
-                + (thermoAverage ? $"本段算热电偶平均值，燃烧满 {Interop.SegmentSink.MinReportSeconds} 秒才结算一次。" : "本段不算热电偶平均值。"), false));
+                + (report ? $"燃烧满 {Services.SegmentService.MinReportSeconds} 秒后才进报告表格。" : "本段不进报告表格。")
+                + (thermoAverage ? $"本段算热电偶平均值，燃烧满 {Services.SegmentService.MinReportSeconds} 秒才结算一次。" : "本段不算热电偶平均值。"), false));
             Publish();
         }
 

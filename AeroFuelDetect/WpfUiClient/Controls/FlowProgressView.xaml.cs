@@ -12,7 +12,7 @@ using WpfAppUI.Model;
 namespace WpfAppUI.Controls
 {
     /// <summary>
-    /// 只读流程进度：流程状态由 WPF 的 TestFlowEngine 维护，这里不启动流程、不下发任何帧。
+    /// 只读流程进度：流程状态由 WPF 的 FlowEngineService 维护，这里不启动流程、不下发任何帧。
     /// 显示给设备操作员看，步骤名统一换成通俗说法（不带 0096 / DM0018 这类编号）。
     /// 设备迟迟不反馈到位时，等待这一步会显示“标记已到位”按钮人工放行；过步自动隐藏。
     /// </summary>
@@ -95,10 +95,10 @@ namespace WpfAppUI.Controls
         {
             InitializeComponent();
             ApplyShowHeader();
-            // 1 秒心跳走全局 TickHub，不再自己开定时器；卸载时退订。
+            // 1 秒心跳走全局 TickService，不再自己开定时器；卸载时退订。
             Loaded += async (_, _) =>
             {
-                _tick ??= Services.TickHub.Current.Subscribe(() => { _ = RefreshAsync(); });
+                _tick ??= Services.TickService.Current.Subscribe(() => { _ = RefreshAsync(); });
                 await RefreshAsync();
             };
             Unloaded += (_, _) => { _tick?.Dispose(); _tick = null; };

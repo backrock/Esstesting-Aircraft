@@ -11,7 +11,7 @@
 //   TargetHeightText / TargetDistText / TargetGapTip —— 点「定位」后回填的目标位置
 //   LastPosWords —— 最后一次实际下发的 8 字坐标，判到位后的续读拿它当目标
 //   BasicInfoModel —— 基本信息页那十项的唯一对象（不是定位数据，页面直接绑它，报告也读它）
-// 写入方：CoreBridge.ApplyIni 灌 D_Data1..8 与 SafeMove；定位页手填；CoreBridge 快照灌 Ar*。
+// 写入方：BridgeService.ApplyIni 灌 D_Data1..8 与 SafeMove；定位页手填；BridgeService 快照灌 Ar*。
 // =============================================================================
 using System.Globalization;
 
@@ -58,9 +58,9 @@ namespace WpfAppUI.Model
             ? (ArRot / 4348.0 * 90.0).ToString("F1", CultureInfo.InvariantCulture) + "°"
             : "--";
         public string ArHeightDisplay => ArOk
-            ? WpfAppUI.Interop.PlcCoord.ToCoord(ArHeight).ToString("F1", CultureInfo.InvariantCulture) : "--";
+            ? WpfAppUI.Services.PlcCoordService.ToCoord(ArHeight).ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string ArDistDisplay => ArOk
-            ? WpfAppUI.Interop.PlcCoord.ToCoord(ArDist).ToString("F1", CultureInfo.InvariantCulture) : "--";
+            ? WpfAppUI.Services.PlcCoordService.ToCoord(ArDist).ToString("F1", CultureInfo.InvariantCulture) : "--";
 
         // ---- 目标距离（只读，定位页一行显示）----
         // 由 C++ 在定位窗口期按需读回来的目标值；平时不读就是 0（显示 --）。

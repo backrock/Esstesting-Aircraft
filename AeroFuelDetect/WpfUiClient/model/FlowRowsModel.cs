@@ -40,7 +40,7 @@ namespace WpfAppUI.Model
             HeatFlow = new FlowTableModel("HEAT", "heatreport", "热流校准", HeatRows, RowCapacity);
         }
 
-        /// 按流程标识取输出目标；身份解析只在这里做一次，给 TestFlowEngine.Start 用。
+        /// 按流程标识取输出目标；身份解析只在这里做一次，给 FlowEngineService.Start 用。
         public FlowTableModel TableFor(string flowId) => flowId?.ToUpperInvariant() switch
         {
             "TEMP" => TempFlow,
@@ -61,7 +61,7 @@ namespace WpfAppUI.Model
                 _ => SampleRows
             };
             OnPropertyChanged(nameof(ActiveRows));
-            // 平均值的显示不随切页重算：数值由 CoreBridge 的段累加器推，切页只是换表格。
+            // 平均值的显示不随切页重算：数值由 BridgeService 的段累加器推，切页只是换表格。
         }
     }
 }

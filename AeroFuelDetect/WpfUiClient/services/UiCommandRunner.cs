@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 using System.Windows.Controls;
 using WpfAppUI.Model;
 
-namespace WpfAppUI.Interop
+namespace WpfAppUI.Services
 {
     /// <summary>
     /// 界面按钮的统一执行包装（所有会下发指令的按钮都该走这里）：

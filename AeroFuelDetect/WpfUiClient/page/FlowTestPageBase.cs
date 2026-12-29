@@ -4,13 +4,11 @@ using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using WpfAppUI.Interop;
-using WpfAppUI.Navigation;
 using WpfAppUI.Services;
+using WpfAppUI.Navigation;
 using WpfAppUI.Model;
 using WpfAppUI.Pages;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Pages
 {
     /// <summary>

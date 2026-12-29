@@ -10,9 +10,9 @@
 // 热通量 q[kW/m²] = Q / A / 1000，A = 0.0151613 m²（铜管外表面）。
 using System;
 
-namespace WpfAppUI.Interop
+namespace WpfAppUI.Services
 {
-    public static class HeatCalc
+    public static class HeatCalcService
     {
         public const double kWaterRho = 998.98;         // kg/m³
         public const double kWaterCp = 4189.0;          // J/(kg·℃)，4.189 kJ/(kg·℃)

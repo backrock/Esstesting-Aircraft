@@ -5,9 +5,9 @@
 //   · 进/出水温度的有效性（0 是假值/没值，不参与换算、显示留空）
 using System;
 
-namespace WpfAppUI.Interop
+namespace WpfAppUI.Services
 {
-    public static class PlcCoord
+    public static class PlcCoordService
     {
         public const int PulsePerCoord = 10;                 // 1 坐标 = 10 脉冲
         // 2026-12-29：删掉 WordTemp/WordHeat/WordSample 三个常量（零引用）。

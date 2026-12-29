@@ -4,8 +4,8 @@
 // 结构：
 //   页面 —— PageSampleRun.xaml.cs（UI）＋ PageSampleRunWork.cs（后台事务，MAIN 流程）
 //           PageThermoCal.xaml.cs（UI）＋ PageThermoCalWork.cs（后台事务，CAL 流程）
-//   公共 —— PageWorkBase（两条后台事务共用的“一拍”：取帧、累加、下发、等到位、倒计时、收口）
-//           FlowState（相位/步号/计时/Gate/选择的可变状态，一把锁）
+//   公共 —— PageWorkService（两条后台事务共用的“一拍”：取帧、累加、下发、等到位、倒计时、收口）
+//           FlowStateService（相位/步号/计时/Gate/选择的可变状态，一把锁）
 //           FlowDefinitionsModel（步名的显示表 + 总步数，供进度条与日志用）
 //
 // 本类只做三件事：开始/停止一条流程、把操作员的动作转成握手信号、对外暴露状态快照。
@@ -17,16 +17,15 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using WpfAppUI.Interop;
+using WpfAppUI.Services;
 using WpfAppUI.Model;
 using WpfAppUI.Pages;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
-    public sealed class TestFlowEngine
+    public sealed class FlowEngineService
     {
-        private readonly FlowState _state = new();
+        private readonly FlowStateService _state = new();
         private readonly CoreApi _core;
         private readonly ConditionsModel _cond;
         private readonly FlowRowsModel _flows;
@@ -37,7 +36,7 @@ namespace WpfAppUI.Services
         private readonly PageTempCalWork _temp;
         private readonly PageHeatCalWork _heat;
 
-        public TestFlowEngine(CoreApi core, CoreBridge bridge, ConditionsModel cond,
+        public FlowEngineService(CoreApi core, BridgeService bridge, ConditionsModel cond,
                               FlowRowsModel flows, StatusBarModel status, ModeWatchModel watch)
         {
             _core = core;
@@ -61,7 +60,7 @@ namespace WpfAppUI.Services
         public FlowTableModel? CurrentTable => _state.TableOrNull;
 
         /// <summary>
-        /// 流程启动成功（flowId）。只做广播，不参与流程：试验实例（RunStore）据此把该次实例转「进行中」，
+        /// 流程启动成功（flowId）。只做广播，不参与流程：试验实例（RunService）据此把该次实例转「进行中」，
         /// 校准两条流程不建实例，订阅方自己按 flowId 过滤。
         /// </summary>
         public event Action<string>? FlowStarted;
@@ -139,7 +138,7 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>按流程号取那一条后台事务（同样只有这一处映射）。</summary>
-        private PageWorkBase? WorkerFor(string flowId) => flowId?.ToUpperInvariant() switch
+        private PageWorkService? WorkerFor(string flowId) => flowId?.ToUpperInvariant() switch
         {
             "TEMP" => _temp,
             "HEAT" => _heat,

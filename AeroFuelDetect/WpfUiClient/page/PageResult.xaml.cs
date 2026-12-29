@@ -25,7 +25,6 @@ using WpfAppUI.Controls.Ui;
 using WpfAppUI.Services;
 using WpfAppUI.Model;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Pages
 {
     public partial class PageResult : Page
@@ -47,7 +46,7 @@ namespace WpfAppUI.Pages
         private IReadOnlyList<SampleRowModel> _rowsAll = Array.Empty<SampleRowModel>();
 
         /// <summary>本实例的全部段（原始数据区按段分块显示、导出一份）。</summary>
-        private List<RunStore.RawSegment> _segs = new();
+        private List<RunService.RawSegment> _segs = new();
 
         /// <summary>原始数据区按段拼好的展示顺序，以及每段标题插在第几行之前。</summary>
         private readonly List<SampleRowModel> _display = new();
@@ -100,7 +99,7 @@ namespace WpfAppUI.Pages
                 _head = ExpHeadBinder.Attach(ExpHead, _item, "result");
                 _rawTake = RawPageSize;
                 Fill();
-                // 启动时直达本页可能早于 CoreBridge 从 IniSetting.ini 载入基本信息，
+                // 启动时直达本页可能早于 BridgeService 从 IniSetting.ini 载入基本信息，
                 // 第一次填充会看到空值；ini 载入完成后再补一次，保证进页面看到的就是已载入的值。
                 AppHost.Current.Bridge.IniLoaded -= OnIniLoaded;
                 AppHost.Current.Bridge.IniLoaded += OnIniLoaded;
@@ -233,7 +232,7 @@ namespace WpfAppUI.Pages
             {
                 var english = Localization.Lang.IsEnglish;
                 var duration = _run.DurationText;
-                var limitSec = Interop.SegmentSink.MinReportSeconds;   // 报告门槛：只认这一个常量
+                var limitSec = Services.SegmentService.MinReportSeconds;   // 报告门槛：只认这一个常量
                 HintText.Text = _run.State switch
                 {
                     RunState.Running => english
@@ -289,7 +288,7 @@ namespace WpfAppUI.Pages
             var live = _run is null ? AppHost.Current.Flows.SampleRows : null;
             _segs = live is null
                 ? AppHost.Current.Runs.ReadRawSegments(_run!.RunId)
-                : new List<RunStore.RawSegment>();
+                : new List<RunService.RawSegment>();
 
             _display.Clear();
             _markAt.Clear();
@@ -305,7 +304,7 @@ namespace WpfAppUI.Pages
             }
 
             var english = Localization.Lang.IsEnglish;
-            var minSec = Interop.SegmentSink.MinReportSeconds;   // 门槛只认 SegmentSink 里那一个常量，不再各处写 120
+            var minSec = Services.SegmentService.MinReportSeconds;   // 门槛只认 SegmentService 里那一个常量，不再各处写 120
             foreach (var s in _segs)
             {
                 _markAt.Add(_display.Count);
@@ -386,7 +385,7 @@ namespace WpfAppUI.Pages
             var english = Localization.Lang.IsEnglish;
             // 段名是数据（温度段/热流段…），英文界面下也要跟着翻，查不到就原样留着。
             var segText = Localization.Lang.Translate(_curveSegName);
-            var minSec = Interop.SegmentSink.MinReportSeconds;   // 曲线"没有数据"的判据同样用报告门槛常量
+            var minSec = Services.SegmentService.MinReportSeconds;   // 曲线"没有数据"的判据同样用报告门槛常量
             CurveSub.Text = rows.Count == 0
                 ? (english
                     ? $"{(_curveSegName.Length == 0 ? "This instance" : segText)} 0 rows · burned less than {minSec} s, no curve"
@@ -502,7 +501,7 @@ namespace WpfAppUI.Pages
         private void OpenRunDir(object s, RoutedEventArgs e)
         {
             if (_run is null) return;
-            var dir = RunStore.RunDir(_run.RunId);
+            var dir = RunService.RunDir(_run.RunId);
             try
             {
                 if (!Directory.Exists(dir))
@@ -510,7 +509,7 @@ namespace WpfAppUI.Pages
                     HintText.Text = Localization.Lang.Pick("实例目录不存在：", "Instance folder not found: ") + dir;
                     return;
                 }
-                Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + RunStore.JsonPath(_run.RunId) + "\"") { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + RunService.JsonPath(_run.RunId) + "\"") { UseShellExecute = true });
             }
             catch (Exception ex)
             {
@@ -535,7 +534,7 @@ namespace WpfAppUI.Pages
                         Time = info.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"), Path = info.FullName
                     });
                 }
-                var raw = RunStore.RawPath(_run.RunId);
+                var raw = RunService.RawPath(_run.RunId);
                 if (File.Exists(raw))
                 {
                     var info = new FileInfo(raw);

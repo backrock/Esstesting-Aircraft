@@ -44,11 +44,11 @@ namespace WpfAppUI.Pages
     public sealed class DashboardModel : NotifyModel
     {
         private readonly ConditionsModel _cond;
-        private readonly RunStore _runs;
+        private readonly RunService _runs;
         private const int RecentTake = 5;
 
         public DashboardModel(LiveValuesModel live, StatusBarModel status, ConditionsModel cond,
-                                  RunStore runs)
+                                  RunService runs)
         {
             Live = live;
             Status = status;

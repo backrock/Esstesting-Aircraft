@@ -2,14 +2,14 @@
 // AverageModel：热电偶“平均值”的显示与口径
 //   1. 顶部「热电偶平均值℃」格子（旧 LabelW8）：
 //      2026-12-28 起直接显示实时值——取最新一帧 2#~6# 五路的平均，与旁边七格同步刷新；
-//      同时段末仍由 CoreBridge 的段累加器结算一份定版均值（SetComputedAverages / AvgFive），
+//      同时段末仍由 BridgeService 的段累加器结算一份定版均值（SetComputedAverages / AvgFive），
 //      报告与结果页取的是那一份，界面这一格不再等满 120 秒。
 //   2. 七路定版均值（Averages）：只给结果看板与报告，两者同源同口径，界面上不再单独铺格。
 //
 // 2026-12-29：原来第 2 项那套「表格秒平均」（_sec[7] / SetSecondAverages / SecAvgT*Display）
 // 已整体删除——那七个属性在 XAML 里零绑定、表格行读的是 SampleRowModel，属纯死代码。
 //
-// 这里只做显示与口径，不扫表格、不累加；累加在 CoreBridge（每收一帧就累加一次）。
+// 这里只做显示与口径，不扫表格、不累加；累加在 BridgeService（每收一帧就累加一次）。
 // 与实时值的联动：CaptureActive 变化时实时那一格重刷一次。
 //
 // 七个通道做成数组 + 一份静态属性名表，不再为每个通道各写一个字段和一次 OnPropertyChanged；
@@ -79,7 +79,7 @@ namespace WpfAppUI.Model
         
 
         // ---- 1. 顶部「每个热电偶温度平均值」：段累加器结算后推过来，定版后不再变 ----
-        // 旧 Form1D 第二行口径：试验开始 120 s 后按采集行累计（CoreBridge 侧累加），
+        // 旧 Form1D 第二行口径：试验开始 120 s 后按采集行累计（BridgeService 侧累加），
         // AvgFive 即旧 LabelW8（T2..T6 五个平均）。
         private readonly double[] _avg = new double[N];
         private bool _avgFrozen;
@@ -91,7 +91,7 @@ namespace WpfAppUI.Model
         public bool AvgReady => _avgReady;
 
         /// <summary>
-        /// 顶部「热电偶平均值」：数值由 CoreBridge 的段累加器（每收一帧就各自累加）结算后推过来，
+        /// 顶部「热电偶平均值」：数值由 BridgeService 的段累加器（每收一帧就各自累加）结算后推过来，
         /// 本方法只负责显示，不再回扫表格。7 个通道各自成均值，AVG 取 T2~T6 五个的平均。
         /// n = 本段实际累到多少帧（300 ms 一帧）。freeze=true 表示段已结束，此后显示定版不再变。
         /// </summary>
@@ -122,7 +122,7 @@ namespace WpfAppUI.Model
             }
         }
 
-        /// <summary>倒计时是否已归零（由 CoreBridge 每帧按第 5 步 StepElapsedMs/StepWaitMs 写入）。</summary>
+        /// <summary>倒计时是否已归零（由 BridgeService 每帧按第 5 步 StepElapsedMs/StepWaitMs 写入）。</summary>
         public bool AvgCountDownDone { get; set; }
 
         /// <summary>七路定版均值的快照（报告用，T1..T7 顺序）。给一份副本，避免报告线程与 UI 抢同一份数组。</summary>
@@ -148,7 +148,7 @@ namespace WpfAppUI.Model
 
         // ---- 2026-12-29 删除「表格秒平均」整条链 ----
         // _sec[7] / _secAvgSet / SetSecondAverages / SecText / SecAvgT1..T7Display 全是死代码：
-        // 这七个属性在 XAML 里零绑定，表格行读的是 CoreBridge 建出来的 SampleRowModel（T1..T7 直接来自
+        // 这七个属性在 XAML 里零绑定，表格行读的是 BridgeService 建出来的 SampleRowModel（T1..T7 直接来自
         // FlowRowPacketModel），所以这条链从写入到显示没有消费者，已整体清掉。
 
         // 绑定路径保持不变（XAML 里绑的是这些名字）。

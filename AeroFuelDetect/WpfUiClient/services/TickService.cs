@@ -1,5 +1,5 @@
 // =============================================================================
-// TickHub：全局 1 秒心跳（多个控件只要"每秒刷一下"时共用这一个定时器）
+// TickService：全局 1 秒心跳（多个控件只要"每秒刷一下"时共用这一个定时器）
 //
 // 原来有五个各自独立的 1 秒 DispatcherTimer：流程进度卡、门控实时值、段头信息、
 // 试验列表的"进行中时长"、通讯诊断的三态灯。它们的节拍都是 1 秒、都在 UI 线程，
@@ -14,15 +14,15 @@ using System.Windows.Threading;
 
 namespace WpfAppUI.Services
 {
-    public sealed class TickHub
+    public sealed class TickService
     {
-        public static TickHub Current { get; } = new();
+        public static TickService Current { get; } = new();
 
         private readonly DispatcherTimer _timer;
         private readonly List<Action> _handlers = new();
         private Action[] _snapshot = Array.Empty<Action>();
 
-        private TickHub()
+        private TickService()
         {
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _timer.Tick += (_, _) => Pump();
@@ -56,9 +56,9 @@ namespace WpfAppUI.Services
 
         private sealed class Token : IDisposable
         {
-            private TickHub? _hub;
+            private TickService? _hub;
             private readonly Action _handler;
-            public Token(TickHub hub, Action handler) { _hub = hub; _handler = handler; }
+            public Token(TickService hub, Action handler) { _hub = hub; _handler = handler; }
             public void Dispose()
             {
                 var hub = _hub;

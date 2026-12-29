@@ -21,8 +21,8 @@ namespace WpfAppUI.Model
         {
             _live = live;
             _open = open;
-            // 1 秒心跳走全局 TickHub（原来每个门控视图各开一个 DispatcherTimer）
-            Services.TickHub.Current.Subscribe(Sync);
+            // 1 秒心跳走全局 TickService（原来每个门控视图各开一个 DispatcherTimer）
+            Services.TickService.Current.Subscribe(Sync);
         }
 
         private void Sync()

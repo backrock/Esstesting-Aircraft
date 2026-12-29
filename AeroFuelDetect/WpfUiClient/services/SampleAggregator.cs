@@ -1,13 +1,13 @@
 // =============================================================================
-// 秒级聚合 / 2 分钟均值 / 段内热流累计（原 CoreBridge.cs 的累加器部分，2026-12-14 拆出）
+// 秒级聚合 / 2 分钟均值 / 段内热流累计（原 BridgeService.cs 的累加器部分，2026-12-14 拆出）
 //
 // 这里只有数字：帧累加、满 1 秒结算、段内进/出水均值、2 分钟 7 通道均值。
-// 不写 VM、不写表格、不判流程——判段在 CoreBridge，写界面也在 CoreBridge。
+// 不写 VM、不写表格、不判流程——判段在 BridgeService，写界面也在 BridgeService。
 // 这样聚合规则可以脱离界面单独验：喂 3~4 帧进去，第 1 秒的结果应当就是这些帧的平均。
 // =============================================================================
 using System;
 
-namespace WpfAppUI.Interop
+namespace WpfAppUI.Services
 {
     internal sealed class SampleAggregator
     {
@@ -21,7 +21,7 @@ namespace WpfAppUI.Interop
                                           // 现在守住 1 秒网格，行行 +1 秒。
 
         // 热电偶平均值（报告「实验前校准数据」）：只吃“本段燃烧满 120 秒之后”的秒均值，
-        // 由 SegmentSink 在结算每一秒时调 AddSecondAverage 逐行喂进来（T1 只加 T1、T2 只加 T2 …），
+        // 由 SegmentService 在结算每一秒时调 AddSecondAverage 逐行喂进来（T1 只加 T1、T2 只加 T2 …），
         // 帧数按行加权累加，段末用「Σ ÷ 帧数」结算。120 秒之前的帧一律不进这里。
         private readonly double[] _avgSumT = new double[7];
         private int _avgN;
@@ -76,7 +76,7 @@ namespace WpfAppUI.Interop
 
         /// <summary>
         /// 把一行秒均值按帧数加权累进热电偶均值累加器（只有满 120 秒之后的行才该进来，
-        /// 判断在 SegmentSink 那一侧做，这里只认数）。
+        /// 判断在 SegmentService 那一侧做，这里只认数）。
         /// </summary>
         internal void AddSecondAverage(double[] avg7, int frames)
         {
