@@ -28,30 +28,6 @@ namespace WpfAppUI.Control
             public FontWeight NameWeight { get; init; } = FontWeights.Normal;
         }
 
-        // 步骤原名 → 现场能看懂的说法。查不到就用原名（去掉尾部的四位编号）。
-        private static readonly Dictionary<string, string> Friendly = new(StringComparer.Ordinal)
-        {
-            ["开始试验"] = "开始试验",
-            ["预热 300 s"] = "预热 5 分钟",
-            ["温度校准 0096"] = "切到温度校准",
-            ["温度校准定位 0096"] = "移动到温度校准位",
-            ["热流校准 0097"] = "切到热流校准",
-            ["热流校准定位 0097"] = "移动到热流校准位",
-            ["样品测试 0098"] = "切到样品测试",
-            ["回热流校准 0097"] = "回到热流校准位",
-            ["回温度校准 0096"] = "回到温度校准位",
-            ["停止 / 回原点 001F"] = "停止并回原点",
-            ["温度段 300 s"] = "温度段保温 5 分钟",
-            ["热流段 300 s"] = "热流段保温 5 分钟",
-            ["样品段（按试验时长）"] = "样品段运行（按设定时长）",
-            ["预燃等待（页面配置）"] = "预燃等待（按页面设定）",
-            ["燃烧计时（页面配置）"] = "燃烧计时（按页面设定）",
-            ["等 DM0018 十位（温度到位）"] = "等设备温度位到位",
-            ["等 DM0018 百位（热流到位）"] = "等设备热流位到位",
-            ["等 DM0018 千位（样品到位）"] = "等设备样品位到位",
-            ["结算热电偶平均值"] = "结算热电偶平均值（定格 120 秒均值）"
-        };
-
 
         private bool _refreshing;
 
@@ -110,23 +86,6 @@ namespace WpfAppUI.Control
         {
             if (d is FlowProgressControl view && view.IsLoaded)
                 _ = view.RefreshAsync();
-        }
-
-        private static string ShownName(string raw)
-        {
-            if (string.IsNullOrWhiteSpace(raw)) return raw;
-            if (Friendly.TryGetValue(raw, out var friendly)) return friendly;
-
-            // 兜底：去掉结尾的四位十六进制指令号（如 “温度校准 0096” → “温度校准”）。
-            var trimmed = raw.TrimEnd();
-            var space = trimmed.LastIndexOf(' ');
-            if (space > 0)
-            {
-                var tail = trimmed.Substring(space + 1);
-                if (tail.Length == 4 && int.TryParse(tail, System.Globalization.NumberStyles.HexNumber, null, out _))
-                    return trimmed.Substring(0, space);
-            }
-            return raw;
         }
 
         private static string Elapsed(long ms)
@@ -304,7 +263,7 @@ namespace WpfAppUI.Control
                     rows.Add(new StepItem
                     {
                         Index = local.ToString(),
-                        Name = StepNameText(ShownName(names[i])),
+                        Name = StepNameText(FlowDefinitionsModel.FriendlyStepName(names[i])),
                         Status = status,
                         Accent = accent,
                         NameBrush = isCurrent ? cText : cGray,
@@ -332,8 +291,8 @@ namespace WpfAppUI.Control
                 {
                     var percent = (int)Math.Round(completedCount * 100.0 / max);
                     Headline.Text = en
-                        ? $"Step {localStep}/{rows.Count} · {StepNameText(ShownName(state.StepName))}"
-                        : $"第 {localStep}/{rows.Count} 步 · {ShownName(state.StepName)}";
+                        ? $"Step {localStep}/{rows.Count} · {StepNameText(FlowDefinitionsModel.FriendlyStepName(state.StepName))}"
+                        : $"第 {localStep}/{rows.Count} 步 · {FlowDefinitionsModel.FriendlyStepName(state.StepName)}";
                     Headline.Foreground = state.ManualGate ? cWarn : cAccent;
                     Subline.Text = en
                         ? $"Elapsed {Elapsed(state.ElapsedMs)} · {completedCount}/{rows.Count} steps done ({percent}%)"

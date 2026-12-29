@@ -229,6 +229,54 @@ namespace WpfAppUI.Model
                 }
             };
 
+        // =====================================================================
+        // 步骤名的现场通俗说法（2026-12-29 从 FlowProgressControl 外移到这里：
+        // 这是“这张流程表的步骤叫什么”，属数据，不属控件怎么画）
+        // =====================================================================
+
+        /// <summary>步骤原名 → 现场能看懂的说法。查不到就用原名（去掉尾部四位十六进制指令号）。</summary>
+        private static readonly Dictionary<string, string> FriendlyStepNames = new(StringComparer.Ordinal)
+        {
+            ["开始试验"] = "开始试验",
+            ["预热 300 s"] = "预热 5 分钟",
+            ["温度校准 0096"] = "切到温度校准",
+            ["温度校准定位 0096"] = "移动到温度校准位",
+            ["热流校准 0097"] = "切到热流校准",
+            ["热流校准定位 0097"] = "移动到热流校准位",
+            ["样品测试 0098"] = "切到样品测试",
+            ["回热流校准 0097"] = "回到热流校准位",
+            ["回温度校准 0096"] = "回到温度校准位",
+            ["停止 / 回原点 001F"] = "停止并回原点",
+            ["温度段 300 s"] = "温度段保温 5 分钟",
+            ["热流段 300 s"] = "热流段保温 5 分钟",
+            ["样品段（按试验时长）"] = "样品段运行（按设定时长）",
+            ["预燃等待（页面配置）"] = "预燃等待（按页面设定）",
+            ["燃烧计时（页面配置）"] = "燃烧计时（按页面设定）",
+            ["等 DM0018 十位（温度到位）"] = "等设备温度位到位",
+            ["等 DM0018 百位（热流到位）"] = "等设备热流位到位",
+            ["等 DM0018 千位（样品到位）"] = "等设备样品位到位",
+            ["结算热电偶平均值"] = "结算热电偶平均值（定格 120 秒均值）"
+        };
+
+        /// <summary>把步骤原名换成现场说法；表里没有时兜底去掉结尾的四位十六进制指令号。</summary>
+        public static string FriendlyStepName(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return raw;
+            if (FriendlyStepNames.TryGetValue(raw, out var friendlyName)) return friendlyName;
+
+            // 兜底：去掉结尾的四位十六进制指令号（如 “温度校准 0096” → “温度校准”）。
+            var trimmed = raw.TrimEnd();
+            var spaceIndex = trimmed.LastIndexOf(' ');
+            if (spaceIndex > 0)
+            {
+                var tailText = trimmed.Substring(spaceIndex + 1);
+                if (tailText.Length == 4
+                    && int.TryParse(tailText, System.Globalization.NumberStyles.HexNumber, null, out _))
+                    return trimmed.Substring(0, spaceIndex);
+            }
+            return raw;
+        }
+
         private static TestFlowStep Name(string name) => new() { Name = name };
     }
 }
