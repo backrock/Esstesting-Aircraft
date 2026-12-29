@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // FlowTopViewModel：一个流程自己的一份“每秒行”读数（水流速率 / 进水 / 出水 / 热流速率 / 热通量）
 //
 // 数据按流程独立：样品测试（MAIN）、温度校准（TEMP_CAL）、热流校准（HEATFLUX_CAL）各一份。
@@ -11,6 +11,7 @@
 using System.Globalization;
 using WpfAppUI.Common;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.ViewModels
 {
     public sealed class FlowTopViewModel : NotifyVm

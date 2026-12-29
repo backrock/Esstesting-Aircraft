@@ -26,6 +26,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
     public sealed class RunStore

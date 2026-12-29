@@ -25,6 +25,7 @@ using WpfAppUI.Navigation;
 using WpfAppUI.Services;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI
 {
     public sealed class AppHost

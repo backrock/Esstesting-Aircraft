@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 样品测试页（PageSampleRun）的后台事务 —— MAIN 流程全在这里跑
 //
 // 这个页面就两个文件：PageSampleRun.xaml.cs（只摆控件、刷显示）＋ 本文件（后台事务）。
@@ -25,6 +25,7 @@ using WpfAppUI.Interop;
 using WpfAppUI.Services;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Views
 {
     internal sealed class PageSampleRunWork : PageWorkBase

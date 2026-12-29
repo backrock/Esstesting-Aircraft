@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // TestRun：一条试验实例（用户 2026-12-24 定：试验是对象，新建试验就是一个新实例）。
 //
 // 落盘格式 run.json（一个实例一个目录：bin\Ui\data\runs\<runId>\run.json）：
@@ -19,7 +19,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
-namespace WpfAppUI.Services
+namespace WpfAppUI.Model
 {
     /// <summary>试验状态词表（落盘用小写枚举，界面显示中文由 UI 映射）。</summary>
     public static class RunState

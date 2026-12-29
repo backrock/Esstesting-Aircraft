@@ -25,6 +25,7 @@ using static WpfAppUI.Interop.SnapshotMapper;
 using WpfAppUI.Services;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Interop
 {
     /// <summary>

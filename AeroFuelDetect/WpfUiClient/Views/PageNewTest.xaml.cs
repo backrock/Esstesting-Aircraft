@@ -15,6 +15,7 @@ using Hmi.Themes;
 using WpfAppUI.Localization;
 using WpfAppUI.Services;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Views
 {
     public partial class PageNewTest : Page

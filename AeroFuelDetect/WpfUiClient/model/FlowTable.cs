@@ -1,8 +1,8 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using WpfAppUI.ViewModels;
 
-namespace WpfAppUI.Services
+namespace WpfAppUI.Model
 {
     /// <summary>
     /// 一条试验流程的输出目标：数据行进哪张表、导出数据表时用什么标题、停止时选哪个报告模板。

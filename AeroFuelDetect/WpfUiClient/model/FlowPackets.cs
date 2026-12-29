@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 流程线程 → UI 线程的唯一通道（2026-12-14 v5）
 //
 // 流程的“后台事务”（每个页面一个 CS）负责取帧、累加、1 秒结算、满 120 秒定版，
@@ -8,7 +8,7 @@
 using System;
 using WpfAppUI.ViewModels;
 
-namespace WpfAppUI.Interop
+namespace WpfAppUI.Model
 {
     /// <summary>一秒一行：左侧时间 + 七个热电偶秒均值 + 该秒的瞬时通道值。</summary>
     internal readonly struct FlowRowPacket

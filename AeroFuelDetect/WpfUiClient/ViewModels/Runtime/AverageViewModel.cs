@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // AverageViewModel：热电偶“平均值”的显示与口径
 //   1. 顶部「热电偶平均值℃」格子（旧 LabelW8）：
 //      2026-12-28 起直接显示实时值——取最新一帧 2#~6# 五路的平均，与旁边七格同步刷新；
@@ -20,6 +20,7 @@ using System.ComponentModel;
 using System.Globalization;
 using WpfAppUI.Common;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.ViewModels
 {
     public sealed class AverageViewModel : NotifyVm

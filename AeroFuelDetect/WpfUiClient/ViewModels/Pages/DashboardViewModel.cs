@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // DashboardViewModel：工作台（原型 dashboard）
 //   只读聚合，不写任何状态：
 //     当前试验卡  —— 4 个实时读数直接绑 Live，进度条用 Status.ElapsedMs 与本机试验时长算比例
@@ -16,6 +16,7 @@ using System.IO;
 using System.Linq;
 using WpfAppUI.Services;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.ViewModels
 {
     public sealed class RecentReport

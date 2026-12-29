@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 段累加器（2026-12-14 v5，从 CoreBridge 搬出来）
 //
 // 谁在调用：流程的“后台事务”（SampleTestWork / ThermoCalWork），在它那一拍里
@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Interop
 {
     internal sealed class SegmentSink

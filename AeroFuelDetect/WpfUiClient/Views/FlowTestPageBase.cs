@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
@@ -10,6 +10,7 @@ using WpfAppUI.Services;
 using WpfAppUI.ViewModels;
 using WpfAppUI.ViewModels.Pages;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Views
 {
     /// <summary>

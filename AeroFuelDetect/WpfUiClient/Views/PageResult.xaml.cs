@@ -25,6 +25,7 @@ using WpfAppUI.Controls.Ui;
 using WpfAppUI.Services;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Views
 {
     public partial class PageResult : Page

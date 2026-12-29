@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 热电偶校准页（PageTempCal）的后台事务 —— TEMP 流程全在这里跑
 //
 // 一条独立流程，只有热电偶一段：预燃 → 0096 定位 → 等十位到位 → 热电偶燃烧计时 → 结束。
@@ -10,6 +10,7 @@ using WpfAppUI.Interop;
 using WpfAppUI.Services;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Views
 {
     internal sealed class PageTempCalWork : PageWorkBase

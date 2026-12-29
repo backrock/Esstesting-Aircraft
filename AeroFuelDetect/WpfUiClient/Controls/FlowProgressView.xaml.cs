@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using WpfAppUI.Services;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Controls
 {
     /// <summary>

@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 流程显示表（2026-12-14，v4 第二次改口径）
 //
 // 这张表现在只负责“显示”：每个步号叫什么、一条流程有多少步。
@@ -13,7 +13,7 @@ using System.Collections.Generic;
 using System.Linq;
 using WpfAppUI.ViewModels;
 
-namespace WpfAppUI.Services
+namespace WpfAppUI.Model
 {
     /// <summary>流程相位：Idle 未开始 / Running 执行中 / Stopping 停止中 / Done 正常完成 / Stopped 手动停止 / FatalStop 异常中止。</summary>
     public enum TestFlowPhase

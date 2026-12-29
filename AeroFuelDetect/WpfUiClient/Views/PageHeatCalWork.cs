@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 热流校准页（PageHeatCal）的后台事务 —— HEAT 流程全在这里跑
 //
 // 一条独立流程，只有热流一段：预燃 → 0097 定位 → 等百位到位 → 热流燃烧计时 → 结束。
@@ -11,6 +11,7 @@ using WpfAppUI.Interop;
 using WpfAppUI.Services;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Views
 {
     internal sealed class PageHeatCalWork : PageWorkBase

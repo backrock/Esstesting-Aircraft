@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
     /// <summary>

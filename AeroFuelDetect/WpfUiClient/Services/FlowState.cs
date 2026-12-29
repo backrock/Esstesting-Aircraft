@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // 流程可变状态（原 TestFlowEngine.cs 的一部分，2026-12-14 拆出）
 //
 // 只装“会变的东西”：相位、步号、计时起点、Gate 人工放行、等待选择的握手。
@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
     internal sealed class FlowState

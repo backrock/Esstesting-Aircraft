@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // StageBoardViewModel：样品测试页的“阶段看板”（取代原来的实时数据表）
 //
 // 一个阶段只显示这一阶段自己的量：
@@ -19,6 +19,7 @@ using System.Linq;
 using System.Windows.Media;
 using WpfAppUI.Services;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.ViewModels
 {
     /// <summary>

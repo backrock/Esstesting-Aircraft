@@ -21,6 +21,7 @@ using System.Windows;
 using WpfAppUI.Interop;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
     internal abstract class PageWorkBase

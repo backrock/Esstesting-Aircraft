@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // PageRunList：试验列表（试验实例口径，2026-12-24 批 6-2）
 //   数据源 = RunStore.Items（一条试验实例一行），不再扫 RYDATA 文件名：
 //     内存是唯一真源，RunStore.Changed 一到就重画；冷启动扫一次盘，右侧「刷新」按钮兜底。
@@ -20,6 +20,7 @@ using WpfAppUI.Localization;
 using WpfAppUI.Services;
 using WpfAppUI.Controls.Ui;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Views
 {
     public partial class PageRunList : Page

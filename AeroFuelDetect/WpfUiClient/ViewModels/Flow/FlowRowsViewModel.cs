@@ -10,6 +10,7 @@ using System;
 using System.Collections.ObjectModel;
 using WpfAppUI.Services;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.ViewModels
 {
     public sealed class FlowRowsViewModel : NotifyVm

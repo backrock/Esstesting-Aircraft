@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using WpfAppUI.Navigation;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Views
 {
     /// <summary>
@@ -68,7 +69,7 @@ namespace WpfAppUI.Views
                 AppHost.Current.Nav.Go(this, "PageSampleRun", "item=hose2");
                 return;
             }
-            var target = run.State == Services.RunState.Running ? "PageSampleRun" : "PageBasicInfo";
+            var target = run.State == Model.RunState.Running ? "PageSampleRun" : "PageBasicInfo";
             AppHost.Current.Nav.Go(this, target, "item=hose2&run=" + run.RunId);
         }
 
