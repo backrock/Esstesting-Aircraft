@@ -1,5 +1,5 @@
 // =============================================================================
-// DashboardModel：工作台（原型 dashboard）
+// DashboardPageVm：工作台（原型 dashboard）
 //   只读聚合，不写任何状态：
 //     当前试验卡  —— 4 个实时读数直接绑 Live，进度条用 Status.ElapsedMs 与本机试验时长算比例
 //     最近报告卡  —— 扫 RYREPT2 目录文件名，取最近 5 个报告（一文件一报告，不建索引）
@@ -41,13 +41,13 @@ namespace WpfAppUI.Pages
         public string ErrCount { get; init; } = "—";
     }
 
-    public sealed class DashboardModel : NotifyModel
+    public sealed class DashboardPageVm : NotifyModel
     {
         private readonly ConditionsModel _cond;
         private readonly RunService _runs;
         private const int RecentTake = 5;
 
-        public DashboardModel(LiveValuesModel live, StatusBarModel status, ConditionsModel cond,
+        public DashboardPageVm(LiveValuesModel live, StatusBarModel status, ConditionsModel cond,
                                   RunService runs)
         {
             Live = live;
