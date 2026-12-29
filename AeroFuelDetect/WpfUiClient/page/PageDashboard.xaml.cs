@@ -14,13 +14,13 @@ namespace WpfAppUI.Pages
     /// </summary>
     public partial class PageDashboard : Page
     {
-        private readonly DashboardPageVm _vm;
+        private readonly DashboardPageState _vm;
         private readonly DispatcherTimer _timer;
 
         public PageDashboard()
         {
             InitializeComponent();
-            _vm = new DashboardPageVm(AppHost.Current.Live, AppHost.Current.Status, AppHost.Current.Cond,
+            _vm = new DashboardPageState(AppHost.Current.Live, AppHost.Current.Status, AppHost.Current.Cond,
                                          AppHost.Current.Runs);
             DataContext = _vm;
             RecentHost.ItemsSource = _vm.Recent;
