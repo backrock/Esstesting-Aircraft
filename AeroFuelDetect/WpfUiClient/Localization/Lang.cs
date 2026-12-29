@@ -209,7 +209,7 @@ namespace WpfAppUI.Localization
             ["温度段保温 {0}"] = "Temperature hold {0}",
             ["热流段保温 {0}"] = "Heat-flux hold {0}",
 
-            // ---------- 步骤名口语版（FlowProgressView.Friendly 的值，界面直接显示这一版） ----------
+            // ---------- 步骤名口语版（FlowProgressControl.Friendly 的值，界面直接显示这一版） ----------
             ["预热 5 分钟"] = "Preheat 5 min",
             ["切到温度校准"] = "Switch to temp calibration",
             ["移动到温度校准位"] = "Move to temp-cal position",

@@ -1,5 +1,5 @@
 // =============================================================================
-// UiRes：代码里手搓界面元素（列表行、日志行、胶囊）时取主题令牌的唯一入口。
+// UiResControl：代码里手搓界面元素（列表行、日志行、胶囊）时取主题令牌的唯一入口。
 //
 // 原来 PageReportList / PageRunList / PageStatus 各写了一份 BrushOr、两份 MonoFont，
 // 语义完全一样：先按令牌键找，找不到用兜底色，避免一个主题键缺失就把整页画成白屏。
@@ -9,9 +9,9 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace WpfAppUI.Controls.Ui
+namespace WpfAppUI.Control
 {
-    internal static class UiRes
+    internal static class UiResControl
     {
         private static FontFamily? _mono;
 

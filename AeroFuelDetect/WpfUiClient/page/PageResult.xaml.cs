@@ -20,8 +20,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using WpfAppUI.Controls;
-using WpfAppUI.Controls.Ui;
+using WpfAppUI.Control;
 using WpfAppUI.Services;
 using WpfAppUI.Model;
 
@@ -34,7 +33,7 @@ namespace WpfAppUI.Pages
         private string _item = "hose";
         private string _runId = "";
         private TestRunModel? _run;
-        private ExpHeadBinder? _head;
+        private ExpHeadService? _head;
 
         /// <summary>原始数据区当前显示多少行（首屏 200，点「加载更多」只加这个数，不再读盘）。</summary>
         private int _rawTake = RawPageSize;
@@ -96,7 +95,7 @@ namespace WpfAppUI.Pages
                 _runId = AppHost.Current.Nav.Get("run");
                 ExpHead.TabClicked += OnExpTab;
                 _head?.Dispose();
-                _head = ExpHeadBinder.Attach(ExpHead, _item, "result");
+                _head = ExpHeadService.Attach(ExpHead, _item, "result");
                 _rawTake = RawPageSize;
                 Fill();
                 // 启动时直达本页可能早于 BridgeService 从 IniSetting.ini 载入基本信息，
@@ -133,7 +132,7 @@ namespace WpfAppUI.Pages
         private void OnIniLoaded() => Fill();
 
         private void OnExpTab(object? sender, string tab)
-            => ExpHeadBinder.Navigate(this, tab, _item, "PageResult", _runId);
+            => ExpHeadService.Navigate(this, tab, _item, "PageResult", _runId);
 
         /// <summary>当前这条实例：导航带了 run= 就按编号找，否则取进行中/最近一条。</summary>
         private TestRunModel? ResolveRun()
@@ -375,7 +374,7 @@ namespace WpfAppUI.Pages
         }
 
         /// <summary>
-        /// 画两张曲线：直接用页面上的画布画（与运行页同一套 StageChartView，元素复用、只填顶点）。
+        /// 画两张曲线：直接用页面上的画布画（与运行页同一套 StageChartControl，元素复用、只填顶点）。
         /// 数据只在 Fill 里读一次盘；窗口尺寸变了由 SizeChanged 调这里按内存数组重画，不读盘。
         /// 这一行数据都没有的段（比如温度段跑不到 120 秒）在图上直接给提示，不给一张空图。
         /// </summary>

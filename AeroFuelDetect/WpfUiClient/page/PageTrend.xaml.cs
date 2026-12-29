@@ -12,7 +12,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using WpfAppUI.Model;
 
-using WpfAppUI.Controls;
+using WpfAppUI.Control;
 namespace WpfAppUI.Pages
 {
     /// <summary>

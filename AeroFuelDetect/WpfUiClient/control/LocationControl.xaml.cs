@@ -1,5 +1,5 @@
 // =============================================================================
-// LocationPanel：位置定位面板（从 PageLocation 抽出，2026-12-24 批 6-4）
+// LocationControl：位置定位面板（从 PageLocation 抽出，2026-12-24 批 6-4）
 //   定位页整块用；热电偶校准 / 热流校准页的「定位」页签也嵌这一块。
 //   口径一条没变：
 //     「定位」三个按钮 → 每个一条模式字 D0096 / D0097 / D0098 = 0001；
@@ -17,16 +17,16 @@ using System.Windows.Controls;
 using WpfAppUI.Navigation;
 using WpfAppUI.Model;
 
-namespace WpfAppUI.Controls
+namespace WpfAppUI.Control
 {
-    public partial class LocationPanel : UserControl
+    public partial class LocationControl : UserControl
     {
         private PositioningModel Pos => AppHost.Current.Pos;
         private bool? _lastDmOk;
         private int _lastDmRaw;
         private string _lastDmError = "";
 
-        public LocationPanel()
+        public LocationControl()
         {
             InitializeComponent();
             DataContext = AppHost.Current.Pos;      // 面板只编辑 Pos（定位坐标 / 热容）

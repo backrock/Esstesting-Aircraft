@@ -1,11 +1,11 @@
 <Application x:Class="WpfAppUI.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="clr-namespace:WpfAppUI.Controls.Ui"
+             xmlns:ui="clr-namespace:WpfAppUI.Control"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <!-- 窗口图标统一用 Assets\app.ico（与 exe 图标同一份） -->
         <!-- 读数着色：有值用通道令牌色，没值时退回三级文字灰，页面不写死颜色 -->
-        <ui:ValueBrushConverter x:Key="Ui.ValueBrush"/>
+        <ui:ValueBrushConverterControl x:Key="Ui.ValueBrush"/>
     </Application.Resources>
 </Application>

@@ -1,10 +1,10 @@
 // =============================================================================
-// ExpHeadBinder：把 UiExpHead（试验页头卡）接到当前试验的实时数据上
+// ExpHeadService：把 UiExpHeadControl（试验页头卡）接到当前试验的实时数据上
 //
 //   页头卡本身是纯视图控件：只吃依赖属性、点击只抛 TabClicked，不读任何业务状态。
 //   接线的事放这里，三页（信息 / 定位 / 运行）共用一份，页面里只写两行：
-//       _head = ExpHeadBinder.Attach(ExpHead, _item, "info");
-//       ExpHead.TabClicked += (_, tab) => ExpHeadBinder.Navigate(this, tab, _item, "PageBasicInfo");
+//       _head = ExpHeadService.Attach(ExpHead, _item, "info");
+//       ExpHead.TabClicked += (_, tab) => ExpHeadService.Navigate(this, tab, _item, "PageBasicInfo");
 //
 //   填的值全部只读，不改任何业务状态：
 //     样品号   ← AppHost.BasicInfo.SampleName（基本信息页手填的那个）
@@ -24,16 +24,16 @@ using WpfAppUI.Localization;
 using WpfAppUI.Navigation;
 
 using WpfAppUI.Model;
-namespace WpfAppUI.Controls.Ui
+namespace WpfAppUI.Control
 {
-    public sealed class ExpHeadBinder : IDisposable
+    public sealed class ExpHeadService : IDisposable
     {
-        private readonly UiExpHead _head;
+        private readonly UiExpHeadControl _head;
         private readonly string _item;
         private readonly EventHandler _onLangChange;
         private IDisposable? _tick;
 
-        private ExpHeadBinder(UiExpHead head, string item)
+        private ExpHeadService(UiExpHeadControl head, string item)
         {
             _head = head;
             _item = item;
@@ -41,9 +41,9 @@ namespace WpfAppUI.Controls.Ui
         }
 
         /// <summary>接上页头卡：填初值、亮当前页签、开始轮询与语言订阅。</summary>
-        public static ExpHeadBinder Attach(UiExpHead head, string item, string activeTab)
+        public static ExpHeadService Attach(UiExpHeadControl head, string item, string activeTab)
         {
-            var binder = new ExpHeadBinder(head, item);
+            var binder = new ExpHeadService(head, item);
             head.ActiveTab = activeTab;
             binder.Refresh();
             // 1 秒心跳走全局 TickService：样品名称等是操作员刚填的值，页头要尽快跟上（值不变时 Set 自动跳过，不重绘）。

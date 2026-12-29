@@ -1,7 +1,7 @@
 <views:FlowTestPageBase x:Class="WpfAppUI.Pages.PageHeatCal"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      xmlns:controls="clr-namespace:WpfAppUI.Controls"
+      xmlns:controls="clr-namespace:WpfAppUI.Control"
       xmlns:views="clr-namespace:WpfAppUI.Pages"
       Title="热流校准">
 
@@ -152,7 +152,7 @@
                                        FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource Ui.Accent}"/>
                             <TextBlock Text="热流速率 W" Style="{StaticResource Ui.Key}"/>
                         </DockPanel>
-                        <controls:StageChartView x:Name="HeatRateChart" VerticalAlignment="Stretch"/>
+                        <controls:StageChartControl x:Name="HeatRateChart" VerticalAlignment="Stretch"/>
                     </DockPanel>
                 </Border>
 
@@ -163,7 +163,7 @@
                                        FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource Ui.Accent}"/>
                             <TextBlock Text="热通量 kW/m²" Style="{StaticResource Ui.Key}"/>
                         </DockPanel>
-                        <controls:StageChartView x:Name="HeatFluxChart" VerticalAlignment="Stretch"/>
+                        <controls:StageChartControl x:Name="HeatFluxChart" VerticalAlignment="Stretch"/>
                     </DockPanel>
                 </Border>
             </Grid>
@@ -189,7 +189,7 @@
                 </Border>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="12,10,12,0">
-                    <controls:FlowProgressView x:Name="Progress" FlowId="HEAT" ShowHeader="False"/>
+                    <controls:FlowProgressControl x:Name="Progress" FlowId="HEAT" ShowHeader="False"/>
                 </ScrollViewer>
 
                 <Border Grid.Row="2" Padding="12,9" BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="0,1,0,0">
@@ -203,7 +203,7 @@
         <!-- 定位页签内容：与定位页同一块面板（坐标只有一份，所有流程共享） -->
         <ScrollViewer x:Name="LocBody" Grid.Row="1" Visibility="Collapsed"
                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <controls:LocationPanel Margin="{DynamicResource Ui.Page.Margin}"/>
+            <controls:LocationControl Margin="{DynamicResource Ui.Page.Margin}"/>
         </ScrollViewer>
     </Grid>
 </views:FlowTestPageBase>

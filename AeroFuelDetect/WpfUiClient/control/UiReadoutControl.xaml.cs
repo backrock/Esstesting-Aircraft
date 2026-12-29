@@ -1,28 +1,28 @@
 // =============================================================================
-// UiReadout：读数卡（圆点 + 标签 + 大数字 + 单位），见 UiReadout.xaml
+// UiReadoutControl：读数卡（圆点 + 标签 + 大数字 + 单位），见 UiReadoutControl.xaml
 //   Accent 不传时自动跟随主题强调色（DynamicResource 绑定，切主题会跟着变）。
 // =============================================================================
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace WpfAppUI.Controls.Ui
+namespace WpfAppUI.Control
 {
-    public partial class UiReadout : UserControl
+    public partial class UiReadoutControl : UserControl
     {
         public static readonly DependencyProperty LabelProperty =
-            DependencyProperty.Register(nameof(Label), typeof(object), typeof(UiReadout), new PropertyMetadata(null));
+            DependencyProperty.Register(nameof(Label), typeof(object), typeof(UiReadoutControl), new PropertyMetadata(null));
 
         public static readonly DependencyProperty ValueProperty =
-            DependencyProperty.Register(nameof(Value), typeof(object), typeof(UiReadout), new PropertyMetadata(null));
+            DependencyProperty.Register(nameof(Value), typeof(object), typeof(UiReadoutControl), new PropertyMetadata(null));
 
         public static readonly DependencyProperty UnitProperty =
-            DependencyProperty.Register(nameof(Unit), typeof(object), typeof(UiReadout), new PropertyMetadata(null));
+            DependencyProperty.Register(nameof(Unit), typeof(object), typeof(UiReadoutControl), new PropertyMetadata(null));
 
         public static readonly DependencyProperty AccentProperty =
-            DependencyProperty.Register(nameof(Accent), typeof(Brush), typeof(UiReadout), new PropertyMetadata(null));
+            DependencyProperty.Register(nameof(Accent), typeof(Brush), typeof(UiReadoutControl), new PropertyMetadata(null));
 
-        public UiReadout()
+        public UiReadoutControl()
         {
             InitializeComponent();
 

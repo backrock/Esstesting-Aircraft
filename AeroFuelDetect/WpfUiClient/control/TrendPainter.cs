@@ -18,7 +18,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using WpfAppUI.Model;
 
-namespace WpfAppUI.Controls
+namespace WpfAppUI.Control
 {
     /// <summary>一个 Canvas 的元素复用池：网格线、刻度文字、折线各自回收再用。</summary>
     internal sealed class TrendPaintPool

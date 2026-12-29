@@ -9,14 +9,14 @@ using System.Windows.Threading;
 using WpfAppUI.Services;
 
 using WpfAppUI.Model;
-namespace WpfAppUI.Controls
+namespace WpfAppUI.Control
 {
     /// <summary>
     /// 只读流程进度：流程状态由 WPF 的 FlowEngineService 维护，这里不启动流程、不下发任何帧。
     /// 显示给设备操作员看，步骤名统一换成通俗说法（不带 0096 / DM0018 这类编号）。
     /// 设备迟迟不反馈到位时，等待这一步会显示“标记已到位”按钮人工放行；过步自动隐藏。
     /// </summary>
-    public partial class FlowProgressView : UserControl
+    public partial class FlowProgressControl : UserControl
     {
         private sealed class StepItem
         {
@@ -56,7 +56,7 @@ namespace WpfAppUI.Controls
         private bool _refreshing;
 
         public static readonly DependencyProperty FlowIdProperty =
-            DependencyProperty.Register(nameof(FlowId), typeof(string), typeof(FlowProgressView),
+            DependencyProperty.Register(nameof(FlowId), typeof(string), typeof(FlowProgressControl),
                 new PropertyMetadata("", OnFlowIdChanged));
 
         public string FlowId
@@ -68,8 +68,8 @@ namespace WpfAppUI.Controls
         /// <summary>是否显示控件自己的卡头（标题 / 流程名 / 当前步骤 / 副行）。
         /// 原型 exp/run 的「段内步骤」卡头由页面画，页面传 False 只留步骤区。</summary>
         public static readonly DependencyProperty ShowHeaderProperty =
-            DependencyProperty.Register(nameof(ShowHeader), typeof(bool), typeof(FlowProgressView),
-                new PropertyMetadata(true, (d, _) => ((FlowProgressView)d).ApplyShowHeader()));
+            DependencyProperty.Register(nameof(ShowHeader), typeof(bool), typeof(FlowProgressControl),
+                new PropertyMetadata(true, (d, _) => ((FlowProgressControl)d).ApplyShowHeader()));
 
         public bool ShowHeader
         {
@@ -79,7 +79,7 @@ namespace WpfAppUI.Controls
 
         /// <summary>分段显示标签（「1 / 3」）。只有多段流程才非空，页面卡头右上角用它。</summary>
         public static readonly DependencyProperty SegmentLabelProperty =
-            DependencyProperty.Register(nameof(SegmentLabel), typeof(string), typeof(FlowProgressView),
+            DependencyProperty.Register(nameof(SegmentLabel), typeof(string), typeof(FlowProgressControl),
                 new PropertyMetadata(""));
 
         public string SegmentLabel
@@ -91,7 +91,7 @@ namespace WpfAppUI.Controls
         private void ApplyShowHeader()
             => HeaderHost.Visibility = ShowHeader ? Visibility.Visible : Visibility.Collapsed;
 
-        public FlowProgressView()
+        public FlowProgressControl()
         {
             InitializeComponent();
             ApplyShowHeader();
@@ -108,7 +108,7 @@ namespace WpfAppUI.Controls
 
         private static void OnFlowIdChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            if (d is FlowProgressView view && view.IsLoaded)
+            if (d is FlowProgressControl view && view.IsLoaded)
                 _ = view.RefreshAsync();
         }
 
@@ -219,12 +219,12 @@ namespace WpfAppUI.Controls
                 var en = Localization.Lang.IsEnglish;
 
                 // 一次性取本主题的颜色（深色下用亮一档的令牌，避免深绿/深棕压在深底上看不清）
-                var cOk = Ui.UiRes.Brush("Ui.State.Ok");
-                var cAccent = Ui.UiRes.Brush("Ui.Accent");
-                var cGray = Ui.UiRes.Brush("Ui.Text.Tertiary");
-                var cWarn = Ui.UiRes.Brush("Ui.State.Warn");
-                var cError = Ui.UiRes.Brush("Ui.State.Err");
-                var cText = Ui.UiRes.Brush("Ui.Text.Primary");
+                var cOk = UiResControl.Brush("Ui.State.Ok");
+                var cAccent = UiResControl.Brush("Ui.Accent");
+                var cGray = UiResControl.Brush("Ui.Text.Tertiary");
+                var cWarn = UiResControl.Brush("Ui.State.Warn");
+                var cError = UiResControl.Brush("Ui.State.Err");
+                var cText = UiResControl.Brush("Ui.Text.Primary");
 
                 var rows = new List<StepItem>();
 
@@ -396,7 +396,7 @@ namespace WpfAppUI.Controls
             Empty.Text = text;
             FlowTitle.Visibility = Visibility.Collapsed;
             Headline.Text = Localization.Lang.IsEnglish ? "Not started" : "未开始";
-            Headline.Foreground = Ui.UiRes.Brush("Ui.Text.Tertiary");
+            Headline.Foreground = UiResControl.Brush("Ui.Text.Tertiary");
             Subline.Text = "";
             StepBar.Value = 0;
             BtnArrived.Visibility = Visibility.Collapsed;

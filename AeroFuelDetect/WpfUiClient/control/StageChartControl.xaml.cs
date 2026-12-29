@@ -1,5 +1,5 @@
 // =============================================================================
-// StageChartView：样品测试页阶段卡里的小曲线（自绘画布，1 秒重画一次）
+// StageChartControl：样品测试页阶段卡里的小曲线（自绘画布，1 秒重画一次）
 //   几条线各自一种颜色，颜色由 StageBoardModel 给，这里不定义业务色。
 //   Y 轴按本段数据自动伸缩（只画同一单位的量，℃）；X 轴是本段第几秒。
 //
@@ -16,9 +16,9 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using WpfAppUI.Model;
 
-namespace WpfAppUI.Controls
+namespace WpfAppUI.Control
 {
-    public partial class StageChartView : UserControl
+    public partial class StageChartControl : UserControl
     {
         private const double Left = 44, Right = 12, Top = 10, Bottom = 18;
         private const int GridRows = 4;      // 4 格 → 5 条横线
@@ -35,7 +35,7 @@ namespace WpfAppUI.Controls
         /// <summary>当前这套元素是按什么尺寸/几条线建的；尺寸或条数一变就重搭一次。</summary>
         private string _layoutKey = "";
 
-        public StageChartView()
+        public StageChartControl()
         {
             InitializeComponent();
         }
@@ -54,9 +54,9 @@ namespace WpfAppUI.Controls
 
             var plotW = w - Left - Right;
             var plotH = h - Top - Bottom;
-            var grid = Ui.UiRes.Brush("Ui.Line.Border", Brushes.LightGray);
-            var text = Ui.UiRes.Brush("Ui.Text.Tertiary", Brushes.Gray);
-            var red = Ui.UiRes.Brush("Ui.State.Err", Brushes.Firebrick);
+            var grid = UiResControl.Brush("Ui.Line.Border", Brushes.LightGray);
+            var text = UiResControl.Brush("Ui.Text.Tertiary", Brushes.Gray);
+            var red = UiResControl.Brush("Ui.State.Err", Brushes.Firebrick);
 
             var points = 0;
             var mn = double.MaxValue;

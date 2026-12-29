@@ -377,7 +377,7 @@ namespace WpfAppUI.Pages
 
         // ---- 页签：校准 ｜ 定位（2026-12-24 批 6-4）----
         // 校准页顶部两个页签，切到「定位」时把校准正文收起来、露出同一块定位面板
-        // （Controls\LocationPanel，与定位页是同一个控件、同一份坐标）。流程本体一条没动。
+        // （Controls\LocationControl，与定位页是同一个控件、同一份坐标）。流程本体一条没动。
         protected void TabCal_Click(object s, RoutedEventArgs e) => SelectCalTab(false);
         protected void TabLoc_Click(object s, RoutedEventArgs e) => SelectCalTab(true);
 

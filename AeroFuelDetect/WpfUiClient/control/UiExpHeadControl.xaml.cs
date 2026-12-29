@@ -1,5 +1,5 @@
 // =============================================================================
-// UiExpHead：试验页头卡（原型 expHead），见 UiExpHead.xaml
+// UiExpHeadControl：试验页头卡（原型 expHead），见 UiExpHeadControl.xaml
 //   上行是样品号 / 类型标签 / 副标题 + 状态、已用时、剩余；
 //   下行是信息 / 定位 / 运行 / 结果 四个 Tab，当前页由 ActiveTab 高亮。
 //   控件只负责显示与点击，页面切哪个路由由外层处理（TabClicked 事件）。
@@ -11,39 +11,39 @@ using System.Windows;
 using System.Windows.Controls;
 using WpfAppUI.Localization;
 
-namespace WpfAppUI.Controls.Ui
+namespace WpfAppUI.Control
 {
-    public partial class UiExpHead : UserControl
+    public partial class UiExpHeadControl : UserControl
     {
         /// <summary>点某个 Tab（参数是 info / loc / run / result）。</summary>
         public event EventHandler<string>? TabClicked;
 
         public static readonly DependencyProperty SampleNoProperty =
-            DependencyProperty.Register(nameof(SampleNo), typeof(object), typeof(UiExpHead), new PropertyMetadata(null));
+            DependencyProperty.Register(nameof(SampleNo), typeof(object), typeof(UiExpHeadControl), new PropertyMetadata(null));
 
 
         public static readonly DependencyProperty SubTitleProperty =
-            DependencyProperty.Register(nameof(SubTitle), typeof(object), typeof(UiExpHead), new PropertyMetadata(null));
+            DependencyProperty.Register(nameof(SubTitle), typeof(object), typeof(UiExpHeadControl), new PropertyMetadata(null));
 
         public static readonly DependencyProperty StateTextProperty =
-            DependencyProperty.Register(nameof(StateText), typeof(object), typeof(UiExpHead), new PropertyMetadata(null));
+            DependencyProperty.Register(nameof(StateText), typeof(object), typeof(UiExpHeadControl), new PropertyMetadata(null));
 
         public static readonly DependencyProperty StateKindProperty =
-            DependencyProperty.Register(nameof(StateKind), typeof(string), typeof(UiExpHead), new PropertyMetadata("none"));
+            DependencyProperty.Register(nameof(StateKind), typeof(string), typeof(UiExpHeadControl), new PropertyMetadata("none"));
 
         public static readonly DependencyProperty ElapsedProperty =
-            DependencyProperty.Register(nameof(Elapsed), typeof(object), typeof(UiExpHead), new PropertyMetadata(null));
+            DependencyProperty.Register(nameof(Elapsed), typeof(object), typeof(UiExpHeadControl), new PropertyMetadata(null));
 
         public static readonly DependencyProperty RemainProperty =
-            DependencyProperty.Register(nameof(Remain), typeof(object), typeof(UiExpHead), new PropertyMetadata(null));
+            DependencyProperty.Register(nameof(Remain), typeof(object), typeof(UiExpHeadControl), new PropertyMetadata(null));
 
         public static readonly DependencyProperty ActiveTabProperty =
-            DependencyProperty.Register(nameof(ActiveTab), typeof(string), typeof(UiExpHead), new PropertyMetadata("",
-                (d, e) => ((UiExpHead)d).PaintTabs()));
+            DependencyProperty.Register(nameof(ActiveTab), typeof(string), typeof(UiExpHeadControl), new PropertyMetadata("",
+                (d, e) => ((UiExpHeadControl)d).PaintTabs()));
 
         private Dictionary<string, Button> _tabs = new();
 
-        public UiExpHead()
+        public UiExpHeadControl()
         {
             InitializeComponent();
             _tabs = new Dictionary<string, Button>
@@ -102,15 +102,15 @@ namespace WpfAppUI.Controls.Ui
                 var on = key == ActiveTab;
                 if (on)
                 {
-                    button.SetResourceReference(Control.BackgroundProperty, "Ui.Accent");
-                    button.SetResourceReference(Control.ForegroundProperty, "Ui.Text.OnAccent");
-                    button.SetResourceReference(Control.BorderBrushProperty, "Ui.Accent");
+                    button.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "Ui.Accent");
+                    button.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "Ui.Text.OnAccent");
+                    button.SetResourceReference(System.Windows.Controls.Control.BorderBrushProperty, "Ui.Accent");
                 }
                 else
                 {
                     button.Background = System.Windows.Media.Brushes.Transparent;
-                    button.SetResourceReference(Control.ForegroundProperty, "Ui.Text.Secondary");
-                    button.SetResourceReference(Control.BorderBrushProperty, "Ui.Line.Border");
+                    button.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "Ui.Text.Secondary");
+                    button.SetResourceReference(System.Windows.Controls.Control.BorderBrushProperty, "Ui.Line.Border");
                 }
 
                 // Foreground 是继承属性，文字直接跟按钮走；这里只额外改粗细

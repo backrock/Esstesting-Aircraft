@@ -1,7 +1,7 @@
 <views:FlowTestPageBase x:Class="WpfAppUI.Pages.PageTempCal"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      xmlns:controls="clr-namespace:WpfAppUI.Controls"
+      xmlns:controls="clr-namespace:WpfAppUI.Control"
       xmlns:views="clr-namespace:WpfAppUI.Pages"
       Title="热电偶校准">
 
@@ -142,7 +142,7 @@
             <Border Grid.Row="1" x:Name="ChartBox" Style="{StaticResource Ui.Card.Panel}" Padding="8" Margin="0,12,0,0" Height="360">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="曲线 · 七路热电偶 ℃" Style="{StaticResource Ui.Key}" Margin="2,0,0,4"/>
-                    <controls:StageChartView x:Name="StageChart" VerticalAlignment="Stretch"/>
+                    <controls:StageChartControl x:Name="StageChart" VerticalAlignment="Stretch"/>
                 </DockPanel>
             </Border>
         </Grid>
@@ -167,7 +167,7 @@
                 </Border>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="12,10,12,0">
-                    <controls:FlowProgressView x:Name="Progress" FlowId="TEMP" ShowHeader="False"/>
+                    <controls:FlowProgressControl x:Name="Progress" FlowId="TEMP" ShowHeader="False"/>
                 </ScrollViewer>
 
                 <Border Grid.Row="2" Padding="12,9" BorderBrush="{DynamicResource Ui.Line.Border}" BorderThickness="0,1,0,0">
@@ -181,7 +181,7 @@
         <!-- 定位页签内容：与定位页同一块面板（坐标只有一份，所有流程共享） -->
         <ScrollViewer x:Name="LocBody" Grid.Row="1" Visibility="Collapsed"
                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <controls:LocationPanel Margin="{DynamicResource Ui.Page.Margin}"/>
+            <controls:LocationControl Margin="{DynamicResource Ui.Page.Margin}"/>
         </ScrollViewer>
     </Grid>
 </views:FlowTestPageBase>

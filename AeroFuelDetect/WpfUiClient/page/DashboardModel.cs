@@ -163,7 +163,7 @@ namespace WpfAppUI.Pages
             ? $"{Status.DeviceState} · Duration {_cond.TestMinutes} min"
             : $"{Status.DeviceState} · 试验时长 {_cond.TestMinutes} 分钟";
 
-        /// <summary>UiTag 的状态串：ok = 绿胶囊，none = 灰胶囊。</summary>
+        /// <summary>UiTagControl 的状态串：ok = 绿胶囊，none = 灰胶囊。</summary>
         public string RunState => Running ? "ok" : "none";
 
         /// <summary>进度条百分比（0~100）：已用时间 / 本机设定的试验时长；没跑就是 0。</summary>

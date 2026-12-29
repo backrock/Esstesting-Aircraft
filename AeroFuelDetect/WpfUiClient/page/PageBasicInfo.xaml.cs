@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using WpfAppUI.Controls.Ui;
+using WpfAppUI.Control;
 using WpfAppUI.Navigation;
 using WpfAppUI.Services;
 using WpfAppUI.Model;
@@ -31,7 +31,7 @@ namespace WpfAppUI.Pages
         private string _runId = "";
 
         /// <summary>页头卡的接线器（只读填值 + 页签跳转），页面卸载时退订。</summary>
-        private ExpHeadBinder? _expHead;
+        private ExpHeadService? _expHead;
 
         public PageBasicInfo()
         {
@@ -54,7 +54,7 @@ namespace WpfAppUI.Pages
                 AppHost.Current.Bridge.IniLoaded += OnIniLoaded;
                 ExpHead.TabClicked += OnExpTab;
                 _expHead?.Dispose();
-                _expHead = ExpHeadBinder.Attach(ExpHead, _item, "info");
+                _expHead = ExpHeadService.Attach(ExpHead, _item, "info");
                 // 检测依据的“统一成国标”已在 BridgeService 载入 ini 时做一次（见 BridgeService.cs），
                 // 本页不再重复写值，只保证下拉回显与保存写回用的是同一份内存值。
             };
@@ -160,7 +160,7 @@ namespace WpfAppUI.Pages
 
         /// <summary>页头卡四个页签：信息 / 定位 / 运行 / 结果（本页带 run 走，后面几页才认得是哪条试验）。</summary>
         private void OnExpTab(object? sender, string tab)
-            => ExpHeadBinder.Navigate(this, tab, _item, "PageBasicInfo", _runId);
+            => ExpHeadService.Navigate(this, tab, _item, "PageBasicInfo", _runId);
 
         private void Save(object s, RoutedEventArgs e)
         {

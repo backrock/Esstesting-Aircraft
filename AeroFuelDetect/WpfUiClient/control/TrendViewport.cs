@@ -7,7 +7,7 @@ using System;
 using System.Collections.Generic;
 using WpfAppUI.Model;
 
-namespace WpfAppUI.Controls
+namespace WpfAppUI.Control
 {
     internal sealed class TrendViewport
     {

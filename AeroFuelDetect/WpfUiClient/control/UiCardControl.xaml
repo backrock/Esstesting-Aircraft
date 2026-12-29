@@ -1,10 +1,10 @@
-<UserControl x:Class="WpfAppUI.Controls.Ui.UiCard"
+<UserControl x:Class="WpfAppUI.Control.UiCardControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Name="Root">
     <!-- 卡片：标题行（Title / Subtitle / HeaderRight）+ 内容。
          Title 为空时整行标题自动收起，内容区直接顶到卡片内边距，不占一条空带。
-         标题显隐与文本由 UiCard.xaml.cs 在属性变更时直接写入控件，
+         标题显隐与文本由 UiCardControl.xaml.cs 在属性变更时直接写入控件，
          不走 Style 里的 DataTrigger/ElementName 绑定（那种写法在 Style 内解析不到外层 namescope，
          曾导致标题行整行塌掉）。颜色/圆角/内边距全部 DynamicResource，深浅主题自动跟随。 -->
     <Border Background="{DynamicResource Ui.Surface.Card}"

@@ -8,7 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using WpfAppUI.Services;
-using WpfAppUI.Controls.Ui;
+using WpfAppUI.Control;
 
 using WpfAppUI.Model;
 namespace WpfAppUI.Pages
@@ -122,7 +122,7 @@ namespace WpfAppUI.Pages
             var host = new Border
             {
                 Padding = new Thickness(12, 6, 12, 6),
-                BorderBrush = UiRes.Brush("Ui.Line.Border", Color.FromRgb(0xE5, 0xE7, 0xEB)),
+                BorderBrush = UiResControl.Brush("Ui.Line.Border", Color.FromRgb(0xE5, 0xE7, 0xEB)),
                 BorderThickness = new Thickness(0, 0, 0, 1)
             };
 
@@ -149,7 +149,7 @@ namespace WpfAppUI.Pages
             var no = new TextBlock
             {
                 Text = r.No,
-                FontFamily = UiRes.Mono,
+                FontFamily = UiResControl.Mono,
                 FontSize = 12,
                 FontWeight = FontWeights.Normal,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -162,7 +162,7 @@ namespace WpfAppUI.Pages
             {
                 Text = r.Created,
                 FontSize = 12,
-                Foreground = UiRes.Brush("Ui.Text.Tertiary", Color.FromRgb(0x8A,0x90,0x99)),
+                Foreground = UiResControl.Brush("Ui.Text.Tertiary", Color.FromRgb(0x8A,0x90,0x99)),
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(created, 3);
@@ -175,12 +175,12 @@ namespace WpfAppUI.Pages
                 Padding = new Thickness(8, 2, 8, 2),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
-                Background = UiRes.Brush("Ui.Accent.Soft", Color.FromRgb(0xE8, 0xF1, 0xFE)),
+                Background = UiResControl.Brush("Ui.Accent.Soft", Color.FromRgb(0xE8, 0xF1, 0xFE)),
                 Child = new TextBlock
                 {
                     Text = r.Format.ToUpperInvariant(),
                     FontSize = 11,
-                    Foreground = UiRes.Brush("Ui.Accent", Color.FromRgb(0x2E, 0x7C, 0xF6))
+                    Foreground = UiResControl.Brush("Ui.Accent", Color.FromRgb(0x2E, 0x7C, 0xF6))
                 }
             };
             Grid.SetColumn(fmt, 4);
@@ -193,12 +193,12 @@ namespace WpfAppUI.Pages
                 Padding = new Thickness(8, 2, 8, 2),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
-                Background = UiRes.Brush("Ui.State.Ok.Soft", Color.FromRgb(0xE8, 0xF6, 0xEE)),
+                Background = UiResControl.Brush("Ui.State.Ok.Soft", Color.FromRgb(0xE8, 0xF6, 0xEE)),
                 Child = new TextBlock
                 {
                     Text = Localization.Lang.Translate("完成"),
                     FontSize = 11,
-                    Foreground = UiRes.Brush("Ui.State.Ok", Color.FromRgb(0x22, 0xA0, 0x6B))
+                    Foreground = UiResControl.Brush("Ui.State.Ok", Color.FromRgb(0x22, 0xA0, 0x6B))
                 }
             };
             Grid.SetColumn(tag, 5);

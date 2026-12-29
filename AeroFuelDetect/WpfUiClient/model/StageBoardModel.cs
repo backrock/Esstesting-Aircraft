@@ -210,7 +210,7 @@ namespace WpfAppUI.Model
         public double? BandLow => _kind == Kind.Temp ? BandLowC : null;
         public double? BandHigh => _kind == Kind.Temp ? BandHighC : null;
 
-        /// <summary>给 StageChartView 画线用；顺序与 Values 的颜色一一对应。</summary>
+        /// <summary>给 StageChartControl 画线用；顺序与 Values 的颜色一一对应。</summary>
         public IReadOnlyList<StageSeries> Series
         {
             get

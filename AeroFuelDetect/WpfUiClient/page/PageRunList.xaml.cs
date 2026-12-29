@@ -18,7 +18,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using WpfAppUI.Localization;
 using WpfAppUI.Services;
-using WpfAppUI.Controls.Ui;
+using WpfAppUI.Control;
 
 using WpfAppUI.Model;
 namespace WpfAppUI.Pages
@@ -173,7 +173,7 @@ namespace WpfAppUI.Pages
             var no = new TextBlock
             {
                 Text = r.RunId,
-                FontFamily = UiRes.Mono,
+                FontFamily = UiResControl.Mono,
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -229,7 +229,7 @@ namespace WpfAppUI.Pages
             {
                 Text = r.StartedText,
                 FontSize = 12,
-                Foreground = UiRes.Brush("Ui.Text.Tertiary", Color.FromRgb(0x8A,0x90,0x99)),
+                Foreground = UiResControl.Brush("Ui.Text.Tertiary", Color.FromRgb(0x8A,0x90,0x99)),
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(started, 5);
@@ -242,10 +242,10 @@ namespace WpfAppUI.Pages
             var duration = new TextBlock
             {
                 Text = durationText,
-                FontFamily = UiRes.Mono,
+                FontFamily = UiResControl.Mono,
                 FontSize = 12,
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = UiRes.Brush("Ui.Text.Secondary", Color.FromRgb(0x5A,0x62,0x6B))
+                Foreground = UiResControl.Brush("Ui.Text.Secondary", Color.FromRgb(0x5A,0x62,0x6B))
             };
             Grid.SetColumn(duration, 6);
             grid.Children.Add(duration);
@@ -256,13 +256,13 @@ namespace WpfAppUI.Pages
             {
                 Text = hasReport ? T("有", "Yes") : "—",
                 FontSize = 12,
-                Foreground = hasReport ? UiRes.Brush("Ui.State.Ok", Colors.SeaGreen) : UiRes.Brush("Ui.Text.Tertiary", Color.FromRgb(0x8A,0x90,0x99)),
+                Foreground = hasReport ? UiResControl.Brush("Ui.State.Ok", Colors.SeaGreen) : UiResControl.Brush("Ui.Text.Tertiary", Color.FromRgb(0x8A,0x90,0x99)),
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(reports, 7);
             grid.Children.Add(reports);
 
-            var tag = new UiTag
+            var tag = new UiTagControl
             {
                 Text = RunState.Zh(r.State),
                 State = TagState(r.State),
@@ -293,12 +293,12 @@ namespace WpfAppUI.Pages
                 Padding = new Thickness(12, 0, 12, 0),
                 Height = 36,
                 BorderThickness = new Thickness(0, 0, 0, 1),
-                BorderBrush = UiRes.Brush("Ui.Line.Border", Color.FromRgb(0xE5, 0xE7, 0xEB)),
+                BorderBrush = UiResControl.Brush("Ui.Line.Border", Color.FromRgb(0xE5, 0xE7, 0xEB)),
                 Child = grid,
                 Background = Brushes.Transparent,
                 Cursor = Cursors.Hand
             };
-            var hover = UiRes.Brush("Ui.Surface.Nav.Hover", Color.FromRgb(0xF7, 0xF8, 0xFA));
+            var hover = UiResControl.Brush("Ui.Surface.Nav.Hover", Color.FromRgb(0xF7, 0xF8, 0xFA));
             row.MouseEnter += (_, _) => row.Background = hover;
             row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
             row.MouseLeftButtonUp += (_, e) => { OpenRun(r); e.Handled = true; };

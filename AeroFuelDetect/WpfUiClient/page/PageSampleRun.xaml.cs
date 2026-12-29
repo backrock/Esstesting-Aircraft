@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using WpfAppUI.Controls.Ui;
+using WpfAppUI.Control;
 using WpfAppUI.Services;
 using WpfAppUI.Model;
 using WpfAppUI.Pages;
@@ -42,7 +42,7 @@ namespace WpfAppUI.Pages
         private readonly DispatcherTimer _ui = new() { Interval = TimeSpan.FromSeconds(1) };
 
         /// <summary>页头卡接线器 + 本页所属试验类型（页签跳转要带上 item）。</summary>
-        private ExpHeadBinder? _expHead;
+        private ExpHeadService? _expHead;
         private string _expItem = "hose";
         /// <summary>本页对应的试验编号（页头页签跳走时要带上，别的页才认得是哪条试验）。</summary>
         private string? _runId;
@@ -93,7 +93,7 @@ namespace WpfAppUI.Pages
                 AppHost.Current.Bridge.IniLoaded += OnIniLoaded;
                 ExpHead.TabClicked += OnExpTab;
                 _expHead?.Dispose();
-                _expHead = ExpHeadBinder.Attach(ExpHead, _expItem, "run");
+                _expHead = ExpHeadService.Attach(ExpHead, _expItem, "run");
             };
             Unloaded += (_, _) =>
             {
@@ -125,7 +125,7 @@ namespace WpfAppUI.Pages
 
         /// <summary>页头卡四个页签：信息 / 定位 / 运行 / 结果（跳走时带上本页这条试验的 run）。</summary>
         private void OnExpTab(object? sender, string tab)
-            => ExpHeadBinder.Navigate(this, tab, _expItem, "PageSampleRun", _runId);
+            => ExpHeadService.Navigate(this, tab, _expItem, "PageSampleRun", _runId);
 
         /// <summary>每秒一条全过程行（任何燃烧段都有）：只认 MAIN，别的流程的包不进这个看板。</summary>
         private void OnRowOfMain(string flow, SampleRowModel row)

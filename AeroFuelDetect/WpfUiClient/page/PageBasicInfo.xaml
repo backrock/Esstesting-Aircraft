@@ -1,7 +1,7 @@
 <Page x:Class="WpfAppUI.Pages.PageBasicInfo"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      xmlns:ui="clr-namespace:WpfAppUI.Controls.Ui"
+      xmlns:ui="clr-namespace:WpfAppUI.Control"
       Title="测试基本信息">
 
     <!-- 版式逐项对齐原型 exp/info（2026-12-24 批 2-B-2）：
@@ -78,7 +78,7 @@
         <StackPanel Margin="{DynamicResource Ui.Page.Margin}">
 
             <!-- 试验页头卡（原型 expHead）：样品号 / 类型 / 检测依据·日期 + 状态·用时·剩余 + 四个页签 -->
-            <ui:UiExpHead x:Name="ExpHead" Margin="0,0,0,12"/>
+            <ui:UiExpHeadControl x:Name="ExpHead" Margin="0,0,0,12"/>
 
             <!-- ============ 卡片一：试验基本信息 ============ -->
             <Border Style="{StaticResource InfoCard}">

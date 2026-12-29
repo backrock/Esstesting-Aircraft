@@ -1,7 +1,7 @@
 <Page x:Class="WpfAppUI.Pages.PageDashboard"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      xmlns:ui="clr-namespace:WpfAppUI.Controls.Ui"
+      xmlns:ui="clr-namespace:WpfAppUI.Control"
       Title="工作台">
 
     <!-- 版式对齐原型 dashboard（2026-12-24 批 2-B-7）：
@@ -71,7 +71,7 @@
                 <StackPanel>
                     <Border Style="{StaticResource DashCardHead}">
                         <DockPanel LastChildFill="True">
-                            <ui:UiTag DockPanel.Dock="Right" VerticalAlignment="Center"
+                            <ui:UiTagControl DockPanel.Dock="Right" VerticalAlignment="Center"
                                       Text="{Binding RunTag}" State="{Binding RunState}"/>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="当前试验" Style="{StaticResource DashHeadTitle}"/>

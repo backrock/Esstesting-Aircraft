@@ -1,4 +1,4 @@
-<UserControl x:Class="WpfAppUI.Controls.FlowProgressView"
+<UserControl x:Class="WpfAppUI.Control.FlowProgressControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>

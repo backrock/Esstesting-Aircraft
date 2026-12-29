@@ -8,7 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WpfAppUI.Localization;
-using WpfAppUI.Controls.Ui;
+using WpfAppUI.Control;
 
 using WpfAppUI.Model;
 namespace WpfAppUI.Pages
@@ -100,9 +100,9 @@ namespace WpfAppUI.Pages
 
             // 标签文字按当前语言取：状态串本身是中文键，切英文时在这里翻。
             PlcTagText.Text = Localization.Lang.Translate(text);
-            LedPlc.Fill = UiRes.Brush(brushKey, fallback);
+            LedPlc.Fill = UiResControl.Brush(brushKey, fallback);
             PlcTagText.Foreground = LedPlc.Fill;
-            PlcTagBox.Background = UiRes.Brush(okBox ? "Ui.State.Ok.Soft" : "Ui.Surface.Panel",
+            PlcTagBox.Background = UiResControl.Brush(okBox ? "Ui.State.Ok.Soft" : "Ui.Surface.Panel",
                                            Color.FromRgb(0xF3, 0xF4, 0xF6));
         }
 
@@ -206,14 +206,14 @@ namespace WpfAppUI.Pages
                 Padding = new Thickness(6, 1, 6, 1),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
-                Background = UiRes.Brush(warn ? "Ui.State.Warn.Soft" : "Ui.Surface.Panel",
+                Background = UiResControl.Brush(warn ? "Ui.State.Warn.Soft" : "Ui.Surface.Panel",
                                      warn ? Color.FromRgb(0xFD, 0xF3, 0xE4) : Color.FromRgb(0xF3, 0xF4, 0xF6)),
                 Child = new TextBlock
                 {
                     Text = line.Level,
                     FontSize = 10.5,
                     FontFamily = new FontFamily("Consolas"),
-                    Foreground = UiRes.Brush(warn ? "Ui.State.Warn" : "Ui.Text.Tertiary",
+                    Foreground = UiResControl.Brush(warn ? "Ui.State.Warn" : "Ui.Text.Tertiary",
                                          warn ? Color.FromRgb(0xD9, 0x88, 0x0B) : Colors.Gray)
                 }
             };

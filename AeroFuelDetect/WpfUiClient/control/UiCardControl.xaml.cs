@@ -1,28 +1,28 @@
 // =============================================================================
-// UiCard：卡片容器（标题行 + 内容），见 UiCard.xaml
+// UiCardControl：卡片容器（标题行 + 内容），见 UiCardControl.xaml
 //   纯视图控件，不碰任何业务；页面只填 Title / Subtitle / HeaderRight / Content。
 //   标题行的显隐与文本在这里直接写入，不依赖 XAML 里的 DataTrigger 绑定。
 // =============================================================================
 using System.Windows;
 using System.Windows.Controls;
 
-namespace WpfAppUI.Controls.Ui
+namespace WpfAppUI.Control
 {
-    public partial class UiCard : UserControl
+    public partial class UiCardControl : UserControl
     {
         public static readonly DependencyProperty TitleProperty =
-            DependencyProperty.Register(nameof(Title), typeof(object), typeof(UiCard),
-                new PropertyMetadata(null, (d, _) => ((UiCard)d).ApplyHeader()));
+            DependencyProperty.Register(nameof(Title), typeof(object), typeof(UiCardControl),
+                new PropertyMetadata(null, (d, _) => ((UiCardControl)d).ApplyHeader()));
 
         public static readonly DependencyProperty SubtitleProperty =
-            DependencyProperty.Register(nameof(Subtitle), typeof(object), typeof(UiCard),
-                new PropertyMetadata(null, (d, _) => ((UiCard)d).ApplyHeader()));
+            DependencyProperty.Register(nameof(Subtitle), typeof(object), typeof(UiCardControl),
+                new PropertyMetadata(null, (d, _) => ((UiCardControl)d).ApplyHeader()));
 
         public static readonly DependencyProperty HeaderRightProperty =
-            DependencyProperty.Register(nameof(HeaderRight), typeof(object), typeof(UiCard),
-                new PropertyMetadata(null, (d, _) => ((UiCard)d).ApplyHeader()));
+            DependencyProperty.Register(nameof(HeaderRight), typeof(object), typeof(UiCardControl),
+                new PropertyMetadata(null, (d, _) => ((UiCardControl)d).ApplyHeader()));
 
-        public UiCard()
+        public UiCardControl()
         {
             InitializeComponent();
             ApplyHeader();

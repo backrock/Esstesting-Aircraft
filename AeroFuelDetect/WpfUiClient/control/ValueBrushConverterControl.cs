@@ -1,5 +1,5 @@
 // =============================================================================
-// ValueBrushConverter：读数数值的着色规则（贴原型读数块）
+// ValueBrushConverterControl：读数数值的着色规则（贴原型读数块）
 //   有值（"24.6" 这类）→ 用 ConverterParameter 指定的通道令牌色；
 //   没值（"--" / "—" / 空）→ 退回三级文字灰，避免待机时满屏彩色横杠像报错。
 //   颜色本身仍来自 Themes\Tokens.Ui.Light/Dark.xaml，页面不写死任何色值。
@@ -10,9 +10,9 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
 
-namespace WpfAppUI.Controls.Ui
+namespace WpfAppUI.Control
 {
-    public sealed class ValueBrushConverter : IValueConverter
+    public sealed class ValueBrushConverterControl : IValueConverter
     {
         public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
