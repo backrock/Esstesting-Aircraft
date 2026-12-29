@@ -237,6 +237,6 @@ namespace WpfAppUI.ViewModels
 
         /// <summary>报告文件名前半段（去掉时间戳）就是报告标题，直接当试验类型显示。</summary>
         private static string KindName(string title)
-            => string.IsNullOrWhiteSpace(title) ? "检测报告" : title;
+            => string.IsNullOrWhiteSpace(title) ? Localization.Lang.Translate("检测报告") : title;
     }
 }

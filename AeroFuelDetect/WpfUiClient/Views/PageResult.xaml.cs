@@ -232,6 +232,7 @@ namespace WpfAppUI.Views
             {
                 var english = Localization.Lang.IsEnglish;
                 var duration = _run.DurationText;
+                var limitSec = Interop.SegmentSink.MinReportSeconds;   // 报告门槛：只认这一个常量
                 HintText.Text = _run.State switch
                 {
                     RunState.Running => english
@@ -244,8 +245,8 @@ namespace WpfAppUI.Views
                         ? $"This test is completed (duration {duration}); both the report and the raw data live in the instance folder."
                         : $"这条试验已完成（时长 {duration}），报告与原始数据都在实例目录里。",
                     RunState.Abnormal => english
-                        ? $"This test ended abnormally (duration {duration}): the temperature stage burned for less than 120 s, so there is no thermocouple average and that block of the report is left blank."
-                        : $"这条试验异常结束（时长 {duration}）：温度段燃烧不足 120 秒，没有热电偶平均值，报告该块留空。",
+                        ? $"This test ended abnormally (duration {duration}): the temperature stage burned for less than {limitSec} s, so there is no thermocouple average and that block of the report is left blank."
+                        : $"这条试验异常结束（时长 {duration}）：温度段燃烧不足 {limitSec} 秒，没有热电偶平均值，报告该块留空。",
                     RunState.Aborted => english
                         ? $"This test was aborted (duration {duration}); data up to the interruption is archived."
                         : $"这条试验已中止（时长 {duration}），按中断时的数据留档。",
@@ -303,18 +304,19 @@ namespace WpfAppUI.Views
             }
 
             var english = Localization.Lang.IsEnglish;
+            var minSec = Interop.SegmentSink.MinReportSeconds;   // 门槛只认 SegmentSink 里那一个常量，不再各处写 120
             foreach (var s in _segs)
             {
                 _markAt.Add(_display.Count);
                 var segName = Localization.Lang.Translate(s.Name);
                 _markText.Add(s.Rows == 0
                     ? (english
-                        ? $"—— {segName} 0 rows (burned less than 120 s; this stage has no data and is not reported) ——"
-                        : $"—— {s.Name} 0 行（燃烧时间不足 120 秒，这段没有数据、不进报告） ——")
-                    : s.Rows < 120
+                        ? $"—— {segName} 0 rows (burned less than {minSec} s; this stage has no data and is not reported) ——"
+                        : $"—— {s.Name} 0 行（燃烧时间不足 {minSec} 秒，这段没有数据、不进报告） ——")
+                    : s.Rows < minSec
                         ? (english
-                            ? $"—— {segName} {s.Rows} rows ({s.From} ~ {s.To}) · burned less than 120 s, not reported ——"
-                            : $"—— {s.Name} {s.Rows} 行（{s.From} ~ {s.To}）· 燃烧时间不足 120 秒，不进报告 ——")
+                            ? $"—— {segName} {s.Rows} rows ({s.From} ~ {s.To}) · burned less than {minSec} s, not reported ——"
+                            : $"—— {s.Name} {s.Rows} 行（{s.From} ~ {s.To}）· 燃烧时间不足 {minSec} 秒，不进报告 ——")
                         : $"—— {s.Caption} ——");
                 _display.AddRange(s.Data);
             }
@@ -383,10 +385,11 @@ namespace WpfAppUI.Views
             var english = Localization.Lang.IsEnglish;
             // 段名是数据（温度段/热流段…），英文界面下也要跟着翻，查不到就原样留着。
             var segText = Localization.Lang.Translate(_curveSegName);
+            var minSec = Interop.SegmentSink.MinReportSeconds;   // 曲线"没有数据"的判据同样用报告门槛常量
             CurveSub.Text = rows.Count == 0
                 ? (english
-                    ? $"{(_curveSegName.Length == 0 ? "This instance" : segText)} 0 rows · burned less than 120 s, no curve"
-                    : $"{(_curveSegName.Length == 0 ? "本实例" : _curveSegName)} 0 行 · 燃烧时间不足 120 秒，无曲线")
+                    ? $"{(_curveSegName.Length == 0 ? "This instance" : segText)} 0 rows · burned less than {minSec} s, no curve"
+                    : $"{(_curveSegName.Length == 0 ? "本实例" : _curveSegName)} 0 行 · 燃烧时间不足 {minSec} 秒，无曲线")
                 : (english
                     ? $"{rows.Count} rows · {segText} · 7 thermocouples / heat rate"
                     : $"{rows.Count} 行 · {_curveSegName} · 七路热电偶 / 热流速率");
@@ -395,8 +398,8 @@ namespace WpfAppUI.Views
                 ? (string.IsNullOrEmpty(_curveSegName)
                     ? Localization.Lang.Pick("没有过程数据", "No process data")
                     : (english
-                        ? $"{segText} has no data (burned less than 120 s)"
-                        : $"{_curveSegName} 没有数据（燃烧时间不足 120 秒）"))
+                        ? $"{segText} has no data (burned less than {minSec} s)"
+                        : $"{_curveSegName} 没有数据（燃烧时间不足 {minSec} 秒）"))
                 : null;
 
             CurveTemp.Render(_curveTemp, "℃", null, null, _curveEmptyTip);

@@ -9,6 +9,7 @@
 // 这份 Top 只给报告与阶段看板内部取数，不再直接上屏；不要再往页面里加第二份同名绑定。
 // =============================================================================
 using System.Globalization;
+using WpfAppUI.Common;
 
 namespace WpfAppUI.ViewModels
 {
@@ -20,14 +21,11 @@ namespace WpfAppUI.ViewModels
         private double _heatRate = double.NaN;
         private double _heatFlux = double.NaN;
 
-        private static string F(double v, string fmt) =>
-            double.IsFinite(v) ? v.ToString(fmt, CultureInfo.InvariantCulture) : "--";
-
-        public string WaterRateDisplay => F(_waterRate, "F1");
-        public string WaterInDisplay => F(_waterIn, "F2");
-        public string WaterOutDisplay => F(_waterOut, "F2");
-        public string HeatRateDisplay => F(_heatRate, "F2");
-        public string HeatFluxDisplay => F(_heatFlux, "F2");
+        public string WaterRateDisplay => Nums.Flow(_waterRate);
+        public string WaterInDisplay => Nums.Temp(_waterIn);
+        public string WaterOutDisplay => Nums.Temp(_waterOut);
+        public string HeatRateDisplay => Nums.Heat(_heatRate);
+        public string HeatFluxDisplay => Nums.Heat(_heatFlux);
 
         /// <summary>
         /// 本流程自己的一行数据到了：顶部五格一起更新。

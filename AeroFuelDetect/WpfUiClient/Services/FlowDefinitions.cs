@@ -122,33 +122,27 @@ namespace WpfAppUI.Services
             => SegmentOf(def, step).Segment?.BoardKind ?? "";
 
         /// <summary>把“（页面配置）/（按试验时长）”这类占位换成页面里真实填的值；两页各用自己那套。
-        /// 带变量的句子按当前语言各写一份；纯名字（开始试验、温度校准 0096 这类）走词典。</summary>
+        /// 带数值的句子只用中文模板、由 Lang.Format 按语言换模板（英文模板在 Lang 词典里，不在这里写第二份）；
+        /// 纯名字（开始试验、温度校准 0096 这类）直接走词典。</summary>
         public static string HintedName(string raw, ConditionsViewModel cond)
         {
             if (string.IsNullOrEmpty(raw)) return raw;
             var pre = Math.Max(0, cond.CalPreBurnSeconds);
-            var en = Localization.Lang.IsEnglish;
             return raw switch
             {
-                "预燃等待（页面配置）" => en ? $"Pre-burn wait {pre} s" : $"预燃等待 {pre} 秒",
-                "燃烧计时（热电偶，页面配置）" => en
-                    ? $"Thermocouple burn timer {Math.Max(0, cond.CalBurnSeconds)} s"
-                    : $"热电偶燃烧计时 {Math.Max(0, cond.CalBurnSeconds)} 秒",
-                "燃烧计时（热流，页面配置）" => en
-                    ? $"Heat-flux burn timer {Math.Max(0, cond.HeatBurnSeconds)} s"
-                    : $"热流燃烧计时 {Math.Max(0, cond.HeatBurnSeconds)} 秒",
-                "样品段（按试验时长）" => en
-                    ? $"Sample stage {HoldText(Math.Clamp(cond.SampleSeconds, 0, 36000))}"
-                    : $"样品段 {HoldText(Math.Clamp(cond.SampleSeconds, 0, 36000))}",
-                "预热（页面设定）" => en
-                    ? $"Preheat {HoldText(Math.Clamp(cond.PreheatSeconds, 0, 36000))}"
-                    : $"预热 {HoldText(Math.Clamp(cond.PreheatSeconds, 0, 36000))}",
-                "温度段（页面设定）" => en
-                    ? $"Temperature hold {HoldText(Math.Clamp(cond.TempHoldSeconds, 0, 36000))}"
-                    : $"温度段保温 {HoldText(Math.Clamp(cond.TempHoldSeconds, 0, 36000))}",
-                "热流段（页面设定）" => en
-                    ? $"Heat-flux hold {HoldText(Math.Clamp(cond.HeatHoldSeconds, 0, 36000))}"
-                    : $"热流段保温 {HoldText(Math.Clamp(cond.HeatHoldSeconds, 0, 36000))}",
+                "预燃等待（页面配置）" => Localization.Lang.Format("预燃等待 {0} 秒", pre),
+                "燃烧计时（热电偶，页面配置）" =>
+                    Localization.Lang.Format("热电偶燃烧计时 {0} 秒", Math.Max(0, cond.CalBurnSeconds)),
+                "燃烧计时（热流，页面配置）" =>
+                    Localization.Lang.Format("热流燃烧计时 {0} 秒", Math.Max(0, cond.HeatBurnSeconds)),
+                "样品段（按试验时长）" =>
+                    Localization.Lang.Format("样品段 {0}", HoldText(Math.Clamp(cond.SampleSeconds, 0, 36000))),
+                "预热（页面设定）" =>
+                    Localization.Lang.Format("预热 {0}", HoldText(Math.Clamp(cond.PreheatSeconds, 0, 36000))),
+                "温度段（页面设定）" =>
+                    Localization.Lang.Format("温度段保温 {0}", HoldText(Math.Clamp(cond.TempHoldSeconds, 0, 36000))),
+                "热流段（页面设定）" =>
+                    Localization.Lang.Format("热流段保温 {0}", HoldText(Math.Clamp(cond.HeatHoldSeconds, 0, 36000))),
                 _ => Localization.Lang.Translate(raw)
             };
         }

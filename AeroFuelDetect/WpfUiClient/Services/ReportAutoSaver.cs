@@ -147,11 +147,11 @@ namespace WpfAppUI.Services
                 if (!withReport || reportRows.Count == 0)
                 {
                     _status.AppendLog(reportRows.Count == 0
-                        ? "报告表格无数据（燃烧不足 120 秒），按要求不出检测报告（过程数据仍在实例 raw.json 里）。"
+                        ? $"报告表格无数据（燃烧不足 {Interop.SegmentSink.MinReportSeconds} 秒），按要求不出检测报告（过程数据仍在实例 raw.json 里）。"
                         : "中途停止：按要求不出检测报告（过程数据仍在实例 raw.json 里）。");
                     // 样品流程该出报告却没有数据 = 报告不完整，这条试验判异常（不是已完成）。
                     if (withReport && mode == "sample" && reportRows.Count == 0)
-                        AppHost.Current.Runs.FlagReportIncomplete(runId, "报告表格无数据（样品段燃烧不足 120 秒）");
+                        AppHost.Current.Runs.FlagReportIncomplete(runId, $"报告表格无数据（样品段燃烧不足 {Interop.SegmentSink.MinReportSeconds} 秒）");
                     return;
                 }
 

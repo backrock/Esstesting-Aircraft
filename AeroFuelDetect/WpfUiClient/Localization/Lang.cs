@@ -110,6 +110,17 @@ namespace WpfAppUI.Localization
         /// </summary>
         public static string Pick(string zh, string en) => IsEnglish ? en : zh;
 
+        /// <summary>
+        /// 带数值的句子走这个：词典里存“模板”（用 {0}/{1} 占位），英文模板也只在词典里写一份。
+        /// 例：Format("温度段保温 {0}", "5 分钟") → 英文 "Temperature hold 5 min"。
+        /// 模板查不到就退回中文模板，保证不会因为缺词条炸掉。
+        /// </summary>
+        public static string Format(string zhTemplate, params object[] args)
+        {
+            var template = IsEnglish ? (Lookup(zhTemplate) ?? zhTemplate) : zhTemplate;
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture, template, args);
+        }
+
         // ---------- literal table (Chinese -> English) ----------
         private static readonly Dictionary<string, string> Zh2En = new()
         {
@@ -187,6 +198,42 @@ namespace WpfAppUI.Localization
             ["等 DM0018 千位（样品到位）"] = "Wait DM0018 bit 3 (sample in place)",
             ["流程结束（不回原点）"] = "Flow finished (no homing)",
             ["预热 + 温度段"] = "Preheat + temperature stage",
+
+            // ---------- 带数值的句子模板（Lang.Format 用，{0}/{1} 是占位；英文只在这里写一份） ----------
+            ["预燃等待 {0} 秒"] = "Pre-burn wait {0} s",
+            ["热电偶燃烧计时 {0} 秒"] = "Thermocouple burn timer {0} s",
+            ["热流燃烧计时 {0} 秒"] = "Heat-flux burn timer {0} s",
+            ["样品段 {0}"] = "Sample stage {0}",
+            ["预热 {0}"] = "Preheat {0}",
+            ["温度段保温 {0}"] = "Temperature hold {0}",
+            ["热流段保温 {0}"] = "Heat-flux hold {0}",
+
+            // ---------- 步骤名口语版（FlowProgressView.Friendly 的值，界面直接显示这一版） ----------
+            ["预热 5 分钟"] = "Preheat 5 min",
+            ["切到温度校准"] = "Switch to temp calibration",
+            ["移动到温度校准位"] = "Move to temp-cal position",
+            ["切到热流校准"] = "Switch to heat-flux calibration",
+            ["移动到热流校准位"] = "Move to heat-flux position",
+            ["切到样品测试"] = "Switch to sample test",
+            ["回到热流校准位"] = "Back to heat-flux position",
+            ["回到温度校准位"] = "Back to temp-cal position",
+            ["停止并回原点"] = "Stop and return to origin",
+            ["温度段保温 5 分钟"] = "Temp phase 5 min",
+            ["热流段保温 5 分钟"] = "Heat-flux phase 5 min",
+            ["样品段运行（按设定时长）"] = "Sample phase (configured duration)",
+            ["等设备温度位到位"] = "Wait for the temp position",
+            ["等设备热流位到位"] = "Wait for the heat-flux position",
+            ["等设备样品位到位"] = "Wait for the sample position",
+            ["结算热电偶平均值（定格 120 秒均值）"] = "Settle thermocouple average (frozen 120 s mean)",
+            ["预燃等待（按页面设定）"] = "Pre-burn wait (page setting)",
+            ["燃烧计时（按页面设定）"] = "Burn timing (page setting)",
+            ["热流燃烧计时（按页面设定）"] = "Heat-flux burn timing (page setting)",
+            ["等待选择：继续热流校准 / 回原点 / 停止"] = "Choice: continue heat-flux / return to origin / stop",
+
+            // ---------- 流程标题（FlowDefinitions.Title） ----------
+            ["热电偶校准（新增子流程）"] = "Thermocouple calibration (sub-flow)",
+            ["热流校准（新增子流程）"] = "Heat-flux calibration (sub-flow)",
+            ["热电偶校准 + 热流校准（合并子流程）"] = "Thermocouple + heat-flux calibration (merged sub-flow)",
 
             // ---------- XAML 里的整段说明文字（一个属性一句，必须整句对上才翻） ----------
             ["保存（写 config\\modbus.json）"] = "Save (writes config\\modbus.json)",
@@ -270,7 +317,6 @@ namespace WpfAppUI.Localization
             ["流体流量 L/min"] = "Fluid flow L/min",
             ["热电偶平均值"] = "TC average",
             ["测试时间 S"] = "Test time (s)",
-            ["时间"] = "Time",
             ["结算热电偶平均值"] = "Settle TC average",
             ["1#热电偶 ℃"] = "TC1 (C)",
             ["2#热电偶 ℃"] = "TC2 (C)",
@@ -282,8 +328,6 @@ namespace WpfAppUI.Localization
             ["进口水温 ℃"] = "Inlet water (C)",
             ["出口水温 ℃"] = "Outlet water (C)",
             ["水流量 L/min"] = "Water flow L/min",
-            ["热流速率 W"] = "Heat rate W",
-            ["热通量 kW/m2"] = "Heat flux kW/m2",
             ["流体压力 kPa"] = "Fluid pressure kPa",
             ["查看报告"] = "Open report",
             ["导出是自动的（试验结束就落盘）：点击打开报告与数据表所在目录。"] =
@@ -339,9 +383,6 @@ namespace WpfAppUI.Localization
             ["采集参数（Ethernet I/O 模块 + 标定）"] = "Acquisition parameters (Ethernet I/O modules + calibration)",
             ["对应旧 LabVIEW「参数」页（旧 .NET 上位机没有这一页，压力/流量是 LabVIEW 单独采集的）。本页直接改引擎的 config\\modbus.json（唯一采集配置），地址与标定改完重启程序生效。"] =
                 "Maps to the old LabVIEW Parameters page (the legacy .NET app had none; pressure/flow came from LabVIEW). This page edits the engine's config\\modbus.json directly (the only acquisition config); restart after changing addresses or calibration.",
-            ["保存（写 config\\modbus.json）"] = "Save (writes config\\modbus.json)",
-            ["数据源自动切换：127.0.0.1:502 从站 APP 汇总口优先，读不到自动落到 192.168.1.11/.12 主站模块，不需要手动开关。本页直接改引擎的 config\\modbus.json（唯一采集配置），地址与标定改完重启程序生效。"] =
-                "Source switches automatically: the slave APP aggregator at 127.0.0.1:502 comes first, falling back to the .11/.12 master modules. No manual switch. This page edits config\\modbus.json (the only acquisition config); restart after changing addresses or calibration.",
             ["模拟量模块（压力 / 流量）"] = "Analog module (pressure / flow)",
             ["IP 地址"] = "IP address",
             ["起始寄存器"] = "Start register",
@@ -417,6 +458,17 @@ namespace WpfAppUI.Localization
             ["离线/无应答"] = "offline / no response",
             ["在线"] = "online",
             ["下位机未连接（无设备在线）"] = "Device not connected (none online)",
+            ["仿真模式（未发帧）"] = "Simulation mode (no frame sent)",
+            ["PLC 启动中"] = "PLC starting",
+            ["未启用"] = "Disabled",
+            ["待命"] = "Standby",
+            ["离线"] = "Offline",
+            ["检测报告"] = "Test report",
+            ["流程完成"] = "Flow completed",
+            ["中途停止"] = "Stopped mid-way",
+            ["异常停止"] = "Stopped abnormally",
+            ["（本机标定换算）"] = " (converted locally)",
+            ["（APP 已算工程量）"] = " (engineering values computed by the APP)",
 
             // ---------- 状态栏 / 状态页 ----------
             ["曲线数据："] = "Curve data:",
@@ -468,7 +520,6 @@ namespace WpfAppUI.Localization
 
             // 流程结束（不回原点）：两类校准页共用
             ["热电偶校准完成"] = "Thermocouple calibration finished",
-            ["停止"] = "Stop",
             ["只终止本次流程，不下发任何指令，设备保持当前状态"] =
                 "Ends this run only; no command is sent and the equipment stays as it is",
             // ============ 2026-12-28 补全：XAML 字面量覆盖（按页面分组，键必须与 XAML 原文逐字一致）============
@@ -572,9 +623,6 @@ namespace WpfAppUI.Localization
             ["回读状态字（只读）：DM0018 是位置加权字，十位==1 温度到位、百位==1 热流计到位、千位==1 样品到位；DM001A 是输出侧加权字，个位==1 风机（供气）通、十位==1 点火通、百位==1 循环油门（喷油）通，其余数值（含 2）都算断。每秒刷新一次。"] =
                 "Read-back status words (read-only): DM0018 is the position weighting word — tens==1 temperature in place, hundreds==1 heat-flux meter in place, thousands==1 sample in place; DM001A is the output weighting word — units==1 blower (air supply) on, tens==1 ignition on, hundreds==1 circulation fuel pump (injection) on; any other value (including 2) counts as off. Refreshed once per second.",
             // ---- 采集参数页 ----
-            ["保存（写 config\\modbus.json）"] = "Save (writes config\\modbus.json)",
-            ["数据源自动切换：127.0.0.1:502 从站 APP 汇总口优先，读不到自动落到 192.168.1.11/.12 主站模块，不需要手动开关。本页直接改引擎的 config\\modbus.json（唯一采集配置），地址与标定改完重启程序生效。"] =
-                "The data source switches automatically: the APP aggregate slave at 127.0.0.1:502 is preferred; when it cannot be read the engine falls back to the master modules at 192.168.1.11/.12, no manual switch needed. This page edits the engine's config\\modbus.json (the only acquisition config); address and calibration changes take effect after a restart.",
             // ---- 基本信息页 ----
             ["边界条件只写入基本信息与参数文件，不向 PLC 下发。"] =
                 "Test conditions go into basic info and the parameter file only; nothing is sent to the PLC.",
@@ -608,8 +656,6 @@ namespace WpfAppUI.Localization
             ["＋ 新建试验"] = "+ New Test",
             ["油站压力"] = "Oil station pressure",
             ["查看"] = "View",
-            ["最近报告来自 Ui\\data\\RYREPT2，一个报告一个文件。最后一帧与通讯计数由主站进程统计，界面本期留空。"] =
-                "The latest report comes from Ui\\data\\RYREPT2, one file per report. The last frame and link counters are kept by the master process; this page leaves them blank for now.",
             ["最近报告"] = "Latest report",
             ["通讯状态"] = "Link status",
             ["最后一帧"] = "Last frame",
@@ -629,8 +675,6 @@ namespace WpfAppUI.Localization
             ["格式"] = "Format",
             ["没有匹配的报告文件。"] = "No matching report files.",
             ["报告列表"] = "Report list",
-            ["报告来自 Ui\\data\\RYREPT2，一个文件一行；文件名格式「报告类型_样品名称_日期_时间」，旧文件没有样品名称时该列显示占位横杠。"] =
-                "Reports come from Ui\\data\\RYREPT2, one row per file; the name format is “type_sample_date_time”. Files without a sample name show a dash in that column.",
             ["按样品名称、报告类型、报告编号搜索"] = "Search by sample name, report type or report number",
             // ---- 结果页 ----
             ["试验曲线"] = "Test curves",
@@ -644,7 +688,6 @@ namespace WpfAppUI.Localization
             ["报告与数据文件"] = "Report and data files",
             ["预热 / 温度段"] = "Preheat / temperature stage",
             ["报告口径 · 全量过程数据"] = "Report scope · full process data",
-            ["打开 runs\\<试验编号> 目录（run.json + raw.json）"] = "Open the runs\\<test id> folder (run.json + raw.json)",
             ["导出原始数据"] = "Export raw data",
             ["试验信息"] = "Test info",
             ["峰值温度"] = "Peak temperature",
@@ -666,12 +709,9 @@ namespace WpfAppUI.Localization
             ["打开数据表目录"] = "Open data folder",
             // ---- 试验列表 ----
             ["试验列表"] = "Test runs",
-            ["一条试验一行（Ui\\data\\runs 下每个实例一份 run.json）；校准不是试验，不进本表。"] =
-                "One row per test (one run.json per instance under Ui\\data\\runs); calibrations are not tests and are not listed here.",
             ["还没有试验记录。"] = "No test records yet.",
             // ---- 样品测试页 ----
             ["· 报警：正常"] = "· Alarm: normal",
-            ["已停止"] = "Stopped",
             ["流程自动推进：段结束自动出报告，无需手动完成本段。"] =
                 "The sequence advances automatically: a report is produced when a stage ends, no manual completion needed.",
             ["流程停止或结束后才可点：只把阶段与步骤归位，不清试验数据、不发 PLC"] =
@@ -722,7 +762,6 @@ namespace WpfAppUI.Localization
             ["型号"] = "Model",
             ["正式引擎不读 COM1，只在命令行探针里用；压力 / 流量走 Modbus TCP。"] =
                 "The production engine does not read COM1 (command-line probe only); pressure and flow come over Modbus TCP.",
-            ["离线"] = "Offline",
             ["寄存器值"] = "Register value",
             ["结束码"] = "End code",
             ["RS485 仪表总线"] = "RS485 instrument bus",
@@ -886,4 +925,3 @@ namespace WpfAppUI.Localization
         }
     }
 }
-

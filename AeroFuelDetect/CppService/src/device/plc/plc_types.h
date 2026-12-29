@@ -55,6 +55,26 @@ enum PlcWordIndex : unsigned int {
     W_COUNT = 50
 };
 
+// 温度通道映射表：名字 ↔ 块内偏移，换算系数统一 0.1。
+// 以前在 fuel_device.cpp 里按 t1..t10 手写两遍（channels 一遍、rawChannels 一遍，共 20 行），
+// 换接线时容易只改一半；这里一张表走一次循环，两处都从这张表出。
+struct TempChannelMap {
+    const char* name;   // 快照 channels 里的键名，与 WPF 侧 T1..T9 对应
+    unsigned int word;  // 块内偏移（不是 PLC 地址）
+};
+
+inline constexpr TempChannelMap kTempChannels[] = {
+    { "t1",  W_T1  }, { "t2",  W_T2  }, { "t3",  W_T3  },
+    { "t4",  W_T4  }, { "t5",  W_T5  }, { "t6",  W_T6  },
+    { "t7",  W_T7  }, { "t8",  W_T8  }, { "t9",  W_T9  },
+    { "t10", W_T10 }
+};
+
+inline constexpr unsigned int kTempChannelCount = sizeof(kTempChannels) / sizeof(kTempChannels[0]);
+
+// 温度字统一 x0.1 换算（旧工程各 Label 都是 x0.1；原 T8 那套 x0.00001 已废弃）。
+inline constexpr double kTempScale = 0.1;
+
 // ---- D70~D77 诊断块（不在 50 字主读窗口里，只在 A 区窗口开着时按需读）----
 // D74 = PLS2 装载的脉冲目标值（低字，D75 应为 0000），D70~D73 是相邻设定字。
 // FINS 字地址按十六进制：D70 → 70 = 0x0046。

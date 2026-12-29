@@ -934,36 +934,18 @@ bool FuelDevice::Poll(DeviceSnapshot& out) {
         out.diagDOk = true;
     }
 
-    // Hard-coded word map. These are block offsets, not PLC addresses.
-    // T1..T10: x0.1; water/liquid: x0.01 (same as the old Form1D labels).
+    // 温度通道按 plc_types.h 的 kTempChannels 表走一遍循环：
+    // 同一张表同时出 x0.1 工程量（channels）和原始字（rawChannels），换接线只改表，不会再漏一半。
+    // DM000C / DM000E / DM0010 是状态加权字 1 / 2 / 3（不是水温，见 plc_types.h 说明），
+    // 所以这里不出 t_water_in / t_water_out / t_liquid：进水、出水温度只认 T8 / T9（DM0007 / DM0008）。
     if (out.plcOk) {
         const auto& w = out.plcWords;
-
-        out.channels["t1"] = w[W_T1] * 0.1;
-        out.channels["t2"] = w[W_T2] * 0.1;
-        out.channels["t3"] = w[W_T3] * 0.1;
-        out.channels["t4"] = w[W_T4] * 0.1;
-        out.channels["t5"] = w[W_T5] * 0.1;
-        out.channels["t6"] = w[W_T6] * 0.1;
-        out.channels["t7"] = w[W_T7] * 0.1;
-        out.channels["t8"] = w[W_T8] * 0.1;
-        out.channels["t9"] = w[W_T9] * 0.1;
-        out.channels["t10"] = w[W_T10] * 0.1;
-
-        out.rawChannels["t1"] = static_cast<int>(w[W_T1]);
-        out.rawChannels["t2"] = static_cast<int>(w[W_T2]);
-        out.rawChannels["t3"] = static_cast<int>(w[W_T3]);
-        out.rawChannels["t4"] = static_cast<int>(w[W_T4]);
-        out.rawChannels["t5"] = static_cast<int>(w[W_T5]);
-        out.rawChannels["t6"] = static_cast<int>(w[W_T6]);
-        out.rawChannels["t7"] = static_cast<int>(w[W_T7]);
-        out.rawChannels["t8"] = static_cast<int>(w[W_T8]);
-        out.rawChannels["t9"] = static_cast<int>(w[W_T9]);
-        out.rawChannels["t10"] = static_cast<int>(w[W_T10]);
-
-        // DM000C / DM000E / DM0010 是状态加权字 1 / 2 / 3（不是水温，见 plc_types.h 说明），
-        // 所以这里不输出 t_water_in / t_water_out / t_liquid：
-        // 进水、出水温度只认 T8 / T9（DM0007 / DM0008，x0.1）。
+        for (unsigned int i = 0; i < plc::kTempChannelCount; ++i)
+        {
+            const plc::TempChannelMap& channel = plc::kTempChannels[i];
+            out.channels[channel.name] = w[channel.word] * plc::kTempScale;
+            out.rawChannels[channel.name] = static_cast<int>(w[channel.word]);
+        }
 
         out.statusOutRaw = w[W_OUT_STATUS];
         out.statusLimitRaw = w[W_LIMIT_STATUS];

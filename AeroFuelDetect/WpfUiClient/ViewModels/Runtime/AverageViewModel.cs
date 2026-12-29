@@ -15,6 +15,7 @@
 using System;
 using System.ComponentModel;
 using System.Globalization;
+using WpfAppUI.Common;
 
 namespace WpfAppUI.ViewModels
 {
@@ -88,7 +89,7 @@ namespace WpfAppUI.ViewModels
             foreach (var n in names) OnPropertyChanged(n);
         }
 
-        private static string F1(double v) => v.ToString("F1", CultureInfo.InvariantCulture);
+        
 
         // ---- 1. 顶部「每个热电偶温度平均值」：段累加器结算后推过来，定版后不再变 ----
         // 旧 Form1D 第二行口径：试验开始 120 s 后按采集行累计（CoreBridge 侧累加），
@@ -176,16 +177,16 @@ namespace WpfAppUI.ViewModels
             if (changed) Raise(SecAvgNames);
         }
 
-        private string SecText(int i) => _live.CaptureActive && _secAvgSet ? F1(_sec[i]) : "--";
+        private string SecText(int i) => _live.CaptureActive && _secAvgSet ? Nums.Temp(_sec[i]) : Nums.Empty;
 
         // 绑定路径保持不变（XAML 里绑的是这些名字）。
-        public string AvgT1Display => _avgReady ? F1(_avg[0]) : "--";
-        public string AvgT2Display => _avgReady ? F1(_avg[1]) : "--";
-        public string AvgT3Display => _avgReady ? F1(_avg[2]) : "--";
-        public string AvgT4Display => _avgReady ? F1(_avg[3]) : "--";
-        public string AvgT5Display => _avgReady ? F1(_avg[4]) : "--";
-        public string AvgT6Display => _avgReady ? F1(_avg[5]) : "--";
-        public string AvgT7Display => _avgReady ? F1(_avg[6]) : "--";
+        public string AvgT1Display => _avgReady ? Nums.Temp(_avg[0]) : Nums.Empty;
+        public string AvgT2Display => _avgReady ? Nums.Temp(_avg[1]) : Nums.Empty;
+        public string AvgT3Display => _avgReady ? Nums.Temp(_avg[2]) : Nums.Empty;
+        public string AvgT4Display => _avgReady ? Nums.Temp(_avg[3]) : Nums.Empty;
+        public string AvgT5Display => _avgReady ? Nums.Temp(_avg[4]) : Nums.Empty;
+        public string AvgT6Display => _avgReady ? Nums.Temp(_avg[5]) : Nums.Empty;
+        public string AvgT7Display => _avgReady ? Nums.Temp(_avg[6]) : Nums.Empty;
 
         /// <summary>
         /// 顶部「热电偶平均值」格子：2026-12-28 起直接显示实时值（用户口径“就给实时的”），
@@ -193,7 +194,7 @@ namespace WpfAppUI.ViewModels
         /// 不再等温度段燃烧满 120 秒结算。段末结算值仍留在 AvgFive 里，报告/结果页照旧取它。
         /// 显示规则与旁边七格一致：PLC 没应答就 "--"，不拿上一拍的旧值凑数。
         /// </summary>
-        public string AvgFiveDisplay => _live.PlcOk ? F1(LiveMean2To6) : "--";
+        public string AvgFiveDisplay => _live.PlcOk ? Nums.Temp(LiveMean2To6) : Nums.Empty;
 
         /// <summary>最新一帧 2#~6# 的实时平均值（报告 AVG 用的就是这五路，1#、7# 不参与）。</summary>
         private double LiveMean2To6 => (_live.T2 + _live.T3 + _live.T4 + _live.T5 + _live.T6) / 5.0;

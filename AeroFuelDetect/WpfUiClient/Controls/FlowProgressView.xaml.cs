@@ -137,27 +137,6 @@ namespace WpfAppUI.Controls
                 : $"{t.Minutes:00}:{t.Seconds:00}";
         }
 
-        // 流程步骤的英文说法（只在英文模式用；中文模式一律返回原串）。
-        private static readonly Dictionary<string, string> EnSteps = new(StringComparer.Ordinal)
-        {
-            ["开始试验"] = "Start test",
-            ["预热 5 分钟"] = "Preheat 5 min",
-            ["切到温度校准"] = "Switch to temp calibration",
-            ["移动到温度校准位"] = "Move to temp-cal position",
-            ["切到热流校准"] = "Switch to heat-flux calibration",
-            ["移动到热流校准位"] = "Move to heat-flux position",
-            ["切到样品测试"] = "Switch to sample test",
-            ["回到热流校准位"] = "Back to heat-flux position",
-            ["回到温度校准位"] = "Back to temp-cal position",
-            ["停止并回原点"] = "Stop and return to origin",
-            ["温度段保温 5 分钟"] = "Temp phase 5 min",
-            ["热流段保温 5 分钟"] = "Heat-flux phase 5 min",
-            ["样品段运行（按设定时长）"] = "Sample phase (configured duration)",
-            ["等设备温度位到位"] = "Wait for the temp position",
-            ["等设备热流位到位"] = "Wait for the heat-flux position",
-            ["等设备样品位到位"] = "Wait for the sample position",
-        };
-
         private string StepNameText(string zh)
         {
             var en = Localization.Lang.IsEnglish;
@@ -169,63 +148,53 @@ namespace WpfAppUI.Controls
                 burnHeat = Math.Max(0, page.Cond.HeatBurnSeconds);
             }
 
-            // 未开始时引擎拿不到页面秒数，这里按当前页面配置补成真实数字。
-            if (zh == "预燃等待（按页面设定）") return en ? $"Pre-burn wait {pre} s" : $"预燃等待 {pre} 秒";
-            if (zh == "燃烧计时（按页面设定）") return en ? $"Thermo burn {burnThermo} s" : $"热电偶燃烧计时 {burnThermo} 秒";
-            if (zh == "热流燃烧计时（按页面设定）") return en ? $"Heat-flux burn {burnHeat} s" : $"热流燃烧计时 {burnHeat} 秒";
-            // CAL 合并子流程的两段燃烧：引擎已经把秒数拼进名字，这里只翻前缀。
-            if (zh == "等待选择：继续热流校准 / 回原点 / 停止")
-                return en ? "Choice: continue heat-flux / return to origin / stop" : zh;
+            // 未开始时引擎拿不到页面秒数，这里按当前页面配置补成真实数字（模板与英文都在 Lang 词典里）。
+            if (zh == "预燃等待（按页面设定）") return Localization.Lang.Format("预燃等待 {0} 秒", pre);
+            if (zh == "燃烧计时（按页面设定）") return Localization.Lang.Format("热电偶燃烧计时 {0} 秒", burnThermo);
+            if (zh == "热流燃烧计时（按页面设定）") return Localization.Lang.Format("热流燃烧计时 {0} 秒", burnHeat);
+
+            // CAL 合并子流程的两段燃烧：引擎已经把秒数拼进名字，这里只换模板。
             var mBurn = Regex.Match(zh, "^(热电偶燃烧计时|热流燃烧计时) (\\d+) 秒$");
             if (mBurn.Success)
-                return en
-                    ? (mBurn.Groups[1].Value == "热电偶燃烧计时" ? "Thermo burn " : "Heat-flux burn ") + mBurn.Groups[2].Value + " s"
-                    : zh;
+                return Localization.Lang.Format(
+                    mBurn.Groups[1].Value == "热电偶燃烧计时" ? "热电偶燃烧计时 {0} 秒" : "热流燃烧计时 {0} 秒",
+                    mBurn.Groups[2].Value);
 
             // 样品测试三段保温：输入与 ini 是秒，面板显示“X 分 Y 秒”；样品段仍是分钟。
             if (en)
             {
-                var label = (string s) => s switch
-                {
-                    "预热" => "Preheat",
-                    "温度段保温" => "Temp phase",
-                    "热流段保温" => "Heat-flux phase",
-                    _ => "Sample phase"
-                };
                 var m1 = Regex.Match(zh, "^(预热|温度段保温|热流段保温|样品段) (\\d+) 分 (\\d+) 秒$");
                 if (m1.Success)
-                    return $"{label(m1.Groups[1].Value)} {m1.Groups[2].Value} min {m1.Groups[3].Value} s";
+                    return Localization.Lang.Format(TemplateOf(m1.Groups[1].Value),
+                        $"{m1.Groups[2].Value} min {m1.Groups[3].Value} s");
                 var m2 = Regex.Match(zh, "^(预热|温度段保温|热流段保温|样品段) (\\d+) (秒|分|分钟)$");
                 if (m2.Success)
-                {
-                    var unit = m2.Groups[3].Value == "秒" ? "s" : "min";
-                    return $"{label(m2.Groups[1].Value)} {m2.Groups[2].Value} {unit}";
-                }
+                    return Localization.Lang.Format(TemplateOf(m2.Groups[1].Value),
+                        $"{m2.Groups[2].Value} {(m2.Groups[3].Value == "秒" ? "s" : "min")}");
             }
 
             if (!en) return zh;
-            if (EnSteps.TryGetValue(zh, out var mapped)) return mapped;
             var m = Regex.Match(zh, "^预燃等待 (\\d+) 秒$");
-            if (m.Success) return "Pre-burn wait " + m.Groups[1].Value + " s";
+            if (m.Success) return Localization.Lang.Format("预燃等待 {0} 秒", m.Groups[1].Value);
             m = Regex.Match(zh, "^燃烧计时 (\\d+) 秒$");
-            if (m.Success) return "Burn timing " + m.Groups[1].Value + " s";
+            if (m.Success) return Localization.Lang.Format("热电偶燃烧计时 {0} 秒", m.Groups[1].Value);
             m = Regex.Match(zh, "^样品段 (\\d+) 分钟$");
-            if (m.Success) return "Sample phase " + m.Groups[1].Value + " min";
-            return zh;
+            if (m.Success) return Localization.Lang.Format("样品段 {0}", m.Groups[1].Value + " min");
+
+            // 剩下都是固定说法：口语中文的英文译法全在 Lang 词典里，这里不再维护第二张表。
+            return Localization.Lang.Translate(zh);
         }
 
-        private static string FlowTitleText(string zh)
+        /// <summary>带时长的步骤名，前缀决定用哪条词典模板（英文只写在 Lang 里）。</summary>
+        private static string TemplateOf(string prefix) => prefix switch
         {
-            if (!Localization.Lang.IsEnglish) return zh;
-            return zh switch
-            {
-                "样品测试（旧 Form1D）" => "Sample test (legacy Form1D)",
-                "热电偶校准（新增子流程）" => "Thermocouple calibration (sub-flow)",
-                "热流校准（新增子流程）" => "Heat-flux calibration (sub-flow)",
-                "热电偶校准 + 热流校准（合并子流程）" => "Thermocouple + heat-flux calibration (merged sub-flow)",
-                _ => Localization.Lang.Translate(zh)
-            };
-        }
+            "预热" => "预热 {0}",
+            "温度段保温" => "温度段保温 {0}",
+            "热流段保温" => "热流段保温 {0}",
+            _ => "样品段 {0}"
+        };
+
+        private static string FlowTitleText(string zh) => Localization.Lang.Translate(zh);
 
         private Task RefreshAsync()
         {

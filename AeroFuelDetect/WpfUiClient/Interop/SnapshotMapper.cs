@@ -137,7 +137,9 @@ namespace WpfAppUI.Interop
                 string unit = p.Name == "pressure" ? " bar" : p.Name == "flow" ? " L/min" : p.Name == "pt1" ? " ℃" : "";
                 engParts.Add(p.Name + " " + p.Value.GetDouble().ToString("F3", CultureInfo.InvariantCulture) + unit);
             }
-            string tail = role == "aggregator" ? "（APP 已算工程量）" : "（本机标定换算）";
+            string tail = role == "aggregator"
+                ? Lang.Translate("（APP 已算工程量）")
+                : Lang.Translate("（本机标定换算）");   // 括号后缀是界面文案，按当前语言取词
             string rawText = rawParts.Count > 6
                 ? string.Join(",", rawParts.GetRange(0, 6)) + ",…"
                 : string.Join(",", rawParts);

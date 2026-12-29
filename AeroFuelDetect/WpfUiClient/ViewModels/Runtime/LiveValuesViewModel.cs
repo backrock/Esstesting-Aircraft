@@ -12,6 +12,7 @@
 //   PlcOk / CaptureActive 变化会连带重算上面这些显示。
 // =============================================================================
 using System.Globalization;
+using WpfAppUI.Common;
 
 namespace WpfAppUI.ViewModels
 {
@@ -211,29 +212,27 @@ namespace WpfAppUI.ViewModels
         }
 
         // 旧 Form1D 在 PLC 无应答时显示 0.0；新流程要求“到位前/停止后不显示”，统一给 “--”。
-        public string T1Display => PlcOk ? T1.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string T2Display => PlcOk ? T2.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string T3Display => PlcOk ? T3.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string T4Display => PlcOk ? T4.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string T5Display => PlcOk ? T5.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string T6Display => PlcOk ? T6.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string T7Display => PlcOk ? T7.ToString("F1", CultureInfo.InvariantCulture) : "--";
+        public string T1Display => PlcOk ? Nums.Temp(T1) : Nums.Empty;
+        public string T2Display => PlcOk ? Nums.Temp(T2) : Nums.Empty;
+        public string T3Display => PlcOk ? Nums.Temp(T3) : Nums.Empty;
+        public string T4Display => PlcOk ? Nums.Temp(T4) : Nums.Empty;
+        public string T5Display => PlcOk ? Nums.Temp(T5) : Nums.Empty;
+        public string T6Display => PlcOk ? Nums.Temp(T6) : Nums.Empty;
+        public string T7Display => PlcOk ? Nums.Temp(T7) : Nums.Empty;
         // 进/出水不再跟 PlcOk 联动：定位/换段时串口忙会导致 PlcOk 瞬时 false，
         // 一 false 就把已经出来的温度显示成 “--”，看上去就是“消失了”。
         // 有值就一直显示到下次试验开始清 0 为止。
-        public string WaterInDisplay => double.IsFinite(_waterIn) && _waterIn > 0 ? _waterIn.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string WaterOutDisplay => double.IsFinite(_waterOut) && _waterOut > 0 ? _waterOut.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string WaterRateDisplay => PlcOk ? WaterRate.ToString("F1", CultureInfo.InvariantCulture) : "--";
+        public string WaterInDisplay => Nums.TempPositive(_waterIn);
+        public string WaterOutDisplay => Nums.TempPositive(_waterOut);
+        public string WaterRateDisplay => PlcOk ? Nums.Flow(WaterRate) : Nums.Empty;
         // 旧 LabelHOT 用 Strings.Format(...,"0.00")，所以热流速率显示两位小数。
-        public string HeatRateDisplay => double.IsFinite(_heatRate) ? _heatRate.ToString("F2", CultureInfo.InvariantCulture) : "--";
+        public string HeatRateDisplay => Nums.Heat(_heatRate);
         // 热通量同理：只认每秒行给的真值，还没收到行就是 “--”（不再有 PlcOk 依赖）。
-        public string HeatFluxDisplay => double.IsFinite(_heatFlux) ? _heatFlux.ToString("F2", CultureInfo.InvariantCulture) : "--";
-        public string PressureDisplay => double.IsFinite(_trendP) ? _trendP.ToString("F2", CultureInfo.InvariantCulture) : "--";
+        public string HeatFluxDisplay => Nums.Heat(_heatFlux);
+        public string PressureDisplay => Nums.Heat(_trendP);
         // 三个试验页的流体温度/压力/流量只认曲线（网口 I/O 模块）那一份，曲线没值就显示 “--”，
         // 不再回退 PLC 串口的字（两套系统互不相干，回退会让人以为串口也能出流量温度）。
-        public string FluidTempDisplay => double.IsFinite(_trendT)
-            ? _trendT.ToString("F1", CultureInfo.InvariantCulture) : "--";
-        public string FlowDisplay => double.IsFinite(_trendF)
-            ? _trendF.ToString("F2", CultureInfo.InvariantCulture) : "--";
+        public string FluidTempDisplay => Nums.Temp(_trendT);
+        public string FlowDisplay => Nums.Heat(_trendF);
     }
 }

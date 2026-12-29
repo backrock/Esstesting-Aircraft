@@ -305,8 +305,8 @@ namespace WpfAppUI.Services
             _noteBuf.Add(new FlowNotePacket("—— " + Localization.Lang.Translate(segment) + " ——", true));
             _noteBuf.Add(new FlowNotePacket(
                 $"{FlowDefinitions.StepNameAt(Def, _enteredStep)}：开始按秒记录试验数据，全过程每秒一条照样落盘。"
-                + (report ? "燃烧满 120 秒后才进报告表格。" : "本段不进报告表格。")
-                + (thermoAverage ? "本段算热电偶平均值，燃烧满 120 秒才结算一次。" : "本段不算热电偶平均值。"), false));
+                + (report ? $"燃烧满 {Interop.SegmentSink.MinReportSeconds} 秒后才进报告表格。" : "本段不进报告表格。")
+                + (thermoAverage ? $"本段算热电偶平均值，燃烧满 {Interop.SegmentSink.MinReportSeconds} 秒才结算一次。" : "本段不算热电偶平均值。"), false));
             Publish();
         }
 
