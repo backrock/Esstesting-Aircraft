@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using WpfAppUI.ViewModels;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
     /// <summary>
@@ -106,7 +107,7 @@ namespace WpfAppUI.Services
                 else if (mode is "sample" or "cal" or "heatreport")
                     // 三类报告统一套 Assets\Legacy\检测报告.xlsx：版式/字体/图表一致，热流只是换内容
                     res = writer.WriteTemplateReportAsync(rows, template!, outPath, mode, basicMap, testMap,
-                                                          tcAverages, IniSettingStore.ConfigPath).GetAwaiter().GetResult();
+                                                          tcAverages, IniService.ConfigPath).GetAwaiter().GetResult();
                 else
                     return (false, "", "未知的报告口径：" + mode);
 

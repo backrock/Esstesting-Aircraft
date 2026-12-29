@@ -119,7 +119,7 @@ namespace WpfAppUI.Views
                 : runs.Items.FirstOrDefault(r => string.Equals(r.RunId, runId, StringComparison.Ordinal));
             _runId = run?.RunId ?? runId;      // 页头页签跳转要把这条试验带走
             if (run is null || string.IsNullOrWhiteSpace(run.Sample)) return;
-            AppHost.Current.Pos.BasicInfo.SampleName = run.Sample;
+            AppHost.Current.BasicInfo.SampleName = run.Sample;
         }
 
         private void OnIniLoaded() => AdoptRun();
@@ -206,15 +206,15 @@ namespace WpfAppUI.Views
             // 试验边界条件十项只在第一次进页面时从 WPF 自己的 Ui\config\IniSetting.ini 取初值；
             // 之后以现场手填为准，C++ 的 ini 快照不再回写这些框。
             if (!string.IsNullOrWhiteSpace(page.Cond.BC1)) return;
-            // 三项试验页共用这一份边界条件，载入/保存都走 Services.TestConditions。
-            TestConditions.LoadInto(page.Cond);
+            // 三项试验页共用这一份边界条件，载入/保存都走 Services.ConditionService。
+            IniService.LoadConditions(page.Cond);
         }
 
         protected override void OnConditionsSaved(FlowPageVm page)
         {
             // 样品段时长只存 SCANSHUC40（秒）；基本信息页的“防火时间 s”同步成同一个秒数。
             // TestMinutes 是 SampleSeconds 的分钟视图，setter 里已自动同步，不再落 ini。
-            AppHost.Current.Pos.BasicInfo.FireSeconds = page.Cond.SampleSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            AppHost.Current.BasicInfo.FireSeconds = page.Cond.SampleSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         protected override void OpenReportTarget(FlowPageVm page)

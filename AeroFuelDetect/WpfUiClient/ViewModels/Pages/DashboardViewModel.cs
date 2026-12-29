@@ -43,11 +43,11 @@ namespace WpfAppUI.ViewModels
 
     public sealed class DashboardViewModel : NotifyVm
     {
-        private readonly ConditionsViewModel _cond;
+        private readonly ConditionsModel _cond;
         private readonly RunStore _runs;
         private const int RecentTake = 5;
 
-        public DashboardViewModel(LiveValuesViewModel live, StatusBarViewModel status, ConditionsViewModel cond,
+        public DashboardViewModel(LiveValuesViewModel live, StatusBarViewModel status, ConditionsModel cond,
                                   RunStore runs)
         {
             Live = live;

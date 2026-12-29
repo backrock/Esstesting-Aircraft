@@ -15,11 +15,11 @@ namespace WpfAppUI.Views
     /// <summary>
     /// 旧 Form1B：十项测试基本信息。现场手填后点“保存”写回 IniSetting.ini
     /// （键 SCANSHUC1..10，语义按旧 Form1B.cs），下次启动 CoreBridge 自动带入；
-    /// 报告生成时由 ReportService 取 PositioningViewModel.BasicInfo，直接写进 检测报告.xlsx。
+    /// 报告生成时由 ReportService 取 AppHost.BasicInfo，直接写进 检测报告.xlsx。
     ///
     /// 2026-12-23：九项“试验边界条件”（SCANSHUC21..29）从样品测试 / 热流校准 / 热电偶校准
     /// 三页收拢到本页，所以本页的“保存”一次写两批键：基本信息 + 边界条件。
-    /// 数据仍是同一份实例（AppHost.Current.Pos.BasicInfo / AppHost.Current.Cond），
+    /// 数据仍是同一份实例（AppHost.Current.BasicInfo / AppHost.Current.Cond），
     /// 三个试验页只是不再显示这些框，读写通道没变。
     /// </summary>
     public partial class PageBasicInfo : Page
@@ -37,9 +37,11 @@ namespace WpfAppUI.Views
         public PageBasicInfo()
         {
             InitializeComponent();
-            // 页面由 Nav 缓存，状态在本页自己的 VM 里，不跨页污染。
-            // 本页要同时绑基本信息（BasicInfo）和边界条件（Cond）两块，见 BasicInfoPageVm。
-            DataContext = new BasicInfoPageVm(AppHost.Current.Pos.BasicInfo, AppHost.Current.Cond);
+            // 页面由 Nav 缓存，状态活着；本页不再有自己的 ViewModel。
+            // 不再为这一页单独包一层 BasicInfoPageVm（2026-12-29 删除）。
+            // 页面直接绑 AppHost：它身上有 BasicInfo（十项基本信息）与 Cond（九项边界条件）两支，
+            // 所以 XAML 里的 BasicInfo.Xxx / Cond.Xxx 绑定路径不用改任何字。
+            DataContext = AppHost.Current;
             Loaded += (_, _) =>
             {
                 var it = AppHost.Current.Nav.Get("item");
@@ -92,7 +94,7 @@ namespace WpfAppUI.Views
         {
             var run = CurrentRun();
             if (run is null || string.IsNullOrWhiteSpace(run.Sample)) return;
-            AppHost.Current.Pos.BasicInfo.SampleName = run.Sample;
+            AppHost.Current.BasicInfo.SampleName = run.Sample;
         }
 
         /// <summary>
@@ -122,15 +124,15 @@ namespace WpfAppUI.Views
                 return;
             }
 
-            var Pos = AppHost.Current.Pos;
+            var basic = AppHost.Current.BasicInfo;
             var cond = AppHost.Current.Cond;
             // 防火时间（秒）先同步给流程，保证存档里“防火时间 s”和 SCANSHUC40 是同一个数。
-            if (int.TryParse(Pos.BasicInfo.FireSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sec)
+            if (int.TryParse(basic.FireSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sec)
                 && sec > 0)
                 cond.SampleSeconds = sec;
 
             // 值要进这条试验的记录（报告也照它讲条件），所以边界条件九项照样校验。
-            var error = TestConditions.Validate(cond);
+            var error = IniService.ValidateConditions(cond);
             if (error != null)
             {
                 SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.State.Err");
@@ -163,18 +165,18 @@ namespace WpfAppUI.Views
 
         private void Save(object s, RoutedEventArgs e)
         {
-            var Pos = AppHost.Current.Pos;
+            var basic = AppHost.Current.BasicInfo;
             var cond = AppHost.Current.Cond;
             try
             {
                 // 防火时间（秒）= 样品测试页的样品段时长（SCANSHUC40），先同步给流程，
                 // 再落盘，保证“防火时间 s”和 SCANSHUC40 写下去是同一个数。
-                if (int.TryParse(Pos.BasicInfo.FireSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sec)
+                if (int.TryParse(basic.FireSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sec)
                     && sec > 0)
                     cond.SampleSeconds = sec;      // 分钟视图由 SampleSeconds setter 自己同步
 
                 // 边界条件九项只在本页填报，所以校验只在本页做（三个试验页保存时不再校验这九项）。
-                var error = TestConditions.Validate(cond);
+                var error = IniService.ValidateConditions(cond);
                 if (error != null)
                 {
                     SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.State.Err");
@@ -183,8 +185,8 @@ namespace WpfAppUI.Views
                     return;
                 }
 
-                var basicCount = BasicInfoStore.Save(Pos.BasicInfo);
-                var condCount = TestConditions.Save(cond);
+                var basicCount = IniService.SaveBasicInfo(basic);
+                var condCount = IniService.SaveConditions(cond);
                 // 这条实例自己的数据也跟着更新（试验是实例，绑定自己的信息快照）。
                 AppHost.Current.Runs.UpdateBasic(CurrentRun());
                 SaveHint.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.Text.Tertiary");

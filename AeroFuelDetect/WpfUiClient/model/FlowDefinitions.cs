@@ -124,7 +124,7 @@ namespace WpfAppUI.Model
         /// <summary>把“（页面配置）/（按试验时长）”这类占位换成页面里真实填的值；两页各用自己那套。
         /// 带数值的句子只用中文模板、由 Lang.Format 按语言换模板（英文模板在 Lang 词典里，不在这里写第二份）；
         /// 纯名字（开始试验、温度校准 0096 这类）直接走词典。</summary>
-        public static string HintedName(string raw, ConditionsViewModel cond)
+        public static string HintedName(string raw, ConditionsModel cond)
         {
             if (string.IsNullOrEmpty(raw)) return raw;
             var pre = Math.Max(0, cond.CalPreBurnSeconds);

@@ -1,7 +1,7 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace WpfAppUI.ViewModels
+namespace WpfAppUI.Model
 {
     /// <summary>
     /// 旧 Form1B 的 10 项基本信息。现场手填后点“保存”写回 IniSetting.ini

@@ -28,7 +28,7 @@ namespace WpfAppUI.Services
     {
         protected readonly CoreApi Core;
         protected readonly CoreBridge Bridge;
-        protected readonly ConditionsViewModel Cond;
+        protected readonly ConditionsModel Cond;
         protected readonly FlowRowsViewModel Flows;
         protected readonly StatusBarViewModel Status;
         protected readonly ModeWatchViewModel Watch;
@@ -50,7 +50,7 @@ namespace WpfAppUI.Services
 
         private int _enteredStep = 0;
 
-        protected PageWorkBase(CoreApi core, CoreBridge bridge, ConditionsViewModel cond,
+        protected PageWorkBase(CoreApi core, CoreBridge bridge, ConditionsModel cond,
                                FlowRowsViewModel flows, StatusBarViewModel status,
                                ModeWatchViewModel watch, FlowState state)
         {

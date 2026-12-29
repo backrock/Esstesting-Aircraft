@@ -15,6 +15,7 @@
 // =============================================================================
 using System.Globalization;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.ViewModels
 {
     public sealed class PositioningViewModel : NotifyVm
@@ -22,12 +23,8 @@ namespace WpfAppUI.ViewModels
         // ---------------- IniSetting.ini, loaded once from the DLL ----------------
         public double SafeMove { get; set; } = 1800;
 
-        // 旧 Form1B 十项基本信息：手填，只存内存，报告生成时直接读取。
-        public BasicInfo BasicInfo { get; } = new()
-        {
-            TestDate = System.DateTime.Now.ToString("yyyy-MM-dd"),
-            FireSeconds = "300"
-        };
+        // 2026-12-29：原来这里挂着一份 BasicInfo（旧 Form1B 十项基本信息）。
+        // 它不是定位数据，已整体移到 AppHost.BasicInfo，本模型只留定位相关的坐标与回显。
 
         // Form1C positioning coordinates. DECIMAL, exactly what the operator typed in
         // the old textboxes (50 units = 1 cm). The C++ engine turns them into 4 hex

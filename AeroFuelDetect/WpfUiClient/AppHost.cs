@@ -70,7 +70,9 @@ namespace WpfAppUI
         public FlowTopViewModel TopHeat { get; }
         // 定位：手填坐标、实时位置回显、目标位置回填（原 EnvironmentViewModel，2026-12-29 改名）
         public PositioningViewModel Pos { get; }
-        public ConditionsViewModel Cond { get; }
+        /// <summary>基本信息页（旧 Form1B）那十一项的唯一对象：页面直接绑它，报告也读它。</summary>
+        public BasicInfo BasicInfo { get; }
+        public ConditionsModel Cond { get; }
         public FlowRowsViewModel Flows { get; }
         public StatusBarViewModel Status { get; }
         public ModeWatchViewModel Watch { get; }
@@ -89,7 +91,13 @@ namespace WpfAppUI
 
             Live = new LiveValuesViewModel();
             Pos = new PositioningViewModel();
-            Cond = new ConditionsViewModel(Live);
+            // 基本信息页的初始值：日期取今天、防火时间默认 300 秒（旧 Form1B 的默认口径）。
+            BasicInfo = new BasicInfo
+            {
+                TestDate = System.DateTime.Now.ToString("yyyy-MM-dd"),
+                FireSeconds = "300"
+            };
+            Cond = new ConditionsModel(Live);
             Status = new StatusBarViewModel(Cond);
             AvgMain = new AverageViewModel(Live, () => Bridge!.ResetAvgAccumulators("MAIN"), s => Status.AppendLog(s));
             AvgTemp = new AverageViewModel(Live, () => Bridge!.ResetAvgAccumulators("TEMP"), s => Status.AppendLog(s));
@@ -103,13 +111,13 @@ namespace WpfAppUI
 
             Ui = new UiCommandRunner(Core);
             Bridge = new CoreBridge(Core, Live, AvgMain, AvgTemp, AvgHeat, TopMain, TopTemp, TopHeat,
-                                    Pos, Cond, Flows, Status, Watch, Trend);
+                                    Pos, BasicInfo, Cond, Flows, Status, Watch, Trend);
             Engine = new TestFlowEngine(Core, Bridge, Cond, Flows, Status, Watch);
-            Saver = new ReportAutoSaver(Live, AvgMain, AvgTemp, AvgHeat, Pos, Cond, Flows, Status, Trend);
+            Saver = new ReportAutoSaver(Live, AvgMain, AvgTemp, AvgHeat, Pos, BasicInfo, Cond, Flows, Status, Trend);
 
             // 试验实例存储：冷启动扫一次恢复历史；之后运行期全靠程序内调用 + Changed 事件。
             // 引擎启动成功只认 MAIN（样品测试）建/转实例，校准两条流程不建实例。
-            Runs = new RunStore(Flows, Pos, Cond, Status);
+            Runs = new RunStore(Flows, Pos, BasicInfo, Cond, Status);
             Runs.Load();
             Engine.FlowStarted += id => Runs.BeginIfSample(id);
         }

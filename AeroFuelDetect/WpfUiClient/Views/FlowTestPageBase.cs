@@ -331,10 +331,10 @@ namespace WpfAppUI.Views
 
         private async Task SaveConditionsAsync(FlowPageVm page)
         {
-            // 三个试验页共用同一份边界条件：校验和写盘都走 TestConditions，
+            // 三个试验页共用同一份边界条件：校验和写盘都走 ConditionService，
             // 不再从各页 TextBox 取值，避免各写一遍同一批 SCANSHUC 键。
             // 2026-12-23：九个边界条件框已移到“基本信息”页，本页只校验流程时长，不校验那九项。
-            var error = Services.TestConditions.Validate(page.Cond, checkBoundary: false);
+            var error = Services.IniService.ValidateConditions(page.Cond, checkBoundary: false);
             if (error != null)
             {
                 ConditionsText.Foreground = Hmi.Themes.ThemeBrushes.Get("Ui.State.Err");
@@ -347,7 +347,7 @@ namespace WpfAppUI.Views
             {
                 try
                 {
-                    var count = Services.TestConditions.Save(page.Cond);
+                    var count = Services.IniService.SaveConditions(page.Cond);
                     return (saved: true, count, detail: "已写入 Ui\\config\\IniSetting.ini");
                 }
                 catch (Exception ex)

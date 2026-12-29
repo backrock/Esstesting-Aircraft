@@ -9,18 +9,19 @@
 //   日志：LogText（界面显示，最多 MaxLogLines 行）+ AppendLog（同步落盘到 Ui\logs\ui_yyyyMMdd.log）
 //
 // 时间显示依赖两个外部口径：样品段秒数（SampleSeconds）和分钟数（TestMinutes），
-// 这两个归 ConditionsViewModel，构造时用取值函数传进来，避免 VM 之间互相 new。
+// 这两个归 ConditionsModel，构造时用取值函数传进来，避免 VM 之间互相 new。
 // =============================================================================
 using System;
 using System.Text;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.ViewModels
 {
     public sealed class StatusBarViewModel : NotifyVm
     {
-        private readonly ConditionsViewModel _cond;
+        private readonly ConditionsModel _cond;
 
-        public StatusBarViewModel(ConditionsViewModel cond)
+        public StatusBarViewModel(ConditionsModel cond)
         {
             _cond = cond;
             // 样品段时长/分钟数改了：倒计时文字要立刻重算（原来在 setter 里直接发通知）。

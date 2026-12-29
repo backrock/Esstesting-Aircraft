@@ -7,7 +7,7 @@
 //       ExpHead.TabClicked += (_, tab) => ExpHeadBinder.Navigate(this, tab, _item, "PageBasicInfo");
 //
 //   填的值全部只读，不改任何业务状态：
-//     样品号   ← Pos.BasicInfo.SampleName（基本信息页手填的那个）
+//     样品号   ← AppHost.BasicInfo.SampleName（基本信息页手填的那个）
 //     （页头不再显示 item 的类型标签：item 是旧工程多套样品分组名，与样品名称重复，2026-12-24 去掉）
 //     副标题   ← 检测依据 · 检测日期（没填时给一句提示）
 //     状态     ← Engine.IsBusy（运行中 / 待机）
@@ -23,6 +23,7 @@ using System.Windows.Controls;
 using WpfAppUI.Localization;
 using WpfAppUI.Navigation;
 
+using WpfAppUI.Model;
 namespace WpfAppUI.Controls.Ui
 {
     public sealed class ExpHeadBinder : IDisposable
@@ -63,7 +64,7 @@ namespace WpfAppUI.Controls.Ui
             var host = AppHost.Current;
             if (host is null) return;
 
-            var basic = host.Pos.BasicInfo;
+            var basic = host.BasicInfo;
             var status = host.Status;
 
             var name = (basic.SampleName ?? "").Trim();

@@ -196,7 +196,7 @@ namespace WpfAppUI.Views
             KpiMean.Text = rows.Count == 0 ? "—" : (meanSum / rows.Count).ToString("F2");
 
             // ---- 试验信息：优先这条实例自己的 basic 快照，没有实例才退回当前表单值 ----
-            var b = host.Pos.BasicInfo;
+            var b = host.BasicInfo;
             string Bv(string key, string? fallback)
                 => _run is not null && _run.Basic.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v)
                     ? v.Trim()

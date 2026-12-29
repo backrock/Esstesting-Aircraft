@@ -90,7 +90,8 @@ namespace WpfAppUI.Interop
         private readonly FlowTopViewModel _topTemp;
         private readonly FlowTopViewModel _topHeat;
         private readonly PositioningViewModel _pos;
-        private readonly ConditionsViewModel _cond;
+        private readonly BasicInfo _basic;
+        private readonly ConditionsModel _cond;
         private readonly FlowRowsViewModel _flows;
         private readonly StatusBarViewModel _status;
         private readonly ModeWatchViewModel _watch;
@@ -99,7 +100,7 @@ namespace WpfAppUI.Interop
         public CoreBridge(CoreApi core, LiveValuesViewModel live,
                           AverageViewModel avgMain, AverageViewModel avgTemp, AverageViewModel avgHeat,
                           FlowTopViewModel topMain, FlowTopViewModel topTemp, FlowTopViewModel topHeat,
-                          PositioningViewModel Pos, ConditionsViewModel cond, FlowRowsViewModel flows,
+                          PositioningViewModel Pos, BasicInfo basic, ConditionsModel cond, FlowRowsViewModel flows,
                           StatusBarViewModel status, ModeWatchViewModel watch, TrendFeedViewModel trend)
         {
             _core = core;
@@ -111,6 +112,7 @@ namespace WpfAppUI.Interop
             _topTemp = topTemp;
             _topHeat = topHeat;
             _pos = Pos;
+            _basic = basic;
             _cond = cond;
             _flows = flows;
             _status = status;
@@ -145,10 +147,8 @@ namespace WpfAppUI.Interop
             var result = await _core.RunAsync(() =>
             {
                 if (!_core.Start("", out var error))
-                    return (Started: false, Error: error, State: (JsonElement?)null,
-                            Ini: (JsonElement?)null);
-                return (Started: true, Error: "", State: _core.State(),
-                        Ini: (JsonElement?)Services.IniSettingStore.LoadView());
+                    return (Started: false, Error: error, State: (JsonElement?)null);
+                return (Started: true, Error: "", State: _core.State());
             });
 
             if (!result.Started)
@@ -162,57 +162,49 @@ namespace WpfAppUI.Interop
             
             _status.AppendLog("CommonLib 已加载：进程内直接调用（无服务进程 / 无命名管道 / 无订阅发布）");
             if (result.State is { } st) ApplyState(st);
-            if (result.Ini is { } ini) ApplyIni(ini);
+            ApplyIni();
         }
 
         /// <summary>
-        /// IniSetting.ini values straight from the DLL: the old Form1B/1C/1D fields
-        /// are filled with what the operator left in the file, not with blanks.
+        /// 启动时把 IniSetting.ini 的值灌进各模型：旧 Form1C/1D 的定位坐标、气流速度、
+        /// 边界条件九项、各段时长，以及旧 Form1B 的十一项基本信息。
+        /// 2026-12-29：不再由 WPF 自己序列化一份 {values, basic, position, test} 的 JSON
+        /// 再自己反序列化，直接读字典，少绕一圈、少死字段。
         /// </summary>
-        private void ApplyIni(JsonElement ini)
+        private void ApplyIni()
         {
-            if (ini.TryGetProperty("basic", out var b) && b.ValueKind == JsonValueKind.Object)
-            {
-                // 2026-12-29：sample_id / hose_model / temp_c / humidity_pct / date 这五个键不再读。
-                // 它们灌的 PositioningViewModel 五个字段与 BasicInfo（基本信息页真正绑定的那套）重复，
-                // 界面零绑定、报告也不读，只有一条启动日志用过，属旧 Form1B 残留，已连字段一起删掉。
-                // 样品段时长以秒为准（SCANSHUC40）；分钟视图由 SampleSeconds setter 自己算。
-                _cond.SampleSeconds = (int)GetDouble(b, "sample_seconds", _cond.SampleSeconds);
-            }
-            if (ini.TryGetProperty("position", out var p) && p.ValueKind == JsonValueKind.Object)
-            {
-                _pos.SafeMove = GetDouble(p, "safe_move", _pos.SafeMove);
-                _pos.D_Data1 = GetString(p, "temp_cal_h", _pos.D_Data1);
-                _pos.D_Data2 = GetString(p, "temp_cal_d", _pos.D_Data2);
-                _pos.D_Data3 = GetString(p, "heat_cal_h", _pos.D_Data3);
-                _pos.D_Data4 = GetString(p, "heat_cal_d", _pos.D_Data4);
-                _pos.D_Data5 = GetString(p, "sample_h", _pos.D_Data5);
-                _pos.D_Data6 = GetString(p, "sample_d", _pos.D_Data6);
-                _pos.D_Data7 = GetString(p, "safe_move", _pos.D_Data7);
-                // The eighth frame word is always 0000 (old Form1C Button8:
-                // D_Data8 = HEX4W2(0)); it is never sent as a coordinate.
-                _pos.D_Data8 = "0";
-            }
-            if (ini.TryGetProperty("test", out var t) && t.ValueKind == JsonValueKind.Object)
-            {
-                _live.AirVelocity = GetDouble(t, "air_velocity", _live.AirVelocity);
-                // 试验边界条件九项（BC1..BC9）是现场手填，由 WPF 自己显示、自己保存到
-                // Ui\config\IniSetting.ini；这里不再每帧用 C++ 的 ini 快照回写输入框，
-                // 否则现场正在填的数会被 300ms 一次的快照冲掉。
-            }
-            // 边界条件只有这一条载入通道：21..29 → BC1..BC9（BC9 顺手同步表格用的 WaterRate）。
-            Services.TestConditions.LoadInto(_cond);
-            // 旧 Form1B 十项基本信息：启动时从 IniSetting.ini（SCANSHUC1..10）带入，
-            // 页面保存时再写回；只在这里读一次，免得每帧刷新冲掉现场正在填的字。
-            Services.BasicInfoStore.LoadInto(_pos.BasicInfo);
+            var values = Services.IniService.Load();
+
+            // 定位坐标（旧 Form1C）：SCANSHUC11..16 六路坐标，17 是回原点的安全移动量。
+            _pos.D_Data1 = Services.IniService.Text(values, "SCANSHUC11", _pos.D_Data1);
+            _pos.D_Data2 = Services.IniService.Text(values, "SCANSHUC12", _pos.D_Data2);
+            _pos.D_Data3 = Services.IniService.Text(values, "SCANSHUC13", _pos.D_Data3);
+            _pos.D_Data4 = Services.IniService.Text(values, "SCANSHUC14", _pos.D_Data4);
+            _pos.D_Data5 = Services.IniService.Text(values, "SCANSHUC15", _pos.D_Data5);
+            _pos.D_Data6 = Services.IniService.Text(values, "SCANSHUC16", _pos.D_Data6);
+            _pos.D_Data7 = Services.IniService.Text(values, "SCANSHUC17", _pos.D_Data7);
+            _pos.SafeMove = Services.IniService.Number(values, "SCANSHUC17", _pos.SafeMove);
+            // 第八个坐标字恒为 0000（旧 Form1C Button8：D_Data8 = HEX4W2(0)），从不作为坐标下发。
+            _pos.D_Data8 = "0";
+
+            // 采集参数页的试件位置气流速度（SCANSHUC21）。
+            _live.AirVelocity = Services.IniService.Number(values, "SCANSHUC21", _live.AirVelocity);
+
+            // 边界条件九项（21..29 → BC1..BC9，BC9 顺手同步表格用的 WaterRate）与各段时长。
+            Services.IniService.LoadConditions(_cond);
+
+            // 旧 Form1B 十一项基本信息：启动时从 SCANSHUC1..9/40/41 带入，页面保存时再写回；
+            // 只在这里读一次，免得每帧刷新冲掉现场正在填的字。
+            Services.IniService.LoadBasicInfo(_basic);
+
             // 检测依据统一成国标（用户 2026-12-23 定：本期只做国标，美式 AC 20-135 暂不可选）。
             // 旧 ini 里这一格可能是空、也可能是随手写的别的字；只在这里规范一次，
             // 之后页面显示、保存写回、报告表头三处用到的都是同一个值。
-            if (_pos.BasicInfo.TestBasis != "GB/T 29592-2013")
-                _pos.BasicInfo.TestBasis = "GB/T 29592-2013";
+            if (_basic.TestBasis != "GB/T 29592-2013")
+                _basic.TestBasis = "GB/T 29592-2013";
+
             _live.RaiseAll(); _pos.RaiseAll(); _cond.RaiseAll(); _status.RaiseAll();       // after every block, not between them
-            var count = Services.IniSettingStore.Load().Count;
-            _status.AppendLog($"IniSetting.ini 已由 WPF 读取：{count} 个键，样品 {_pos.BasicInfo.SampleName}，样品段时长 {_cond.SampleSeconds} 秒（SCANSHUC40）");
+            _status.AppendLog($"IniSetting.ini 已由 WPF 读取：{values.Count} 个键，样品 {_basic.SampleName}，样品段时长 {_cond.SampleSeconds} 秒（SCANSHUC40）");
             IniLoaded?.Invoke();
         }
 

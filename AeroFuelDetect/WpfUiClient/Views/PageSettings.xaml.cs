@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Reflection;
 using System.Windows;
@@ -41,7 +41,7 @@ namespace WpfAppUI.Views
 
         private void ShowPaths()
         {
-            PathIni.Text = Relative(IniSettingStore.ConfigPath);
+            PathIni.Text = Relative(IniService.ConfigPath);
             PathData.Text = Relative(ReportService.DataDir);
             PathReport.Text = Relative(ReportService.ReportDir);
             PathLog.Text = Relative(Path.Combine(AppContext.BaseDirectory, "Ui", "logs"));

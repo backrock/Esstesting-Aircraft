@@ -125,7 +125,7 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>当前快照。段名由流程循环写在 ActiveSegment 上，不看步号、不看步骤文字。</summary>
-        internal TestFlowSnapshot Snapshot(string flowId, ConditionsViewModel cond)
+        internal TestFlowSnapshot Snapshot(string flowId, ConditionsModel cond)
         {
             lock (Mu)
             {

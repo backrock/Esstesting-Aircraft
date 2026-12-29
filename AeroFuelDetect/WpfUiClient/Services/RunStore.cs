@@ -42,7 +42,8 @@ namespace WpfAppUI.Services
 
         private readonly FlowRowsViewModel _flows;
         private readonly PositioningViewModel _pos;
-        private readonly ConditionsViewModel _cond;
+        private readonly BasicInfo _basic;
+        private readonly ConditionsModel _cond;
         private readonly StatusBarViewModel _status;
 
         private string _rawPath = "";           // 进行中那条的 raw.json 路径（空 = 没在写）
@@ -58,10 +59,12 @@ namespace WpfAppUI.Services
         /// <summary>整份落盘的最短间隔（毫秒）：运行中不必每秒重写整份文件。</summary>
         private const int RawFlushMs = 5000;
 
-        public RunStore(FlowRowsViewModel flows, PositioningViewModel Pos, ConditionsViewModel cond, StatusBarViewModel status)
+        public RunStore(FlowRowsViewModel flows, PositioningViewModel Pos, BasicInfo basic,
+                        ConditionsModel cond, StatusBarViewModel status)
         {
             _flows = flows;
             _pos = Pos;
+            _basic = basic;
             _cond = cond;
             _status = status;
         }
@@ -210,7 +213,7 @@ namespace WpfAppUI.Services
                 : Items.FirstOrDefault(r => r.State == RunState.New && !r.Draft &&
                                             string.Equals(r.RunId, pickedId, StringComparison.Ordinal));
 
-            var run = picked ?? Draft ?? CreateDraft(_pos.BasicInfo.SampleName);
+            var run = picked ?? Draft ?? CreateDraft(_basic.SampleName);
             if (picked is not null) run.Log.Add("从列表点「未开始」的那条，就地转进行中");
             run.State = RunState.Running;
             run.Draft = false;                    // 开始即自动存档
@@ -290,8 +293,8 @@ namespace WpfAppUI.Services
         {
             if (run is null) return;
             run.Basic = SnapshotBasic();
-            run.Cond = TestConditions.Snapshot(_cond);
-            run.Sample = CleanSample(_pos.BasicInfo.SampleName);
+            run.Cond = IniService.SnapshotConditions(_cond);
+            run.Sample = CleanSample(_basic.SampleName);
             run.Log.Add("信息页保存（更新基本信息 + 边界条件）");
             TryPersist(run);
             Changed?.Invoke();
@@ -306,8 +309,8 @@ namespace WpfAppUI.Services
         {
             if (run is null || run.State != RunState.New) return false;
             run.Basic = SnapshotBasic();
-            run.Cond = TestConditions.Snapshot(_cond);
-            run.Sample = CleanSample(_pos.BasicInfo.SampleName);
+            run.Cond = IniService.SnapshotConditions(_cond);
+            run.Sample = CleanSample(_basic.SampleName);
             if (run.Draft)
             {
                 run.Draft = false;
@@ -467,7 +470,7 @@ namespace WpfAppUI.Services
 
         private Dictionary<string, string> SnapshotBasic()
         {
-            var b = _pos.BasicInfo;
+            var b = _basic;
             return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["SCANSHUC1"] = (b.SampleName ?? "").Trim(),

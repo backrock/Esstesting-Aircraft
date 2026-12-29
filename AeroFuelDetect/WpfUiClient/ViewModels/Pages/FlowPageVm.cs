@@ -1,3 +1,4 @@
+﻿using WpfAppUI.Model;
 namespace WpfAppUI.ViewModels.Pages
 {
     /// <summary>
@@ -9,7 +10,7 @@ namespace WpfAppUI.ViewModels.Pages
     public sealed class FlowPageVm
     {
         public FlowPageVm(LiveValuesViewModel live, AverageViewModel avg, FlowTopViewModel top,
-                          ConditionsViewModel cond, FlowRowsViewModel flows, StatusBarViewModel status)
+                          ConditionsModel cond, FlowRowsViewModel flows, StatusBarViewModel status)
         {
             Live = live;
             Avg = avg;
@@ -23,7 +24,7 @@ namespace WpfAppUI.ViewModels.Pages
         public AverageViewModel Avg { get; }
         /// <summary>本流程自己的顶部五格（水流速率 / 进/出水 / 平均热流速率 / 平均热通量）。</summary>
         public FlowTopViewModel Top { get; }
-        public ConditionsViewModel Cond { get; }
+        public ConditionsModel Cond { get; }
         public FlowRowsViewModel Flows { get; }
         public StatusBarViewModel Status { get; }
 

@@ -1,5 +1,5 @@
 ﻿// =============================================================================
-// ConditionsViewModel：试验条件、时长与曲线轴范围（操作员可改的那些值）
+// ConditionsModel：试验条件、时长与曲线轴范围（操作员可改的那些值）
 //   基本信息页/样品页：SampleSeconds（样品段时长，统一按秒存 SCANSHUC40；TestMinutes 只是显示视图）
 //   样品流程三段保温：PreheatSeconds / TempHoldSeconds / HeatHoldSeconds（秒）
 //   校准流程：CalPreBurnSeconds / CalBurnSeconds / HeatBurnSeconds（秒）
@@ -13,13 +13,14 @@
 // =============================================================================
 using System.Globalization;
 
-namespace WpfAppUI.ViewModels
+using WpfAppUI.ViewModels;
+namespace WpfAppUI.Model
 {
-    public sealed class ConditionsViewModel : NotifyVm
+    public sealed class ConditionsModel : NotifyVm
     {
         private readonly LiveValuesViewModel _live;
 
-        public ConditionsViewModel(LiveValuesViewModel live) => _live = live;
+        public ConditionsModel(LiveValuesViewModel live) => _live = live;
 
         /// <summary>样品段时长/分钟数变了：状态栏的倒计时文字要跟着重算。</summary>
         public event System.Action? DurationChanged;
@@ -85,7 +86,7 @@ namespace WpfAppUI.ViewModels
         // 旧 Form1D 上半区「试验边界条件」九项 → IniSetting.ini [Parameter] SCANSHUC21..29
         // 顺序与旧窗体一致（按 X 坐标）：试件位置气流速度 / 软管内径 / 振动频率 / 振幅 /
         // 加速度 / 流体压力 / 流量 / 温度 / 水流速率。三个试验页共用这一份，读写统一走
-        // Services.TestConditions。
+        // Services.ConditionService。
         private string _bc1 = ""; public string BC1 { get => _bc1; set => Set(ref _bc1, value); }
         private string _bc2 = ""; public string BC2 { get => _bc2; set => Set(ref _bc2, value); }
         private string _bc3 = ""; public string BC3 { get => _bc3; set => Set(ref _bc3, value); }

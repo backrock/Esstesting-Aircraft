@@ -22,7 +22,7 @@ namespace WpfAppUI.Views
         protected override string FlowId => "HEAT";
         protected override int PerStepLimit => StepCount;
 
-        internal PageHeatCalWork(CoreApi core, CoreBridge bridge, ConditionsViewModel cond,
+        internal PageHeatCalWork(CoreApi core, CoreBridge bridge, ConditionsModel cond,
                                  FlowRowsViewModel flows, StatusBarViewModel status,
                                  ModeWatchViewModel watch, FlowState state)
             : base(core, bridge, cond, flows, status, watch, state)

@@ -85,7 +85,7 @@ namespace WpfAppUI.Views
             }
 
             // 样品名称跟着试验走：先写进基本信息，信息页打开就是这个名字（用户口径：样品测试都带样品名称）。
-            AppHost.Current.Pos.BasicInfo.SampleName = _sample;
+            AppHost.Current.BasicInfo.SampleName = _sample;
             var run = runs.CreateDraft(_sample);
             AppHost.Current.Nav.Go(this, "PageBasicInfo", "item=" + DefaultItem + "&run=" + run.RunId);
         }

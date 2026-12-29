@@ -225,7 +225,7 @@ namespace WpfAppUI.Controls
             Dictionary<string, string> all;
             try
             {
-                all = Services.IniSettingStore.Load();
+                all = Services.IniService.Load();
             }
             catch (Exception ex)
             {
@@ -286,7 +286,7 @@ namespace WpfAppUI.Controls
             {
                 try
                 {
-                    Services.IniSettingStore.Save(keys);
+                    Services.IniService.Save(keys);
                     return (FileSaved: true, Detail: "");
                 }
                 catch (Exception ex)

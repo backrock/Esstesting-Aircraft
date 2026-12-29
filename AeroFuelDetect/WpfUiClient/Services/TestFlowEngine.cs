@@ -28,7 +28,7 @@ namespace WpfAppUI.Services
     {
         private readonly FlowState _state = new();
         private readonly CoreApi _core;
-        private readonly ConditionsViewModel _cond;
+        private readonly ConditionsModel _cond;
         private readonly FlowRowsViewModel _flows;
         private readonly StatusBarViewModel _status;
         private readonly ModeWatchViewModel _watch;
@@ -37,7 +37,7 @@ namespace WpfAppUI.Services
         private readonly PageTempCalWork _temp;
         private readonly PageHeatCalWork _heat;
 
-        public TestFlowEngine(CoreApi core, CoreBridge bridge, ConditionsViewModel cond,
+        public TestFlowEngine(CoreApi core, CoreBridge bridge, ConditionsModel cond,
                               FlowRowsViewModel flows, StatusBarViewModel status, ModeWatchViewModel watch)
         {
             _core = core;
