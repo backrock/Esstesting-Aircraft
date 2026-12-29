@@ -14,10 +14,11 @@ namespace WpfAppUI.Interop
     internal readonly struct FlowRowPacket
     {
         public readonly DateTime Time;
-        public readonly double T1, T2, T3, T4, T5, T6, T7;
-        public readonly double WaterIn, WaterOut;   // 该秒瞬时 T8 / T9（表格列，不是顶部均值）
+        // 七路热电偶打包成一份（2026-12-29 起不再存 7 个独立字段、再拼一次 Thermocouples）。
+        public readonly Thermocouples Temps;
+        public readonly double WaterIn, WaterOut;   // 该秒瞬时进水 / 出水（表格列，不是顶部实时格）
         public readonly double WaterRate;           // 水流速率
-        public readonly double HeatRate;            // 该秒瞬时热流速率（ρ·C·V̇·(T9−T8)）
+        public readonly double HeatRate;            // 该秒瞬时热流速率（ρ·C·V̇·(出水−进水)）
         public readonly double HeatFlux;
         public readonly double Pressure, FluidTemp, Flow;
         public readonly int TestSeconds;            // 表格“测试秒数”：报告行从 1 起，全过程行按段内秒数
@@ -25,13 +26,13 @@ namespace WpfAppUI.Interop
         public readonly string Segment;             // 这一行属于哪一段（温度段 / 回温度段 …），空 = 不在段内
 
         public FlowRowPacket(DateTime time,
-            double t1, double t2, double t3, double t4, double t5, double t6, double t7,
+            Thermocouples temps,
             double waterIn, double waterOut, double waterRate,
             double heatRate, double heatFlux, double pressure, double fluidTemp, double flow,
             int testSeconds, bool inReport, string segment)
         {
             Time = time;
-            T1 = t1; T2 = t2; T3 = t3; T4 = t4; T5 = t5; T6 = t6; T7 = t7;
+            Temps = temps;
             WaterIn = waterIn; WaterOut = waterOut; WaterRate = waterRate;
             HeatRate = heatRate; HeatFlux = heatFlux;
             Pressure = pressure; FluidTemp = fluidTemp; Flow = flow;
@@ -40,26 +41,28 @@ namespace WpfAppUI.Interop
             Segment = segment;
         }
 
-        /// <summary>七个热电偶打包成一份，喂平均值那块时只传一个参数。</summary>
-        public Thermocouples Temps => new(T1, T2, T3, T4, T5, T6, T7);
+        // 表格行与落盘仍按 T1..T7 单个读，这里只给只读访问器，调用方签名不用改。
+        public double T1 => Temps[0];
+        public double T2 => Temps[1];
+        public double T3 => Temps[2];
+        public double T4 => Temps[3];
+        public double T5 => Temps[4];
+        public double T6 => Temps[5];
+        public double T7 => Temps[6];
     }
 
     /// <summary>七个热电偶的平均值（段满 120 秒或段末结算时都会有）。</summary>
     internal readonly struct FlowAvgPacket
     {
-        public readonly double T1, T2, T3, T4, T5, T6, T7;
+        public readonly Thermocouples Temps;   // 七路均值，同样打包一份
         public readonly int Frames;
         public readonly bool Freeze;   // 段末/满 120 秒定版：界面不再改动
 
-        public FlowAvgPacket(double t1, double t2, double t3, double t4, double t5, double t6,
-                             double t7, int frames, bool freeze)
+        public FlowAvgPacket(Thermocouples temps, int frames, bool freeze)
         {
-            T1 = t1; T2 = t2; T3 = t3; T4 = t4; T5 = t5; T6 = t6; T7 = t7;
+            Temps = temps;
             Frames = frames; Freeze = freeze;
         }
-
-        /// <summary>七个热电偶打包成一份，喂平均值那块时只传一个参数。</summary>
-        public Thermocouples Temps => new(T1, T2, T3, T4, T5, T6, T7);
     }
 
     /// <summary>表格里的分隔行（“—— 温度段 ——”）或需要写进界面日志的一行字。</summary>

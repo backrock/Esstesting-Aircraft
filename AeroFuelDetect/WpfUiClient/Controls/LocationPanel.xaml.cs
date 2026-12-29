@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // LocationPanel：位置定位面板（从 PageLocation 抽出，2026-12-24 批 6-4）
 //   定位页整块用；热电偶校准 / 热流校准页的「定位」页签也嵌这一块。
 //   口径一条没变：
@@ -6,7 +6,7 @@
 //     「保存坐标」      → 8 字写 D006E 起 + IniSetting.ini；
 //     「设备归位」      → D001F = 0001（与停止 / 熄火同一寄存器）。
 //   坐标是十进制（50 单位 = 1 厘米）；地址 / 指令字才是 16 进制。
-//   坐标只有一份（Env.D_Data1..D_Data7），所有流程共享，面板不持有副本。
+//   坐标只有一份（Pos.D_Data1..D_Data7），所有流程共享，面板不持有副本。
 // =============================================================================
 using System;
 using System.Collections.Generic;
@@ -21,7 +21,7 @@ namespace WpfAppUI.Controls
 {
     public partial class LocationPanel : UserControl
     {
-        private EnvironmentViewModel Env => AppHost.Current.Env;
+        private PositioningViewModel Pos => AppHost.Current.Pos;
         private bool? _lastDmOk;
         private int _lastDmRaw;
         private string _lastDmError = "";
@@ -29,7 +29,7 @@ namespace WpfAppUI.Controls
         public LocationPanel()
         {
             InitializeComponent();
-            DataContext = AppHost.Current.Env;      // 面板只编辑 Env（定位坐标 / 热容）
+            DataContext = AppHost.Current.Pos;      // 面板只编辑 Pos（定位坐标 / 热容）
             Loaded += (_, _) =>
             {
                 AppHost.Current.Bridge.SnapshotUpdated -= OnSnapshotUpdated;
@@ -109,15 +109,15 @@ namespace WpfAppUI.Controls
 
         private async void BtnLocateTemp_Click(object sender, RoutedEventArgs e)
             => await LocateAsync((Button)sender, "MODE_TEMP_CAL", "温度校准定位", "D0096",
-                                 () => (Env.D_Data1, Env.D_Data2));
+                                 () => (Pos.D_Data1, Pos.D_Data2));
 
         private async void BtnLocateHeat_Click(object sender, RoutedEventArgs e)
             => await LocateAsync((Button)sender, "MODE_HEAT_CAL", "热流校准定位", "D0097",
-                                 () => (Env.D_Data3, Env.D_Data4));
+                                 () => (Pos.D_Data3, Pos.D_Data4));
 
         private async void BtnLocateSample_Click(object sender, RoutedEventArgs e)
             => await LocateAsync((Button)sender, "MODE_SAMPLE_TEST", "样品测试定位", "D0098",
-                                 () => (Env.D_Data5, Env.D_Data6));
+                                 () => (Pos.D_Data5, Pos.D_Data6));
 
         private Task LocateAsync(Button button, string action, string name, string register,
                                  Func<(string? Height, string? Dist)> target)
@@ -138,7 +138,7 @@ namespace WpfAppUI.Controls
 
                 if (!ok) return;
 
-                Env.SetTarget(tgtHeight, tgtDist);
+                Pos.SetTarget(tgtHeight, tgtDist);
                 AppHost.Current.Watch.ArmModeWatch(action);
                 ProbeDm0024($"{name} 下发后 0s", force: true);
             });
@@ -185,12 +185,12 @@ namespace WpfAppUI.Controls
 
         private async void BtnSend_Click(object sender, RoutedEventArgs e)
         {
-            await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, () => SendAsync(AppHost.Current.Env));
+            await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, () => SendAsync(AppHost.Current.Pos));
         }
 
-        private async Task SendAsync(EnvironmentViewModel env)
+        private async Task SendAsync(PositioningViewModel Pos)
         {
-            if (!ReadWords(env, out var values, out var bad))
+            if (!ReadWords(Pos, out var values, out var bad))
             {
                 var t = $"下发失败：{bad} 不是有效的十进制整数（坐标请填 0..65535，50 = 1 厘米）。";
                 AppHost.Current.Status.AppendLog(t);
@@ -215,7 +215,7 @@ namespace WpfAppUI.Controls
             Show(text, sent);
             if (!sent) AppHost.Current.Nav.Host?.ShowMessage(text);
             if (sent) ProbeDm0024("下发坐标后", force: true);
-            if (sent) env.LastPosWords = values;
+            if (sent) Pos.LastPosWords = values;
         }
 
         // ---- 读取 ini：把 SCANSHUC11..18 读回界面（只填格子，不下发、不回写）----
@@ -235,21 +235,21 @@ namespace WpfAppUI.Controls
                 return;
             }
 
-            var env = AppHost.Current.Env;
+            var Pos = AppHost.Current.Pos;
             string Key(string name, string fallback) =>
                 all.TryGetValue(name, out var v) && !string.IsNullOrWhiteSpace(v) ? v.Trim() : fallback;
 
-            env.D_Data1 = Key("SCANSHUC11", env.D_Data1 ?? "");
-            env.D_Data2 = Key("SCANSHUC12", env.D_Data2 ?? "");
-            env.D_Data3 = Key("SCANSHUC13", env.D_Data3 ?? "");
-            env.D_Data4 = Key("SCANSHUC14", env.D_Data4 ?? "");
-            env.D_Data5 = Key("SCANSHUC15", env.D_Data5 ?? "");
-            env.D_Data6 = Key("SCANSHUC16", env.D_Data6 ?? "");
-            env.D_Data7 = Key("SCANSHUC17", env.D_Data7 ?? "");
+            Pos.D_Data1 = Key("SCANSHUC11", Pos.D_Data1 ?? "");
+            Pos.D_Data2 = Key("SCANSHUC12", Pos.D_Data2 ?? "");
+            Pos.D_Data3 = Key("SCANSHUC13", Pos.D_Data3 ?? "");
+            Pos.D_Data4 = Key("SCANSHUC14", Pos.D_Data4 ?? "");
+            Pos.D_Data5 = Key("SCANSHUC15", Pos.D_Data5 ?? "");
+            Pos.D_Data6 = Key("SCANSHUC16", Pos.D_Data6 ?? "");
+            Pos.D_Data7 = Key("SCANSHUC17", Pos.D_Data7 ?? "");
 
             var text = Localization.Lang.Pick(
-                $"已读取 ini：SCANSHUC11..17 = [{env.D_Data1},{env.D_Data2},{env.D_Data3},{env.D_Data4},{env.D_Data5},{env.D_Data6},{env.D_Data7}]。只填界面，未下发 PLC。",
-                $"Loaded from ini: SCANSHUC11..17 = [{env.D_Data1},{env.D_Data2},{env.D_Data3},{env.D_Data4},{env.D_Data5},{env.D_Data6},{env.D_Data7}]. UI only, nothing sent to PLC.");
+                $"已读取 ini：SCANSHUC11..17 = [{Pos.D_Data1},{Pos.D_Data2},{Pos.D_Data3},{Pos.D_Data4},{Pos.D_Data5},{Pos.D_Data6},{Pos.D_Data7}]。只填界面，未下发 PLC。",
+                $"Loaded from ini: SCANSHUC11..17 = [{Pos.D_Data1},{Pos.D_Data2},{Pos.D_Data3},{Pos.D_Data4},{Pos.D_Data5},{Pos.D_Data6},{Pos.D_Data7}]. UI only, nothing sent to PLC.");
             AppHost.Current.Status.AppendLog(text);
             Show(text, true);
         }
@@ -258,12 +258,12 @@ namespace WpfAppUI.Controls
 
         private async void BtnSaveIni_Click(object sender, RoutedEventArgs e)
         {
-            await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, () => SaveIniAsync(AppHost.Current.Env));
+            await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, () => SaveIniAsync(AppHost.Current.Pos));
         }
 
-        private async Task SaveIniAsync(EnvironmentViewModel env)
+        private async Task SaveIniAsync(PositioningViewModel Pos)
         {
-            if (!ReadWords(env, out var values, out var bad))
+            if (!ReadWords(Pos, out var values, out var bad))
             {
                 var t = $"保存失败：{bad} 不是有效的十进制整数（坐标请填 0..65535，50 = 1 厘米）。";
                 AppHost.Current.Status.AppendLog(t);
@@ -314,16 +314,16 @@ namespace WpfAppUI.Controls
         /// 七格坐标 → 八连字用的 string[]（第 8 字恒 "0"）。
         /// 「下发坐标」与「只存 ini」共用这一份校验，保证两条路验证口径一致。
         /// </summary>
-        private static bool ReadWords(EnvironmentViewModel env, out string[] values, out string bad)
+        private static bool ReadWords(PositioningViewModel Pos, out string[] values, out string bad)
         {
             values = Array.Empty<string>();
-            var ok1 = TryWord(env.D_Data1, out var w1, out var b1);
-            var ok2 = TryWord(env.D_Data2, out var w2, out var b2);
-            var ok3 = TryWord(env.D_Data3, out var w3, out var b3);
-            var ok4 = TryWord(env.D_Data4, out var w4, out var b4);
-            var ok5 = TryWord(env.D_Data5, out var w5, out var b5);
-            var ok6 = TryWord(env.D_Data6, out var w6, out var b6);
-            var ok7 = TryWord(env.D_Data7, out var w7, out var b7);
+            var ok1 = TryWord(Pos.D_Data1, out var w1, out var b1);
+            var ok2 = TryWord(Pos.D_Data2, out var w2, out var b2);
+            var ok3 = TryWord(Pos.D_Data3, out var w3, out var b3);
+            var ok4 = TryWord(Pos.D_Data4, out var w4, out var b4);
+            var ok5 = TryWord(Pos.D_Data5, out var w5, out var b5);
+            var ok6 = TryWord(Pos.D_Data6, out var w6, out var b6);
+            var ok7 = TryWord(Pos.D_Data7, out var w7, out var b7);
             if (!(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7))
             {
                 bad = b1 + b2 + b3 + b4 + b5 + b6 + b7;   // 只有失败的那一格非空

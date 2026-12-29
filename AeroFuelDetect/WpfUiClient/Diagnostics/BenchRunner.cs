@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // BenchRunner：--bench 无人值守性能基线（纯诊断，不在产品路径上）
 //   打开曲线页 → 灌 2000 / 12000 个点 → 连着重绘若干次，量三件事：
 //     1) 单帧重绘耗时（ms）
@@ -51,7 +51,7 @@ namespace WpfAppUI.Diagnostics
         private void Run(StringBuilder sb)
         {
             var page = _frame.Content as PageTrend ?? throw new InvalidOperationException("曲线页没有打开");
-            sb.AppendLine($"BENCH env={AppContext.BaseDirectory}");
+            sb.AppendLine($"BENCH Pos={AppContext.BaseDirectory}");
             sb.AppendLine($"BENCH canvas={page.ChartWidth:0.#}x{page.ChartHeight:0.#} iterations={Iterations}");
 
             // 1) 2000 点：短窗口的常见规模

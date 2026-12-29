@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // PageNewTest：新建试验（原型 new）
 //   这里选的是**样品名称**（动力软管组件 / 动力火焰穿透 / 航空座椅垫 / 镁合金座椅 / 货舱衬垫 / 隔音隔热抗烧穿），
 //   选完下一步在 RunStore 里建一条试验实例（未开始草稿），带 runId 进信息页。
@@ -84,7 +84,7 @@ namespace WpfAppUI.Views
             }
 
             // 样品名称跟着试验走：先写进基本信息，信息页打开就是这个名字（用户口径：样品测试都带样品名称）。
-            AppHost.Current.Env.BasicInfo.SampleName = _sample;
+            AppHost.Current.Pos.BasicInfo.SampleName = _sample;
             var run = runs.CreateDraft(_sample);
             AppHost.Current.Nav.Go(this, "PageBasicInfo", "item=" + DefaultItem + "&run=" + run.RunId);
         }

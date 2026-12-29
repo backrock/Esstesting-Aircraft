@@ -29,16 +29,10 @@ namespace WpfAppUI.ViewModels
         private double _t5; public double T5 { get => _t5; set { if (Set(ref _t5, value)) OnPropertyChanged(nameof(T5Display)); } }
         private double _t6; public double T6 { get => _t6; set { if (Set(ref _t6, value)) OnPropertyChanged(nameof(T6Display)); } }
         private double _t7; public double T7 { get => _t7; set { if (Set(ref _t7, value)) OnPropertyChanged(nameof(T7Display)); } }
-        // T8 / T9 = PLC 的 DM0007 / DM0008（×0.1），就是进水 / 出水那两路传感器。
-        // 这两个字段只给“帧环”（每秒结算的原始帧）用；界面上那两格走下面的
-        // WaterIn / WaterOut —— 由每秒行写、1 Hz 刷新，与设备侧“每秒一个字”对齐。
-        private double _t8;
-        public double T8 { get => _t8; set => Set(ref _t8, value); }
-        private double _t9;
-        public double T9 { get => _t9; set => Set(ref _t9, value); }
-
-        // 进水口 / 出水口温度：唯一来源是 CoreBridge 每秒推一次的采样行
-        // （FlowRowPacket.WaterIn / WaterOut，数值就是那一秒的 T8 / T9）。
+        // 进水 / 出水就这一组字段：PLC 的 DM0007 / DM0008（×0.1），设备侧每秒更新一个字。
+        // 原来还各有一份 T8 / T9 只给帧环转发，值与这里完全一样，2026-12-29 合并掉：
+        // 帧环在 CoreBridge 里用同一帧的局部量取数，界面这两格也只读这里，不再有第二份。
+        // 写者两个、值同源：每帧跟 PLC 通道（待机、还没出秒行时也有值），每秒再被采样行校正一次。
         // 不跟 PlcOk 联动：换段、定位时串口忙会瞬时断，保持上一个值比刷成 “--” 有用。
         private double _waterIn = double.NaN;
         public double WaterIn
@@ -145,12 +139,10 @@ namespace WpfAppUI.ViewModels
             get => _trendTOut;
             set
             {
-                if (!Set(ref _trendTOut, value)) return;
-                OnPropertyChanged(nameof(TrendTOutText));
+                // 2026-12-29：删掉 TrendTOutText（零绑定），只留值本身给曲线页取原始数值。
+                Set(ref _trendTOut, value);
             }
         }
-
-        public string TrendTOutText => double.IsFinite(_trendTOut) ? _trendTOut.ToString("F1") + " ℃" : Localization.Lang.IsEnglish ? "-- no data" : "-- 无数据";
 
         /// <summary>
         /// 看板每秒要的一整帧：七路热电偶 + PLC 状态 + 样品段进出口压力/温度、流量。

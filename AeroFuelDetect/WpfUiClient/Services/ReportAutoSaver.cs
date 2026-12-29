@@ -24,14 +24,14 @@ namespace WpfAppUI.Services
         private readonly AverageViewModel _avgMain;
         private readonly AverageViewModel _avgTemp;
         private readonly AverageViewModel _avgHeat;
-        private readonly EnvironmentViewModel _env;
+        private readonly PositioningViewModel _pos;
         private readonly ConditionsViewModel _cond;
         private readonly FlowRowsViewModel _flows;
         private readonly StatusBarViewModel _status;
         private readonly TrendFeedViewModel _trend;
 
         public ReportAutoSaver(LiveValuesViewModel live, AverageViewModel avgMain, AverageViewModel avgTemp,
-                               AverageViewModel avgHeat, EnvironmentViewModel env,
+                               AverageViewModel avgHeat, PositioningViewModel Pos,
                                ConditionsViewModel cond, FlowRowsViewModel flows,
                                StatusBarViewModel status, TrendFeedViewModel trend)
         {
@@ -39,7 +39,7 @@ namespace WpfAppUI.Services
             _avgMain = avgMain;
             _avgTemp = avgTemp;
             _avgHeat = avgHeat;
-            _env = env;
+            _pos = Pos;
             _cond = cond;
             _flows = flows;
             _status = status;
@@ -166,7 +166,7 @@ namespace WpfAppUI.Services
                 };
                 var tcAvg = liveAvg is { AvgReady: true } ? liveAvg.Averages : null;
                 var report = await Task.Run(() => ReportService.GenerateReport(
-                    reportRows, _env.BasicInfo, BuildTestInfo(), mode, tcAvg));
+                    reportRows, _pos.BasicInfo, BuildTestInfo(), mode, tcAvg));
                 _status.AppendLog(report.Ok ? "检测报告已生成：" + report.Path : "检测报告生成失败：" + report.Error);
                 // 样品测试没出成报告 = 报告不完整，这条试验判异常。
                 if (!report.Ok && mode == "sample")

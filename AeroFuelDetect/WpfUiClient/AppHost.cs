@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // AppHost：进程内唯一的服务容器（不是“状态大杂烩”，只是装配点）
 //
 // 以前这些服务都是 static 工具类（CoreApi 的调用队列/命令槽、UiLogFile 的常开句柄、
@@ -9,7 +9,7 @@
 // 运行时数据按“谁写谁读”拆成八个窄模型，各自一份、各自发通知，互相不转发：
 //   Live   —— 实时值（只读显示），写的人只有 CoreBridge
 //   Avg    —— 120 s 平均值 / 秒平均
-//   Env    —— ini 环境值、定位坐标、基本信息表
+//   Pos    —— ini 环境值、定位坐标、基本信息表
 //   Cond   —— 试验条件、时长、边界条件、曲线轴范围
 //   Flows  —— 两条流程各自的表与输出目标
 //   Status —— 状态栏、回读灯、界面日志、用时/倒计时
@@ -67,7 +67,8 @@ namespace WpfAppUI
         public FlowTopViewModel TopMain { get; }
         public FlowTopViewModel TopTemp { get; }
         public FlowTopViewModel TopHeat { get; }
-        public EnvironmentViewModel Env { get; }
+        // 定位：手填坐标、实时位置回显、目标位置回填（原 EnvironmentViewModel，2026-12-29 改名）
+        public PositioningViewModel Pos { get; }
         public ConditionsViewModel Cond { get; }
         public FlowRowsViewModel Flows { get; }
         public StatusBarViewModel Status { get; }
@@ -86,7 +87,7 @@ namespace WpfAppUI
             Nav = new Nav();
 
             Live = new LiveValuesViewModel();
-            Env = new EnvironmentViewModel();
+            Pos = new PositioningViewModel();
             Cond = new ConditionsViewModel(Live);
             Status = new StatusBarViewModel(Cond);
             AvgMain = new AverageViewModel(Live, () => Bridge!.ResetAvgAccumulators("MAIN"), s => Status.AppendLog(s));
@@ -101,13 +102,13 @@ namespace WpfAppUI
 
             Ui = new UiCommandRunner(Core);
             Bridge = new CoreBridge(Core, Live, AvgMain, AvgTemp, AvgHeat, TopMain, TopTemp, TopHeat,
-                                    Env, Cond, Flows, Status, Watch, Trend);
+                                    Pos, Cond, Flows, Status, Watch, Trend);
             Engine = new TestFlowEngine(Core, Bridge, Cond, Flows, Status, Watch);
-            Saver = new ReportAutoSaver(Live, AvgMain, AvgTemp, AvgHeat, Env, Cond, Flows, Status, Trend);
+            Saver = new ReportAutoSaver(Live, AvgMain, AvgTemp, AvgHeat, Pos, Cond, Flows, Status, Trend);
 
             // 试验实例存储：冷启动扫一次恢复历史；之后运行期全靠程序内调用 + Changed 事件。
             // 引擎启动成功只认 MAIN（样品测试）建/转实例，校准两条流程不建实例。
-            Runs = new RunStore(Flows, Env, Cond, Status);
+            Runs = new RunStore(Flows, Pos, Cond, Status);
             Runs.Load();
             Engine.FlowStarted += id => Runs.BeginIfSample(id);
         }

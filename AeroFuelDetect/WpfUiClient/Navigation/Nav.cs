@@ -26,7 +26,7 @@ namespace WpfAppUI.Navigation
         private string _query = "";
 
         public string CurrentView => _view;
-        public string CurrentQuery => _query;
+        // 2026-12-29：删掉 CurrentQuery（零引用）。_query 仍由 Go(...) 写入，页面自己带参跳转用。
 
         /// <summary>宿主窗口（只读，给页面弹提示用）。</summary>
         public MainWindow? Host => _host;

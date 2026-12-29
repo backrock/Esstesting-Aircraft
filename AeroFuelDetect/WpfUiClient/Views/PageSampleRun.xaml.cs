@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
@@ -118,7 +118,7 @@ namespace WpfAppUI.Views
                 : runs.Items.FirstOrDefault(r => string.Equals(r.RunId, runId, StringComparison.Ordinal));
             _runId = run?.RunId ?? runId;      // 页头页签跳转要把这条试验带走
             if (run is null || string.IsNullOrWhiteSpace(run.Sample)) return;
-            AppHost.Current.Env.BasicInfo.SampleName = run.Sample;
+            AppHost.Current.Pos.BasicInfo.SampleName = run.Sample;
         }
 
         private void OnIniLoaded() => AdoptRun();
@@ -213,7 +213,7 @@ namespace WpfAppUI.Views
         {
             // 样品段时长只存 SCANSHUC40（秒）；基本信息页的“防火时间 s”同步成同一个秒数。
             // TestMinutes 是 SampleSeconds 的分钟视图，setter 里已自动同步，不再落 ini。
-            AppHost.Current.Env.BasicInfo.FireSeconds = page.Cond.SampleSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            AppHost.Current.Pos.BasicInfo.FireSeconds = page.Cond.SampleSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         protected override void OpenReportTarget(FlowPageVm page)

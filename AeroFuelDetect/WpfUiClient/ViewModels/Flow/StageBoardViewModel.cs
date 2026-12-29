@@ -120,9 +120,8 @@ namespace WpfAppUI.ViewModels
         /// <summary>样品段：三张小图（两条压力 / 两条温度 / 一条流量）。</summary>
         public bool SampleChartsVisible => _kind == Kind.Sample;
 
-        /// <summary>第几段（0 起，按步号区间算；-1 = 还没进段）。</summary>
-        public int StageIndex => _planIndex;
-
+        /// <summary>第几段（0 起，按步号区间算；-1 = 还没进段）。
+        /// 2026-12-29：对外属性 StageIndex 已删（零绑定），内部仍用 _planIndex 记账。</summary>
         private int _planIndex = -1;
 
         /// <summary>阶段胶囊的一段（运行页顶部那条 5 个胶囊用这个渲染，不再在 XAML 里写死三段）。</summary>
@@ -327,7 +326,6 @@ namespace WpfAppUI.ViewModels
             if (planIdx != _planIndex)
             {
                 _planIndex = planIdx;
-                OnPropertyChanged(nameof(StageIndex));
             }
 
             Title = TitleOf(_kind);
@@ -358,7 +356,6 @@ namespace WpfAppUI.ViewModels
             IsRunning = false;
             RefreshStages(false, false);
             RefreshCurves();
-            OnPropertyChanged(nameof(StageIndex));
         }
 
         private Kind Decide(TestFlowSnapshot s)

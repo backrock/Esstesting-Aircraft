@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // RunStore：试验实例的存储与索引（2026-12-24 试验对象化 批 0）
 //
 // 一个实例一个目录：bin\Ui\data\runs\<runId>\
@@ -40,7 +40,7 @@ namespace WpfAppUI.Services
         };
 
         private readonly FlowRowsViewModel _flows;
-        private readonly EnvironmentViewModel _env;
+        private readonly PositioningViewModel _pos;
         private readonly ConditionsViewModel _cond;
         private readonly StatusBarViewModel _status;
 
@@ -57,10 +57,10 @@ namespace WpfAppUI.Services
         /// <summary>整份落盘的最短间隔（毫秒）：运行中不必每秒重写整份文件。</summary>
         private const int RawFlushMs = 5000;
 
-        public RunStore(FlowRowsViewModel flows, EnvironmentViewModel env, ConditionsViewModel cond, StatusBarViewModel status)
+        public RunStore(FlowRowsViewModel flows, PositioningViewModel Pos, ConditionsViewModel cond, StatusBarViewModel status)
         {
             _flows = flows;
-            _env = env;
+            _pos = Pos;
             _cond = cond;
             _status = status;
         }
@@ -79,9 +79,7 @@ namespace WpfAppUI.Services
 
         /// <summary>工作台「当前试验」用：正在跑的优先，否则草稿，都没有就 null。</summary>
         public TestRun? Current => Running ?? Draft;
-
-        /// <summary>有运行会话时，试验列表只放行「进运行页」这一条路（用户口径）。</summary>
-        public bool LockedByRunning => Running is not null;
+        // 2026-12-29：删掉 LockedByRunning（零引用）。试验列表的放行判断直接用 Running 是否为 null。
 
         // ==================== 冷启动恢复 ====================
 
@@ -211,7 +209,7 @@ namespace WpfAppUI.Services
                 : Items.FirstOrDefault(r => r.State == RunState.New && !r.Draft &&
                                             string.Equals(r.RunId, pickedId, StringComparison.Ordinal));
 
-            var run = picked ?? Draft ?? CreateDraft(_env.BasicInfo.SampleName);
+            var run = picked ?? Draft ?? CreateDraft(_pos.BasicInfo.SampleName);
             if (picked is not null) run.Log.Add("从列表点「未开始」的那条，就地转进行中");
             run.State = RunState.Running;
             run.Draft = false;                    // 开始即自动存档
@@ -292,7 +290,7 @@ namespace WpfAppUI.Services
             if (run is null) return;
             run.Basic = SnapshotBasic();
             run.Cond = TestConditions.Snapshot(_cond);
-            run.Sample = CleanSample(_env.BasicInfo.SampleName);
+            run.Sample = CleanSample(_pos.BasicInfo.SampleName);
             run.Log.Add("信息页保存（更新基本信息 + 边界条件）");
             TryPersist(run);
             Changed?.Invoke();
@@ -308,7 +306,7 @@ namespace WpfAppUI.Services
             if (run is null || run.State != RunState.New) return false;
             run.Basic = SnapshotBasic();
             run.Cond = TestConditions.Snapshot(_cond);
-            run.Sample = CleanSample(_env.BasicInfo.SampleName);
+            run.Sample = CleanSample(_pos.BasicInfo.SampleName);
             if (run.Draft)
             {
                 run.Draft = false;
@@ -468,7 +466,7 @@ namespace WpfAppUI.Services
 
         private Dictionary<string, string> SnapshotBasic()
         {
-            var b = _env.BasicInfo;
+            var b = _pos.BasicInfo;
             return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["SCANSHUC1"] = (b.SampleName ?? "").Trim(),

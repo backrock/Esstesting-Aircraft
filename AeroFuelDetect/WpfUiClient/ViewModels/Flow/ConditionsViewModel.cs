@@ -5,7 +5,7 @@
 //   校准流程：CalPreBurnSeconds / CalBurnSeconds / HeatBurnSeconds（秒）
 //   边界条件：BC1..BC9（IniSetting.ini [Parameter] SCANSHUC21..29），
 //             BC9 是水流速率设定值，同时驱动实时值那块 WaterRate（表格第 11 列同源）
-//   曲线页轴范围：PressureMin/Max、TempMin/Max、FlowMin/Max、TimeWindowSec
+//   曲线页横轴跨度：TimeWindowSec（轴范围由曲线页自己按数据定，不再有 Min/Max 属性）
 //   仿真开关：Simulate（引擎跑仿真后端时为 true，以 DLL 回读为准）
 //
 // 关键口径：试验时长的唯一存储是 IniSetting.ini 的 SCANSHUC40（秒），
@@ -108,24 +108,10 @@ namespace WpfAppUI.ViewModels
         }
 
         // ---------------- trend page configuration ----------------
-        private double _pressureMin = 0;
-        public double PressureMin { get => _pressureMin; set => Set(ref _pressureMin, value); }
-
-        private double _pressureMax = 1.0;
-        public double PressureMax { get => _pressureMax; set => Set(ref _pressureMax, value); }
-
-        private double _tempMin = 0;
-        public double TempMin { get => _tempMin; set => Set(ref _tempMin, value); }
-
-        private double _tempMax = 120;
-        public double TempMax { get => _tempMax; set => Set(ref _tempMax, value); }
-
-        private double _flowMin = 0;
-        public double FlowMin { get => _flowMin; set => Set(ref _flowMin, value); }
-
-        private double _flowMax = 200;
-        public double FlowMax { get => _flowMax; set => Set(ref _flowMax, value); }
-
+        // 2026-12-29：删掉 PressureMin/PressureMax/TempMin/TempMax/FlowMin/FlowMax 六个轴范围属性。
+        // 曲线页的轴范围已不使用它们（零绑定、零读取），采集参数页的“量程”是另一套控件
+        // （PageAcqParams 的 PressureMin/FlowMax 等 TextBox，与这里无关）。
+        // 只保留时间窗口：曲线页按它算横轴跨度。
         private int _timeWindowSec = 120;
         public int TimeWindowSec { get => _timeWindowSec; set => Set(ref _timeWindowSec, value); }
 

@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // CoreBridge：WPF 与 CommonLib.dll 之间唯一的"取数桥"
 //
 // 职责：
@@ -88,7 +88,7 @@ namespace WpfAppUI.Interop
         private readonly FlowTopViewModel _topMain;
         private readonly FlowTopViewModel _topTemp;
         private readonly FlowTopViewModel _topHeat;
-        private readonly EnvironmentViewModel _env;
+        private readonly PositioningViewModel _pos;
         private readonly ConditionsViewModel _cond;
         private readonly FlowRowsViewModel _flows;
         private readonly StatusBarViewModel _status;
@@ -98,7 +98,7 @@ namespace WpfAppUI.Interop
         public CoreBridge(CoreApi core, LiveValuesViewModel live,
                           AverageViewModel avgMain, AverageViewModel avgTemp, AverageViewModel avgHeat,
                           FlowTopViewModel topMain, FlowTopViewModel topTemp, FlowTopViewModel topHeat,
-                          EnvironmentViewModel env, ConditionsViewModel cond, FlowRowsViewModel flows,
+                          PositioningViewModel Pos, ConditionsViewModel cond, FlowRowsViewModel flows,
                           StatusBarViewModel status, ModeWatchViewModel watch, TrendFeedViewModel trend)
         {
             _core = core;
@@ -109,7 +109,7 @@ namespace WpfAppUI.Interop
             _topMain = topMain;
             _topTemp = topTemp;
             _topHeat = topHeat;
-            _env = env;
+            _pos = Pos;
             _cond = cond;
             _flows = flows;
             _status = status;
@@ -172,27 +172,25 @@ namespace WpfAppUI.Interop
         {
             if (ini.TryGetProperty("basic", out var b) && b.ValueKind == JsonValueKind.Object)
             {
-                _env.SampleId = GetString(b, "sample_id", _env.SampleId);
-                _env.HoseModel = GetString(b, "hose_model", _env.HoseModel);
-                _env.EnvTemp = GetDouble(b, "temp_c", _env.EnvTemp);
-                _env.EnvHumidity = GetDouble(b, "humidity_pct", _env.EnvHumidity);
-                _env.TestDate = GetString(b, "date", _env.TestDate);
+                // 2026-12-29：sample_id / hose_model / temp_c / humidity_pct / date 这五个键不再读。
+                // 它们灌的 PositioningViewModel 五个字段与 BasicInfo（基本信息页真正绑定的那套）重复，
+                // 界面零绑定、报告也不读，只有一条启动日志用过，属旧 Form1B 残留，已连字段一起删掉。
                 // 样品段时长以秒为准（SCANSHUC40）；分钟视图由 SampleSeconds setter 自己算。
                 _cond.SampleSeconds = (int)GetDouble(b, "sample_seconds", _cond.SampleSeconds);
             }
             if (ini.TryGetProperty("position", out var p) && p.ValueKind == JsonValueKind.Object)
             {
-                _env.SafeMove = GetDouble(p, "safe_move", _env.SafeMove);
-                _env.D_Data1 = GetString(p, "temp_cal_h", _env.D_Data1);
-                _env.D_Data2 = GetString(p, "temp_cal_d", _env.D_Data2);
-                _env.D_Data3 = GetString(p, "heat_cal_h", _env.D_Data3);
-                _env.D_Data4 = GetString(p, "heat_cal_d", _env.D_Data4);
-                _env.D_Data5 = GetString(p, "sample_h", _env.D_Data5);
-                _env.D_Data6 = GetString(p, "sample_d", _env.D_Data6);
-                _env.D_Data7 = GetString(p, "safe_move", _env.D_Data7);
+                _pos.SafeMove = GetDouble(p, "safe_move", _pos.SafeMove);
+                _pos.D_Data1 = GetString(p, "temp_cal_h", _pos.D_Data1);
+                _pos.D_Data2 = GetString(p, "temp_cal_d", _pos.D_Data2);
+                _pos.D_Data3 = GetString(p, "heat_cal_h", _pos.D_Data3);
+                _pos.D_Data4 = GetString(p, "heat_cal_d", _pos.D_Data4);
+                _pos.D_Data5 = GetString(p, "sample_h", _pos.D_Data5);
+                _pos.D_Data6 = GetString(p, "sample_d", _pos.D_Data6);
+                _pos.D_Data7 = GetString(p, "safe_move", _pos.D_Data7);
                 // The eighth frame word is always 0000 (old Form1C Button8:
                 // D_Data8 = HEX4W2(0)); it is never sent as a coordinate.
-                _env.D_Data8 = "0";
+                _pos.D_Data8 = "0";
             }
             if (ini.TryGetProperty("test", out var t) && t.ValueKind == JsonValueKind.Object)
             {
@@ -205,15 +203,15 @@ namespace WpfAppUI.Interop
             Services.TestConditions.LoadInto(_cond);
             // 旧 Form1B 十项基本信息：启动时从 IniSetting.ini（SCANSHUC1..10）带入，
             // 页面保存时再写回；只在这里读一次，免得每帧刷新冲掉现场正在填的字。
-            Services.BasicInfoStore.LoadInto(_env.BasicInfo);
+            Services.BasicInfoStore.LoadInto(_pos.BasicInfo);
             // 检测依据统一成国标（用户 2026-12-23 定：本期只做国标，美式 AC 20-135 暂不可选）。
             // 旧 ini 里这一格可能是空、也可能是随手写的别的字；只在这里规范一次，
             // 之后页面显示、保存写回、报告表头三处用到的都是同一个值。
-            if (_env.BasicInfo.TestBasis != "GB/T 29592-2013")
-                _env.BasicInfo.TestBasis = "GB/T 29592-2013";
-            _live.RaiseAll(); _env.RaiseAll(); _cond.RaiseAll(); _status.RaiseAll();       // after every block, not between them
+            if (_pos.BasicInfo.TestBasis != "GB/T 29592-2013")
+                _pos.BasicInfo.TestBasis = "GB/T 29592-2013";
+            _live.RaiseAll(); _pos.RaiseAll(); _cond.RaiseAll(); _status.RaiseAll();       // after every block, not between them
             var count = Services.IniSettingStore.Load().Count;
-            _status.AppendLog($"IniSetting.ini 已由 WPF 读取：{count} 个键，样品 {_env.SampleId}，样品段时长 {_cond.SampleSeconds} 秒（SCANSHUC40）");
+            _status.AppendLog($"IniSetting.ini 已由 WPF 读取：{count} 个键，样品 {_pos.BasicInfo.SampleName}，样品段时长 {_cond.SampleSeconds} 秒（SCANSHUC40）");
             IniLoaded?.Invoke();
         }
 
@@ -341,14 +339,14 @@ namespace WpfAppUI.Interop
             _status.StatusLimitText = StatusWordText("DM0018", c, "status_limit_raw");
             _status.StatusOutText = StatusWordText("DM001A", c, "status_out_raw");
             // 定位页实时位置：AR 区三轴（只读，A276~A279 旋转/升降 + A322~A323 前后），旋转按 ±4348↔±90° 换算，高度/距离 ÷10。
-            _env.ArOk = GetBool(c, "ar_ok", false);
-            _env.ArRot = (int)GetDouble(c, "ar_rot", _env.ArRot);
-            _env.ArHeight = (int)GetDouble(c, "ar_height", _env.ArHeight);
-            _env.ArDist = (int)GetDouble(c, "ar_dist", _env.ArDist);
+            _pos.ArOk = GetBool(c, "ar_ok", false);
+            _pos.ArRot = (int)GetDouble(c, "ar_rot", _pos.ArRot);
+            _pos.ArHeight = (int)GetDouble(c, "ar_height", _pos.ArHeight);
+            _pos.ArDist = (int)GetDouble(c, "ar_dist", _pos.ArDist);
             // AR 原始报文（两帧 TX/RX 原样字符串），定位页与状态监视页直接显示。
-            _env.ArFrameText = GetString(c, "ar_frame", _env.ArFrameText);
+            _pos.ArFrameText = GetString(c, "ar_frame", _pos.ArFrameText);
             // D74 脉冲目标值（D70~D77 诊断块，只在 A 区窗口期读）：定位页一行显示，平时是 0。
-            _env.Dm0074 = (int)GetDouble(c, "dm0074", _env.Dm0074);
+            _pos.Dm0074 = (int)GetDouble(c, "dm0074", _pos.Dm0074);
             _watch.TickModeWatch();
 
             var ts = (long)GetDouble(c, "timestamp", 0);
@@ -441,6 +439,11 @@ namespace WpfAppUI.Interop
             // 曲线历史由 WPF 自己留档（每秒一行），Excel / 报告都不用它，与串口数据完全分开。
             AppHost.Current.Curves.Append(ts, curveP, curveT, curveF);
 
+            // 帧环要的进水 / 出水：本帧没有 channels 时沿用界面上的上一次值，
+            // 免得缺键读成 0 被当成“没采到”（0 在这两格等于占位）。
+            double frameWaterIn = _live.WaterIn;
+            double frameWaterOut = _live.WaterOut;
+
             // Form1D: seven thermocouples + water in/out + gas analyser values.
             if (c.TryGetProperty("channels", out var ch) && ch.ValueKind == JsonValueKind.Object)
             {
@@ -449,15 +452,16 @@ namespace WpfAppUI.Interop
                 _live.T5 = GetDouble(ch, "t5", _live.T5);
                 _live.T6 = GetDouble(ch, "t6", _live.T6);
                 _live.T7 = GetDouble(ch, "t7", _live.T7);
-                _live.T8 = GetDouble(ch, "t8", _live.T8);
-                _live.T9 = GetDouble(ch, "t9", _live.T9);
+                frameWaterIn = GetDouble(ch, "t8", frameWaterIn);
+                frameWaterOut = GetDouble(ch, "t9", frameWaterOut);
                 // 进水 / 出水那两格直接跟这两路通道：DM0007 / DM0008 就是每秒一个字，
                 // 待机（还没开始试验、没有每秒行）也必须有值，不能等流程行。
-                _live.WaterIn = _live.T8;
-                _live.WaterOut = _live.T9;
-                // 热流速率 / 热通量同源：Q = 69.745 × 流量 × (T9−T8)，只要水温和流量到手就能算，
-                // 不必等“每秒行”。通道一秒才更新一次，所以界面视觉上仍是 1 Hz 跳动。
-                _live.HeatRate = HeatCalc.Watts(_live.WaterRate, _live.T8, _live.T9);
+                _live.WaterIn = frameWaterIn;
+                _live.WaterOut = frameWaterOut;
+                // 热流速率 / 热通量就在这一处算：只依赖“当前水流量 + 进/出水”，与上面两格同一节拍、
+                // 同一来源，待机也有值，不会出现“水温有数、热流却是 --”的口径分裂。
+                // 算法实现只在 Interop\HeatCalc.cs 一处；报告那一份由 SegmentSink 按秒行自己算，互不影响。
+                _live.HeatRate = HeatCalc.Watts(_live.WaterRate, frameWaterIn, frameWaterOut);
                 _live.HeatFlux = HeatCalc.FluxKwM2(_live.HeatRate);
                 _status.O2 = GetDouble(ch, "o2_pct", _status.O2);
                 _status.CO = GetDouble(ch, "co_ppm", _status.CO);
@@ -470,7 +474,7 @@ namespace WpfAppUI.Interop
             _frameRing.Push(new SampleFrame(
                 ts,
                 _live.T1, _live.T2, _live.T3, _live.T4, _live.T5, _live.T6, _live.T7,
-                _live.T8, _live.T9, _live.WaterRate,
+                frameWaterIn, frameWaterOut, _live.WaterRate,
                 _live.TrendP, _live.TrendT, _live.TrendF, _live.PlcOk));
 
             _status.ElapsedMs = (long)GetDouble(c, "elapsed_ms", _status.ElapsedMs);
@@ -507,16 +511,10 @@ namespace WpfAppUI.Interop
             {
                 var target = Target(item.Flow);
                 var row = item.P;
-                target.Avg.SetSecondAverages(row.Temps);
-                // 顶部五格全部实时：这一秒的进水/出水/热流速率/热通量（不再有段内均值）
+                // 顶部五格（进/出水、热流速率、热通量）的唯一来源是帧（见 ApplySnapshot），
+                // 这里不再回写 _live：原来那四行是第二份写者，值与帧同源，删掉不影响显示、也不影响报告。
+                // 各流程自己的 Top 只留给报告与阶段看板内部取数，界面上不出现第二份同名读数。
                 target.Top.Set(row.WaterRate, row.WaterIn, row.WaterOut, row.HeatRate, row.HeatFlux);
-                // 界面「实时值」的唯一写者就是这一秒的采样行：进/出水、热流速率、热通量
-                // 都按 1 Hz 刷新（与设备侧每秒一个字对齐）。各流程自己的 Top 只留给
-                // 报告与阶段看板内部用，界面上不再出现第二份同名读数。
-                _live.WaterIn = row.WaterIn;
-                _live.WaterOut = row.WaterOut;
-                _live.HeatRate = row.HeatRate;
-                _live.HeatFlux = row.HeatFlux;
 
                 var sample = new SampleRow
                 {

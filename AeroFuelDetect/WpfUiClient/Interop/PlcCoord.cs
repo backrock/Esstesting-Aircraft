@@ -10,9 +10,8 @@ namespace WpfAppUI.Interop
     public static class PlcCoord
     {
         public const int PulsePerCoord = 10;                 // 1 坐标 = 10 脉冲
-        public const int WordTemp = 1;                       // D006E 起第 2 字 = 温度距离
-        public const int WordHeat = 3;                       // 第 4 字 = 热流距离
-        public const int WordSample = 5;                     // 第 6 字 = 样品距离
+        // 2026-12-29：删掉 WordTemp/WordHeat/WordSample 三个常量（零引用）。
+        // 坐标按 8 个字整块下发（D006E..D0075），各段第几个字由下发顺序决定，不靠这三个索引。
 
         /// <summary>脉冲 -> 坐标（显示口径）。</summary>
         public static double ToCoord(double pulses) => pulses / PulsePerCoord;

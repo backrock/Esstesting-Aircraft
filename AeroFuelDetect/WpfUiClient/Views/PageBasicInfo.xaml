@@ -56,14 +56,7 @@
             <Setter Property="Margin" Value="0,0,9,0"/>
             <Setter Property="IsHitTestVisible" Value="False"/>
         </Style>
-        <!-- 虚线子卡（原型 card + border-style:dashed + box-shadow:none） -->
-        <Style x:Key="SubCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Ui.Line.Border}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="{DynamicResource Ui.Radius.Card}"/>
-            <Setter Property="Effect" Value="{DynamicResource Ui.Card.Shadow}"/>
-        </Style>
+        <!-- 2026-12-29：删掉未引用的 SubCard 样式（卡片本体走全局 Card 样式，只留下面的 SubCardHead） -->
         <Style x:Key="SubCardHead" TargetType="Border">
             <Setter Property="Padding" Value="12,0"/>
             <Setter Property="MinHeight" Value="34"/>

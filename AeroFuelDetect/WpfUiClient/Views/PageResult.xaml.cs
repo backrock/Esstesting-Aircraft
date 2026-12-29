@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // PageResult：结果页（按试验实例取数，2026-12-24 批 6-3）
 //   口径（用户 2026-12-23 / 2026-12-24 定）：
 //     - 全部只读，不改任何业务值，也不重算报告口径（报告里的数字仍由 ReportService 生成）；
@@ -195,7 +195,7 @@ namespace WpfAppUI.Views
             KpiMean.Text = rows.Count == 0 ? "—" : (meanSum / rows.Count).ToString("F2");
 
             // ---- 试验信息：优先这条实例自己的 basic 快照，没有实例才退回当前表单值 ----
-            var b = host.Env.BasicInfo;
+            var b = host.Pos.BasicInfo;
             string Bv(string key, string? fallback)
                 => _run is not null && _run.Basic.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v)
                     ? v.Trim()

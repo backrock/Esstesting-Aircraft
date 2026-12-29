@@ -98,7 +98,9 @@ namespace WpfAppUI.Interop
             {
                 if (secs >= MinReportSeconds && _agg.TryAverage(out var v, out var n))
                 {
-                    avgs.Add(new FlowAvgPacket(v[0], v[1], v[2], v[3], v[4], v[5], v[6], n, true));
+                    // 七路均值打包成一份 Thermocouples，不再 7 个实参一路搬。
+                    avgs.Add(new FlowAvgPacket(
+                        new Thermocouples(v[0], v[1], v[2], v[3], v[4], v[5], v[6]), n, true));
                     notes.Add(new FlowNotePacket(
                         $"燃烧结束（倒计时完 / 手停），热电偶平均值结算：满 {MinReportSeconds} 秒之后共累加 {n} 帧，" +
                         $"1#={v[0]:F1} 2#={v[1]:F1} 3#={v[2]:F1} 4#={v[3]:F1} " +
@@ -140,8 +142,8 @@ namespace WpfAppUI.Interop
             var when = DateTimeOffset.FromUnixTimeMilliseconds(_agg.LastSecondBaseTs).LocalDateTime;
 
             // 本行取这一帧的瞬时值；顶部三格也用同一组数（全程实时，不再有段内均值）。
-            var t8 = f.T8;
-            var t9 = f.T9;
+            var waterIn = f.WaterIn;
+            var waterOut = f.WaterOut;
             var waterRate = f.WaterRate;
 
             double pressure = f.Pressure;
@@ -151,14 +153,14 @@ namespace WpfAppUI.Interop
             // ------------------------------------------------------------------
             // 热流速率 Q 与热通量 q（口径：标准 6.2.4 传热装置 Q = ṁ·C·ΔT，
             // 2026-12-18 起一律用真实水流量，不再用固定热容 SCANSHUC18）：
-            //     Q[W] = ρ·C·V̇·(T9 − T8) ≈ 69.745 × V̇[L/min] × ΔT
+            //     Q[W] = ρ·C·V̇·(出水 − 进水) ≈ 69.745 × V̇[L/min] × ΔT
             //     q[kW/m²] = Q / A / 1000，A = 0.0151613 m²（铜管外表面）
-            // 实现只在 Interop\HeatCalc.cs 一处，顶部均值与表格瞬时值都调它。
+            // 实现只在 Interop\HeatCalc.cs 一处，顶部实时格与表格瞬时值都调它。
             //
             // 进水/出水任一读到 0、水流量读到 0：说明这一拍没给真值（换段、定位瞬间），
             // 不算，宁可出 "--"，也不出 (0−19) 这种假数。
             // ------------------------------------------------------------------
-            var heatRate = HeatCalc.Watts(waterRate, t8, t9);
+            var heatRate = HeatCalc.Watts(waterRate, waterIn, waterOut);
             var heatFlux = HeatCalc.FluxKwM2(heatRate);
 
             // 报告表格的口径：只有样品段的行、且本段燃烧满 120 秒之后才进报告（第 120 行起，测试秒数从 1 起）。
@@ -171,8 +173,8 @@ namespace WpfAppUI.Interop
                 _agg.AddSecondAverage(avg, frames);
 
             rows.Add(new FlowRowPacket(when,
-                avg[0], avg[1], avg[2], avg[3], avg[4], avg[5], avg[6],
-                t8, t9, waterRate,
+                new Thermocouples(avg[0], avg[1], avg[2], avg[3], avg[4], avg[5], avg[6]),
+                waterIn, waterOut, waterRate,
                 heatRate, heatFlux,
                 pressure, fluidTemp, flow,
                 testSeconds, inReport, Segment ?? ""));

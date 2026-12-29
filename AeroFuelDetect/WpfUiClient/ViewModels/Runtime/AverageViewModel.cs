@@ -1,16 +1,19 @@
 // =============================================================================
-// AverageViewModel：两组“平均值”的显示与口径
+// AverageViewModel：热电偶“平均值”的显示与口径
 //   1. 顶部「热电偶平均值℃」格子（旧 LabelW8）：
 //      2026-12-28 起直接显示实时值——取最新一帧 2#~6# 五路的平均，与旁边七格同步刷新；
 //      同时段末仍由 CoreBridge 的段累加器结算一份定版均值（SetComputedAverages / AvgFive），
 //      报告与结果页取的是那一份，界面这一格不再等满 120 秒。
-//   2. 表格每秒那一行用的「秒平均」（SetSecondAverages）：按 1 秒窗口对 T1~T7 求平均。
+//   2. 七路定版均值（Averages）：只给结果看板与报告，两者同源同口径，界面上不再单独铺格。
+//
+// 2026-12-29：原来第 2 项那套「表格秒平均」（_sec[7] / SetSecondAverages / SecAvgT*Display）
+// 已整体删除——那七个属性在 XAML 里零绑定、表格行读的是 SampleRow，属纯死代码。
 //
 // 这里只做显示与口径，不扫表格、不累加；累加在 CoreBridge（每收一帧就累加一次）。
-// 与实时值的联动：CaptureActive 由实时值那块持有，变 false 时秒平均回到 "--"。
+// 与实时值的联动：CaptureActive 变化时实时那一格重刷一次。
 //
 // 七个通道做成数组 + 一份静态属性名表，不再为每个通道各写一个字段和一次 OnPropertyChanged；
-// 两次喂值都用 Thermocouples 一个参数（原来 7 个 / 9 个）。
+// 喂值统一用 Thermocouples 一个参数。
 // =============================================================================
 using System;
 using System.ComponentModel;
@@ -24,27 +27,11 @@ namespace WpfAppUI.ViewModels
         private const int N = Thermocouples.Count;   // 7 路热电偶
 
         // 停采/复位时要刷新的属性名，事件里只读这一份，不再每次 new 数组。
-        private static readonly string[] AllDisplayNames =
-        {
-            nameof(AvgT1Display), nameof(AvgT2Display), nameof(AvgT3Display),
-            nameof(AvgT4Display), nameof(AvgT5Display), nameof(AvgT6Display), nameof(AvgT7Display),
-            nameof(AvgFiveDisplay),
-            nameof(SecAvgT1Display), nameof(SecAvgT2Display), nameof(SecAvgT3Display),
-            nameof(SecAvgT4Display), nameof(SecAvgT5Display), nameof(SecAvgT6Display), nameof(SecAvgT7Display)
-        };
+        // 2026-12-29：七个 AvgT*Display 与七个 SecAvgT*Display 全部删掉（前者界面从未绑定，
+        // 后者属于“表格秒平均”整条死链），界面上只剩下面这一个实时平均值是真被绑定的。
+        private static readonly string[] AllDisplayNames = { nameof(AvgFiveDisplay) };
 
-        private static readonly string[] AvgReadinessNames =
-        {
-            nameof(AvgReady), nameof(AvgT1Display), nameof(AvgT2Display), nameof(AvgT3Display),
-            nameof(AvgT4Display), nameof(AvgT5Display), nameof(AvgT6Display), nameof(AvgT7Display),
-            nameof(AvgFiveDisplay)
-        };
-
-        private static readonly string[] SecAvgNames =
-        {
-            nameof(SecAvgT1Display), nameof(SecAvgT2Display), nameof(SecAvgT3Display),
-            nameof(SecAvgT4Display), nameof(SecAvgT5Display), nameof(SecAvgT6Display), nameof(SecAvgT7Display)
-        };
+        private static readonly string[] AvgReadinessNames = { nameof(AvgReady), nameof(AvgFiveDisplay) };
 
         private readonly LiveValuesViewModel _live;
         private readonly Action _resetAccumulators;
@@ -75,7 +62,6 @@ namespace WpfAppUI.ViewModels
                     return;
 
                 case nameof(LiveValuesViewModel.CaptureActive):
-                    if (!_live.CaptureActive) _secAvgSet = false;
                     Raise(AllDisplayNames);
                     return;
 
@@ -159,34 +145,15 @@ namespace WpfAppUI.ViewModels
             SetAvgReady(false);
         }
 
-        // ---- 2. 表格每秒那一行用的秒平均：按 1 秒窗口对 T1~T7 求平均 ----
-        private readonly double[] _sec = new double[N];
-        private bool _secAvgSet;
-
-        public void SetSecondAverages(Thermocouples tc)
-        {
-            var changed = false;
-            for (var i = 0; i < N; i++)
-            {
-                var v = tc[i];
-                if (_sec[i] == v) continue;
-                _sec[i] = v;
-                changed = true;
-            }
-            _secAvgSet = true;
-            if (changed) Raise(SecAvgNames);
-        }
-
-        private string SecText(int i) => _live.CaptureActive && _secAvgSet ? Nums.Temp(_sec[i]) : Nums.Empty;
+        // ---- 2026-12-29 删除「表格秒平均」整条链 ----
+        // _sec[7] / _secAvgSet / SetSecondAverages / SecText / SecAvgT1..T7Display 全是死代码：
+        // 这七个属性在 XAML 里零绑定，表格行读的是 CoreBridge 建出来的 SampleRow（T1..T7 直接来自
+        // FlowRowPacket），所以这条链从写入到显示没有消费者，已整体清掉。
 
         // 绑定路径保持不变（XAML 里绑的是这些名字）。
-        public string AvgT1Display => _avgReady ? Nums.Temp(_avg[0]) : Nums.Empty;
-        public string AvgT2Display => _avgReady ? Nums.Temp(_avg[1]) : Nums.Empty;
-        public string AvgT3Display => _avgReady ? Nums.Temp(_avg[2]) : Nums.Empty;
-        public string AvgT4Display => _avgReady ? Nums.Temp(_avg[3]) : Nums.Empty;
-        public string AvgT5Display => _avgReady ? Nums.Temp(_avg[4]) : Nums.Empty;
-        public string AvgT6Display => _avgReady ? Nums.Temp(_avg[5]) : Nums.Empty;
-        public string AvgT7Display => _avgReady ? Nums.Temp(_avg[6]) : Nums.Empty;
+        // 2026-12-29 删掉 AvgT1..AvgT7Display 七个字符串属性：XAML 与代码都没有引用，
+        // 是死代码。七路均值走 Averages（结果看板与报告取同一份，与报告口径一致）。
+        // 温度平均值不再单独上屏，界面只留下面这一个实时平均值。
 
         /// <summary>
         /// 顶部「热电偶平均值」格子：2026-12-28 起直接显示实时值（用户口径“就给实时的”），
@@ -198,13 +165,5 @@ namespace WpfAppUI.ViewModels
 
         /// <summary>最新一帧 2#~6# 的实时平均值（报告 AVG 用的就是这五路，1#、7# 不参与）。</summary>
         private double LiveMean2To6 => (_live.T2 + _live.T3 + _live.T4 + _live.T5 + _live.T6) / 5.0;
-
-        public string SecAvgT1Display => SecText(0);
-        public string SecAvgT2Display => SecText(1);
-        public string SecAvgT3Display => SecText(2);
-        public string SecAvgT4Display => SecText(3);
-        public string SecAvgT5Display => SecText(4);
-        public string SecAvgT6Display => SecText(5);
-        public string SecAvgT7Display => SecText(6);
     }
 }

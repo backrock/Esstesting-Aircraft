@@ -1,24 +1,25 @@
-// =============================================================================
-// EnvironmentViewModel：环境与整定值（不是采集值，来自 IniSetting.ini 或操作员手填）
-//   SampleId / HoseModel / EnvTemp / EnvHumidity / TestDate —— 旧 Form1B 基本信息，报告直读
+﻿// =============================================================================
+// PositioningViewModel：定位相关（坐标手填 + 实时位置只读回显 + 目标位置回填）
+//   2026-12-29 从 EnvironmentViewModel 改名：删掉环境温湿度/样品号那五个字段后，
+//   这一类里只剩定位数据和基本信息十项，原名字里的“环境”已经没有对应内容。
 //   SafeMove —— 回原点的安全移动量
 //   D_Data1..8 —— 旧 Form1C 定位坐标（十进制原值，50 单位 = 1 厘米；
 //                十六进制帧由 C++ 的 HEX4W2 口径生成，界面不再换算）
-//   ArRot / ArHeight / ArDist —— 定位页 A 区只读实时位置（旋转 ±4348↔±90°，高度/距离 1 坐标 = 10 脉冲）
-// 这些值的写入方是 CoreBridge.ApplyIni（读 ini 后灌进来），页面只读。
+//   ArRot / ArHeight / ArDist / ArOk / ArFrameText —— 定位页 A 区只读实时位置
+//                （旋转 ±4348↔±90°；高度/距离 1 坐标 = 10 脉冲）
+//   Dm0074 / Dm0074GapDisplay —— 定位窗口期读回的目标距离，及与实到距离之差（ToolTip）
+//   TargetHeightText / TargetDistText / TargetGapTip —— 点「定位」后回填的目标位置
+//   LastPosWords —— 最后一次实际下发的 8 字坐标，判到位后的续读拿它当目标
+//   BasicInfo —— 基本信息页那十项的唯一对象（不是定位数据，页面直接绑它，报告也读它）
+// 写入方：CoreBridge.ApplyIni 灌 D_Data1..8 与 SafeMove；定位页手填；CoreBridge 快照灌 Ar*。
 // =============================================================================
 using System.Globalization;
 
 namespace WpfAppUI.ViewModels
 {
-    public sealed class EnvironmentViewModel : NotifyVm
+    public sealed class PositioningViewModel : NotifyVm
     {
         // ---------------- IniSetting.ini, loaded once from the DLL ----------------
-        public string SampleId { get; set; } = "";
-        public string HoseModel { get; set; } = "";
-        public double EnvTemp { get; set; }
-        public double EnvHumidity { get; set; }
-        public string TestDate { get; set; } = "";
         public double SafeMove { get; set; } = 1800;
 
         // 旧 Form1B 十项基本信息：手填，只存内存，报告生成时直接读取。
@@ -75,14 +76,11 @@ namespace WpfAppUI.ViewModels
             {
                 if (Set(ref _dm0074, value))
                 {
-                    OnPropertyChanged(nameof(Dm0074Display));
+                    // 2026-12-29：删掉 Dm0074Display（零绑定、零读取），只留距离格 ToolTip 用的差值。
                     OnPropertyChanged(nameof(Dm0074GapDisplay));
                 }
             }
         }
-        public string Dm0074Display => Dm0074 == 0
-            ? "--"
-            : Dm0074.ToString(CultureInfo.InvariantCulture);
         public string Dm0074GapDisplay
         {
             get

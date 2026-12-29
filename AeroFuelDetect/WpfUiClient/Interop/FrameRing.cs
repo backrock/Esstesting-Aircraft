@@ -10,7 +10,7 @@ namespace WpfAppUI.Interop
     {
         public readonly long TsMs;          // 帧时间戳（ms），只用来判断这一帧属于哪一秒
         public readonly double T1, T2, T3, T4, T5, T6, T7;   // 七个热电偶
-        public readonly double T8, T9;      // 进水 / 出水
+        public readonly double WaterIn, WaterOut;   // 进水 / 出水（PLC DM0007 / DM0008，×0.1）
         public readonly double WaterRate;   // 水流速率 L/min
         public readonly double Pressure;    // 流体压力（bar，显示口径）
         public readonly double FluidTemp;   // 流体温度 ℃
@@ -20,12 +20,12 @@ namespace WpfAppUI.Interop
         public SampleFrame(
             long tsMs,
             double t1, double t2, double t3, double t4, double t5, double t6, double t7,
-            double t8, double t9,
+            double waterIn, double waterOut,
             double waterRate, double pressure, double fluidTemp, double flow, bool plcOk)
         {
             TsMs = tsMs;
             T1 = t1; T2 = t2; T3 = t3; T4 = t4; T5 = t5; T6 = t6; T7 = t7;
-            T8 = t8; T9 = t9;
+            WaterIn = waterIn; WaterOut = waterOut;
             WaterRate = waterRate;
             Pressure = pressure;
             FluidTemp = fluidTemp;

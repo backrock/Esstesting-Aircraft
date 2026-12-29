@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -14,11 +14,11 @@ namespace WpfAppUI.Views
     /// <summary>
     /// 旧 Form1B：十项测试基本信息。现场手填后点“保存”写回 IniSetting.ini
     /// （键 SCANSHUC1..10，语义按旧 Form1B.cs），下次启动 CoreBridge 自动带入；
-    /// 报告生成时由 ReportService 取 EnvironmentViewModel.BasicInfo，直接写进 检测报告.xlsx。
+    /// 报告生成时由 ReportService 取 PositioningViewModel.BasicInfo，直接写进 检测报告.xlsx。
     ///
     /// 2026-12-23：九项“试验边界条件”（SCANSHUC21..29）从样品测试 / 热流校准 / 热电偶校准
     /// 三页收拢到本页，所以本页的“保存”一次写两批键：基本信息 + 边界条件。
-    /// 数据仍是同一份实例（AppHost.Current.Env.BasicInfo / AppHost.Current.Cond），
+    /// 数据仍是同一份实例（AppHost.Current.Pos.BasicInfo / AppHost.Current.Cond），
     /// 三个试验页只是不再显示这些框，读写通道没变。
     /// </summary>
     public partial class PageBasicInfo : Page
@@ -38,7 +38,7 @@ namespace WpfAppUI.Views
             InitializeComponent();
             // 页面由 Nav 缓存，状态在本页自己的 VM 里，不跨页污染。
             // 本页要同时绑基本信息（BasicInfo）和边界条件（Cond）两块，见 BasicInfoPageVm。
-            DataContext = new BasicInfoPageVm(AppHost.Current.Env.BasicInfo, AppHost.Current.Cond);
+            DataContext = new BasicInfoPageVm(AppHost.Current.Pos.BasicInfo, AppHost.Current.Cond);
             Loaded += (_, _) =>
             {
                 var it = AppHost.Current.Nav.Get("item");
@@ -91,7 +91,7 @@ namespace WpfAppUI.Views
         {
             var run = CurrentRun();
             if (run is null || string.IsNullOrWhiteSpace(run.Sample)) return;
-            AppHost.Current.Env.BasicInfo.SampleName = run.Sample;
+            AppHost.Current.Pos.BasicInfo.SampleName = run.Sample;
         }
 
         /// <summary>
@@ -121,10 +121,10 @@ namespace WpfAppUI.Views
                 return;
             }
 
-            var env = AppHost.Current.Env;
+            var Pos = AppHost.Current.Pos;
             var cond = AppHost.Current.Cond;
             // 防火时间（秒）先同步给流程，保证存档里“防火时间 s”和 SCANSHUC40 是同一个数。
-            if (int.TryParse(env.BasicInfo.FireSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sec)
+            if (int.TryParse(Pos.BasicInfo.FireSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sec)
                 && sec > 0)
                 cond.SampleSeconds = sec;
 
@@ -162,13 +162,13 @@ namespace WpfAppUI.Views
 
         private void Save(object s, RoutedEventArgs e)
         {
-            var env = AppHost.Current.Env;
+            var Pos = AppHost.Current.Pos;
             var cond = AppHost.Current.Cond;
             try
             {
                 // 防火时间（秒）= 样品测试页的样品段时长（SCANSHUC40），先同步给流程，
                 // 再落盘，保证“防火时间 s”和 SCANSHUC40 写下去是同一个数。
-                if (int.TryParse(env.BasicInfo.FireSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sec)
+                if (int.TryParse(Pos.BasicInfo.FireSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sec)
                     && sec > 0)
                     cond.SampleSeconds = sec;      // 分钟视图由 SampleSeconds setter 自己同步
 
@@ -182,7 +182,7 @@ namespace WpfAppUI.Views
                     return;
                 }
 
-                var basicCount = BasicInfoStore.Save(env.BasicInfo);
+                var basicCount = BasicInfoStore.Save(Pos.BasicInfo);
                 var condCount = TestConditions.Save(cond);
                 // 这条实例自己的数据也跟着更新（试验是实例，绑定自己的信息快照）。
                 AppHost.Current.Runs.UpdateBasic(CurrentRun());

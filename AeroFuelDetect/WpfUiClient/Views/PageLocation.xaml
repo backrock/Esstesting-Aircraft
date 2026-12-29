@@ -1,4 +1,4 @@
-<Page x:Class="WpfAppUI.Views.PageLocation"
+﻿<Page x:Class="WpfAppUI.Views.PageLocation"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="clr-namespace:WpfAppUI.Controls.Ui"
@@ -7,7 +7,7 @@
 
     <!-- 定位页外壳（2026-12-24 批 6-4）：页头卡 + 定位面板 + 「下一步 → 执行」。
          面板本体在 Controls\LocationPanel（热电偶校准 / 热流校准的「定位」页签嵌同一块），
-         坐标只有一份（Env.D_Data1..7），所有流程共享。 -->
+         坐标只有一份（Pos.D_Data1..7），所有流程共享。 -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid Margin="{DynamicResource Ui.Page.Margin}">
             <Grid.RowDefinitions>

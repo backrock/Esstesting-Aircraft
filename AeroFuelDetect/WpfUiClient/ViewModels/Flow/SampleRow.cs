@@ -34,8 +34,6 @@ namespace WpfAppUI.ViewModels
         public double PressureKpa => Pressure * 100.0; // 表格按 kPa 显示（旧 Form1D 列名）
         public double FluidTemp { get; set; }          // 流体温度 ℃
         public double Flow { get; set; }               // 流体流量 L/min
-        public string PressureKpaDisplay => double.IsFinite(PressureKpa)
-            ? PressureKpa.ToString("F0", CultureInfo.InvariantCulture) : "--";
         public string FluidTempDisplay => double.IsFinite(FluidTemp)
             ? FluidTemp.ToString("F1", CultureInfo.InvariantCulture) : "--";
         public string FlowDisplay => double.IsFinite(Flow)
@@ -48,10 +46,7 @@ namespace WpfAppUI.ViewModels
 
         // 段分隔行已取消（CoreBridge 不再往表格插“—— 热流段 ——”行），Note 只作 CSV 第 20 列留空占位。
         public string Note { get; set; } = "";
-        /// <summary>表格第一列：数据行显示这一行的采集时刻（hh:mm:ss.fff），
-        /// 秒数只留在导出表（测试秒列）。</summary>
-        public string TimeCell => string.IsNullOrWhiteSpace(Time)
-            ? TestSeconds.ToString(CultureInfo.InvariantCulture)
-            : Time;
+        // 2026-12-29：删掉 PressureKpaDisplay / TimeCell 两个字符串属性（XAML 零绑定、代码零读取）。
+        // 表格第一列与压力列直接用 PressureKpa（导出表取 PressureKpa）和 Time/TestSeconds。
     }
 }
