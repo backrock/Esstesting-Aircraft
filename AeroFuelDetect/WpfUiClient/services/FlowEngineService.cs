@@ -2,14 +2,14 @@
 // 试验流程的唯一入口（2026-12-14 v5：FlowRunner 已经并进来，不再单独一个门面）
 //
 // 结构：
-//   页面 —— PageSampleRun.xaml.cs（UI）＋ PageSampleRunWork.cs（后台事务，MAIN 流程）
-//           PageThermoCal.xaml.cs（UI）＋ PageThermoCalWork.cs（后台事务，CAL 流程）
-//   公共 —— PageWorkService（两条后台事务共用的“一拍”：取帧、累加、下发、等到位、倒计时、收口）
+//   页面 —— PageSampleRun / PageTempCal / PageHeatCal 的 xaml.cs（UI，只摆控件、刷显示）
+//           PageTempCal.xaml.cs（TEMP 流程）＋ PageHeatCal.xaml.cs（HEAT 流程）
+//   公共 —— PageWorkService（三条流程共用的一条后台事务：按 flowId 选循环体，取帧/累加/下发/等到位/倒计时/收口共用）
 //           FlowStateService（相位/步号/计时/Gate/选择的可变状态，一把锁）
 //           FlowDefinitionsModel（步名的显示表 + 总步数，供进度条与日志用）
 //
 // 本类只做三件事：开始/停止一条流程、把操作员的动作转成握手信号、对外暴露状态快照。
-// 真正按顺序干活的是那两个后台事务文件里的 while，与本类无关。
+// 真正按顺序干活的是 PageWorkService 里 BodyMain / BodyCalibration 的 while，与本类无关。
 //
 // 到位口径（必须与旧工程一致）：DM0018 按 4 位十进制看，
 //   十位 = 温度（0096）到位、百位 = 热流（0097）到位、千位 = 样品（0098）到位，个位不用。
@@ -32,9 +32,9 @@ namespace WpfAppUI.Services
         private readonly StatusBarModel _status;
         private readonly ModeWatchModel _watch;
 
-        private readonly PageSampleRunWork _main;
-        private readonly PageTempCalWork _temp;
-        private readonly PageHeatCalWork _heat;
+        private readonly PageWorkService _mainWorker;
+        private readonly PageWorkService _tempWorker;
+        private readonly PageWorkService _heatWorker;
 
         public FlowEngineService(CoreApi core, BridgeService bridge, ConditionsModel cond,
                               FlowRowsModel flows, StatusBarModel status, ModeWatchModel watch)
@@ -45,9 +45,9 @@ namespace WpfAppUI.Services
             _status = status;
             _watch = watch;
 
-            _main = new PageSampleRunWork(core, bridge, cond, flows, status, watch, _state);
-            _temp = new PageTempCalWork(core, bridge, cond, flows, status, watch, _state);
-            _heat = new PageHeatCalWork(core, bridge, cond, flows, status, watch, _state);
+            _mainWorker = new PageWorkService("MAIN", core, bridge, cond, flows, status, watch, _state);
+            _tempWorker = new PageWorkService("TEMP", core, bridge, cond, flows, status, watch, _state);
+            _heatWorker = new PageWorkService("HEAT", core, bridge, cond, flows, status, watch, _state);
         }
 
         public bool IsBusy => _state.IsBusy;
@@ -140,9 +140,9 @@ namespace WpfAppUI.Services
         /// <summary>按流程号取那一条后台事务（同样只有这一处映射）。</summary>
         private PageWorkService? WorkerFor(string flowId) => flowId?.ToUpperInvariant() switch
         {
-            "TEMP" => _temp,
-            "HEAT" => _heat,
-            "MAIN" => _main,
+            "TEMP" => _tempWorker,
+            "HEAT" => _heatWorker,
+            "MAIN" => _mainWorker,
             _ => null
         };
 
