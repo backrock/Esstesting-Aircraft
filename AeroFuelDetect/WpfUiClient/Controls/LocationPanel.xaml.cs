@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // LocationPanel：位置定位面板（从 PageLocation 抽出，2026-12-24 批 6-4）
 //   定位页整块用；热电偶校准 / 热流校准页的「定位」页签也嵌这一块。
 //   口径一条没变：
@@ -15,13 +15,13 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using WpfAppUI.Navigation;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 namespace WpfAppUI.Controls
 {
     public partial class LocationPanel : UserControl
     {
-        private PositioningViewModel Pos => AppHost.Current.Pos;
+        private PositioningModel Pos => AppHost.Current.Pos;
         private bool? _lastDmOk;
         private int _lastDmRaw;
         private string _lastDmError = "";
@@ -188,7 +188,7 @@ namespace WpfAppUI.Controls
             await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, () => SendAsync(AppHost.Current.Pos));
         }
 
-        private async Task SendAsync(PositioningViewModel Pos)
+        private async Task SendAsync(PositioningModel Pos)
         {
             if (!ReadWords(Pos, out var values, out var bad))
             {
@@ -261,7 +261,7 @@ namespace WpfAppUI.Controls
             await AppHost.Current.Ui.RunAsync((Button)sender, AppHost.Current.Status, () => SaveIniAsync(AppHost.Current.Pos));
         }
 
-        private async Task SaveIniAsync(PositioningViewModel Pos)
+        private async Task SaveIniAsync(PositioningModel Pos)
         {
             if (!ReadWords(Pos, out var values, out var bad))
             {
@@ -314,7 +314,7 @@ namespace WpfAppUI.Controls
         /// 七格坐标 → 八连字用的 string[]（第 8 字恒 "0"）。
         /// 「下发坐标」与「只存 ini」共用这一份校验，保证两条路验证口径一致。
         /// </summary>
-        private static bool ReadWords(PositioningViewModel Pos, out string[] values, out string bad)
+        private static bool ReadWords(PositioningModel Pos, out string[] values, out string bad)
         {
             values = Array.Empty<string>();
             var ok1 = TryWord(Pos.D_Data1, out var w1, out var b1);

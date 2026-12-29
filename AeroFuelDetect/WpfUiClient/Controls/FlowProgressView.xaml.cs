@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -142,7 +142,7 @@ namespace WpfAppUI.Controls
         {
             var en = Localization.Lang.IsEnglish;
             int pre = 0, burnThermo = 0, burnHeat = 0;
-            if (DataContext is ViewModels.Pages.FlowPageVm page)
+            if (DataContext is Pages.FlowPageModel page)
             {
                 pre = Math.Max(0, page.Cond.CalPreBurnSeconds);
                 burnThermo = Math.Max(0, page.Cond.CalBurnSeconds);
@@ -229,9 +229,9 @@ namespace WpfAppUI.Controls
                 var rows = new List<StepItem>();
 
                 // 分段显示（2026-12-24 用户口径）：后台仍是一条完整流程，界面一次只画当前段。
-                // 段边界在 Services\FlowDefinitions 的 Segments 里，没定义分段的流程照旧整条显示。
-                var def = FlowDefinitions.Find(FlowId);
-                var (segIndex, seg) = FlowDefinitions.SegmentOf(def, state.Step);
+                // 段边界在 Services\FlowDefinitionsModel 的 Segments 里，没定义分段的流程照旧整条显示。
+                var def = FlowDefinitionsModel.Find(FlowId);
+                var (segIndex, seg) = FlowDefinitionsModel.SegmentOf(def, state.Step);
                 var multi = def is not null && def.Segments.Count > 1;
                 var fromStep = multi && seg is not null ? seg.FromStep : 1;
                 var toStep = multi && seg is not null ? Math.Min(seg.ToStep, names.Count) : names.Count;

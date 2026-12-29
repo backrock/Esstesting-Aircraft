@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 流程可变状态（原 TestFlowEngine.cs 的一部分，2026-12-14 拆出）
 //
 // 只装“会变的东西”：相位、步号、计时起点、Gate 人工放行、等待选择的握手。
@@ -9,7 +9,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 using WpfAppUI.Model;
 namespace WpfAppUI.Services
@@ -19,7 +19,7 @@ namespace WpfAppUI.Services
         internal readonly object Mu = new();
 
         internal TestFlowDefinition? Def;
-        internal FlowTable? Table;
+        internal FlowTableModel? Table;
         internal TestFlowPhase Phase = TestFlowPhase.Idle;
         internal int Step;
         internal string Reason = "";
@@ -50,7 +50,7 @@ namespace WpfAppUI.Services
             }
         }
 
-        internal FlowTable? TableOrNull
+        internal FlowTableModel? TableOrNull
         {
             get
             {
@@ -59,7 +59,7 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>启动时把状态整体复位到第 2 步（第 1 步“开会话”已在 Start 里做完）。</summary>
-        internal void BeginRun(TestFlowDefinition def, FlowTable table)
+        internal void BeginRun(TestFlowDefinition def, FlowTableModel table)
         {
             lock (Mu)
             {
@@ -129,7 +129,7 @@ namespace WpfAppUI.Services
         {
             lock (Mu)
             {
-                var def = FlowDefinitions.Find(flowId);
+                var def = FlowDefinitionsModel.Find(flowId);
                 var active = Def is not null && string.Equals(Def.Id, flowId, StringComparison.OrdinalIgnoreCase);
                 var phase = active ? Phase : TestFlowPhase.Idle;
                 var step = active ? Step : 0;
@@ -143,7 +143,7 @@ namespace WpfAppUI.Services
                     Phase = phase,
                     Step = step,
                     StepCount = count,
-                    StepName = active ? FlowDefinitions.HintedName(FlowDefinitions.StepNameAt(def, step), cond) : "",
+                    StepName = active ? FlowDefinitionsModel.HintedName(FlowDefinitionsModel.StepNameAt(def, step), cond) : "",
                     Reason = active ? Reason : "",
                     ManualGate = active && Phase == TestFlowPhase.Running && GateActive,
                     ElapsedMs = active && StartedTick > 0
@@ -153,16 +153,16 @@ namespace WpfAppUI.Services
                         : 0,
                     StepWaitMs = active ? StepWaitMs : 0,
                     StepElapsedMs = active && StepStartTick > 0 ? Environment.TickCount64 - StepStartTick : 0,
-                    StepNames = def?.Steps.Select(s => FlowDefinitions.HintedName(s.Name, cond)).ToArray()
+                    StepNames = def?.Steps.Select(s => FlowDefinitionsModel.HintedName(s.Name, cond)).ToArray()
                                 ?? Array.Empty<string>(),
                     Segment = inRange ? ActiveSegment : null,
                     // 显示用段：按步号区间算（5 段一步一段），从本段第一步（含切位、等位那几步）就成立。
                     // 只有真在跑/收尾时给——段胶囊按 PlanIndex，看板按 PlanKind，业务段 ActiveSegment 不动。
                     PlanKind = (phase is TestFlowPhase.Running or TestFlowPhase.Stopping) && inRange
-                        ? FlowDefinitions.BoardKindAt(def, step)
+                        ? FlowDefinitionsModel.BoardKindAt(def, step)
                         : "",
                     PlanIndex = (phase is TestFlowPhase.Running or TestFlowPhase.Stopping) && inRange
-                        ? FlowDefinitions.SegmentOf(def, step).Index - 1
+                        ? FlowDefinitionsModel.SegmentOf(def, step).Index - 1
                         : -1
                 };
             }

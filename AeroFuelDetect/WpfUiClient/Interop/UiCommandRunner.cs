@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using System.Windows.Controls;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 namespace WpfAppUI.Interop
 {
@@ -22,7 +22,7 @@ namespace WpfAppUI.Interop
 
         public async Task<bool> RunAsync(
             Button button,
-            StatusBarViewModel? status,
+            StatusBarModel? status,
             Func<Task> action,
             bool safetyCommand = false)
         {

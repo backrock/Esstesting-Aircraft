@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 namespace WpfAppUI.Services
 {
@@ -79,9 +79,9 @@ namespace WpfAppUI.Services
         /// 按内容识别格式并读出曲线点。source 供界面显示来源（curve / session / legacy / report）。
         /// 没有这一路通道的行（例如旧工程只有热电偶的文件）对应通道是 NaN，曲线断开，不画 0 线。
         /// </summary>
-        public bool TryLoadAny(string path, out List<TrendPoint> points, out string source, out string error)
+        public bool TryLoadAny(string path, out List<TrendPointModel> points, out string source, out string error)
         {
-            points = new List<TrendPoint>();
+            points = new List<TrendPointModel>();
             source = "curve";
             error = "";
             try
@@ -114,7 +114,7 @@ namespace WpfAppUI.Services
 
         // ---------------------------------------------------------------- 各格式
 
-        private static bool TryParseOwnCurve(string[] lines, List<TrendPoint> points, out string error)
+        private static bool TryParseOwnCurve(string[] lines, List<TrendPointModel> points, out string error)
         {
             error = "";
             for (var i = 1; i < lines.Length; i++)
@@ -122,7 +122,7 @@ namespace WpfAppUI.Services
                 var parts = lines[i].Split(',');
                 if (parts.Length < 4) continue;
                 if (!long.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var ts)) continue;
-                points.Add(new TrendPoint
+                points.Add(new TrendPointModel
                 {
                     Ts = ts,
                     Pressure = P(parts[1]),
@@ -134,7 +134,7 @@ namespace WpfAppUI.Services
         }
 
         private static bool TryParseSession(string path, string[] lines, string[] head,
-                                            List<TrendPoint> points, out string error)
+                                            List<TrendPointModel> points, out string error)
         {
             error = "";
             var onlyRun = BaseName(path).StartsWith("acq_", StringComparison.OrdinalIgnoreCase);
@@ -168,7 +168,7 @@ namespace WpfAppUI.Services
             var t0 = stamps[0];
             for (var i = 0; i < rows.Count; i++)
             {
-                points.Add(new TrendPoint
+                points.Add(new TrendPointModel
                 {
                     Ts = stamps[i] - t0,
                     Pressure = rows[i].P,
@@ -181,13 +181,13 @@ namespace WpfAppUI.Services
 
         // ---------------------------------------------------------------- 共通
 
-        private static bool Finish(List<TrendPoint> points, out string error)
+        private static bool Finish(List<TrendPointModel> points, out string error)
         {
             error = "";
             if (points.Count < 2) { error = "有效数据不足"; return false; }
             if (points.Count > 2000)
             {
-                var thin = new List<TrendPoint>(2000);
+                var thin = new List<TrendPointModel>(2000);
                 var step = (points.Count - 1) / 1999.0;
                 for (var i = 0; i < 2000; i++) thin.Add(points[(int)(i * step)]);
                 points.Clear();

@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // RunStore：试验实例的存储与索引（2026-12-24 试验对象化 批 0）
 //
 // 一个实例一个目录：bin\Ui\data\runs\<runId>\
@@ -24,7 +24,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 using WpfAppUI.Model;
 namespace WpfAppUI.Services
@@ -40,14 +40,14 @@ namespace WpfAppUI.Services
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
         };
 
-        private readonly FlowRowsViewModel _flows;
-        private readonly PositioningViewModel _pos;
-        private readonly BasicInfo _basic;
+        private readonly FlowRowsModel _flows;
+        private readonly PositioningModel _pos;
+        private readonly BasicInfoModel _basic;
         private readonly ConditionsModel _cond;
-        private readonly StatusBarViewModel _status;
+        private readonly StatusBarModel _status;
 
         private string _rawPath = "";           // 进行中那条的 raw.json 路径（空 = 没在写）
-        private FlowTable? _hookedTable;        // 当前挂着的输出目标（只挂 MAIN）
+        private FlowTableModel? _hookedTable;        // 当前挂着的输出目标（只挂 MAIN）
         private int _rowCount;                  // 本次已追加的行数（写给 data.rows）
 
         // 过程数据按“段”分块攒在内存里，每 5 秒 / 段结束 / 收口时整份原子落盘：
@@ -59,8 +59,8 @@ namespace WpfAppUI.Services
         /// <summary>整份落盘的最短间隔（毫秒）：运行中不必每秒重写整份文件。</summary>
         private const int RawFlushMs = 5000;
 
-        public RunStore(FlowRowsViewModel flows, PositioningViewModel Pos, BasicInfo basic,
-                        ConditionsModel cond, StatusBarViewModel status)
+        public RunStore(FlowRowsModel flows, PositioningModel Pos, BasicInfoModel basic,
+                        ConditionsModel cond, StatusBarModel status)
         {
             _flows = flows;
             _pos = Pos;
@@ -70,19 +70,19 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>全部试验实例（新在前）。列表 / 工作台都绑它。</summary>
-        public ObservableCollection<TestRun> Items { get; } = new();
+        public ObservableCollection<TestRunModel> Items { get; } = new();
 
         /// <summary>任何增删改之后抛一次；页面订阅它即时重画（不轮询）。</summary>
         public event Action? Changed;
 
         /// <summary>正在跑的那条（没有就是 null）。</summary>
-        public TestRun? Running => Items.FirstOrDefault(r => r.IsRunning);
+        public TestRunModel? Running => Items.FirstOrDefault(r => r.IsRunning);
 
         /// <summary>当前草稿（未开始且可被覆盖的那条）。</summary>
-        public TestRun? Draft => Items.FirstOrDefault(r => r.Draft);
+        public TestRunModel? Draft => Items.FirstOrDefault(r => r.Draft);
 
         /// <summary>工作台「当前试验」用：正在跑的优先，否则草稿，都没有就 null。</summary>
-        public TestRun? Current => Running ?? Draft;
+        public TestRunModel? Current => Running ?? Draft;
         // 2026-12-29：删掉 LockedByRunning（零引用）。试验列表的放行判断直接用 Running 是否为 null。
 
         // ==================== 冷启动恢复 ====================
@@ -101,10 +101,10 @@ namespace WpfAppUI.Services
                 {
                     var json = Path.Combine(dir, "run.json");
                     if (!File.Exists(json)) continue;
-                    TestRun? run;
+                    TestRunModel? run;
                     try
                     {
-                        run = JsonSerializer.Deserialize<TestRun>(File.ReadAllText(json, Encoding.UTF8));
+                        run = JsonSerializer.Deserialize<TestRunModel>(File.ReadAllText(json, Encoding.UTF8));
                     }
                     catch (Exception ex)
                     {
@@ -136,7 +136,7 @@ namespace WpfAppUI.Services
         /// 新建一条草稿（未开始）。样品名称取信息页当前值；同一时刻只允许一条草稿，
         /// 调用方（新建试验页）必须先处理掉旧草稿（存档或丢弃）再来调这个。
         /// </summary>
-        public TestRun CreateDraft(string? sample = null)
+        public TestRunModel CreateDraft(string? sample = null)
         {
             if (Draft is not null)
             {
@@ -145,7 +145,7 @@ namespace WpfAppUI.Services
                 return Draft;
             }
 
-            var run = new TestRun
+            var run = new TestRunModel
             {
                 RunId = NewRunId(),
                 Kind = "sample",
@@ -168,7 +168,7 @@ namespace WpfAppUI.Services
         /// <summary>
         /// 丢弃（= 覆盖）：只允许丢草稿，整个实例目录一起删。调用方必须已做二次确认。
         /// </summary>
-        public bool Discard(TestRun? run)
+        public bool Discard(TestRunModel? run)
         {
             if (run is null || !run.Draft) return false;
             try
@@ -289,7 +289,7 @@ namespace WpfAppUI.Services
         /// 信息页「保存」时把当前表单值写回这条实例（样品名称 + 基本信息快照），
         /// 这样未开始的试验也有自己的数据，不必等到点开始才落一次。
         /// </summary>
-        public void UpdateBasic(TestRun? run)
+        public void UpdateBasic(TestRunModel? run)
         {
             if (run is null) return;
             run.Basic = SnapshotBasic();
@@ -305,7 +305,7 @@ namespace WpfAppUI.Services
         /// 并把草稿标志落掉（不再被新建覆盖）。可以反复点：改了值再点就是刷新这条试验的记录。
         /// 只写这条试验自己的 info.json，不碰 IniSetting.ini。
         /// </summary>
-        public bool SaveInfo(TestRun? run)
+        public bool SaveInfo(TestRunModel? run)
         {
             if (run is null || run.State != RunState.New) return false;
             run.Basic = SnapshotBasic();
@@ -338,7 +338,7 @@ namespace WpfAppUI.Services
             _hookedTable = null;
         }
 
-        private void OnRawRow(SampleRow row)
+        private void OnRawRow(SampleRowModel row)
         {
             if (_rawPath.Length == 0) return;
             try
@@ -377,7 +377,7 @@ namespace WpfAppUI.Services
             }
         }
 
-        private void OpenRawWriter(TestRun run)
+        private void OpenRawWriter(TestRunModel run)
         {
             CloseWriter();
             Directory.CreateDirectory(RunDir(run.RunId));
@@ -420,7 +420,7 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>把一条运行中/异常的试验收口：关数据文件、算时长、落盘、广播。</summary>
-        private void CloseRun(TestRun run, string state, string logLine)
+        private void CloseRun(TestRunModel run, string state, string logLine)
         {
             CloseWriter();
             UnhookTable();
@@ -442,7 +442,7 @@ namespace WpfAppUI.Services
 
         // ==================== 落盘小工具 ====================
 
-        private void TryPersist(TestRun run)
+        private void TryPersist(TestRunModel run)
         {
             try
             {
@@ -575,9 +575,9 @@ namespace WpfAppUI.Services
             return list;
         }
 
-        private static SampleRow ToRow(JsonElement r)
+        private static SampleRowModel ToRow(JsonElement r)
         {
-            var row = new SampleRow();
+            var row = new SampleRowModel();
             row.TestSeconds = r.TryGetProperty("s", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetInt32() : 0;
             row.Time = r.TryGetProperty("t", out var t) && t.ValueKind == JsonValueKind.String ? (t.GetString() ?? "") : "";
             if (r.TryGetProperty("T", out var tc) && tc.ValueKind == JsonValueKind.Array)
@@ -645,7 +645,7 @@ namespace WpfAppUI.Services
             public string Name { get; set; } = "";
             public string From { get; set; } = "";
             public string To { get; set; } = "";
-            public List<SampleRow> Data { get; } = new();
+            public List<SampleRowModel> Data { get; } = new();
             public int Rows => Data.Count;
 
             /// <summary>结果页原始数据区的段标题：`样品段 360 行（14:31:02 ~ 14:37:02）`。</summary>
@@ -669,7 +669,7 @@ namespace WpfAppUI.Services
 
             public RawLine() { }
 
-            public RawLine(SampleRow r)
+            public RawLine(SampleRowModel r)
             {
                 S = r.TestSeconds;
                 T = r.Time;

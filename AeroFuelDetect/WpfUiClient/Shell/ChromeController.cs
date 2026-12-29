@@ -13,7 +13,7 @@ using System.Windows.Documents;
 using System.Windows.Threading;
 using WpfAppUI.Localization;
 using WpfAppUI.Navigation;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 namespace WpfAppUI.Shell
 {

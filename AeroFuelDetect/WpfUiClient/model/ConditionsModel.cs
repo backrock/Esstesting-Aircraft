@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // ConditionsModel：试验条件、时长与曲线轴范围（操作员可改的那些值）
 //   基本信息页/样品页：SampleSeconds（样品段时长，统一按秒存 SCANSHUC40；TestMinutes 只是显示视图）
 //   样品流程三段保温：PreheatSeconds / TempHoldSeconds / HeatHoldSeconds（秒）
@@ -13,14 +13,14 @@
 // =============================================================================
 using System.Globalization;
 
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 namespace WpfAppUI.Model
 {
-    public sealed class ConditionsModel : NotifyVm
+    public sealed class ConditionsModel : NotifyModel
     {
-        private readonly LiveValuesViewModel _live;
+        private readonly LiveValuesModel _live;
 
-        public ConditionsModel(LiveValuesViewModel live) => _live = live;
+        public ConditionsModel(LiveValuesModel live) => _live = live;
 
         /// <summary>样品段时长/分钟数变了：状态栏的倒计时文字要跟着重算。</summary>
         public event System.Action? DurationChanged;

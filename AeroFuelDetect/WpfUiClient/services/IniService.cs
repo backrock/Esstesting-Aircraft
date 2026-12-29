@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // IniService：IniSetting.ini 的唯一读写入口（2026-12-29 合并）
 //
 //   合并前是三个文件各管一段：IniSettingStore（物理读写）、BasicInfoStore（SCANSHUC1..9/40/41）、
@@ -160,7 +160,7 @@ namespace WpfAppUI.Services
         /// 第 10 项“防火时间”不再用 SCANSHUC10（分钟），统一落到 SCANSHUC40（秒），
         /// 与样品测试页的样品段时长共用一个值。
         /// </summary>
-        public static void LoadBasicInfo(BasicInfo info)
+        public static void LoadBasicInfo(BasicInfoModel info)
         {
             var values = Load();
             info.SampleName = Text(values, "SCANSHUC1");
@@ -181,7 +181,7 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>写回基本信息，返回写入的键数。</summary>
-        public static int SaveBasicInfo(BasicInfo info)
+        public static int SaveBasicInfo(BasicInfoModel info)
         {
             var keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {

@@ -12,8 +12,8 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using WpfAppUI.Localization;
 using WpfAppUI.Navigation;
-using WpfAppUI.ViewModels;
-using WpfAppUI.Views;
+using WpfAppUI.Model;
+using WpfAppUI.Pages;
 
 namespace WpfAppUI.Diagnostics
 {
@@ -147,7 +147,7 @@ namespace WpfAppUI.Diagnostics
                 if (!string.IsNullOrEmpty(historyFile))
                 {
                     // 曲线文件解析全在 WPF（TrendCsvStore），不再调 C++。
-                    var histPoints = new List<TrendPoint>();
+                    var histPoints = new List<TrendPointModel>();
                     var histSource = "";
                     var histError = "";
                     await System.Threading.Tasks.Task.Run(() =>
@@ -265,10 +265,10 @@ namespace WpfAppUI.Diagnostics
                     report.AppendLine(texts.Contains("/选择历史文件…")
                         ? "OK   manual history file picker is visible"
                         : "FAIL manual history file picker is missing");
-                    // 曲线页 DataContext 是自己那页的 VM（TrendPageViewModel），
+                    // 曲线页 DataContext 是自己那页的 VM（TrendPageModel），
                     // 运行时数据统一从 AppHost 的窄模型取，不再经过任何"外壳 VM"。
                     var ctx = (page as FrameworkElement)?.DataContext;
-                    var ctxName = ctx is TrendPageViewModel ? "pagevm"
+                    var ctxName = ctx is TrendPageModel ? "pagevm"
                         : ctx is null ? "null" : "model";
                     report.AppendLine(tag + " " + (page?.GetType().Name ?? "null") +
                                       " ctx=" + ctxName +

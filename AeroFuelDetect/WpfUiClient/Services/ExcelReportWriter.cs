@@ -6,7 +6,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 namespace WpfAppUI.Services
 {
@@ -185,25 +185,25 @@ namespace WpfAppUI.Services
         // 1) 简表（RYDATA）：样品数据 17 列 / 热电偶 7 列 + 平均值 / 热流 8 列
         //    对应 make_report.ps1 的 $Mode -eq 'data'/'thermo'/'heat' 分支。
         // ------------------------------------------------------------------
-        public Task<(bool Ok, string Error)> WriteSimpleTableAsync(IReadOnlyList<SampleRow> rows, string mode, string outPath)
+        public Task<(bool Ok, string Error)> WriteSimpleTableAsync(IReadOnlyList<SampleRowModel> rows, string mode, string outPath)
         {
             // 只取本页对应的列，顺序与 ps1 的 $fields 完全一致。
-            (string Head, Func<SampleRow, double> Get)[] fields = mode switch
+            (string Head, Func<SampleRowModel, double> Get)[] fields = mode switch
             {
-                "thermo" => new (string, Func<SampleRow, double>)[]
+                "thermo" => new (string, Func<SampleRowModel, double>)[]
                 {
                     ("1#热电偶，℃", r => r.T1), ("2#热电偶，℃", r => r.T2), ("3#热电偶，℃", r => r.T3),
                     ("4#热电偶，℃", r => r.T4), ("5#热电偶，℃", r => r.T5), ("6#热电偶，℃", r => r.T6),
                     ("7#热电偶，℃", r => r.T7),
                 },
-                "heat" => new (string, Func<SampleRow, double>)[]
+                "heat" => new (string, Func<SampleRowModel, double>)[]
                 {
                     ("进口水温，℃", r => r.WaterIn), ("出口水温，℃", r => r.WaterOut),
                     ("水流量，L/min", r => r.WaterRate), ("热流速率，W", r => r.HeatRate),
                     ("热通量，kW/m2", r => r.HeatFlux), ("流体压力，kPa", r => r.PressureKpa),
                     ("流体温度，℃", r => r.FluidTemp), ("流体流量，L/min", r => r.Flow),
                 },
-                _ => new (string, Func<SampleRow, double>)[]
+                _ => new (string, Func<SampleRowModel, double>)[]
                 {
                     ("1#热电偶，℃", r => r.T1), ("2#热电偶，℃", r => r.T2), ("3#热电偶，℃", r => r.T3),
                     ("4#热电偶，℃", r => r.T4), ("5#热电偶，℃", r => r.T5), ("6#热电偶，℃", r => r.T6),
@@ -289,7 +289,7 @@ namespace WpfAppUI.Services
         //    对应 make_report.ps1 末尾的 $cells 表 + 原始数据整块 + 删多余行 + 图表修正。
         // ------------------------------------------------------------------
         public Task<(bool Ok, string Error)> WriteTemplateReportAsync(
-            IReadOnlyList<SampleRow> rows, string templatePath, string outPath, string mode,
+            IReadOnlyList<SampleRowModel> rows, string templatePath, string outPath, string mode,
             IReadOnlyDictionary<string, string> basicMap, IReadOnlyDictionary<string, string> testMap,
             IReadOnlyList<double>? tcAverages, string iniPath)
         {
@@ -310,7 +310,7 @@ namespace WpfAppUI.Services
                     if (seg * 2 > n) seg = (int)Math.Round(n / 2.0, MidpointRounding.ToEven);
                     if (seg < 1) seg = 1;
 
-                    double Avg(Func<SampleRow, double> sel, int from, int to)
+                    double Avg(Func<SampleRowModel, double> sel, int from, int to)
                     {
                         double sum = 0; int cnt = 0;
                         for (int i = from; i <= to && i < n; i++)
@@ -322,7 +322,7 @@ namespace WpfAppUI.Services
                         return cnt == 0 ? 0.0 : sum / cnt;
                     }
 
-                    double PreAvg(Func<SampleRow, double> sel) => Avg(sel, 0, seg - 1);
+                    double PreAvg(Func<SampleRowModel, double> sel) => Avg(sel, 0, seg - 1);
 
                     var ini = IniValues(iniPath);
                     string IniOr(string key, string dflt) =>
@@ -597,7 +597,7 @@ namespace WpfAppUI.Services
                             h12.Value2 = "各测点平均值";
                             h12.Font.Bold = true;
                             h12.HorizontalAlignment = -4108;
-                            (string Col, string Head, Func<SampleRow, double> Get)[] heatHeads = new (string, string, Func<SampleRow, double>)[]
+                            (string Col, string Head, Func<SampleRowModel, double> Get)[] heatHeads = new (string, string, Func<SampleRowModel, double>)[]
                             {
                                 ("B", "进口水温，℃", r => r.WaterIn), ("C", "出口水温，℃", r => r.WaterOut),
                                 ("D", "水流量，L/min", r => r.WaterRate), ("E", "热流速率，W", r => r.HeatRate),
@@ -727,7 +727,7 @@ namespace WpfAppUI.Services
 
         /// <summary>第一列“时间”：日期 + 时刻，原样照抄（与 ps1 的 "$TDATE $clock" 一致；
         /// 没有时刻的行就留空，不要用测试秒去顶替）。</summary>
-        private static string Stamp(SampleRow r) => ((r.Date ?? "") + " " + (r.Time ?? "")).Trim();
+        private static string Stamp(SampleRowModel r) => ((r.Date ?? "") + " " + (r.Time ?? "")).Trim();
 
         /// <summary>读 IniSetting.ini 的 [Parameter] 段（文件是 GBK：用 Win32 转码，不依赖 Encoding.CodePages 包）。</summary>
         private static Dictionary<string, string> IniValues(string path)

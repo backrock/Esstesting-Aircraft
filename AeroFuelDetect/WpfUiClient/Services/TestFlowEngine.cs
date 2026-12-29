@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 试验流程的唯一入口（2026-12-14 v5：FlowRunner 已经并进来，不再单独一个门面）
 //
 // 结构：
@@ -6,7 +6,7 @@
 //           PageThermoCal.xaml.cs（UI）＋ PageThermoCalWork.cs（后台事务，CAL 流程）
 //   公共 —— PageWorkBase（两条后台事务共用的“一拍”：取帧、累加、下发、等到位、倒计时、收口）
 //           FlowState（相位/步号/计时/Gate/选择的可变状态，一把锁）
-//           FlowDefinitions（步名的显示表 + 总步数，供进度条与日志用）
+//           FlowDefinitionsModel（步名的显示表 + 总步数，供进度条与日志用）
 //
 // 本类只做三件事：开始/停止一条流程、把操作员的动作转成握手信号、对外暴露状态快照。
 // 真正按顺序干活的是那两个后台事务文件里的 while，与本类无关。
@@ -18,8 +18,8 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using WpfAppUI.Interop;
-using WpfAppUI.ViewModels;
-using WpfAppUI.Views;
+using WpfAppUI.Model;
+using WpfAppUI.Pages;
 
 using WpfAppUI.Model;
 namespace WpfAppUI.Services
@@ -29,16 +29,16 @@ namespace WpfAppUI.Services
         private readonly FlowState _state = new();
         private readonly CoreApi _core;
         private readonly ConditionsModel _cond;
-        private readonly FlowRowsViewModel _flows;
-        private readonly StatusBarViewModel _status;
-        private readonly ModeWatchViewModel _watch;
+        private readonly FlowRowsModel _flows;
+        private readonly StatusBarModel _status;
+        private readonly ModeWatchModel _watch;
 
         private readonly PageSampleRunWork _main;
         private readonly PageTempCalWork _temp;
         private readonly PageHeatCalWork _heat;
 
         public TestFlowEngine(CoreApi core, CoreBridge bridge, ConditionsModel cond,
-                              FlowRowsViewModel flows, StatusBarViewModel status, ModeWatchViewModel watch)
+                              FlowRowsModel flows, StatusBarModel status, ModeWatchModel watch)
         {
             _core = core;
             _cond = cond;
@@ -58,7 +58,7 @@ namespace WpfAppUI.Services
         /// 由 Start 按这条流程自己登记，运行期只读，不再由“当前打开哪一页”决定。
         /// 一路跑到 Done/Stopped 都不清空，停止那一刻导出报告仍拿得到正确目标。
         /// </summary>
-        public FlowTable? CurrentTable => _state.TableOrNull;
+        public FlowTableModel? CurrentTable => _state.TableOrNull;
 
         /// <summary>
         /// 流程启动成功（flowId）。只做广播，不参与流程：试验实例（RunStore）据此把该次实例转「进行中」，
@@ -66,7 +66,7 @@ namespace WpfAppUI.Services
         /// </summary>
         public event Action<string>? FlowStarted;
 
-        public TestFlowDefinition? Find(string flowId) => FlowDefinitions.Find(flowId);
+        public TestFlowDefinition? Find(string flowId) => FlowDefinitionsModel.Find(flowId);
 
         public TestFlowSnapshot GetState(string flowId) => _state.Snapshot(flowId, _cond);
 
@@ -74,7 +74,7 @@ namespace WpfAppUI.Services
         public bool Start(string flowId, out string detail)
         {
             detail = "";
-            TestFlowDefinition? def = FlowDefinitions.Find(flowId);
+            TestFlowDefinition? def = FlowDefinitionsModel.Find(flowId);
             if (def is null)
             {
                 detail = "流程未配置：" + flowId;
@@ -170,7 +170,7 @@ namespace WpfAppUI.Services
                 if (_state.Phase != TestFlowPhase.Running || !_state.GateActive) return false;
                 _state.ManualArrival = true;
                 _state.GateActive = false;       // 立刻隐藏按钮，等后台循环醒来继续
-                stepName = FlowDefinitions.StepNameAt(_state.Def, _state.Step);
+                stepName = FlowDefinitionsModel.StepNameAt(_state.Def, _state.Step);
             }
             UiLog("人工确认到位，继续下一步：" + stepName);
             _watch.MarkModeAckManual();

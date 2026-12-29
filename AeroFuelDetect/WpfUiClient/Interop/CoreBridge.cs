@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // CoreBridge：WPF 与 CommonLib.dll 之间唯一的"取数桥"
 //
 // 职责：
@@ -6,7 +6,7 @@
 //   2) 每 3 秒拉一次快照 + 日志（轮询模式，没有订阅、没有推送）；
 //   3) 维护"全局唯一一份 LatestSnapshot"，所有页面/流程/状态灯都读它；
 //   4) 试验数据落表（ApplySnapshot）：判断当前步是否处于试验段，
-//      按秒聚合成 SampleRow，并插入"温度段/热流段/样品段"分隔行。
+//      按秒聚合成 SampleRowModel，并插入"温度段/热流段/样品段"分隔行。
 //
 // 试验数据口径（返工多次后定型，改之前务必理解）：
 //   只有三个位置燃烧过程中的数据才算试验数据——温度段（第 5/17 步）、
@@ -23,7 +23,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using static WpfAppUI.Interop.SnapshotMapper;
 using WpfAppUI.Services;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 using WpfAppUI.Model;
 namespace WpfAppUI.Interop
@@ -49,14 +49,14 @@ namespace WpfAppUI.Interop
         private bool _runOnlyData;
         private readonly FrameRing _frameRing = new();
         internal FrameRing Frames => _frameRing;
-        internal int TakeFrames(out SampleFrame[] frames, out long dropped)
+        internal int TakeFrames(out SampleFrameModel[] frames, out long dropped)
             => _frameRing.Take(out frames, out dropped);
 
         // 流程线程 → UI 线程：结算结果只以纯数据包过界，界面只负责插行 / 赋值。
         // 每个元素都带流程号（"MAIN" / "TEMP" / "HEAT"）：三条流程的数据各自独立，
         // UI 线程按号把包送给那条流程自己的表、平均值、顶部五格，绝不串台。
-        private readonly System.Collections.Concurrent.ConcurrentQueue<(string Flow, FlowRowPacket P)> _rowQ = new();
-        private readonly System.Collections.Concurrent.ConcurrentQueue<(string Flow, FlowAvgPacket P)> _avgQ = new();
+        private readonly System.Collections.Concurrent.ConcurrentQueue<(string Flow, FlowRowPacketModel P)> _rowQ = new();
+        private readonly System.Collections.Concurrent.ConcurrentQueue<(string Flow, FlowAvgPacketModel P)> _avgQ = new();
         private readonly System.Collections.Concurrent.ConcurrentQueue<(string Flow, FlowNotePacket P)> _noteQ = new();
         /// <summary>本秒是否在“采集/记录”状态（点火燃烧中）。UI 线程每 300 ms 读它来切 CaptureActive。</summary>
         private volatile bool _captureFlag;
@@ -82,26 +82,26 @@ namespace WpfAppUI.Interop
         private readonly CoreApi _core;
 
         // 依赖注入：只拿自己真正要写的那几个窄模型，不接任何“外壳 VM”。
-        private readonly LiveValuesViewModel _live;
-        private readonly AverageViewModel _avgMain;
-        private readonly AverageViewModel _avgTemp;
-        private readonly AverageViewModel _avgHeat;
-        private readonly FlowTopViewModel _topMain;
-        private readonly FlowTopViewModel _topTemp;
-        private readonly FlowTopViewModel _topHeat;
-        private readonly PositioningViewModel _pos;
-        private readonly BasicInfo _basic;
+        private readonly LiveValuesModel _live;
+        private readonly AverageModel _avgMain;
+        private readonly AverageModel _avgTemp;
+        private readonly AverageModel _avgHeat;
+        private readonly FlowTopModel _topMain;
+        private readonly FlowTopModel _topTemp;
+        private readonly FlowTopModel _topHeat;
+        private readonly PositioningModel _pos;
+        private readonly BasicInfoModel _basic;
         private readonly ConditionsModel _cond;
-        private readonly FlowRowsViewModel _flows;
-        private readonly StatusBarViewModel _status;
-        private readonly ModeWatchViewModel _watch;
-        private readonly TrendFeedViewModel _trend;
+        private readonly FlowRowsModel _flows;
+        private readonly StatusBarModel _status;
+        private readonly ModeWatchModel _watch;
+        private readonly TrendFeedModel _trend;
 
-        public CoreBridge(CoreApi core, LiveValuesViewModel live,
-                          AverageViewModel avgMain, AverageViewModel avgTemp, AverageViewModel avgHeat,
-                          FlowTopViewModel topMain, FlowTopViewModel topTemp, FlowTopViewModel topHeat,
-                          PositioningViewModel Pos, BasicInfo basic, ConditionsModel cond, FlowRowsViewModel flows,
-                          StatusBarViewModel status, ModeWatchViewModel watch, TrendFeedViewModel trend)
+        public CoreBridge(CoreApi core, LiveValuesModel live,
+                          AverageModel avgMain, AverageModel avgTemp, AverageModel avgHeat,
+                          FlowTopModel topMain, FlowTopModel topTemp, FlowTopModel topHeat,
+                          PositioningModel Pos, BasicInfoModel basic, ConditionsModel cond, FlowRowsModel flows,
+                          StatusBarModel status, ModeWatchModel watch, TrendFeedModel trend)
         {
             _core = core;
             _live = live;
@@ -121,7 +121,7 @@ namespace WpfAppUI.Interop
         }
 
         /// <summary>按流程号取那条流程自己的平均值 / 顶部读数 / 表格，三条流程互不串台。</summary>
-        private (AverageViewModel Avg, FlowTopViewModel Top, FlowTable Table) Target(string flow)
+        private (AverageModel Avg, FlowTopModel Top, FlowTableModel Table) Target(string flow)
             => flow?.ToUpperInvariant() switch
             {
                 "TEMP" => (_avgTemp, _topTemp, _flows.TempFlow),
@@ -464,7 +464,7 @@ namespace WpfAppUI.Interop
             // 全部在流程的“后台事务”里做（SampleTestWork / ThermoCalWork 的那一拍）。
             // 一帧进环：这里只做“存下来”，不做任何统计。表格、120 秒均值、进度判定
             // 全部留给流程循环按秒来取（泵线程与流程线程之间靠这个环解耦，谁也不等谁）。
-            _frameRing.Push(new SampleFrame(
+            _frameRing.Push(new SampleFrameModel(
                 ts,
                 _live.T1, _live.T2, _live.T3, _live.T4, _live.T5, _live.T6, _live.T7,
                 frameWaterIn, frameWaterOut, _live.WaterRate,
@@ -491,7 +491,7 @@ namespace WpfAppUI.Interop
                 _status.AppendLog(note.P.Text);
             }
 
-            (string Flow, FlowAvgPacket P) avg;
+            (string Flow, FlowAvgPacketModel P) avg;
             while (_avgQ.TryDequeue(out avg))
             {
                 var target = Target(avg.Flow);
@@ -499,7 +499,7 @@ namespace WpfAppUI.Interop
                 if (avg.P.Freeze) target.Avg.AvgCountDownDone = true;
             }
 
-            (string Flow, FlowRowPacket P) item;
+            (string Flow, FlowRowPacketModel P) item;
             while (_rowQ.TryDequeue(out item))
             {
                 var target = Target(item.Flow);
@@ -509,7 +509,7 @@ namespace WpfAppUI.Interop
                 // 各流程自己的 Top 只留给报告与阶段看板内部取数，界面上不出现第二份同名读数。
                 target.Top.Set(row.WaterRate, row.WaterIn, row.WaterOut, row.HeatRate, row.HeatFlux);
 
-                var sample = new SampleRow
+                var sample = new SampleRowModel
                 {
                     Date = row.Time.ToString("yyyy-MM-dd"),
                     Time = row.Time.ToString("HH:mm:ss.fff"),
@@ -543,15 +543,15 @@ namespace WpfAppUI.Interop
         /// 每秒一条“全过程行”（任何燃烧段都有，不等 120 秒）：界面挂这个口子喂阶段看板的曲线。
         /// 参数是流程号 + 那一行；由界面自己挂、自己摘（页面卸载时置 null）。
         /// </summary>
-        internal Action<string, SampleRow>? RowTap { get; set; }
+        internal Action<string, SampleRowModel>? RowTap { get; set; }
 
         // 流程线程 → UI 线程的三个投放口（只放纯数据包，不碰任何控件）。
         // 三条流程的数据端口各自带流程号：MAIN / TEMP / HEAT 的包只进各自的表/平均值/顶部。
-        internal void PublishRows(string flow, List<FlowRowPacket> rows)
+        internal void PublishRows(string flow, List<FlowRowPacketModel> rows)
         {
             foreach (var p in rows) _rowQ.Enqueue((flow, p));
         }
-        internal void PublishAverages(string flow, List<FlowAvgPacket> avgs)
+        internal void PublishAverages(string flow, List<FlowAvgPacketModel> avgs)
         {
             foreach (var p in avgs) _avgQ.Enqueue((flow, p));
         }

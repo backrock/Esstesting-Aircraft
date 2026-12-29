@@ -5,8 +5,8 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Navigation;
 using WpfAppUI.Localization;
-using WpfAppUI.ViewModels;
-using WpfAppUI.Views;
+using WpfAppUI.Model;
+using WpfAppUI.Pages;
 
 namespace WpfAppUI.Navigation
 {

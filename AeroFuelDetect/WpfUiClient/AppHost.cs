@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // AppHost：进程内唯一的服务容器（不是“状态大杂烩”，只是装配点）
 //
 // 以前这些服务都是 static 工具类（CoreApi 的调用队列/命令槽、UiLogFile 的常开句柄、
@@ -23,7 +23,7 @@
 using WpfAppUI.Interop;
 using WpfAppUI.Navigation;
 using WpfAppUI.Services;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 using WpfAppUI.Model;
 namespace WpfAppUI
@@ -47,7 +47,7 @@ namespace WpfAppUI
         /// <summary>试验结束自动导出，防重入标志在实例里。</summary>
         public ReportAutoSaver Saver { get; }
 
-        /// <summary>试验实例（TestRun）存储与索引：run.json + raw.json（按段分块），列表/工作台的数据源。</summary>
+        /// <summary>试验实例（TestRunModel）存储与索引：run.json + raw.json（按段分块），列表/工作台的数据源。</summary>
         public RunStore Runs { get; }
 
         /// <summary>主题切换，当前主题名在实例里。</summary>
@@ -60,23 +60,23 @@ namespace WpfAppUI
         public Nav Nav { get; }
 
         // ---------------- 运行时数据：八个窄模型 ----------------
-        public LiveValuesViewModel Live { get; }
+        public LiveValuesModel Live { get; }
         // 三条流程的数据完全独立：平均值与顶部读数各一份，互不影响、互不清除。
-        public AverageViewModel AvgMain { get; }
-        public AverageViewModel AvgTemp { get; }
-        public AverageViewModel AvgHeat { get; }
-        public FlowTopViewModel TopMain { get; }
-        public FlowTopViewModel TopTemp { get; }
-        public FlowTopViewModel TopHeat { get; }
+        public AverageModel AvgMain { get; }
+        public AverageModel AvgTemp { get; }
+        public AverageModel AvgHeat { get; }
+        public FlowTopModel TopMain { get; }
+        public FlowTopModel TopTemp { get; }
+        public FlowTopModel TopHeat { get; }
         // 定位：手填坐标、实时位置回显、目标位置回填（原 EnvironmentViewModel，2026-12-29 改名）
-        public PositioningViewModel Pos { get; }
+        public PositioningModel Pos { get; }
         /// <summary>基本信息页（旧 Form1B）那十一项的唯一对象：页面直接绑它，报告也读它。</summary>
-        public BasicInfo BasicInfo { get; }
+        public BasicInfoModel BasicInfo { get; }
         public ConditionsModel Cond { get; }
-        public FlowRowsViewModel Flows { get; }
-        public StatusBarViewModel Status { get; }
-        public ModeWatchViewModel Watch { get; }
-        public TrendFeedViewModel Trend { get; }
+        public FlowRowsModel Flows { get; }
+        public StatusBarModel Status { get; }
+        public ModeWatchModel Watch { get; }
+        public TrendFeedModel Trend { get; }
 
         /// <summary>取数桥：快照、段累加器、采集状态都在它里面（依赖上面那些模型，自己不存数据）。</summary>
         public CoreBridge Bridge { get; }
@@ -89,25 +89,25 @@ namespace WpfAppUI
             Theme = new ThemeHelper();
             Nav = new Nav();
 
-            Live = new LiveValuesViewModel();
-            Pos = new PositioningViewModel();
+            Live = new LiveValuesModel();
+            Pos = new PositioningModel();
             // 基本信息页的初始值：日期取今天、防火时间默认 300 秒（旧 Form1B 的默认口径）。
-            BasicInfo = new BasicInfo
+            BasicInfo = new BasicInfoModel
             {
                 TestDate = System.DateTime.Now.ToString("yyyy-MM-dd"),
                 FireSeconds = "300"
             };
             Cond = new ConditionsModel(Live);
-            Status = new StatusBarViewModel(Cond);
-            AvgMain = new AverageViewModel(Live, () => Bridge!.ResetAvgAccumulators("MAIN"), s => Status.AppendLog(s));
-            AvgTemp = new AverageViewModel(Live, () => Bridge!.ResetAvgAccumulators("TEMP"), s => Status.AppendLog(s));
-            AvgHeat = new AverageViewModel(Live, () => Bridge!.ResetAvgAccumulators("HEAT"), s => Status.AppendLog(s));
-            TopMain = new FlowTopViewModel();
-            TopTemp = new FlowTopViewModel();
-            TopHeat = new FlowTopViewModel();
-            Flows = new FlowRowsViewModel();
-            Watch = new ModeWatchViewModel(Status);
-            Trend = new TrendFeedViewModel();
+            Status = new StatusBarModel(Cond);
+            AvgMain = new AverageModel(Live, () => Bridge!.ResetAvgAccumulators("MAIN"), s => Status.AppendLog(s));
+            AvgTemp = new AverageModel(Live, () => Bridge!.ResetAvgAccumulators("TEMP"), s => Status.AppendLog(s));
+            AvgHeat = new AverageModel(Live, () => Bridge!.ResetAvgAccumulators("HEAT"), s => Status.AppendLog(s));
+            TopMain = new FlowTopModel();
+            TopTemp = new FlowTopModel();
+            TopHeat = new FlowTopModel();
+            Flows = new FlowRowsModel();
+            Watch = new ModeWatchModel(Status);
+            Trend = new TrendFeedModel();
 
             Ui = new UiCommandRunner(Core);
             Bridge = new CoreBridge(Core, Live, AvgMain, AvgTemp, AvgHeat, TopMain, TopTemp, TopHeat,

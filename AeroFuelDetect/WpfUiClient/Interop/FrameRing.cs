@@ -6,7 +6,7 @@ namespace WpfAppUI.Interop
     /// 流程循环要用的那一帧：只留“记录口径”用得到的字段，不存 JSON、不存状态字、不存 AR 报文。
     /// 拉力线程（300 ms 泵）填一份推进环，流程线程按秒来取，两边不共享任何对象。
     /// </summary>
-    internal readonly struct SampleFrame
+    internal readonly struct SampleFrameModel
     {
         public readonly long TsMs;          // 帧时间戳（ms），只用来判断这一帧属于哪一秒
         public readonly double T1, T2, T3, T4, T5, T6, T7;   // 七个热电偶
@@ -17,7 +17,7 @@ namespace WpfAppUI.Interop
         public readonly double Flow;        // 流体流量 L/min
         public readonly bool PlcOk;         // 这一帧 PLC 是否正常（不正常不参与统计）
 
-        public SampleFrame(
+        public SampleFrameModel(
             long tsMs,
             double t1, double t2, double t3, double t4, double t5, double t6, double t7,
             double waterIn, double waterOut,
@@ -44,7 +44,7 @@ namespace WpfAppUI.Interop
         /// <summary>默认容量：3.3 帧/秒 × 180 秒 ≈ 600 帧，约 60 KB。</summary>
         public const int DefaultCapacity = 600;
 
-        private readonly SampleFrame[] _buf;
+        private readonly SampleFrameModel[] _buf;
         private readonly object _mu = new object();
         private int _start;      // 最老一条的位置
         private int _count;      // 当前条数
@@ -53,7 +53,7 @@ namespace WpfAppUI.Interop
         public FrameRing(int capacity = DefaultCapacity)
         {
             if (capacity < 8) capacity = 8;
-            _buf = new SampleFrame[capacity];
+            _buf = new SampleFrameModel[capacity];
         }
 
         public int Capacity => _buf.Length;
@@ -64,7 +64,7 @@ namespace WpfAppUI.Interop
         }
 
         /// <summary>生产者：追加一帧。永不阻塞，满了覆盖最老一条。</summary>
-        public void Push(SampleFrame frame)
+        public void Push(SampleFrameModel frame)
         {
             lock (_mu)
             {
@@ -80,20 +80,20 @@ namespace WpfAppUI.Interop
         }
 
         /// <summary>消费者：把当前所有未取的帧整批取走（按时间顺序），并带回期间丢弃条数。</summary>
-        public int Take(out SampleFrame[] frames, out long dropped)
+        public int Take(out SampleFrameModel[] frames, out long dropped)
         {
             lock (_mu)
             {
                 if (_count == 0)
                 {
-                    frames = Array.Empty<SampleFrame>();
+                    frames = Array.Empty<SampleFrameModel>();
                     dropped = _dropped;
                     _dropped = 0;
                     return 0;
                 }
 
                 var n = _count;
-                frames = new SampleFrame[n];
+                frames = new SampleFrameModel[n];
                 for (var i = 0; i < n; i++)
                     frames[i] = _buf[(_start + i) % _buf.Length];
 

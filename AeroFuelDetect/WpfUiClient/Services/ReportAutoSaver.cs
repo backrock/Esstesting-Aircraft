@@ -1,17 +1,17 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
     /// <summary>
     /// 试验停止即自动导出，不再需要人点按钮：
-    ///   数据来源 = 刚跑完的那条流程的 FlowTable（每秒平均追加的行），不读 C++ 的任何 CSV；
+    ///   数据来源 = 刚跑完的那条流程的 FlowTableModel（每秒平均追加的行），不读 C++ 的任何 CSV；
     ///   热电偶校准 / 样品测试 → 只要有数据就同时出数据 Excel + 检测报告（同一模板）；
     ///   中途停止 / 关火 / 异常照样出，不再要求流程跑完 Done；一行数据都没有才两个都不出。
     ///   报告里的平均值用界面冻结的 T1..T7 + AVG，不另算。
@@ -20,22 +20,22 @@ namespace WpfAppUI.Services
     public sealed class ReportAutoSaver
     {
         private int _busy;
-        private readonly LiveValuesViewModel _live;
+        private readonly LiveValuesModel _live;
         // 三条流程各一份平均值，报告按“刚跑完的那条流程”取自己那份，互不串台。
-        private readonly AverageViewModel _avgMain;
-        private readonly AverageViewModel _avgTemp;
-        private readonly AverageViewModel _avgHeat;
-        private readonly PositioningViewModel _pos;
-        private readonly BasicInfo _basic;
+        private readonly AverageModel _avgMain;
+        private readonly AverageModel _avgTemp;
+        private readonly AverageModel _avgHeat;
+        private readonly PositioningModel _pos;
+        private readonly BasicInfoModel _basic;
         private readonly ConditionsModel _cond;
-        private readonly FlowRowsViewModel _flows;
-        private readonly StatusBarViewModel _status;
-        private readonly TrendFeedViewModel _trend;
+        private readonly FlowRowsModel _flows;
+        private readonly StatusBarModel _status;
+        private readonly TrendFeedModel _trend;
 
-        public ReportAutoSaver(LiveValuesViewModel live, AverageViewModel avgMain, AverageViewModel avgTemp,
-                               AverageViewModel avgHeat, PositioningViewModel Pos, BasicInfo basic,
-                               ConditionsModel cond, FlowRowsViewModel flows,
-                               StatusBarViewModel status, TrendFeedViewModel trend)
+        public ReportAutoSaver(LiveValuesModel live, AverageModel avgMain, AverageModel avgTemp,
+                               AverageModel avgHeat, PositioningModel Pos, BasicInfoModel basic,
+                               ConditionsModel cond, FlowRowsModel flows,
+                               StatusBarModel status, TrendFeedModel trend)
         {
             _live = live;
             _avgMain = avgMain;
@@ -108,7 +108,7 @@ namespace WpfAppUI.Services
         {
             try
             {
-                // 出哪张表、用哪个模板，跟着“刚跑完的那条流程”的 FlowTable 走，
+                // 出哪张表、用哪个模板，跟着“刚跑完的那条流程”的 FlowTableModel 走，
                 // 不看当前停在哪一页。
                 var flowTable = AppHost.Current.Engine.CurrentTable ?? _flows.SampleFlow;
                 var mode = flowTable.ReportMode;
@@ -160,7 +160,7 @@ namespace WpfAppUI.Services
 
                 // 检测报告吃报告表格的行（燃烧满 120 秒之后），不吃全过程数据。
                 // 热电偶均值只有热电偶校准那一条流程有；热流校准报告里不含热电偶。
-                AverageViewModel? liveAvg = mode switch
+                AverageModel? liveAvg = mode switch
                 {
                     "cal" => _avgTemp,
                     "thermo" => _avgTemp,

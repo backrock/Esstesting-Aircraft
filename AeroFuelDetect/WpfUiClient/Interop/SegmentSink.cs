@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 段累加器（2026-12-14 v5，从 CoreBridge 搬出来）
 //
 // 谁在调用：流程的“后台事务”（SampleTestWork / ThermoCalWork），在它那一拍里
@@ -8,11 +8,11 @@
 // 热电偶均值累加器，段末结算一次 → 段结束只做定版：进/出水按段内窗口定值；不补不满一秒的残余行
 // （表格只留整秒行）；热电偶平均值不满 120 秒不出（短段保持 --，见 EndSegment 注释）。
 // 口径由流程给：BeginSegment 的 thermoAverage 决定这一段算不算热电偶均值，本类不自作判断。
-// 结果全部打包成 FlowRowPacket / FlowAvgPacket 交回调用方，由调用方扔进队列给界面。
+// 结果全部打包成 FlowRowPacketModel / FlowAvgPacketModel 交回调用方，由调用方扔进队列给界面。
 // =============================================================================
 using System;
 using System.Collections.Generic;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 using WpfAppUI.Model;
 namespace WpfAppUI.Interop
@@ -66,8 +66,8 @@ namespace WpfAppUI.Interop
         }
 
         /// <summary>喂一帧。返回本次是否产出内容（行/均值由调用方给出的列表接收）。</summary>
-        internal bool Feed(SampleFrame f, long elapsedMs,
-                           List<FlowRowPacket> rows, List<FlowAvgPacket> avgs,
+        internal bool Feed(SampleFrameModel f, long elapsedMs,
+                           List<FlowRowPacketModel> rows, List<FlowAvgPacketModel> avgs,
                            List<FlowNotePacket> notes)
         {
             if (!Active || !f.PlcOk || f.TsMs <= _lastTs) return false;
@@ -88,7 +88,7 @@ namespace WpfAppUI.Interop
         /// 界面七个格子与 AVG 保持 "--"、报告对应项留空，不拿短段数据凑一个“半段均值”。
         /// 段末不满 1 秒的帧照旧丢弃。
         /// </summary>
-        internal void EndSegment(List<FlowAvgPacket> avgs, List<FlowNotePacket> notes)
+        internal void EndSegment(List<FlowAvgPacketModel> avgs, List<FlowNotePacket> notes)
         {
             if (!Active) return;
 
@@ -100,7 +100,7 @@ namespace WpfAppUI.Interop
                 if (secs >= MinReportSeconds && _agg.TryAverage(out var v, out var n))
                 {
                     // 七路均值打包成一份 Thermocouples，不再 7 个实参一路搬。
-                    avgs.Add(new FlowAvgPacket(
+                    avgs.Add(new FlowAvgPacketModel(
                         new Thermocouples(v[0], v[1], v[2], v[3], v[4], v[5], v[6]), n, true));
                     notes.Add(new FlowNotePacket(
                         $"燃烧结束（倒计时完 / 手停），热电偶平均值结算：满 {MinReportSeconds} 秒之后共累加 {n} 帧，" +
@@ -134,8 +134,8 @@ namespace WpfAppUI.Interop
         /// </summary>
         /// <param name="f">刚满这一秒的那一帧：压力/流体温度/流量/水流速率用它，作为本行的时间点</param>
         /// <param name="elapsedMs">本段已运行的毫秒数，换算成表格“测试秒数”列</param>
-        private void EmitSecond(SampleFrame f, long elapsedMs,
-                                List<FlowRowPacket> rows, List<FlowAvgPacket> avgs,
+        private void EmitSecond(SampleFrameModel f, long elapsedMs,
+                                List<FlowRowPacketModel> rows, List<FlowAvgPacketModel> avgs,
                                 List<FlowNotePacket> notes)
         {
             if (!_agg.TakeSecond(out var avg, out var frames)) return;
@@ -173,7 +173,7 @@ namespace WpfAppUI.Interop
             if (_thermoAverage && _agg.SegmentSeconds >= MinReportSeconds)
                 _agg.AddSecondAverage(avg, frames);
 
-            rows.Add(new FlowRowPacket(when,
+            rows.Add(new FlowRowPacketModel(when,
                 new Thermocouples(avg[0], avg[1], avg[2], avg[3], avg[4], avg[5], avg[6]),
                 waterIn, waterOut, waterRate,
                 heatRate, heatFlux,

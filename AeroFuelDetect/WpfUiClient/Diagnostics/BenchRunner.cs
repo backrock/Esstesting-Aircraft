@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // BenchRunner：--bench 无人值守性能基线（纯诊断，不在产品路径上）
 //   打开曲线页 → 灌 2000 / 12000 个点 → 连着重绘若干次，量三件事：
 //     1) 单帧重绘耗时（ms）
@@ -16,8 +16,8 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using WpfAppUI.ViewModels;
-using WpfAppUI.Views;
+using WpfAppUI.Model;
+using WpfAppUI.Pages;
 
 namespace WpfAppUI.Diagnostics
 {
@@ -66,7 +66,7 @@ namespace WpfAppUI.Diagnostics
             var alloc0 = GC.GetAllocatedBytesForCurrentThread();
             var gc0 = GC.CollectionCount(0);
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            IReadOnlyList<TrendPoint> snap = Array.Empty<TrendPoint>();
+            IReadOnlyList<TrendPointModel> snap = Array.Empty<TrendPointModel>();
             for (var i = 0; i < Iterations; i++) snap = AppHost.Current.Trend.GetTrendSnapshot();
             sw.Stop();
             var alloc1 = GC.GetAllocatedBytesForCurrentThread();

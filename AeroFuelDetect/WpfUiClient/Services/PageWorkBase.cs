@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // 每个页面那条“后台事务”的公共底座（2026-12-14 v5）
 //
 // 一个页面 = 两个文件：页面自己的 UI（xaml.cs，只摆控件、刷显示）＋ 这个后台 CS。
@@ -6,7 +6,7 @@
 //   取帧（从 FrameRing 整批取走）→ 累加 → 满 1 秒结算一行 → 温度段满 120 秒算一次热电偶均值 →
 //   推进流程（下发动作、等到位、走倒计时、等操作员选择、停止、收口）。
 //
-// UI 线程一次都不参与统计：本类结算完只把纯数据包（FlowRowPacket / FlowAvgPacket /
+// UI 线程一次都不参与统计：本类结算完只把纯数据包（FlowRowPacketModel / FlowAvgPacketModel /
 // FlowNotePacket）扔进 CoreBridge 的队列，由 UI 线程取走插行与赋值。
 //
 // 一条流程 = 一个线程 = 一个 while（外循环在子类里）；本类所有方法都是“一拍内做完、
@@ -19,7 +19,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using WpfAppUI.Interop;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 using WpfAppUI.Model;
 namespace WpfAppUI.Services
@@ -29,9 +29,9 @@ namespace WpfAppUI.Services
         protected readonly CoreApi Core;
         protected readonly CoreBridge Bridge;
         protected readonly ConditionsModel Cond;
-        protected readonly FlowRowsViewModel Flows;
-        protected readonly StatusBarViewModel Status;
-        protected readonly ModeWatchViewModel Watch;
+        protected readonly FlowRowsModel Flows;
+        protected readonly StatusBarModel Status;
+        protected readonly ModeWatchModel Watch;
         protected readonly FlowState State;
 
         /// <summary>当前处理到第几步（就是界面上显示的步号，1 起）。0 表示流程走完了。</summary>
@@ -43,16 +43,16 @@ namespace WpfAppUI.Services
         protected TestFlowDefinition Def = new();
 
         private readonly SegmentSink _sink;
-        private readonly List<FlowRowPacket> _rowBuf = new();
-        private readonly List<FlowAvgPacket> _avgBuf = new();
+        private readonly List<FlowRowPacketModel> _rowBuf = new();
+        private readonly List<FlowAvgPacketModel> _avgBuf = new();
         private readonly List<FlowNotePacket> _noteBuf = new();
         private bool _out2Prev;
 
         private int _enteredStep = 0;
 
         protected PageWorkBase(CoreApi core, CoreBridge bridge, ConditionsModel cond,
-                               FlowRowsViewModel flows, StatusBarViewModel status,
-                               ModeWatchViewModel watch, FlowState state)
+                               FlowRowsModel flows, StatusBarModel status,
+                               ModeWatchModel watch, FlowState state)
         {
             Core = core;
             Bridge = bridge;
@@ -66,7 +66,7 @@ namespace WpfAppUI.Services
 
         protected abstract string FlowId { get; }
 
-        /// <summary>本流程的步号上限：由各自的循环自己给（与 FlowDefinitions 的显示表对齐）。</summary>
+        /// <summary>本流程的步号上限：由各自的循环自己给（与 FlowDefinitionsModel 的显示表对齐）。</summary>
         protected abstract int PerStepLimit { get; }
 
         /// <summary>给引擎做“步数护栏”用（显示表步数必须与循环步数一致）。</summary>
@@ -200,7 +200,7 @@ namespace WpfAppUI.Services
             EndSegment(null);                    // 上一段（如果还开着）先收干净，再进新步
             State.EnterStep(step);
             lock (State.Mu) State.ActiveSegment = null;
-            UiLog($"流程 {FlowId} 第 {step}/{PerStepLimit} 步：{FlowDefinitions.StepNameAt(Def, step)}");
+            UiLog($"流程 {FlowId} 第 {step}/{PerStepLimit} 步：{FlowDefinitionsModel.StepNameAt(Def, step)}");
             return true;
         }
 
@@ -305,7 +305,7 @@ namespace WpfAppUI.Services
             _noteBuf.Clear(); _avgBuf.Clear(); _rowBuf.Clear();
             _noteBuf.Add(new FlowNotePacket("—— " + Localization.Lang.Translate(segment) + " ——", true));
             _noteBuf.Add(new FlowNotePacket(
-                $"{FlowDefinitions.StepNameAt(Def, _enteredStep)}：开始按秒记录试验数据，全过程每秒一条照样落盘。"
+                $"{FlowDefinitionsModel.StepNameAt(Def, _enteredStep)}：开始按秒记录试验数据，全过程每秒一条照样落盘。"
                 + (report ? $"燃烧满 {Interop.SegmentSink.MinReportSeconds} 秒后才进报告表格。" : "本段不进报告表格。")
                 + (thermoAverage ? $"本段算热电偶平均值，燃烧满 {Interop.SegmentSink.MinReportSeconds} 秒才结算一次。" : "本段不算热电偶平均值。"), false));
             Publish();

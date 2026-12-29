@@ -16,7 +16,7 @@ using System.Windows.Threading;
 using WpfAppUI.Diagnostics;
 using WpfAppUI.Services;
 using WpfAppUI.Shell;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 namespace WpfAppUI
 {
@@ -39,7 +39,7 @@ namespace WpfAppUI
             _benchMode = Environment.GetCommandLineArgs().Contains("--bench");
 
             // 窗口自己的 VM 只装状态栏那两块；页面各自建自己的 DataContext。
-            DataContext = new ViewModels.Pages.MainWindowVm(AppHost.Current.Status, AppHost.Current.Watch);
+            DataContext = new Pages.MainWindowModel(AppHost.Current.Status, AppHost.Current.Watch);
 
             AppHost.Current.Nav.Attach(this);
             Shell.Init(this);           // 建导航树/外观控制器，并打开首页

@@ -1,14 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 using WpfAppUI.Model;
 namespace WpfAppUI.Services
 {
     /// <summary>
-    /// Excel 与检测报告全部归 WPF：数据源就是界面每秒平均出来的一行行（SampleRow），
+    /// Excel 与检测报告全部归 WPF：数据源就是界面每秒平均出来的一行行（SampleRowModel），
     /// 不读 C++ 的任何 CSV。写 Excel 走 ExcelReportWriter（进程内 STA 线程 + 复用同一个隐藏 Excel），
     /// 不再起 pwsh 进程跑 make_report.ps1 —— 那份脚本保留当命令行工具，程序里不再调用。
     ///
@@ -26,7 +26,7 @@ namespace WpfAppUI.Services
         public static string ReportDir => Path.Combine(AppContext.BaseDirectory, "Ui", "data", "RYREPT2");
 
         /// <summary>热电偶校准 / 热流校准 / 样品纯数据表（都不套检测报告模板）。</summary>
-        public static (bool Ok, string Path, string Error) ExportTable(IReadOnlyList<SampleRow> rows, string mode,
+        public static (bool Ok, string Path, string Error) ExportTable(IReadOnlyList<SampleRowModel> rows, string mode,
                                                                       string? suffixOverride = null)
         {
             var suffix = suffixOverride ?? (mode == "thermo" ? "热电偶校准" : mode == "heat" ? "热流校准" : "数据");
@@ -36,12 +36,12 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>
-        /// 检测报告：样品测试 / 热电偶校准套 Assets\Legacy\检测报告.xlsx 模板（BasicInfo + 原始数据整块）；
+        /// 检测报告：样品测试 / 热电偶校准套 Assets\Legacy\检测报告.xlsx 模板（BasicInfoModel + 原始数据整块）；
         /// 热流校准（mode=heatreport）自己搭一张不含热电偶、进口/出口水温两条曲线的报告。
         /// tcAverages 传界面冻结的 T1..T7（7 个），报告据此写 B14..I14 与 F15，
         /// 不再从行数据重算，保证报告与界面同一组数；传 null 才按行数据自算。
         /// </summary>
-        public static (bool Ok, string Path, string Error) GenerateReport(IReadOnlyList<SampleRow> rows, BasicInfo? basic,
+        public static (bool Ok, string Path, string Error) GenerateReport(IReadOnlyList<SampleRowModel> rows, BasicInfoModel? basic,
                                                                           IReadOnlyDictionary<string, string>? testInfo = null,
                                                                           string mode = "sample",
                                                                           IReadOnlyList<double>? tcAverages = null)
@@ -59,13 +59,13 @@ namespace WpfAppUI.Services
             return Run(rows, outPath, mode, basic, testInfo, tcAverages);
         }
 
-        private static (bool Ok, string Path, string Error) Run(IReadOnlyList<SampleRow> rows, string outPath, string mode,
-                                                               BasicInfo? basic, IReadOnlyDictionary<string, string>? testInfo = null,
+        private static (bool Ok, string Path, string Error) Run(IReadOnlyList<SampleRowModel> rows, string outPath, string mode,
+                                                               BasicInfoModel? basic, IReadOnlyDictionary<string, string>? testInfo = null,
                                                                IReadOnlyList<double>? tcAverages = null)
         {
             try
             {
-                rows ??= Array.Empty<SampleRow>();
+                rows ??= Array.Empty<SampleRowModel>();
                 var baseDir = AppContext.BaseDirectory;
 
                 // 模板只在 Assets\Legacy 放一份：Debug-x64 直接吃源码目录（bin 的上一级，csproj 只在

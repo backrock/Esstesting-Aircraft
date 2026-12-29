@@ -1,6 +1,6 @@
 // =============================================================================
 // StageChartView：样品测试页阶段卡里的小曲线（自绘画布，1 秒重画一次）
-//   几条线各自一种颜色，颜色由 StageBoardViewModel 给，这里不定义业务色。
+//   几条线各自一种颜色，颜色由 StageBoardModel 给，这里不定义业务色。
 //   Y 轴按本段数据自动伸缩（只画同一单位的量，℃）；X 轴是本段第几秒。
 //
 // 绘制方式（2026-12-25 改）：画布里的图形元素只建一次，之后每秒只改数值 ——
@@ -14,7 +14,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using WpfAppUI.ViewModels;
+using WpfAppUI.Model;
 
 namespace WpfAppUI.Controls
 {

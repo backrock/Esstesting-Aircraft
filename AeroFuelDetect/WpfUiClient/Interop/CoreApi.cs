@@ -237,7 +237,7 @@ namespace WpfAppUI.Interop
         /// <summary>Sends one named action; returns whether the DLL accepted it.</summary>
         public bool Action(string act, object? args, out string detail)
         {
-            // “该等哪个回读灯”属界面状态，由调用方（持有 StatusBarViewModel 的一层）自己登记，
+            // “该等哪个回读灯”属界面状态，由调用方（持有 StatusBarModel 的一层）自己登记，
             // 这层只管把动作发出去，不再反向依赖 UI。
             return CallWithAct(act,
                 args is null ? null : JsonSerializer.Serialize(args),

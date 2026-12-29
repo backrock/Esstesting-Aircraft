@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -186,7 +186,7 @@ namespace WpfAppUI.Localization
             ["启动中"] = "Starting",
             ["实时"] = "Live",
 
-            // ---------- 流程步骤名（FlowDefinitions 里 Name(...) 那一串，显示在段内步骤列表） ----------
+            // ---------- 流程步骤名（FlowDefinitionsModel 里 Name(...) 那一串，显示在段内步骤列表） ----------
             ["温度校准 0096"] = "Temperature calibration 0096",
             ["温度校准定位 0096"] = "Temperature calibration position 0096",
             ["热流校准 0097"] = "Heat-flux calibration 0097",
@@ -231,7 +231,7 @@ namespace WpfAppUI.Localization
             ["热流燃烧计时（按页面设定）"] = "Heat-flux burn timing (page setting)",
             ["等待选择：继续热流校准 / 回原点 / 停止"] = "Choice: continue heat-flux / return to origin / stop",
 
-            // ---------- 流程标题（FlowDefinitions.Title） ----------
+            // ---------- 流程标题（FlowDefinitionsModel.Title） ----------
             ["热电偶校准（新增子流程）"] = "Thermocouple calibration (sub-flow)",
             ["热流校准（新增子流程）"] = "Heat-flux calibration (sub-flow)",
             ["热电偶校准 + 热流校准（合并子流程）"] = "Thermocouple + heat-flux calibration (merged sub-flow)",
