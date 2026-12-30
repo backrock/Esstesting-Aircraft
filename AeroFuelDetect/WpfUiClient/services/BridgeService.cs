@@ -22,7 +22,6 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
 using static WpfAppUI.Services.SnapshotService;
-using WpfAppUI.Services;
 using WpfAppUI.Model;
 
 namespace WpfAppUI.Services
@@ -174,7 +173,7 @@ namespace WpfAppUI.Services
         {
             var values = Services.IniService.Load();
 
-            // 定位坐标（旧 Form1C）：SCANSHUC11..16 六路坐标，17 是回原点的安全移动量。
+            // 定位坐标（旧 Form1C）：SCANSHUC11..16 六路坐标，17 是安全移动位置（高度轴）。
             _pos.D_Data1 = Services.IniService.Text(values, "SCANSHUC11", _pos.D_Data1);
             _pos.D_Data2 = Services.IniService.Text(values, "SCANSHUC12", _pos.D_Data2);
             _pos.D_Data3 = Services.IniService.Text(values, "SCANSHUC13", _pos.D_Data3);
@@ -182,7 +181,6 @@ namespace WpfAppUI.Services
             _pos.D_Data5 = Services.IniService.Text(values, "SCANSHUC15", _pos.D_Data5);
             _pos.D_Data6 = Services.IniService.Text(values, "SCANSHUC16", _pos.D_Data6);
             _pos.D_Data7 = Services.IniService.Text(values, "SCANSHUC17", _pos.D_Data7);
-            _pos.SafeMove = Services.IniService.Number(values, "SCANSHUC17", _pos.SafeMove);
             // 第八个坐标字恒为 0000（旧 Form1C Button8：D_Data8 = HEX4W2(0)），从不作为坐标下发。
             _pos.D_Data8 = "0";
 

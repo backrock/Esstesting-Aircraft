@@ -19,7 +19,6 @@ using System.Linq;
 using System.Windows.Media;
 using WpfAppUI.Services;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Model
 {
     /// <summary>

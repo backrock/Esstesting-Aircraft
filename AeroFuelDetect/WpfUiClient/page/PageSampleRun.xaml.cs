@@ -8,7 +8,6 @@ using System.Windows.Threading;
 using WpfAppUI.Control;
 using WpfAppUI.Services;
 using WpfAppUI.Model;
-using WpfAppUI.Pages;
 
 namespace WpfAppUI.Pages
 {
@@ -207,13 +206,6 @@ namespace WpfAppUI.Pages
             if (!string.IsNullOrWhiteSpace(page.Cond.BC1)) return;
             // 三项试验页共用这一份边界条件，载入/保存都走 Services.ConditionService。
             IniService.LoadConditions(page.Cond);
-        }
-
-        protected override void OnConditionsSaved(FlowPageModel page)
-        {
-            // 样品段时长只存 SCANSHUC40（秒）；基本信息页的“防火时间 s”同步成同一个秒数。
-            // TestMinutes 是 SampleSeconds 的分钟视图，setter 里已自动同步，不再落 ini。
-            AppHost.Current.BasicInfo.FireSeconds = page.Cond.SampleSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         protected override void OpenReportTarget(FlowPageModel page)

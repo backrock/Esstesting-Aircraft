@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using WpfAppUI.Services;
 using WpfAppUI.Model;
-using WpfAppUI.Pages;
 
 namespace WpfAppUI.Pages
 {

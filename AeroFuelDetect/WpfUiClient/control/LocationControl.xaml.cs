@@ -105,27 +105,23 @@ namespace WpfAppUI.Control
             return (true, raw, text);
         }
 
-        // ---- 三个定位按钮：一个模式字，别的什么都不写；成功后把该行坐标回填「目标位置」 ----
+        // ---- 三个定位按钮：一个模式字，别的什么都不写 ----
+        //   目标位置不再在这里回填：CoreApi.ActionSent 广播成功后，由 Pos.ApplySentAction 统一按动作名取坐标，
+        //   流程里自动下发的 0096/0097/0098 与这里点的一模一样，两处口径因此只有一份。
 
         private async void BtnLocateTemp_Click(object sender, RoutedEventArgs e)
-            => await LocateAsync((Button)sender, "MODE_TEMP_CAL", "温度校准定位", "D0096",
-                                 () => (Pos.D_Data1, Pos.D_Data2));
+            => await LocateAsync((Button)sender, "MODE_TEMP_CAL", "温度校准定位", "D0096");
 
         private async void BtnLocateHeat_Click(object sender, RoutedEventArgs e)
-            => await LocateAsync((Button)sender, "MODE_HEAT_CAL", "热流校准定位", "D0097",
-                                 () => (Pos.D_Data3, Pos.D_Data4));
+            => await LocateAsync((Button)sender, "MODE_HEAT_CAL", "热流校准定位", "D0097");
 
         private async void BtnLocateSample_Click(object sender, RoutedEventArgs e)
-            => await LocateAsync((Button)sender, "MODE_SAMPLE_TEST", "样品测试定位", "D0098",
-                                 () => (Pos.D_Data5, Pos.D_Data6));
+            => await LocateAsync((Button)sender, "MODE_SAMPLE_TEST", "样品测试定位", "D0098");
 
-        private Task LocateAsync(Button button, string action, string name, string register,
-                                 Func<(string? Height, string? Dist)> target)
+        private Task LocateAsync(Button button, string action, string name, string register)
         {
             return AppHost.Current.Ui.RunAsync(button, AppHost.Current.Status, async () =>
             {
-                var (tgtHeight, tgtDist) = target();
-
                 var result = await AppHost.Current.Core.SubmitActionAsync(action, null, 15000);
                 if (!IsLoaded) return;
                 var (ok, detail) = result;
@@ -138,7 +134,6 @@ namespace WpfAppUI.Control
 
                 if (!ok) return;
 
-                Pos.SetTarget(tgtHeight, tgtDist);
                 AppHost.Current.Watch.ArmModeWatch(action);
                 ProbeDm0024($"{name} 下发后 0s", force: true);
             });

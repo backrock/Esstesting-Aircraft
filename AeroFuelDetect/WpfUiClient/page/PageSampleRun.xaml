@@ -10,7 +10,7 @@
          试验页头卡 → 五段阶段胶囊 → 两栏（左 1fr：输出控制卡 / 实时读数卡 / 曲线块；
          右 296：段内步骤卡）。
          绑定路径、按钮事件名、流程与 PLC 口径一律不动，只换版式。
-         原型运行页没有「流程时长」块：阶段时间改在「基本信息」页的阶段时间子卡维护（同一份 ini 键）。 -->
+         原型运行页没有「流程时长」块：四个时段（预热/温度段/热流段/样品段）统一在「基本信息」页第 4 行维护（同一份 ini 键）。 -->
     <views:FlowTestPageBase.Resources>
         <Style x:Key="RunCardHead" TargetType="Border">
             <Setter Property="Padding" Value="12,0"/>

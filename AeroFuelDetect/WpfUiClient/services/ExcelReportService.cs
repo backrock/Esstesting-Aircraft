@@ -476,6 +476,10 @@ namespace WpfAppUI.Services
                         block[i, 15] = Num(r.FluidTemp); block[i, 16] = Num(r.Flow);
                     }
 
+                    // 空值按前后有效值线性插值补齐：报告曲线遇到空单元格会断线，抽掉一拍就看着断成几段，
+                    // 这里把 C~Q 数值列的空点填上（首尾借用最近的有效值，整列都空的列保持空、不造数）。
+                    FillBlanksByInterpolation(block);
+
                     wb = OpenWorkbook(templatePath, true);
                     dynamic wsData = wb.Worksheets.Item(2);
                     if (n > 0)
@@ -644,8 +648,10 @@ namespace WpfAppUI.Services
                             {
                                 foreach (var v in new[] { rows[i].WaterIn, rows[i].WaterOut })
                                     if (double.IsFinite(v) && v != 0) { if (v < tLo) tLo = v; if (v > tHi) tHi = v; }
+                                // 热流速率 0 也要算进轴范围：原来这里 q != 0 把 0 排除了，报告最小非零值
+                                // 25.11 → 轴下界算成 20，0 的点全落到图外被裁掉，曲线看着断成几段。
                                 var q = rows[i].HeatRate;
-                                if (double.IsFinite(q) && q != 0) { if (q < qLo) qLo = q; if (q > qHi) qHi = q; }
+                                if (double.IsFinite(q)) { if (q < qLo) qLo = q; if (q > qHi) qHi = q; }
                             }
                             if (tLo > tHi) { tLo = 22; tHi = 26; }
                             double tAxisLo = Math.Floor(tLo) - 1, tAxisHi = Math.Ceiling(tHi) + 1;
@@ -724,6 +730,76 @@ namespace WpfAppUI.Services
         /// <summary>写进 Excel 的数值：没有效值（NaN/∞）给空字符串，别让 Excel 显示 #NUM!；
         /// 有效值一律 2 位小数。</summary>
         private static object Num(double v) => double.IsFinite(v) ? Math.Round(v, 2) : "";
+
+        /// <summary>
+        /// 把报告原始数据页里数值列（C 列起）的空单元格按前后有效值线性插值补齐。
+        /// 为什么要有它：折线图遇到空单元格会断开，抽掉一拍数据（换段、定位那一瞬间）图上就看着断成几段。
+        /// 规则：中间空点按序号在前后两个有效值之间线性插值；开头空点借用后面第一个有效值，
+        /// 结尾空点借用前面最后一个有效值；整列都没有有效值的列（如热流校准没有热电偶的 C~I）保持空，不造数。
+        /// </summary>
+        private static void FillBlanksByInterpolation(object[,] block)
+        {
+            int rowCount = block.GetLength(0);
+            int columnCount = block.GetLength(1);
+            // 第 0 列是日期、第 1 列是时间，都不是数值，从 C 列（索引 2）开始
+            for (int column = 2; column < columnCount; column++)
+            {
+                var numericValues = new double[rowCount];
+                var hasValue = new bool[rowCount];
+                for (int row = 0; row < rowCount; row++)
+                {
+                    // 单元格里是 Num 写进去的 double，或者空字符串；两种都要能识别
+                    var cellValue = block[row, column];
+                    double parsedValue = 0;
+                    bool parsedOk = false;
+                    if (cellValue is double boxedValue)
+                    {
+                        parsedValue = boxedValue;
+                        parsedOk = double.IsFinite(boxedValue);
+                    }
+                    else if (cellValue is string cellText)
+                    {
+                        parsedOk = double.TryParse(cellText, NumberStyles.Float, CultureInfo.InvariantCulture, out parsedValue)
+                            && double.IsFinite(parsedValue);
+                    }
+                    if (parsedOk)
+                    {
+                        numericValues[row] = parsedValue;
+                        hasValue[row] = true;
+                    }
+                }
+                int firstValid = Array.FindIndex(hasValue, flag => flag);
+                if (firstValid < 0) continue;    // 整列都空（热流校准的热电偶列），保持空
+                int lastValid = Array.FindLastIndex(hasValue, flag => flag);
+                for (int row = 0; row < rowCount; row++)
+                {
+                    if (hasValue[row]) continue;
+                    // 往前找一个有效点、往后找一个有效点，夹在中间就用这两点插值
+                    int previousValid = row - 1;
+                    while (previousValid >= 0 && !hasValue[previousValid]) previousValid--;
+                    int nextValid = row + 1;
+                    while (nextValid < rowCount && !hasValue[nextValid]) nextValid++;
+                    double filledValue;
+                    if (previousValid < 0)
+                    {
+                        filledValue = numericValues[nextValid];          // 开头空：用后面第一个有效值
+                    }
+                    else if (nextValid >= rowCount)
+                    {
+                        filledValue = numericValues[previousValid];      // 结尾空：用前面最后一个有效值
+                    }
+                    else
+                    {
+                        // 线性插值：按行号在两点的距离上按比例取中间值
+                        double positionRatio = (double)(row - previousValid) / (nextValid - previousValid);
+                        filledValue = numericValues[previousValid]
+                            + (numericValues[nextValid] - numericValues[previousValid]) * positionRatio;
+                    }
+                    block[row, column] = Math.Round(filledValue, 2);
+                }
+            }
+        }
+
 
         /// <summary>第一列“时间”：日期 + 时刻，原样照抄（与 ps1 的 "$TDATE $clock" 一致；
         /// 没有时刻的行就留空，不要用测试秒去顶替）。</summary>

@@ -4,11 +4,11 @@
       xmlns:ui="clr-namespace:WpfAppUI.Control"
       Title="测试基本信息">
 
-    <!-- 版式逐项对齐原型 exp/info（2026-12-24 批 2-B-2）：
-         页头卡 → 「试验基本信息」卡（4 列 form-grid 十项，检测依据为置灰下拉）
-         → 「试验边界条件」卡（4 列 8 项 + 水流速率/阶段时间两张虚线子卡 + 一条 callout）
+    <!-- 版式逐项对齐原型 exp/info（2026-12-24 批 2-B-2，2026-12-29 调整）：
+         页头卡 → 「试验基本信息」卡（4 列 form-grid：前 3 行九项 + 第 4 行四个时段，检测依据为置灰下拉）
+         → 「试验边界条件」卡（4 列 8 项 + 水流速率一张虚线子卡 + 一条 callout）
          → 按钮行（保存 / 定位 →）。
-         绑定路径、保存口径（SCANSHUC1..10 + 21..29 + 40）一律不动，只换版式。 -->
+         绑定路径、保存口径（SCANSHUC1..9 + 21..29 + 40 + 41）一律不动，只换版式。 -->
     <Page.Resources>
         <Style x:Key="InfoCard" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource Ui.Surface.Card}"/>
@@ -100,6 +100,7 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
                         <!-- 第 1 行：样品名称 / 规格型号 / 检测依据（置灰下拉）/ 设备编号 -->
@@ -160,24 +161,50 @@
                             </Grid>
                         </StackPanel>
 
-                        <!-- 第 3 行：检测日期 / 防火时间 s -->
-                        <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,0,14,0">
-                            <TextBlock Text="操作员" Style="{StaticResource FieldLabel}"/>
-                            <TextBox Style="{StaticResource FieldInput}"
-                                     Text="{Binding BasicInfo.Operator, UpdateSourceTrigger=PropertyChanged}"
-                                     ToolTip="只进试验列表与试验记录（SCANSHUC41），不进报告模板"/>
-                        </StackPanel>
+                        <!-- 第 3 行：检测日期 / 操作员 -->
                         <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,14,0">
                             <TextBlock Text="检测日期" Style="{StaticResource FieldLabel}"/>
                             <TextBox Style="{StaticResource FieldInput}"
                                      Text="{Binding BasicInfo.TestDate, UpdateSourceTrigger=PropertyChanged}"/>
                         </StackPanel>
                         <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,0,14,0">
-                            <TextBlock Text="防火时间" Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="操作员" Style="{StaticResource FieldLabel}"/>
+                            <TextBox Style="{StaticResource FieldInput}"
+                                     Text="{Binding BasicInfo.Operator, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="只进试验列表与试验记录（SCANSHUC41），不进报告模板"/>
+                        </StackPanel>
+
+                        <!-- 第 4 行：四个时段（按秒），原来在页面下方「阶段时间」卡 -->
+                        <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,0,14,0">
+                            <TextBlock Text="预热" Style="{StaticResource FieldLabel}"/>
                             <Grid>
-                                <TextBox Style="{StaticResource FieldInput}"
-                                         Text="{Binding BasicInfo.FireSeconds, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="与样品测试页的样品段时长为同一个值（SCANSHUC40，按秒）"/>
+                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                         Text="{Binding Cond.PreheatSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="s" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="3" Grid.Column="1" Margin="0,0,14,0">
+                            <TextBlock Text="温度段" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                         Text="{Binding Cond.TempHoldSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="s" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="3" Grid.Column="2" Margin="0,0,14,0">
+                            <TextBlock Text="热流段" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                         Text="{Binding Cond.HeatHoldSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="s" Style="{StaticResource FieldUnit}"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="3" Grid.Column="3" Margin="0,0,0,0">
+                            <TextBlock Text="样品段" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
+                                         Text="{Binding Cond.SampleSeconds, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="样品测试页的样品段时长，与 SCANSHUC40 同一个值（按秒）"/>
                                 <TextBlock Text="s" Style="{StaticResource FieldUnit}"/>
                             </Grid>
                         </StackPanel>
@@ -276,7 +303,8 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- 两张虚线子卡：水流速率 / 阶段时间 -->
+                    <!-- 虚线子卡：水流速率（阶段时间已移到上方基本信息第 4 行）
+                         只放左半列：右半留空，不让这一格横向拉满整行 -->
                     <Grid Margin="12,0,12,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -301,50 +329,6 @@
                                     </Grid>
                                     <TextBlock Style="{StaticResource HintWarn}" Margin="0,8,0,0"
                                                Text="热流速率与热通量都用这一项；填 0 时该行按假值处理，接口表格留空。"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Grid>
-
-                        <Grid Grid.Column="1" Margin="6,0,0,0">
-                            <Rectangle RadiusX="8" RadiusY="8" StrokeThickness="1" StrokeDashArray="3 2"
-                                       Stroke="{DynamicResource Ui.Line.Border}"
-                                       Fill="{DynamicResource Ui.Surface.Card}"/>
-                            <StackPanel>
-                                <Border Style="{StaticResource SubCardHead}">
-                                    <TextBlock Text="阶段时间" Style="{StaticResource InfoHeadTitle}" FontSize="12"/>
-                                </Border>
-                                <StackPanel Margin="12,10,12,12">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                                            <TextBlock Text="预热" Style="{StaticResource FieldLabel}"/>
-                                            <Grid>
-                                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
-                                                         Text="{Binding Cond.PreheatSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                                                <TextBlock Text="s" Style="{StaticResource FieldUnit}"/>
-                                            </Grid>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" Margin="0,0,10,0">
-                                            <TextBlock Text="温度段" Style="{StaticResource FieldLabel}"/>
-                                            <Grid>
-                                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
-                                                         Text="{Binding Cond.TempHoldSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                                                <TextBlock Text="s" Style="{StaticResource FieldUnit}"/>
-                                            </Grid>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2">
-                                            <TextBlock Text="热流段" Style="{StaticResource FieldLabel}"/>
-                                            <Grid>
-                                                <TextBox Style="{StaticResource FieldInput}" FontFamily="{DynamicResource Font.Mono.Family}"
-                                                         Text="{Binding Cond.HeatHoldSeconds, UpdateSourceTrigger=PropertyChanged}"/>
-                                                <TextBlock Text="s" Style="{StaticResource FieldUnit}"/>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Grid>
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
                                                Text="到位判定：到位标志变 1 后先等 6 秒，位置连续 3 秒不变即停读（最长 180 秒）。"/>
                                 </StackPanel>

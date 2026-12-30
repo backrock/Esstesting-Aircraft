@@ -10,7 +10,6 @@ using System;
 using System.Collections.ObjectModel;
 using WpfAppUI.Services;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Model
 {
     public sealed class FlowRowsModel : NotifyModel

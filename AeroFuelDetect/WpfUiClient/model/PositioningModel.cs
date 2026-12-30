@@ -2,26 +2,24 @@
 // PositioningModel：定位相关（坐标手填 + 实时位置只读回显 + 目标位置回填）
 //   2026-12-29 从 EnvironmentViewModel 改名：删掉环境温湿度/样品号那五个字段后，
 //   这一类里只剩定位数据和基本信息十项，原名字里的“环境”已经没有对应内容。
-//   SafeMove —— 回原点的安全移动量
 //   D_Data1..8 —— 旧 Form1C 定位坐标（十进制原值，50 单位 = 1 厘米；
 //                十六进制帧由 C++ 的 HEX4W2 口径生成，界面不再换算）
 //   ArRot / ArHeight / ArDist / ArOk / ArFrameText —— 定位页 A 区只读实时位置
 //                （旋转 ±4348↔±90°；高度/距离 1 坐标 = 10 脉冲）
 //   Dm0074 / Dm0074GapDisplay —— 定位窗口期读回的目标距离，及与实到距离之差（ToolTip）
-//   TargetHeightText / TargetDistText / TargetGapTip —— 点「定位」后回填的目标位置
+//   TargetHeightText / TargetDistText / TargetGapTip —— 下发 0096/0097/0098/001F 成功后回填的目标位置
+//                （由 CoreApi.ActionSent 广播、ApplySentAction 按动作名取坐标，任何页面下发都覆盖）
 //   LastPosWords —— 最后一次实际下发的 8 字坐标，判到位后的续读拿它当目标
 //   BasicInfoModel —— 基本信息页那十项的唯一对象（不是定位数据，页面直接绑它，报告也读它）
-// 写入方：BridgeService.ApplyIni 灌 D_Data1..8 与 SafeMove；定位页手填；BridgeService 快照灌 Ar*。
+// 写入方：BridgeService.ApplyIni 灌 D_Data1..8；定位页手填；BridgeService 快照灌 Ar*。
 // =============================================================================
 using System.Globalization;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Model
 {
     public sealed class PositioningModel : NotifyModel
     {
         // ---------------- IniSetting.ini, loaded once from the DLL ----------------
-        public double SafeMove { get; set; } = 1800;
 
         // 2026-12-29：原来这里挂着一份 BasicInfoModel（旧 Form1B 十项基本信息）。
         // 它不是定位数据，已整体移到 AppHost.BasicInfo，本模型只留定位相关的坐标与回显。
@@ -102,12 +100,58 @@ namespace WpfAppUI.Model
             set { if (Set(ref _targetDist, value)) OnPropertyChanged(nameof(TargetGapTip)); }
         }
 
-        /// <summary>定位按钮点下后回填目标位置；空值显示 --。</summary>
-        public void SetTarget(string? heightWord, string? distWord)
+        /// <summary>回填目标位置：空值显示 --。只由 ApplySentAction 调用，外部不要直接写这两格。</summary>
+        private void SetTarget(string? heightWord, string? distWord)
         {
             TargetHeightText = string.IsNullOrWhiteSpace(heightWord) ? "--" : heightWord.Trim();
             TargetDistText = string.IsNullOrWhiteSpace(distWord) ? "--" : distWord.Trim();
             OnPropertyChanged(nameof(TargetGapTip));
+        }
+
+        /// <summary>
+        /// 下发动作成功后回填目标位置：坐标直接取本模型内存里的缓存（D_Data1..6，就是界面那几格），
+        /// 不读 PLC、不读 ini。任何页面、任何流程下发都走这里，定位页不必自己判定是谁发的。
+        ///   0096 MODE_TEMP_CAL   → 温度段：字1 高度 / 字2 距离
+        ///   0097 MODE_HEAT_CAL   → 热流段：字3 高度 / 字4 距离
+        ///   0098 MODE_SAMPLE_TEST→ 样品段：字5 高度 / 字6 距离
+        ///   001F STOP_TEST       → 回原点：目标就是原点 0 / 0
+        /// 其它动作（START_TEST / OUT1_ON / SEND_POSITION 这组八连字…）没有“当前目标”语义，一律不动。
+        /// </summary>
+        public void ApplySentAction(string action)
+        {
+            string? heightWord;
+            string? distWord;
+            switch ((action ?? "").Trim().ToUpperInvariant())
+            {
+                case "MODE_TEMP_CAL":
+                    heightWord = D_Data1;
+                    distWord = D_Data2;
+                    break;
+                case "MODE_HEAT_CAL":
+                    heightWord = D_Data3;
+                    distWord = D_Data4;
+                    break;
+                case "MODE_SAMPLE_TEST":
+                    heightWord = D_Data5;
+                    distWord = D_Data6;
+                    break;
+                case "STOP_TEST":
+                    // 回原点：机构往原点走，目标位置就是原点坐标，距离格的差值正好是“离原点还差多少”。
+                    heightWord = "0";
+                    distWord = "0";
+                    break;
+                default:
+                    return;
+            }
+
+            // 异步下发的结果回调常落在后台线程，改绑定值必须回到 UI 线程。
+            var app = System.Windows.Application.Current;
+            if (app is not null && !app.Dispatcher.CheckAccess())
+            {
+                app.Dispatcher.BeginInvoke(new System.Action(() => SetTarget(heightWord, distWord)));
+                return;
+            }
+            SetTarget(heightWord, distWord);
         }
 
         /// <summary>距离格的 ToolTip：目标距离与实到距离之差（同为脉冲原值，直接相减）。</summary>

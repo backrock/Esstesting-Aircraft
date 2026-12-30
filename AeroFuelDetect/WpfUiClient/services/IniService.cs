@@ -154,11 +154,10 @@ namespace WpfAppUI.Services
         // ---------------- 基本信息（旧 Form1B 十一项） ----------------
 
         /// <summary>
-        /// 旧 Form1B 十项基本信息 ↔ IniSetting.ini 的 SCANSHUC1..9 + SCANSHUC40 + SCANSHUC41。
+        /// 旧 Form1B 十项基本信息 ↔ IniSetting.ini 的 SCANSHUC1..9 + SCANSHUC41。
         /// 语义按旧 Form1B.cs：1 样品名称 / 2 检测依据 / 3 规格型号 / 4 环境温度 / 5 环境湿度 /
         /// 6 设备编号 / 7 燃油类型 / 8 报告编号 / 9 检测日期 / 41 操作员。
-        /// 第 10 项“防火时间”不再用 SCANSHUC10（分钟），统一落到 SCANSHUC40（秒），
-        /// 与样品测试页的样品段时长共用一个值。
+        /// 第 10 项“防火时间”已删除，并入样品段时长（SCANSHUC40，秒），由 LoadConditions/SaveConditions 管。
         /// </summary>
         public static void LoadBasicInfo(BasicInfoModel info)
         {
@@ -173,11 +172,10 @@ namespace WpfAppUI.Services
             info.ReportNo = Text(values, "SCANSHUC8");
             info.TestDate = Text(values, "SCANSHUC9");
             info.Operator = Text(values, "SCANSHUC41");
-            info.FireSeconds = Text(values, "SCANSHUC40");
+            // SCANSHUC40（样品段时长）由 LoadConditions 读进 ConditionsModel.SampleSeconds，基本信息不再重复存一份。
 
-            // 日期和防火时间：ini 里没有就保留默认值，不写成空。
+            // 日期：ini 里没有就保留默认值，不写成空。
             if (info.TestDate.Length == 0) info.TestDate = DateTime.Now.ToString("yyyy-MM-dd");
-            if (info.FireSeconds.Length == 0) info.FireSeconds = "300";
         }
 
         /// <summary>写回基本信息，返回写入的键数。</summary>
@@ -194,7 +192,6 @@ namespace WpfAppUI.Services
                 ["SCANSHUC7"] = (info.FuelType ?? "").Trim(),
                 ["SCANSHUC8"] = (info.ReportNo ?? "").Trim(),
                 ["SCANSHUC9"] = (info.TestDate ?? "").Trim(),
-                ["SCANSHUC40"] = (info.FireSeconds ?? "").Trim(),
                 ["SCANSHUC41"] = (info.Operator ?? "").Trim()
             };
             Save(keys);
@@ -316,7 +313,7 @@ namespace WpfAppUI.Services
             keys["SCANSHUC30"] = conditions.CalPreBurnSeconds.ToString(CultureInfo.InvariantCulture);
             keys["SCANSHUC31"] = conditions.CalBurnSeconds.ToString(CultureInfo.InvariantCulture);
             keys["SCANSHUC33"] = conditions.HeatBurnSeconds.ToString(CultureInfo.InvariantCulture);
-            // 样品测试（MAIN）三段保温秒数 + 样品段时长（防火时间），统一落 SCANSHUC40（秒）。
+            // 样品测试（MAIN）三段保温秒数 + 样品段时长，统一落 SCANSHUC37..40（秒）。
             keys["SCANSHUC37"] = conditions.PreheatSeconds.ToString(CultureInfo.InvariantCulture);
             keys["SCANSHUC38"] = conditions.TempHoldSeconds.ToString(CultureInfo.InvariantCulture);
             keys["SCANSHUC39"] = conditions.HeatHoldSeconds.ToString(CultureInfo.InvariantCulture);

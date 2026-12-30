@@ -21,7 +21,7 @@ namespace WpfAppUI.Pages
         {
             InitializeComponent();
             _vm = new DashboardPageState(AppHost.Current.Live, AppHost.Current.Status, AppHost.Current.Cond,
-                                         AppHost.Current.Runs);
+                                         AppHost.Current.Runs, AppHost.Current.Engine);
             DataContext = _vm;
             RecentHost.ItemsSource = _vm.Recent;
             HealthHost.ItemsSource = _vm.Health;
@@ -57,11 +57,24 @@ namespace WpfAppUI.Pages
         }
 
         /// <summary>
-        /// 打开当前试验：进行中进运行页；未开始的草稿进信息页（只是填表，不碰引擎）。
-        /// 都带上实例编号，目标页据此知道自己对应哪一条。
+        /// 打开当前试验：校准流程在跑就进它自己的校准页；样品试验进行中进运行页；
+        /// 未开始的草稿进信息页（只是填表，不碰引擎）。都带上实例编号 / 项目号。
         /// </summary>
         private void GoRun(object s, RoutedEventArgs e)
         {
+            // 校准不建试验实例，目标页只能从引擎当前流程号推：TEMP → 热电偶校准页，HEAT → 热流校准页。
+            var runningFlowId = AppHost.Current.Engine.RunningFlowId;
+            if (runningFlowId == "TEMP")
+            {
+                AppHost.Current.Nav.Go(this, "PageTempCal", "item=hose2");
+                return;
+            }
+            if (runningFlowId == "HEAT")
+            {
+                AppHost.Current.Nav.Go(this, "PageHeatCal", "item=hose2");
+                return;
+            }
+
             var run = AppHost.Current.Runs.Current;
             if (run is null)
             {

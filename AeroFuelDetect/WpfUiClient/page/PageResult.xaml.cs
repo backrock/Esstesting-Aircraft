@@ -209,7 +209,7 @@ namespace WpfAppUI.Pages
             KvAmbT.Text = AppendUnit(Bv("SCANSHUC4", b.AmbientTemp), "℃");
             KvAmbH.Text = AppendUnit(Bv("SCANSHUC5", b.AmbientHumidity), "%RH");
             KvDate.Text = Or(Bv("SCANSHUC9", b.TestDate));
-            KvFire.Text = AppendUnit(Bv("SCANSHUC40", b.FireSeconds), "s");
+            KvFire.Text = AppendUnit(Bv("SCANSHUC40", cond.SampleSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)), "s");
             KvStages.Text = $"{cond.PreheatSeconds} s / {cond.TempHoldSeconds} s";
             KvHeatStage.Text = $"{cond.HeatHoldSeconds} s";
 

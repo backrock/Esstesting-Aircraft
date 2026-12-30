@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -7,7 +6,6 @@ using WpfAppUI.Control;
 using WpfAppUI.Navigation;
 using WpfAppUI.Services;
 using WpfAppUI.Model;
-using WpfAppUI.Pages;
 
 namespace WpfAppUI.Pages
 {
@@ -123,12 +121,7 @@ namespace WpfAppUI.Pages
                 return;
             }
 
-            var basic = AppHost.Current.BasicInfo;
             var cond = AppHost.Current.Cond;
-            // 防火时间（秒）先同步给流程，保证存档里“防火时间 s”和 SCANSHUC40 是同一个数。
-            if (int.TryParse(basic.FireSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sec)
-                && sec > 0)
-                cond.SampleSeconds = sec;
 
             // 值要进这条试验的记录（报告也照它讲条件），所以边界条件九项照样校验。
             var error = IniService.ValidateConditions(cond);
@@ -168,12 +161,6 @@ namespace WpfAppUI.Pages
             var cond = AppHost.Current.Cond;
             try
             {
-                // 防火时间（秒）= 样品测试页的样品段时长（SCANSHUC40），先同步给流程，
-                // 再落盘，保证“防火时间 s”和 SCANSHUC40 写下去是同一个数。
-                if (int.TryParse(basic.FireSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sec)
-                    && sec > 0)
-                    cond.SampleSeconds = sec;      // 分钟视图由 SampleSeconds setter 自己同步
-
                 // 边界条件九项只在本页填报，所以校验只在本页做（三个试验页保存时不再校验这九项）。
                 var error = IniService.ValidateConditions(cond);
                 if (error != null)

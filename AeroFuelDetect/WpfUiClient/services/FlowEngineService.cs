@@ -17,7 +17,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using WpfAppUI.Services;
 using WpfAppUI.Model;
 using WpfAppUI.Pages;
 
@@ -53,6 +52,21 @@ namespace WpfAppUI.Services
         public bool IsBusy => _state.IsBusy;
 
         /// <summary>
+        /// 当前正在跑（含收尾）的流程号：MAIN / TEMP / HEAT；空闲返回 null。
+        /// 工作台靠它分辨“现在跑的是校准还是样品试验”，从而决定卡片怎么画、按钮跳哪一页。
+        /// </summary>
+        public string? RunningFlowId
+        {
+            get
+            {
+                lock (_state.Mu)
+                {
+                    return _state.IsBusy ? _state.Def?.Id : null;
+                }
+            }
+        }
+
+        /// <summary>
         /// 当前（或刚结束的）流程的输出目标：数据行进哪张表、报告用哪个模板。
         /// 由 Start 按这条流程自己登记，运行期只读，不再由“当前打开哪一页”决定。
         /// 一路跑到 Done/Stopped 都不清空，停止那一刻导出报告仍拿得到正确目标。
@@ -64,6 +78,12 @@ namespace WpfAppUI.Services
         /// 校准两条流程不建实例，订阅方自己按 flowId 过滤。
         /// </summary>
         public event Action<string>? FlowStarted;
+
+        /// <summary>
+        /// 流程结束（完成 / 停止 / 回原点 / 异常都算）后广播一次 flowId，参数与 FlowStarted 相同。
+        /// 工作台据此把卡片从“进行中”切回草稿 / 待机；不额外造“定格完成”状态。
+        /// </summary>
+        public event Action<string>? FlowFinished;
 
         public TestFlowDefinition? Find(string flowId) => FlowDefinitionsModel.Find(flowId);
 
@@ -132,9 +152,26 @@ namespace WpfAppUI.Services
 
             _state.BeginRun(def, _flows.TableFor(def.Id));
             _state.Cts = cts;
-            _state.Task = Task.Run(() => worker!.Run(def, cts.Token));
+            var runTask = Task.Run(() => worker!.Run(def, cts.Token));
+            _state.Task = runTask;
             FlowStarted?.Invoke(def.Id);
+            // 结束广播：不改 _state.Task 的语义（Start 的“上一条还在收尾”判断仍看那一个），
+            // 只在它跑完后补一发事件，让工作台立刻回落，不必等状态栏 tick。
+            runTask.ContinueWith(_ => RaiseFlowFinished(def.Id), TaskScheduler.Default);
             return true;
+        }
+
+        /// <summary>把“流程结束”事件挪到 UI 线程再广播：订阅方都在改绑定值。
+        /// 注意与 RunService.NotifyFlowFinished（结束试验实例）不是一件事，别混。</summary>
+        private void RaiseFlowFinished(string flowId)
+        {
+            var app = System.Windows.Application.Current;
+            if (app is null || app.Dispatcher.CheckAccess())
+            {
+                FlowFinished?.Invoke(flowId);
+                return;
+            }
+            app.Dispatcher.BeginInvoke(new Action(() => FlowFinished?.Invoke(flowId)));
         }
 
         /// <summary>按流程号取那一条后台事务（同样只有这一处映射）。</summary>

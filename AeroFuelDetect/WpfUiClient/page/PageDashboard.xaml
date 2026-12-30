@@ -173,9 +173,10 @@
                                        Foreground="{DynamicResource Ui.Text.Tertiary}"/>
                         </Grid>
 
-                        <!-- 按钮行：打开运行页（有实例才有）+ 右侧用时 -->
+                        <!-- 按钮行：打开执行页（有实例/有校准流程才有）+ 右侧用时（校准没有试验时长分母，跟着进度行一起不显示） -->
                         <DockPanel Margin="0,12,0,0">
                             <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressLabel}" VerticalAlignment="Center"
+                                       Visibility="{Binding ProgressRowVisibility}"
                                        Style="{StaticResource DashHeadSub}"/>
                             <Button Style="{StaticResource UiBtnPrimary}" Content="打开执行页" Padding="14,4" HorizontalAlignment="Left"
                                     Visibility="{Binding OpenRunVisibility}" Click="GoRun"/>

@@ -8,12 +8,11 @@
 //   曲线页横轴跨度：TimeWindowSec（轴范围由曲线页自己按数据定，不再有 Min/Max 属性）
 //   仿真开关：Simulate（引擎跑仿真后端时为 true，以 DLL 回读为准）
 //
-// 关键口径：试验时长的唯一存储是 IniSetting.ini 的 SCANSHUC40（秒），
-// 样品测试页与基本信息页“防火时间”都填秒，显示层才按需换算成分钟。
+// 关键口径：样品段时长的唯一存储是 IniSetting.ini 的 SCANSHUC40（秒），
+// 基本信息页第 4 行与样品测试页都填秒，显示层才按需换算成分钟。
 // =============================================================================
 using System.Globalization;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Model
 {
     public sealed class ConditionsModel : NotifyModel

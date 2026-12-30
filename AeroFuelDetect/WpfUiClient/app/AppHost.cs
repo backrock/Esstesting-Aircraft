@@ -96,11 +96,10 @@ namespace WpfAppUI
 
             Live = new LiveValuesModel();
             Pos = new PositioningModel();
-            // 基本信息页的初始值：日期取今天、防火时间默认 300 秒（旧 Form1B 的默认口径）。
+            // 基本信息页的初始值：日期取今天（防火时间已并进样品段时长，随 ConditionsModel 走）。
             BasicInfo = new BasicInfoModel
             {
-                TestDate = System.DateTime.Now.ToString("yyyy-MM-dd"),
-                FireSeconds = "300"
+                TestDate = System.DateTime.Now.ToString("yyyy-MM-dd")
             };
             Cond = new ConditionsModel(Live);
             Status = new StatusBarModel(Cond);
@@ -125,6 +124,10 @@ namespace WpfAppUI
             Runs = new RunService(Flows, Pos, BasicInfo, Cond, Status);
             Runs.Load();
             Engine.FlowStarted += id => Runs.BeginIfSample(id);
+
+            // 下发成功就把目标位置回填到定位页：0096/0097/0098 一次按键、流程里自动下发、001F 回原点，
+            // 全都经 CoreApi 这一个出口广播，订阅只有这一处，定位页不再自己判定是谁发的。
+            Core.ActionSent += action => Pos.ApplySentAction(action);
         }
     }
 }

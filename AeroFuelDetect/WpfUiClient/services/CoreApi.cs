@@ -127,6 +127,13 @@ namespace WpfAppUI.Services
         public const int DefaultSubmitTimeoutMs = 30000;
 
         /// <summary>
+        /// 下发成功的广播：设备应答 ok 才触发，参数是动作名（MODE_TEMP_CAL / STOP_TEST 这类）。
+        /// 订阅方（定位页的目标位置）只认自己关心的那几条动作，其余动作名直接忽略。
+        /// 触发线程＝调用下发的那条线程（异步下发常在后台线程），订阅方要自己回 UI 线程再改绑定值。
+        /// </summary>
+        public event Action<string>? ActionSent;
+
+        /// <summary>
         /// 提交语义：分配槽、入队、立刻返回；本方法只在自己的调用线程上按 token 轮询结果槽，
         /// 不阻塞 UI（轮询间隔 20 ms，靠 await Task.Delay）。
         /// 超时后 Core_AbandonResult，之后迟到的设备写入会被代数校验丢掉，不会串到别人。
@@ -147,7 +154,13 @@ namespace WpfAppUI.Services
             while (Environment.TickCount64 - started < timeoutMs)
             {
                 var rc = Core_TakeResult((uint)token, sb, BufSize);
-                if (rc == 0) return ParseSubmittedResult(sb.ToString());
+                if (rc == 0)
+                {
+                    var submitted = ParseSubmittedResult(sb.ToString());
+                    // 只有设备应答成功才广播；失败的动作不能让订阅方把目标位置改成没走成的坐标。
+                    if (submitted.Ok) ActionSent?.Invoke(act);
+                    return submitted;
+                }
                 if (rc == 2) return (false, "结果已失效（任务被取消或引擎已停止）");
                 await Task.Delay(20).ConfigureAwait(false);
             }
@@ -239,10 +252,13 @@ namespace WpfAppUI.Services
         {
             // “该等哪个回读灯”属界面状态，由调用方（持有 StatusBarModel 的一层）自己登记，
             // 这层只管把动作发出去，不再反向依赖 UI。
-            return CallWithAct(act,
+            var actionAccepted = CallWithAct(act,
                 args is null ? null : JsonSerializer.Serialize(args),
                 (sb, cap, a) => Core_Action(act, a, sb, cap),
                 out detail);
+            // 同步下发成功也广播一次：与 SubmitActionAsync 走同一条口径，订阅方不必分辨调用入口。
+            if (actionAccepted) ActionSent?.Invoke(act);
+            return actionAccepted;
         }
 
         // ---- 自动化流程已从 C++ 侧移除：流程由 WPF/单片机维护，不再有 Core_Auto* 导出 ----

@@ -14,7 +14,6 @@
 using System;
 using System.Text;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Model
 {
     public sealed class StatusBarModel : NotifyModel

@@ -1,4 +1,3 @@
-using WpfAppUI.Model;
 namespace WpfAppUI.Model
 {
     /// <summary>

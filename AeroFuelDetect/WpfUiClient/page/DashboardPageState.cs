@@ -45,19 +45,24 @@ namespace WpfAppUI.Pages
     {
         private readonly ConditionsModel _cond;
         private readonly RunService _runs;
+        private readonly FlowEngineService _engine;
         private const int RecentTake = 5;
 
         public DashboardPageState(LiveValuesModel live, StatusBarModel status, ConditionsModel cond,
-                                  RunService runs)
+                                  RunService runs, FlowEngineService engine)
         {
             Live = live;
             Status = status;
             _cond = cond;
             _runs = runs;
+            _engine = engine;
             // 进度条与已用/剩余跟着快照走（Status.ElapsedMs 一变就重算，别的通知不动）。
             status.PropertyChanged += OnStatusChanged;
             // 试验实例有增删改（新建 / 开始 / 结束 / 存档）即刻重画本卡，不轮询。
             _runs.Changed += OnRunsChanged;
+            // 校准两条流程不建实例，卡片靠这两条事件知道“开工了 / 收工了”，别等状态栏 tick。
+            _engine.FlowStarted += _ => OnRunsChanged();
+            _engine.FlowFinished += _ => OnRunsChanged();
             // 这份 VM 是全应用单例，语言一换就把卡片上几句拼好的文案重算一遍（RunTag / 进度 / 副标题）。
             Localization.Lang.Changed += OnLangChanged;
             Refresh();
@@ -88,6 +93,11 @@ namespace WpfAppUI.Pages
                 OnPropertyChanged(nameof(RunTag));
                 OnPropertyChanged(nameof(RunState));
                 OnPropertyChanged(nameof(RunElapsedText));
+            }
+            // 副标题里带设备状态（“在线 / 未连接 · 试验时长”），状态字一变就得重拼。
+            if (e.PropertyName == nameof(StatusBarModel.DeviceState))
+            {
+                OnPropertyChanged(nameof(SubTitle));
             }
         }
 
@@ -122,46 +132,70 @@ namespace WpfAppUI.Pages
             OnPropertyChanged(nameof(ProgressRowVisibility));
             OnPropertyChanged(nameof(OpenRunVisibility));
             OnPropertyChanged(nameof(NewRunVisibility));
+            // 副标题也要跟着校准/样品切换重拼（校准跑时去掉“试验时长”那半句）。
+            OnPropertyChanged(nameof(SubTitle));
         }
 
         // ---------------- 当前试验（试验实例：类型 / 样品 / 编号 / 开始 / 状态） ----------------
 
-        /// <summary>当前试验：正在跑的优先，否则未开始的草稿，都没有就是 null。</summary>
+        /// <summary>
+        /// 正在跑的校准流程号（TEMP / HEAT）；没跑校准就是 null。样品流程（MAIN）不算，
+        /// 它有真正的试验实例，仍按 CurrentRun 画。
+        /// </summary>
+        private string? RunningCalibration
+        {
+            get
+            {
+                var flowId = _engine.RunningFlowId;
+                return flowId is "TEMP" or "HEAT" ? flowId : null;
+            }
+        }
+
+        private bool Calibrating => RunningCalibration is not null;
+
         public TestRunModel? CurrentRun => _runs.Current;
 
         public bool HasRun => CurrentRun is not null;
 
-        /// <summary>真在跑才算「进行中」；刚建没跑的一律「未开始」（用户 2026-12-24 口径）。</summary>
-        public bool Running => _runs.Running is not null;
+        /// <summary>真在跑才算「进行中」；刚建没跑的一律「未开始」（用户 2026-12-24 口径）。
+        /// 校准在跑也算「进行中」，它没有实例但有流程。</summary>
+        public bool Running => _runs.Running is not null || Calibrating;
 
-        public string RunTag => Localization.Lang.Translate(Running ? "进行中" : HasRun ? "未开始" : "待机");
+        public string RunTag => Localization.Lang.Translate(
+            Calibrating || _runs.Running is not null ? "进行中" : HasRun ? "未开始" : "待机");
 
-        public string RunKindText => CurrentRun?.KindText ?? "—";
+        public string RunKindText => Calibrating
+            ? Localization.Lang.Translate(FlowDefinitionsModel.Find(RunningCalibration!)?.Title ?? "校准")
+            : CurrentRun?.KindText ?? "—";
 
         public string RunSampleText
-            => string.IsNullOrWhiteSpace(CurrentRun?.Sample) ? "—" : CurrentRun!.Sample;
+            => Calibrating || string.IsNullOrWhiteSpace(CurrentRun?.Sample) ? "—" : CurrentRun!.Sample;
 
-        public string RunNoText => string.IsNullOrWhiteSpace(CurrentRun?.RunId) ? "—" : CurrentRun!.RunId;
+        public string RunNoText
+            => Calibrating || string.IsNullOrWhiteSpace(CurrentRun?.RunId) ? "—" : CurrentRun!.RunId;
 
-        public string RunStartedText => CurrentRun?.StartedText ?? "—";
+        public string RunStartedText => Calibrating ? "—" : CurrentRun?.StartedText ?? "—";
 
-        /// <summary>已用时长：跑起来按秒走；没跑留占位。</summary>
-        public string RunElapsedText => Running ? Status.ElapsedText : "—";
+        /// <summary>已用时长：跑起来按秒走；没跑留占位。校准用同一条会话计时（START_TEST 三条流程共用）。</summary>
+        public string RunElapsedText => (Running) ? Status.ElapsedText : "—";
 
-        public System.Windows.Visibility RunRowVisibility => HasRun ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        public System.Windows.Visibility RunRowVisibility => HasRun || Calibrating ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
 
-        public System.Windows.Visibility EmptyRowVisibility => HasRun ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
+        public System.Windows.Visibility EmptyRowVisibility => HasRun || Calibrating ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
 
-        public System.Windows.Visibility ProgressRowVisibility => Running ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        /// <summary>校准没有“试验时长”这个分母，进度条一律不画（用户口径：宁可空着也不编数）。</summary>
+        public System.Windows.Visibility ProgressRowVisibility => Running && !Calibrating ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
 
-        public System.Windows.Visibility OpenRunVisibility => HasRun ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        public System.Windows.Visibility OpenRunVisibility => HasRun || Calibrating ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
 
-        public System.Windows.Visibility NewRunVisibility => HasRun ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
+        public System.Windows.Visibility NewRunVisibility => HasRun || Calibrating ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
 
-        /// <summary>当前试验卡头的副标题：设备状态 · 试验时长。</summary>
-        public string SubTitle => Localization.Lang.IsEnglish
-            ? $"{Status.DeviceState} · Duration {_cond.TestMinutes} min"
-            : $"{Status.DeviceState} · 试验时长 {_cond.TestMinutes} 分钟";
+        /// <summary>当前试验卡头的副标题：设备状态 · 试验时长。校准跑时去掉“试验时长”那半句。</summary>
+        public string SubTitle => Calibrating
+            ? Status.DeviceState
+            : Localization.Lang.IsEnglish
+                ? $"{Status.DeviceState} · Duration {_cond.TestMinutes} min"
+                : $"{Status.DeviceState} · 试验时长 {_cond.TestMinutes} 分钟";
 
         /// <summary>UiTagControl 的状态串：ok = 绿胶囊，none = 灰胶囊。</summary>
         public string RunState => Running ? "ok" : "none";

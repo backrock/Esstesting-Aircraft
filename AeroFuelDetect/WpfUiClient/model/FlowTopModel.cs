@@ -11,7 +11,6 @@
 using System.Globalization;
 using WpfAppUI.Common;
 
-using WpfAppUI.Model;
 namespace WpfAppUI.Model
 {
     public sealed class FlowTopModel : NotifyModel

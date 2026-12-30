@@ -481,7 +481,8 @@ namespace WpfAppUI.Services
                 ["SCANSHUC7"] = (b.FuelType ?? "").Trim(),
                 ["SCANSHUC8"] = (b.ReportNo ?? "").Trim(),
                 ["SCANSHUC9"] = (b.TestDate ?? "").Trim(),
-                ["SCANSHUC40"] = (b.FireSeconds ?? "").Trim(),
+                // 原“防火时间”已并入样品段时长：SCANSHUC40 = ConditionsModel.SampleSeconds（秒）。
+                ["SCANSHUC40"] = _cond.SampleSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["SCANSHUC41"] = (b.Operator ?? "").Trim()
             };
         }

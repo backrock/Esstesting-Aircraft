@@ -7,7 +7,6 @@ using System.Windows.Controls;
 using WpfAppUI.Services;
 using WpfAppUI.Navigation;
 using WpfAppUI.Model;
-using WpfAppUI.Pages;
 
 namespace WpfAppUI.Pages
 {
@@ -86,7 +85,6 @@ namespace WpfAppUI.Pages
 
         // ---- 可选挂钩 ----
         protected virtual void OnPageLoaded(FlowPageModel page) { }
-        protected virtual void OnConditionsSaved(FlowPageModel page) { }
 
         /// <summary>
         /// 保存结果气泡（子类把 XAML 里那个 Popup 交进来）。为空时退回“文字留在原位常驻”的老做法。
@@ -268,6 +266,31 @@ namespace WpfAppUI.Pages
                     return;
                 }
 
+                // 2026-12-30 用户口径（改版）：开始试验前检查这次运行期间有没有下发过坐标。
+                // 定位页「↑ 下发坐标」成功（SEND_POSITION 的 ok）才会写 LastPosWords，所以它非空＝本次真下发过；
+                // 为空就弹两键确认框问一句：点“取消”不启动流程，点“继续开始”照常走。
+                // 不做硬拦截，是因为重启软件后 PLC 里通常还留着上一轮的坐标，硬拦会误挡正常开工。
+                if (AppHost.Current.Pos.LastPosWords is null || AppHost.Current.Pos.LastPosWords.Length == 0)
+                {
+                    var positionQuestion = Localization.Lang.Pick(
+                        "本次还没有下发坐标。继续开始的话，机构会按 PLC 里留着的旧坐标动作。要继续吗？",
+                        "No position has been sent this session. If you continue, the rig moves to the position left in the PLC. Continue?");
+                    AppHost.Current.Status.AppendLog(positionQuestion);
+                    var continueConfirmed = Shell.ConfirmDialog.Ask(
+                        Window.GetWindow(this),
+                        Localization.Lang.Pick("未下发坐标", "No position sent"),
+                        positionQuestion,
+                        Localization.Lang.Pick("继续开始", "Continue"),
+                        Localization.Lang.Pick("取消", "Cancel"));
+                    if (!continueConfirmed)
+                    {
+                        AppHost.Current.Status.AppendLog(Localization.Lang.Pick(
+                            "已取消开始试验：请先在「定位」页下发坐标，再来开始。",
+                            "Start cancelled: send the position on the Positioning page first."));
+                        return;
+                    }
+                }
+
                 // “开始试验”这一刻只清本流程自己的数据：热电偶均值、顶部五格、本流程的表格。
                 page.Avg.ResetAverages();
                 page.Top.Reset();
@@ -362,7 +385,6 @@ namespace WpfAppUI.Pages
                     "Saved " + result.count + " item(s) to Ui\\config\\IniSetting.ini.");
                 ShowConditionsToast(TimeSpan.FromSeconds(1.8)); // 成功只闪一下就走
                 AppHost.Current.Status.AppendLog("试验边界条件已保存：" + result.detail);
-                OnConditionsSaved(page);
             }
             else
             {

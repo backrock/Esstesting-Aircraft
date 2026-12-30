@@ -636,8 +636,7 @@ namespace WpfAppUI.Localization
             ["下一步 → 定位"] = "Next → Positioning",
             ["一次写回：基本信息 + 九项边界条件到 IniSetting.ini"] =
                 "Written back in one go: basic info + nine test conditions into IniSetting.ini",
-            ["阶段时间"] = "Stage time",
-            ["与样品测试页的样品段时长为同一个值（SCANSHUC40，按秒）"] =
+            ["样品测试页的样品段时长，与 SCANSHUC40 同一个值（按秒）"] =
                 "Same value as the sample stage duration on the sample test page (SCANSHUC40, in seconds)",
             ["试验基本信息"] = "Basic test info",
             ["下一步：进本试验的定位页（位置定位）"] = "Next: opens this run's positioning page",

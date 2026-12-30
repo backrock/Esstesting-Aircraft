@@ -78,9 +78,10 @@ namespace WpfAppUI.Services
                 var dir = Path.GetDirectoryName(outPath);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-                // 旧 Form1B 十项，键名沿用旧工程的 SCANSHUC1..10（只在这里内存里传，不落 ini）。
+                // 旧 Form1B 九项，键名沿用旧工程的 SCANSHUC1..9（只在这里内存里传，不落 ini）。
                 // 顺序按旧 Form1B.cs 的框位（1 样品名称 / 2 检测依据 / 3 规格型号 / 4 环境温度 /
-                // 5 环境湿度 / 6 设备编号 / 7 燃油类型 / 8 报告编号 / 9 检测日期 / 10 防火时间）。
+                // 5 环境湿度 / 6 设备编号 / 7 燃油类型 / 8 报告编号 / 9 检测日期）。
+                // 原第 10 项“防火时间”已删：Excel 里那格走 SCANSHUC40，由 ExcelReportService 读 ini 兜底。
                 var basicMap = new Dictionary<string, string>();
                 if (basic is not null)
                 {
@@ -93,8 +94,6 @@ namespace WpfAppUI.Services
                     basicMap["SCANSHUC7"] = basic.FuelType ?? "";
                     basicMap["SCANSHUC8"] = basic.ReportNo ?? "";
                     basicMap["SCANSHUC9"] = basic.TestDate ?? "";
-                    // 防火时间用同一个键 SCANSHUC40（秒）；写“防火时间min”那格时自己除以 60。
-                    basicMap["SCANSHUC40"] = basic.FireSeconds ?? "";
                 }
                 var testMap = testInfo ?? new Dictionary<string, string>();
 
