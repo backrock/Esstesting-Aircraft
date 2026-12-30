@@ -782,6 +782,18 @@ namespace WpfAppUI.Localization
             // 2026-12-28 收尾两条：与 XAML 原文空格数必须一致
             ["设备归位"] = "Home device",
             ["热通量  kW/m²"] = "Heat flux  kW/m²",
+            // ---- 2026-12-30 补齐：四个页面底部的灰色说明行与带路径的按钮（原来英文界面残留中文）----
+            ["数据源自动切换：127.0.0.1:502 从站 APP 汇总口优先，读不到自动落到 192.168.1.11/.12 主站模块，不需要手动开关。本页直接改引擎的 config\\modbus.json（唯一采集配置），地址与标定改完重启程序生效。"] =
+                "Automatic source switch: the slave APP summary port 127.0.0.1:502 is preferred; if it does not answer the main-station modules 192.168.1.11/.12 take over, with no manual switch. This page edits the engine's config\\modbus.json (the only acquisition config); address and calibration changes take effect after restarting the program.",
+            ["保存（写 config\\modbus.json）"] = "Save (writes config\\modbus.json)",
+            ["最近报告来自 Ui\\data\\RYREPT2，一个报告一个文件。最后一帧与通讯计数由主站进程统计，界面本期留空。"] =
+                "Recent reports come from Ui\\data\\RYREPT2, one file per report. The last-frame and communication counters are tracked by the main-station process and are left blank in this UI version.",
+            ["报告来自 Ui\\data\\RYREPT2，一个文件一行；文件名格式「报告类型_样品名称_日期_时间」，旧文件没有样品名称时该列显示占位横杠。"] =
+                "Reports come from Ui\\data\\RYREPT2, one file per row; file names follow \"report type_sample name_date_time\", and older files without a sample name show a dash in that column.",
+            ["打开 runs<试验编号> 目录（run.json + raw.json）"] =
+                "Open the runs<test id> directory (run.json + raw.json)",
+            ["一条试验一行（Ui\\data\\runs 下每个实例一份 run.json）；校准不是试验，不进本表。"] =
+                "One test per row (each instance under Ui\\data\\runs has its own run.json); calibrations are not tests and are not listed here.",
         };
 
         private static string? Lookup(string zh)
