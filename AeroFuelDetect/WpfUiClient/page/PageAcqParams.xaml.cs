@@ -41,7 +41,7 @@ namespace WpfAppUI.Pages
         {
             InitializeComponent();
             // 页面由 Nav 缓存，状态在本页自己的 VM 里，不跨页污染。
-            Loaded += async (_, _) => { LoadFile(); await RefreshStatusAsync(); };
+            Loaded += (_, _) => { LoadFile(); RefreshStatus(); };
         }
 
         // ---------------- 读 ----------------
@@ -214,21 +214,22 @@ namespace WpfAppUI.Pages
             return n.ToJsonString();
         }
 
-        private async void BtnRefresh_Click(object sender, RoutedEventArgs e) => await RefreshStatusAsync();
+        private void BtnRefresh_Click(object sender, RoutedEventArgs e) => RefreshStatus();
 
-        private Task RefreshStatusAsync()
+        /// <summary>把采集模块的在线状态刷到文本框里。纯同步（读快照 + 拼文本），别挂 Async。</summary>
+        private void RefreshStatus()
         {
-            if (_refreshing) return Task.CompletedTask;
+            if (_refreshing) return;
             _refreshing = true;
             try
             {
                 var snap = AppHost.Current.Bridge.LatestSnapshot;
-                if (!IsLoaded) return Task.CompletedTask;
-                if (snap is null) { StatusText.Text = Localization.Lang.Pick("引擎未运行或没有快照。", "The engine is not running or has no snapshot."); return Task.CompletedTask; }
+                if (!IsLoaded) return;
+                if (snap is null) { StatusText.Text = Localization.Lang.Pick("引擎未运行或没有快照。", "The engine is not running or has no snapshot."); return; }
                 if (!snap.Value.TryGetProperty("modbus", out var mb) || mb.ValueKind != JsonValueKind.Object)
                 {
                     StatusText.Text = Localization.Lang.Pick("快照里没有 modbus 段。", "The snapshot has no modbus section.");
-                    return Task.CompletedTask;
+                    return;
                 }
                 var sb = new StringBuilder();
                 if (mb.TryGetProperty("devices", out var devs) && devs.ValueKind == JsonValueKind.Array)
@@ -264,7 +265,6 @@ namespace WpfAppUI.Pages
             {
                 _refreshing = false;
             }
-            return Task.CompletedTask;
         }
 
         private static string Fmt(double v)

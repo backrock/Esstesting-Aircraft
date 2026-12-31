@@ -72,10 +72,11 @@ namespace WpfAppUI.Control
             InitializeComponent();
             ApplyShowHeader();
             // 1 秒心跳走全局 TickService，不再自己开定时器；卸载时退订。
-            Loaded += async (_, _) =>
+            // 刷新本身是同步的（只取快照 + 改几个控件），所以不挂 async、不留 Task。
+            Loaded += (_, _) =>
             {
-                _tick ??= Services.TickService.Current.Subscribe(() => { _ = RefreshAsync(); });
-                await RefreshAsync();
+                _tick ??= Services.TickService.Current.Subscribe(Refresh);
+                Refresh();
             };
             Unloaded += (_, _) => { _tick?.Dispose(); _tick = null; };
         }
@@ -85,7 +86,7 @@ namespace WpfAppUI.Control
         private static void OnFlowIdChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             if (d is FlowProgressControl view && view.IsLoaded)
-                _ = view.RefreshAsync();
+                view.Refresh();
         }
 
         private static string Elapsed(long ms)
@@ -156,18 +157,19 @@ namespace WpfAppUI.Control
 
         private static string FlowTitleText(string zh) => Localization.Lang.Translate(zh);
 
-        private Task RefreshAsync()
+        /// <summary>把当前段的状态刷到步骤列表上。纯同步：取快照 + 改控件，全部在 UI 线程，别再挂 Async。</summary>
+        private void Refresh()
         {
-            if (_refreshing) return Task.CompletedTask;
+            if (_refreshing) return;
             _refreshing = true;
             try
             {
                 var state = AppHost.Current.Engine.GetState(FlowId);
-                if (!IsLoaded) return Task.CompletedTask;
+                if (!IsLoaded) return;
                 if (state.StepCount == 0)
                 {
                     RenderMissing(Localization.Lang.IsEnglish ? "Flow not available: " + FlowId : "流程未接入：" + FlowId);
-                    return Task.CompletedTask;
+                    return;
                 }
 
                 var names = new List<string>(state.StepNames);
@@ -336,14 +338,13 @@ namespace WpfAppUI.Control
             {
                 _refreshing = false;
             }
-            return Task.CompletedTask;
         }
 
-        private async void BtnArrived_Click(object sender, RoutedEventArgs e)
+        private void BtnArrived_Click(object sender, RoutedEventArgs e)
         {
             if (!AppHost.Current.Engine.ConfirmArrival()) return;
             BtnArrived.Visibility = Visibility.Collapsed;
-            await RefreshAsync();
+            Refresh();
         }
 
         private void RenderMissing(string text)
