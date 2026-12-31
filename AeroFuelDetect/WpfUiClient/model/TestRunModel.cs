@@ -2,7 +2,9 @@
 // TestRunModel：一条试验实例（用户 2026-12-24 定：试验是对象，新建试验就是一个新实例）。
 //
 // 落盘格式 run.json（一个实例一个目录：bin\Ui\data\runs\<runId>\run.json）：
-//   schema / runId / kind / sample / state / draft / 时间戳 / basic / data / report / log
+//   schema / runId / kind / sample / state / draft / 时间戳 / basic / cond / data / results / report / log
+//   results = 这条试验的结论值（七路定版均值、常温、热流速率、实测流体、定位、各段行数与燃烧秒、收尾原因），
+//             跑的时候一次算好；重建报告直接读这份，不从 raw.json 的每秒行重算。
 // 字段只增不改：以后要加字段（操作员、备注、多段明细…）直接往 basic 或新键里加，
 // 老文件照样能读；存储实现以后换 sqlite 时，测试列表/界面不用动。
 //
@@ -53,6 +55,56 @@ namespace WpfAppUI.Model
         [JsonPropertyName("bytes")] public long Bytes { get; set; }
     }
 
+    /// <summary>实测流体三项（报告 SCANSHUC26/27/28 用的就是这三路读数）。</summary>
+    public sealed class RunFluidResult
+    {
+        [JsonPropertyName("pressure")] public double? Pressure { get; set; }   // 流体压力 kPa
+        [JsonPropertyName("flow")] public double? Flow { get; set; }           // 流体流量 L/min
+        [JsonPropertyName("temp")] public double? Temp { get; set; }           // 流体温度 ℃
+    }
+
+    /// <summary>定位：最后一次下发的 8 字坐标 + 目标位置 + 实到读数（原值，1 坐标 = 10 脉冲）。</summary>
+    public sealed class RunPositionResult
+    {
+        [JsonPropertyName("words")] public string[]? Words { get; set; }
+        [JsonPropertyName("targetHeight")] public string TargetHeight { get; set; } = "";
+        [JsonPropertyName("targetDist")] public string TargetDist { get; set; } = "";
+        [JsonPropertyName("arRot")] public int ArRot { get; set; }
+        [JsonPropertyName("arHeight")] public int ArHeight { get; set; }
+        [JsonPropertyName("arDist")] public int ArDist { get; set; }
+    }
+
+    /// <summary>一段的结局：行数、燃烧了多少秒、起止时刻。</summary>
+    public sealed class RunSegmentResult
+    {
+        [JsonPropertyName("name")] public string Name { get; set; } = "";
+        [JsonPropertyName("rows")] public int Rows { get; set; }
+        [JsonPropertyName("seconds")] public int Seconds { get; set; }
+        [JsonPropertyName("from")] public string From { get; set; } = "";
+        [JsonPropertyName("to")] public string To { get; set; } = "";
+    }
+
+    /// <summary>
+    /// 结论值（run.json 里的 results 段）：跑的时候算好的小数据。
+    /// 过程行仍只躺在 raw.json 里，这里不存行；重建报告直接读这份，不再从行里重算。
+    /// </summary>
+    public sealed class RunResults
+    {
+        /// <summary>温度段满 120 秒后的七路热电偶定版均值（现场按帧加权那份），没算出来就是 null。</summary>
+        [JsonPropertyName("thermoAverage")] public double[]? ThermoAverage { get; set; }
+        /// <summary>预热段开头几行的七路均值（＝试验后校准的常温），预热段没跑就是 null。</summary>
+        [JsonPropertyName("ambientThermo")] public double[]? AmbientThermo { get; set; }
+        [JsonPropertyName("ambientHeatRate")] public double? AmbientHeatRate { get; set; }
+        [JsonPropertyName("ambientHeatFlux")] public double? AmbientHeatFlux { get; set; }
+        /// <summary>热流段满 120 秒后的热流速率均值（＝实验前校准的热流速率）。</summary>
+        [JsonPropertyName("heatRatePre")] public double? HeatRatePre { get; set; }
+        [JsonPropertyName("fluid")] public RunFluidResult Fluid { get; set; } = new();
+        [JsonPropertyName("position")] public RunPositionResult Position { get; set; } = new();
+        [JsonPropertyName("segments")] public List<RunSegmentResult> Segments { get; set; } = new();
+        /// <summary>收尾原因（流程完成 / 中途停止 / 回原点 / 异常停止）。</summary>
+        [JsonPropertyName("endReason")] public string EndReason { get; set; } = "";
+    }
+
     public sealed class TestRunModel
     {
         [JsonPropertyName("schema")] public int Schema { get; set; } = 1;
@@ -75,6 +127,8 @@ namespace WpfAppUI.Model
         /// </summary>
         [JsonPropertyName("cond")] public Dictionary<string, string> Cond { get; set; } = new();
         [JsonPropertyName("data")] public RunDataInfo Data { get; set; } = new();
+        /// <summary>结论值（见 RunResults）：重建报告只读这份 + raw.json 的行，不再重算。</summary>
+        [JsonPropertyName("results")] public RunResults? Results { get; set; }
         [JsonPropertyName("report")] public string? Report { get; set; }
         /// <summary>关键事件：新建 / 开始（自动存档）/ 存档 / 结束原因，结果页照它讲过程。</summary>
         [JsonPropertyName("log")] public List<string> Log { get; set; } = new();

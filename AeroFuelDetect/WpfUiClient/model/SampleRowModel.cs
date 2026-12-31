@@ -14,7 +14,7 @@ namespace WpfAppUI.Model
         public int No { get; set; }
         public string Date { get; set; } = "";
         public string Time { get; set; } = "";
-        public int TestSeconds { get; set; }            // 测试时间 S
+        public int TestSeconds { get; set; }            // 测试时间 S（＝段内真实秒数，到位进段起算）
         public double T1 { get; set; }
         public double T2 { get; set; }
         public double T3 { get; set; }

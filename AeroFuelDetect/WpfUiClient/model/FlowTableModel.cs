@@ -36,7 +36,9 @@ namespace WpfAppUI.Model
 
         /// <summary>
         /// 全过程实时数据：从到位那刻起，每个燃烧段每秒一条，**不显示在界面表格上**。
-        /// 样品流程按段落 instances 的 raw.json（校准流程结束时导一份实时数据 xlsx）。
+        /// 样品流程按段落 writes 实例的 raw.json（校准流程结束时导一份实时数据 xlsx）。
+        /// 报告的分段表、各段均值、报告曲线也从这一份取 —— 只存这一份，出报告时把排在
+        /// 样品段之后的回热流段 / 回温度段剔掉，剩下的自然截在样品段最后一行（用户 2026-12-30 口径）。
         /// 界面表格（Rows）只收报告数据段（燃烧满 120 秒之后的行）。
         /// </summary>
         public List<SampleRowModel> RawRows { get; } = new();
@@ -56,6 +58,16 @@ namespace WpfAppUI.Model
             RawRows.Add(row);
             while (RawRows.Count > RawCapacity) RawRows.RemoveAt(0);
             RawRowAppended?.Invoke(row);
+        }
+
+        /// <summary>
+        /// 清掉上一轮遗留的全过程行（新开一次试验时调用）。
+        /// 这张表跟着流程表走、不随实例重建，原来只追加不清空 —— 连跑两轮后
+        /// 报告里就会混进上一轮的行（用户 2026-12-30 反馈：曲线 X 轴重复几遍画断）。
+        /// </summary>
+        public void ClearRaw()
+        {
+            RawRows.Clear();
         }
 
         /// 下一行的序号（表里已有多少行 + 1）。

@@ -37,14 +37,9 @@ namespace WpfAppUI.Services
         private bool _started;
         
         private bool _pulling;
-        private bool _wasRunning;
-        /// <summary>本轮试验是否已由“流程收尾”结算过（2026-12-17）。
-        /// “停止”按钮不发 001F，PLC 的 RUN1 一直是 1，只靠 run 位触发导出会一条数据都不落；
-        /// 所以导出改由流程收尾主动触发，run 位只作兜底，靠这个标记去重。</summary>
+        /// <summary>本轮试验是否已结算过（2026-12-17）：导出只由“流程收尾”这一个入口触发，
+        /// 靠这个标记保证一轮只出一次，不被余波重复结算。</summary>
         private bool _runSettled;
-        /// <summary>本轮收尾是否“只存数据、不出报告”（样品测试中途停止）。run 位/关火这些余波
-        /// 也要沿用同一口径，否则停止之后还会补出一份报告。</summary>
-        private bool _runOnlyData;
         private readonly FrameRingService _frameRing = new();
         internal FrameRingService Frames => _frameRing;
         internal int TakeFrames(out SampleFrameModel[] frames, out long dropped)
@@ -268,13 +263,9 @@ namespace WpfAppUI.Services
 
                 if (result.State is { } st) ApplyState(st);
 
-                // run 1→0：不管是手动停止、流程走完 TEST_END，还是异常停止，都按
-                // “开始到停止这一段”生成 Excel；数据行一直在 WPF 这边攒着，C++ 不落文件。
-                // 兜底：流程收尾已经把本轮结算过（_runSettled）就不再重复出。
-                var running = _status.LabelRUN1 == 1;
-                if (_wasRunning && !running && !_runSettled)
-                    AppHost.Current.Saver.OnRunStopped("试验停止 / 回原点", withReport: !_runOnlyData);
-                _wasRunning = running;
+                // 本轮试验的结算只由流程收尾（RequestExport）一个入口触发；
+                // PLC 的 run 位只用来点界面运行灯，不参与“试验结束”判定（用户 2026-12-30 口径）：
+                // 停止只终止 WPF 流程、不发报文，回原点才写 D001F=0001，两者都不是 run 位掉。
 
                 if (result.Cursor != _logCursor)
                 {
@@ -426,8 +417,9 @@ namespace WpfAppUI.Services
             _live.TrendT = curveT;
             _live.TrendF = curveF;
             _trend.AddTrendPoint(ts, curveP, curveT, curveF, modules);
-            // 曲线历史由 WPF 自己留档（每秒一行），Excel / 报告都不用它，与串口数据完全分开。
-            AppHost.Current.Curves.Append(ts, curveP, curveT, curveF);
+            // 曲线历史不再另存 RYCURVE 的 curve_*.csv：这三路（压力 / 温度 / 流量）试验期间每秒
+            // 已经随试验实例写进 raw.json 的 fluid.p / fluid.t / flow，再存一份纯重复，
+            // 而且那份按天的 CSV 每次程序启动都会被覆盖成只剩表头。
 
             // 帧环要的进水 / 出水：本帧没有 channels 时沿用界面上的上一次值，
             // 免得缺键读成 0 被当成“没采到”（0 在这两格等于占位）。
@@ -522,8 +514,10 @@ namespace WpfAppUI.Services
                     Segment = row.Segment
                 };
                 // 每秒一条都进“全过程数据”（样品流程按段落实例 raw.json；校准流程段末导 xlsx）；
-                // 只有样品段、燃烧满 120 秒之后的行进报告表格。
-                target.Table.AppendRaw(sample);
+                // 回热流段 / 回温度段是例外：行照样喂实时曲线与看板，但不写进 raw.json、不进报告
+                // （用户 2026-12-30 口径：回段不存盘，界面该画的照画）。
+                if (sample.Segment != "回热流段" && sample.Segment != "回温度段")
+                    target.Table.AppendRaw(sample);
                 // 阶段看板（样品测试页的曲线 + 当前值）直接吃这一秒的整行：不分段、不等 120 秒。
                 RowTap?.Invoke(item.Flow, sample);
                 if (row.InReport)
@@ -572,11 +566,10 @@ namespace WpfAppUI.Services
 
         /// <summary>
         /// 流程线程发现“流程收尾（正常完成 / 停止 / 回原点 / 异常）”，把导出这件事交回 UI 线程
-        /// （导出是 IO，不在流程里做）。2026-12-17 起这是导出的主触发点：
-        /// “停止”按钮不下发 001F，PLC 的 RUN1 不变，只靠 run 位会永远不导出。
+        /// （导出是 IO，不在流程里做）。这是本轮试验结算的唯一入口。
+        /// “停止”按钮不下发 001F、PLC 的 RUN1 一直不变，所以结算不能等 run 位。
         /// </summary>
-        /// <param name="withReport">false = 只落数据 Excel，不出检测报告（样品测试中途停止用）。</param>
-        internal void RequestExport(string reason, bool withReport = true)
+        internal void RequestExport(string reason)
         {
             var app = System.Windows.Application.Current;
             if (app is null)
@@ -584,23 +577,21 @@ namespace WpfAppUI.Services
                 if (_runSettled) return;
                 DrainToUi();
                 _runSettled = true;
-                _runOnlyData = !withReport;
                 // 试验实例先收口（判状态/算时长/关数据文件），再导出 Excel：报告路径回填时实例已在终态。
                 AppHost.Current.Runs.NotifyFlowFinished(reason);
-                AppHost.Current.Saver.OnRunStopped(reason, withReport);
+                AppHost.Current.Saver.OnRunStopped(reason);
                 return;
             }
             app.Dispatcher.BeginInvoke(new Action(() =>
             {
-                // 本轮已经结算过就不再出：关火 / run 位这些余波不能在停止之后再补一份报告。
+                // 本轮已经结算过就不再出：一轮只出一份，不重复。
                 if (_runSettled) return;
                 // 先把队列里还没落进表的行取空，再导出，避免最后 0~2 行漏掉。
                 DrainToUi();
                 _runSettled = true;
-                _runOnlyData = !withReport;
                 // 与无窗口分支同一顺序：实例先收口，再让 Saver 出 Excel/报告。
                 AppHost.Current.Runs.NotifyFlowFinished(reason);
-                AppHost.Current.Saver.OnRunStopped(reason, withReport);
+                AppHost.Current.Saver.OnRunStopped(reason);
             }));
         }
 
@@ -609,15 +600,7 @@ namespace WpfAppUI.Services
         internal void BeginSettlementRound()
         {
             _runSettled = false;
-            _runOnlyData = false;
-            AbnormalReason = null;
         }
-
-        /// <summary>本轮试验的“不合口径”原因（温度段燃烧不足 120 秒这类）：有值时试验收口判异常。</summary>
-        internal string? AbnormalReason { get; private set; }
-
-        /// <summary>记一条不合口径的原因（只记第一条，后面同类不再重复）。</summary>
-        internal void MarkAbnormal(string reason) => AbnormalReason ??= reason;
 
         private void ApplyState(JsonElement c)
         {

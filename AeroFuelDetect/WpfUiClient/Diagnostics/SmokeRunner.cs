@@ -39,6 +39,7 @@ namespace WpfAppUI.Diagnostics
             ("PageBasicInfo", "item=hose2"),
             ("PageLocation", "item=hose2"),
             ("PageSampleRun", "item=hose2"),
+            ("PageResult", "item=hose2"),
             ("PageRunList", "item=insulation"),
             ("PageAcqParams", ""),
             ("PageTrend", ""),

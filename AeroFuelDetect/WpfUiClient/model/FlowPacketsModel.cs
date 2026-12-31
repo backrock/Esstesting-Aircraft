@@ -20,7 +20,7 @@ namespace WpfAppUI.Model
         public readonly double HeatRate;            // 该秒瞬时热流速率（ρ·C·V̇·(出水−进水)）
         public readonly double HeatFlux;
         public readonly double Pressure, FluidTemp, Flow;
-        public readonly int TestSeconds;            // 表格“测试秒数”：报告行从 1 起，全过程行按段内秒数
+        public readonly int TestSeconds;            // 表格“测试秒数”＝段内真实秒数（到位进段起算），满 120 秒判据也看它
         public readonly bool InReport;              // true = 进报告表格（只有样品段且燃烧满 120 秒之后的行）
         public readonly string Segment;             // 这一行属于哪一段（温度段 / 回温度段 …），空 = 不在段内
 

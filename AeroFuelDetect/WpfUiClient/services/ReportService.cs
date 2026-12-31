@@ -37,13 +37,14 @@ namespace WpfAppUI.Services
         /// <summary>
         /// 检测报告：样品测试 / 热电偶校准套 Assets\Legacy\检测报告.xlsx 模板（BasicInfoModel + 原始数据整块）；
         /// 热流校准（mode=heatreport）自己搭一张不含热电偶、进口/出口水温两条曲线的报告。
-        /// tcAverages 传界面冻结的 T1..T7（7 个），报告据此写 B14..I14 与 F15，
-        /// 不再从行数据重算，保证报告与界面同一组数；传 null 才按行数据自算。
+        /// results 传这条试验的结论值（run.json 的 results 段）：七路定版均值、常温、热流速率都从里面取，
+        /// 报告不再从行数据重算，保证重建出来的报告跟现场那份是同一组数。
         /// </summary>
         public static (bool Ok, string Path, string Error) GenerateReport(IReadOnlyList<SampleRowModel> rows, BasicInfoModel? basic,
                                                                           IReadOnlyDictionary<string, string>? testInfo = null,
                                                                           string mode = "sample",
-                                                                          IReadOnlyList<double>? tcAverages = null)
+                                                                          RunResults? results = null,
+                                                                          IReadOnlyList<SampleRowModel>? fullRows = null)
         {
             // 文件名统一“名称_样品_时间”：检测报告_动力软管组件_20261219_203015.xlsx；
             // 只有样品测试的报告才带样品名——两个校准跟样品无关（用户 2026-12-24 口径），
@@ -55,12 +56,13 @@ namespace WpfAppUI.Services
             var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
             var name = sample.Length == 0 ? title + "_" + stamp : title + "_" + sample + "_" + stamp;
             var outPath = Path.Combine(ReportDir, name + ".xlsx");
-            return Run(rows, outPath, mode, basic, testInfo, tcAverages);
+            return Run(rows, outPath, mode, basic, testInfo, results, fullRows);
         }
 
         private static (bool Ok, string Path, string Error) Run(IReadOnlyList<SampleRowModel> rows, string outPath, string mode,
                                                                BasicInfoModel? basic, IReadOnlyDictionary<string, string>? testInfo = null,
-                                                               IReadOnlyList<double>? tcAverages = null)
+                                                               RunResults? results = null,
+                                                               IReadOnlyList<SampleRowModel>? fullRows = null)
         {
             try
             {
@@ -105,7 +107,7 @@ namespace WpfAppUI.Services
                 else if (mode is "sample" or "cal" or "heatreport")
                     // 三类报告统一套 Assets\Legacy\检测报告.xlsx：版式/字体/图表一致，热流只是换内容
                     res = writer.WriteTemplateReportAsync(rows, template!, outPath, mode, basicMap, testMap,
-                                                          tcAverages, IniService.ConfigPath).GetAwaiter().GetResult();
+                                                          results, IniService.ConfigPath, fullRows).GetAwaiter().GetResult();
                 else
                     return (false, "", "未知的报告口径：" + mode);
 

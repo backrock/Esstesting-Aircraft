@@ -114,6 +114,17 @@ namespace WpfAppUI.Control
                 return;
             }
             if (string.Equals(view, selfView, StringComparison.Ordinal)) return;
+            // 试验进行中不给进结果页（用户 2026-12-30 口径）：结果页是按试验实例取数的，
+            // 本轮还在跑的时候进去看到的是半轮数或上一轮的数，容易误判；
+            // 页头「结果」页签是进结果页的公共入口，在这里拦一道，等 IsBusy 落下（停止/结束）才放行。
+            if (string.Equals(view, "PageResult", StringComparison.Ordinal) && AppHost.Current.Engine.IsBusy)
+            {
+                var busyText = Lang.Pick("试验运行中不能查看结果，等试验停止结束后再进。",
+                                         "Result page is locked while a test is running.");
+                AppHost.Current.Status.AppendLog(busyText);
+                AppHost.Current.Nav.Host?.ShowMessage(busyText);
+                return;
+            }
             var query = "item=" + item + (string.IsNullOrEmpty(runId) ? "" : "&run=" + runId);
             AppHost.Current.Nav.Go(from, view, query);
         }

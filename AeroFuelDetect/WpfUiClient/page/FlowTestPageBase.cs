@@ -295,6 +295,8 @@ namespace WpfAppUI.Pages
                 page.Avg.ResetAverages();
                 page.Top.Reset();
                 RowsOf(page).Clear();
+                // 起始也要清掉上一轮的全过程行：这张表不随实例重建，留着就会混进本次报告的分段数据页。
+                page.Flows.TableFor(FlowId).ClearRaw();
                 page.Flows.SetActiveRows(ViewMode);
                 var result = await AppHost.Current.Core.RunAsync(() =>
                 {

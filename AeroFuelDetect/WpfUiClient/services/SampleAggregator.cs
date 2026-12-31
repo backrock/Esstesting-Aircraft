@@ -26,9 +26,6 @@ namespace WpfAppUI.Services
         private readonly double[] _avgSumT = new double[7];
         private int _avgN;
 
-        /// <summary>本段已结算的秒数：判“燃烧满 120 秒才进报告表格”，也判“从第 120 行起才累加热电偶均值”。</summary>
-        private int _segSeconds;
-
         // 段末残余帧不再补行（2026-12-15 口径：表格只留整秒行），所以没有“还有未结算样本吗”的对外查询。
 
         /// <summary>刚结算那一秒的网格起点（表格“时间”列取它）。</summary>
@@ -67,12 +64,8 @@ namespace WpfAppUI.Services
             // 下一秒边界 = 这一批的基准 + 1000，不再清 0 让下一帧重新起算。
             _nextBaseTs = _sumBaseTs + 1000;
             _sumBaseTs = 0;
-            _segSeconds++;
             return true;
         }
-
-        /// <summary>本段已经结算过多少秒（判“燃烧满 120 秒才进报告表格”）。</summary>
-        internal int SegmentSeconds => _segSeconds;
 
         /// <summary>
         /// 把一行秒均值按帧数加权累进热电偶均值累加器（只有满 120 秒之后的行才该进来，
@@ -117,12 +110,10 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>
-        /// 换段时清段内计数（段内秒数从 0 起），并清热电偶均值累加器：
-        /// 均值只认温度段满 120 秒之后的行，别的段的秒均值不能留到下一次结算。
+        /// 换段时清热电偶均值累加器：均值只认温度段满 120 秒之后的行，别的段的秒均值不能留到下一次结算。
         /// </summary>
         internal void ResetHeat()
         {
-            _segSeconds = 0;
             ResetAverage();
         }
     }

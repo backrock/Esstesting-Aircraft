@@ -49,6 +49,12 @@ namespace WpfAppUI.Services
         private FlowTableModel? _hookedTable;        // 当前挂着的输出目标（只挂 MAIN）
         private int _rowCount;                  // 本次已追加的行数（写给 data.rows）
 
+        /// <summary>
+        /// 刚收口的那条试验编号。报告是异步出的，导出时 Running 已经被收掉（BridgeService 先收实例再导出），
+        /// 只靠 Running 抓不到编号，结论值就写不进 run.json（2026-12-31 实测：results 一直是空的）。
+        /// </summary>
+        public string? LastClosedRunId { get; private set; }
+
         // 过程数据按“段”分块攒在内存里，每 5 秒 / 段结束 / 收口时整份原子落盘：
         // raw.json 里就是 { "segments": [ { "name": "温度段", "data": [...] }, { "name": "回温度段", "data": [...] } ] }，
         // 数据按段分开存，谁要哪一段就取哪一段（2026-12-25 用户口径）。
@@ -218,6 +224,9 @@ namespace WpfAppUI.Services
             run.Draft = false;                    // 开始即自动存档
             run.StartedAt = Now();
             run.Basic = SnapshotBasic();          // 开始那一刻的信息页值就是这次试验的条件
+            // 边界条件（管道内径 / 振动 / 振幅 / 加速度 / 水流速率 / 燃烧设定那 16 项）同样在开始这一刻定格：
+            // 原来只有信息页「存档」才写，跑出来的实例 cond 一直是空的（2026-12-31 用户口径：小数据都要进 run.json）。
+            run.Cond = IniService.SnapshotConditions(_cond);
             run.Log.Add("开始运行（自动存档）");
             TryPersist(run);
             OpenRawWriter(run);
@@ -243,10 +252,8 @@ namespace WpfAppUI.Services
                 : reason.Contains("完成", StringComparison.Ordinal)
                     ? RunState.Completed
                     : RunState.Aborted;
-            // 流程走完但数据不合口径（温度段燃烧不足 120 秒，没有热电偶平均值）：判异常，不是已完成。
-            var abnormal = AppHost.Current.Bridge.AbnormalReason;
-            if (abnormal is not null && state == RunState.Completed) state = RunState.Abnormal;
-            CloseRun(run, state, abnormal is null ? "结束：" + reason : $"结束：{reason}（判异常：{abnormal}）");
+            // 段没满 120 秒只是没有平均值，不算异常（2026-12-30 用户口径）；异常只留报告生成失败那条。
+            CloseRun(run, state, "结束：" + reason);
         }
 
         /// <summary>报告落盘后回填路径（样品测试报告 → 该次实例）。
@@ -266,12 +273,36 @@ namespace WpfAppUI.Services
         }
 
         /// <summary>
+        /// 把这条试验的结论值（RunResults：七路定版均值 / 常温 / 热流速率 / 实测流体 / 定位 / 各段行数与燃烧秒 / 收尾原因）
+        /// 写进 run.json。导出时调一次，重建报告只读这份，不再从 raw.json 的每秒行重算
+        /// （2026-12-31 用户口径：小数据都存 json，别移来移去）。
+        /// </summary>
+        public void AttachResults(RunResults? results, string? runId = null)
+        {
+            if (results is null) return;
+            runId ??= LastClosedRunId;
+            var run = string.IsNullOrEmpty(runId)
+                ? null
+                : Items.FirstOrDefault(item => string.Equals(item.RunId, runId, StringComparison.Ordinal));
+            run ??= Running;
+            if (run is null)
+            {
+                _status.AppendLog("结论值没写进 run.json：找不到对应的试验实例");
+                return;
+            }
+            run.Results = results;
+            TryPersist(run);
+            _status.AppendLog($"结论值已写进 runs\\{run.RunId}\\run.json（七路均值 / 常温 / 热流速率 / 定位 / 各段行数）");
+        }
+
+        /// <summary>
         /// 报告不完整（报告没数据 / 报告生成失败）：把本已「已完成」的试验改判「异常」。
         /// 报告是异步出的，落盘时实例早已收口，所以这里按停止那一刻的编号回捞。
         /// 手停 / 回原点那些原本就是「已中止」的，不动。
         /// </summary>
         public void FlagReportIncomplete(string? runId, string reason)
         {
+            runId ??= LastClosedRunId;
             var run = string.IsNullOrEmpty(runId)
                 ? null
                 : Items.FirstOrDefault(r => string.Equals(r.RunId, runId, StringComparison.Ordinal));
@@ -426,6 +457,7 @@ namespace WpfAppUI.Services
 
             run.State = state;
             run.Draft = false;
+            LastClosedRunId = run.RunId;   // 本次收口的编号：报告挂路径 / 写结论值都按它回捞
             run.EndedAt ??= Now();
             // 时长以引擎定格用时为准（与界面显示同一组数）；拿不到才退回墙钟。
             var elapsedMs = AppHost.Current.Engine.GetState("MAIN").ElapsedMs;
@@ -507,7 +539,7 @@ namespace WpfAppUI.Services
         {
             var list = new List<RawSegment>();
             var path = RawPath(runId);
-            if (!File.Exists(path)) return ReadLegacyRaw(runId);
+            if (!File.Exists(path)) return list;
             try
             {
                 using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -536,42 +568,6 @@ namespace WpfAppUI.Services
             {
                 _status.AppendLog($"读取过程数据失败（{runId}）：{ex.Message}");
             }
-            return list;
-        }
-
-        /// <summary>
-        /// 旧格式回读：2026-12-25 以前的实例只有 raw.jsonl（一秒一行、不分段）。
-        /// 整份当成一段「旧数据」返回，只为把历史实例的原始数据显示出来，新实例一律走 raw.json。
-        /// </summary>
-        private List<RawSegment> ReadLegacyRaw(string runId)
-        {
-            var list = new List<RawSegment>();
-            var old = Path.Combine(RunDir(runId), "raw.jsonl");
-            if (!File.Exists(old)) return list;
-            var seg = new RawSegment { Name = "旧数据（raw.jsonl，未分段）" };
-            try
-            {
-                foreach (var line in File.ReadLines(old))
-                {
-                    if (line.Length == 0) continue;
-                    try
-                    {
-                        using var d = JsonDocument.Parse(line);
-                        var row = ToRow(d.RootElement);
-                        row.Segment = seg.Name;
-                        if (seg.From.Length == 0) seg.From = row.Time;
-                        seg.To = row.Time;
-                        seg.Data.Add(row);
-                    }
-                    catch { /* 单行坏了跳过，不连累整份 */ }
-                }
-            }
-            catch (Exception ex)
-            {
-                _status.AppendLog($"读取旧过程数据失败（{runId}）：{ex.Message}");
-                return list;
-            }
-            if (seg.Rows > 0) list.Add(seg);
             return list;
         }
 
@@ -656,7 +652,7 @@ namespace WpfAppUI.Services
 
         /// <summary>
         /// 过程数据一行：字段名用短键（体积优先），语义固定，以后只增不改：
-        ///   s 测试秒 / t 时刻 / T 七路热电偶 / water 进·出·水速率 / heat 热流速率·热通量 / fluid 压力·温度·流量
+        ///   s 测试秒（段内真实秒数）/ t 时刻 / T 七路热电偶 / water 进·出·水速率 / heat 热流速率·热通量 / fluid 压力·温度·流量
         /// </summary>
         private sealed class RawLine
         {

@@ -61,7 +61,6 @@ namespace WpfAppUI.Services
         private readonly List<FlowRowPacketModel> _rowBuffer = new();
         private readonly List<FlowAvgPacketModel> _averageBuffer = new();
         private readonly List<FlowNotePacket> _noteBuffer = new();
-        private bool _ignitionOutputPrev;
 
         private int _enteredStep = 0;
 
@@ -157,7 +156,7 @@ namespace WpfAppUI.Services
                 _state.SetPhase(TestFlowPhase.Stopping);
                 UiLog($"流程已停止：{def.Title}");
                 // 旧工程“停止”按钮只终止流程、不碰设备；回原点按钮才发 STOP_TEST。
-                // 2026-12-18 起手停也出检测报告，规则只剩一条：报告表格里有数据就出，没有就不出
+                // 2026-12-30 口径：只要全过程有一行数据就出检测报告，报告表格空着也照出
                 // （判定在 ReportAutoSaveService，全过程数据 RYDATA 无论有没有报告都落盘）。
                 bool silent;
                 lock (_state.Mu) silent = _state.SilentStop;
@@ -194,8 +193,8 @@ namespace WpfAppUI.Services
                 _bridge.SetCapture(false);
                 _state.FreezeElapsed();
                 ClearModeWatch();
-                // 主触发点：正常完成 / 停止 / 回原点 / 异常，这里的每一段数据都要落 Excel。
-                _bridge.RequestExport(finishReason, withReport: true);
+                // 主触发点：正常完成 / 停止 / 回原点 / 异常，统一由这里结算（出不出报告只看有没有数据行）。
+                _bridge.RequestExport(finishReason);
             }
         }
 
@@ -213,9 +212,11 @@ namespace WpfAppUI.Services
 
                 switch (_stage)
                 {
-                    // ---- 2 预热（页面设定）----
+                    // ---- 2 预热（页面设定）：试验一开始就按秒记录，预热这段是常温起点 ----
+                    // 原来这里不传段名、不进采集，前几秒常温读数被丢掉；现在预热自成一段写进 raw.json，
+                    // 「试验后校准数据」那块的常温就取这段开头几行（用户 2026-12-30 口径）。
                     case 2:
-                        if (Enter(2)) WaitSeconds(SecondsOf("preheat"));
+                        if (Enter(2)) WaitSeconds(SecondsOf("preheat"), "预热", thermoAverage: false, report: false);
                         if (WaitUp()) _stage = 3;
                         break;
 
@@ -285,9 +286,9 @@ namespace WpfAppUI.Services
                         if (GateUp("ack_heat")) _stage = 14;
                         break;
 
-                    // ---- 14 第二热流段（页面设定），回段：照样落盘，但不进报告表格、不算热电偶平均值 ----
+                    // ---- 14 第二热流段（页面设定），回段：照常按秒采集、画实时曲线，但不写进 raw.json、不进报告 ----
                     case 14:
-                        if (Enter(14)) WaitSeconds(SecondsOf("heat"), "热流段", thermoAverage: false, report: false);
+                        if (Enter(14)) WaitSeconds(SecondsOf("heat"), "回热流段", thermoAverage: false, report: false);
                         if (WaitUp()) _stage = 15;
                         break;
 
@@ -303,9 +304,9 @@ namespace WpfAppUI.Services
                         if (GateUp("ack_temp")) _stage = 17;
                         break;
 
-                    // ---- 17 第二温度段（页面设定），回段：照样落盘，但不进报告表格、不算热电偶平均值 ----
+                    // ---- 17 第二温度段（页面设定），回段：照常按秒采集、画实时曲线，但不写进 raw.json、不进报告 ----
                     case 17:
-                        if (Enter(17)) WaitSeconds(SecondsOf("temp"), "温度段", thermoAverage: false, report: false);
+                        if (Enter(17)) WaitSeconds(SecondsOf("temp"), "回温度段", thermoAverage: false, report: false);
                         if (WaitUp()) _stage = 18;
                         break;
 
@@ -335,8 +336,13 @@ namespace WpfAppUI.Services
                 switch (_stage)
                 {
                     // ---- 2 预燃等待（页面配置）----
+                    // 跟样品流程的预热一样：点“开始试验”就开段、每秒一条（用户 2026-12-31 口径：
+                    // 曲线和数据页都要从点击开始就有）。这一段不进报告表格（report:false），
+                    // 只是让 raw / 数据页 / 看板曲线从第 1 秒起就有数据，燃烧计时那段的 120 秒照旧从进段重算。
                     case 2:
-                        if (Enter(2)) WaitSeconds(Math.Clamp(_cond.CalPreBurnSeconds, 0, 3600));
+                        if (Enter(2))
+                            WaitSeconds(Math.Clamp(_cond.CalPreBurnSeconds, 0, 3600), "预热",
+                                        thermoAverage: false, report: false);
                         if (WaitUp()) _stage = 3;
                         break;
 
@@ -382,7 +388,7 @@ namespace WpfAppUI.Services
 
         /// <summary>
         /// 取帧并结算：环里不管有多少帧都一次取空（不在段内就丢掉，免得环积压）。
-        /// 在段内时每帧进累加器，满 1 秒出一行，满 120 秒定版；顺带看“关火”。
+        /// 在段内时每帧进累加器，满 1 秒出一行；本段倒计时满 120 秒之后那些行才进报告表格 / 热电偶均值。
         /// </summary>
         private void PumpFrames()
         {
@@ -394,21 +400,11 @@ namespace WpfAppUI.Services
 
             if (!_sink.Active) return;
 
-            var elapsed = _state.ElapsedMsNow;
             _rowBuffer.Clear(); _averageBuffer.Clear(); _noteBuffer.Clear();
-            foreach (var frame in frames) _sink.Feed(frame, elapsed, _rowBuffer, _averageBuffer, _noteBuffer);
+            foreach (var frame in frames) _sink.Feed(frame, _rowBuffer, _averageBuffer, _noteBuffer);
 
-            // 关火：点火输出由亮变灭，试验段提前结束，按本段数据导出。
-            var ignitionOutput = SnapshotFlag("out2");
-            if (_ignitionOutputPrev && !ignitionOutput)
-            {
-                _noteBuffer.Add(new FlowNotePacket("检测到点火输出已关闭（关火），停止数据加载并按本段数据导出。", false));
-                EndSegment(null);
-                _bridge.RequestExport("手动关火");
-                return;
-            }
-            _ignitionOutputPrev = ignitionOutput;
-
+            // 段的结束只认三种：段倒计时走完、操作员按停止、流程异常。
+            // 点火输出（out2）亮灭只是设备状态，既不收段也不结算报告（用户 2026-12-30 口径）。
             Publish();
         }
 
@@ -519,9 +515,9 @@ namespace WpfAppUI.Services
 
         private void StartSegment(string segment, bool thermoAverage, bool report)
         {
+            // 段起点就是“到位进段”这一刻的当前时间：本段满没满 120 秒，全拿每秒时间减它。
             _sink.BeginSegment(segment, thermoAverage, report);
             _bridge.SetCapture(true);
-            _ignitionOutputPrev = SnapshotFlag("out2");
 
             _noteBuffer.Clear(); _averageBuffer.Clear(); _rowBuffer.Clear();
             _noteBuffer.Add(new FlowNotePacket("—— " + Localization.Lang.Translate(segment) + " ——", true));
@@ -542,8 +538,6 @@ namespace WpfAppUI.Services
             if (!_sink.Active) return;
             _rowBuffer.Clear(); _averageBuffer.Clear(); _noteBuffer.Clear();
             _sink.EndSegment(_averageBuffer, _noteBuffer);
-            // 报告不完整（该出热电偶均值的温度段 / 该进报告的样品段没满 120 秒）：本轮试验判异常，不是“已完成”。
-            if (_sink.IncompleteReason is { } incompleteReason) _bridge.MarkAbnormal(incompleteReason);
             if (!string.IsNullOrEmpty(log)) _noteBuffer.Add(new FlowNotePacket(log!, false));
             Publish();
             _bridge.SetCapture(false);

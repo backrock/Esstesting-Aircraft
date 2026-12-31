@@ -128,11 +128,12 @@
             <!-- 按钮行（原型 actions） -->
             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                 <Button Style="{StaticResource UiBtnPrimary}" Content="⎙ 打开报告目录" Padding="14,5" Click="OpenReport"
-                        ToolTip="报告与数据表都由程序自动生成，这里只打开所在目录"/>
-                <Button Content="打开数据表目录" Padding="14,5" Margin="8,0,0,0" Click="OpenData"
-                        ToolTip="RY data：每秒一行原始数据，报告只用其中的计算段"/>
+                        ToolTip="检测报告由程序自动生成，这里只打开所在目录"/>
                 <Button Content="重新读取" Padding="14,5" Margin="8,0,0,0" Click="Refresh"
                         ToolTip="重新扫一遍报告/数据目录与本页数值"/>
+                <Button x:Name="RebuildBtn" Content="⟳ 重新生成报告" Padding="14,5" Margin="8,0,0,0"
+                        Click="RebuildReport"
+                        ToolTip="报告被误删、或自动导出没跑成时，用本实例 raw.json 重新出一份检测报告"/>
                 <TextBlock x:Name="HintText" Style="{StaticResource ResHint}" VerticalAlignment="Center" Margin="14,0,0,0"/>
             </StackPanel>
 
@@ -146,16 +147,59 @@
                             <TextBlock x:Name="CurveSub" Text="报告口径 · 全量过程数据" Style="{StaticResource ResHeadSub}" Margin="9,0,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Grid x:Name="CurveGrid" Margin="12,10,12,12" Height="230">
+                    <!-- 三段曲线（2026-12-30 口径：跟报告里的「分段曲线」页一一对应）：
+                         温度段七路热电偶 / 热流段热流速率·热通量 / 样品段进出口水温·流体压力·流量。
+                         每格标题下面挂该段平均值，数值口径与报告同一批行（燃烧满 120 秒之后）。 -->
+                    <Grid x:Name="CurveGrid" Margin="12,10,12,12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="3*"/>
                             <ColumnDefinition Width="14"/>
-                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="2*"/>
                         </Grid.ColumnDefinitions>
-                        <!-- 两张曲线直接用画布画（与运行页同一套 StageChartControl，已在页面里、必能画出来）。
-                             数据只在 Fill 里读一次盘；窗口尺寸变了只按内存数组重画一次顶点，不读盘。 -->
-                        <ctl:StageChartControl x:Name="CurveTemp" Grid.Column="0"/>
-                        <ctl:StageChartControl x:Name="CurveHeat" Grid.Column="2"/>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- 温度段七路那格只占左半（3/5），右边留空：七个平均值一行放得下，
+                             也不会再被右边「热流段 · 热流速率」压住（用户 2026-12-30 口径）。 -->
+                        <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,12">
+                            <TextBlock x:Name="CurveTempTitle" Text="温度段 · 七路热电偶" Style="{StaticResource ResHeadTitle}"/>
+                            <TextBlock x:Name="CurveTempAvg" Text="—" Style="{StaticResource ResHeadSub}" Margin="0,3,0,4" TextWrapping="Wrap"/>
+                            <ctl:StageChartControl x:Name="CurveTemp" Height="205"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,12">
+                            <TextBlock x:Name="CurveHeatTitle" Text="热流段 · 热流速率" Style="{StaticResource ResHeadTitle}"/>
+                            <TextBlock x:Name="CurveHeatAvg" Text="—" Style="{StaticResource ResHeadSub}" Margin="0,3,0,4" TextWrapping="Wrap"/>
+                            <ctl:StageChartControl x:Name="CurveHeat" Height="205"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,12">
+                            <TextBlock x:Name="CurveFluxTitle" Text="热流段 · 热通量" Style="{StaticResource ResHeadTitle}"/>
+                            <TextBlock x:Name="CurveFluxAvg" Text="—" Style="{StaticResource ResHeadSub}" Margin="0,3,0,4" TextWrapping="Wrap"/>
+                            <ctl:StageChartControl x:Name="CurveFlux" Height="205"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,0,12">
+                            <TextBlock x:Name="CurveSampleTempTitle" Text="样品段 · 进出口水温" Style="{StaticResource ResHeadTitle}"/>
+                            <TextBlock x:Name="CurveSampleTempAvg" Text="—" Style="{StaticResource ResHeadSub}" Margin="0,3,0,4" TextWrapping="Wrap"/>
+                            <ctl:StageChartControl x:Name="CurveSampleTemp" Height="205"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,0,0,12">
+                            <TextBlock x:Name="CurvePressureTitle" Text="样品段 · 流体压力" Style="{StaticResource ResHeadTitle}"/>
+                            <TextBlock x:Name="CurvePressureAvg" Text="—" Style="{StaticResource ResHeadSub}" Margin="0,3,0,4" TextWrapping="Wrap"/>
+                            <ctl:StageChartControl x:Name="CurvePressure" Height="205"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="3" Grid.Column="0">
+                            <TextBlock x:Name="CurveFlowTitle" Text="样品段 · 流量" Style="{StaticResource ResHeadTitle}"/>
+                            <TextBlock x:Name="CurveFlowAvg" Text="—" Style="{StaticResource ResHeadSub}" Margin="0,3,0,4" TextWrapping="Wrap"/>
+                            <ctl:StageChartControl x:Name="CurveFlow" Height="205"/>
+                        </StackPanel>
                     </Grid>
                 </StackPanel>
             </Border>
@@ -323,15 +367,14 @@
                                Style="{StaticResource ResHint}" Margin="12,0,12,12" Visibility="Collapsed"/>
                 </StackPanel>
             </Border>
-            <!-- 原始数据（这条试验实例自己的过程数据：run.json 元信息 + raw.json 按段分块，只读）
+            <!-- 原始数据入口（这条试验实例自己的过程数据：run.json 元信息 + raw.json 的行）
+                 只留「导出原始数据」「实例目录」两个入口，逐行数据不在页面上铺（2026-12-31 用户口径）
                  放在页面最末（2026-12-25 用户口径：原始数据放到最后） -->
             <Border Style="{StaticResource ResCard}" Margin="0,12,0,0">
                 <StackPanel>
                     <Border Style="{StaticResource ResCardHead}">
                         <DockPanel LastChildFill="True">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="RawMoreBtn" Content="加载更多" Padding="10,3" Margin="0,0,8,0"
-                                        Visibility="Collapsed" Click="LoadMoreRaw"/>
                                 <Button x:Name="RawExportBtn" Content="导出原始数据" Padding="10,3" Margin="0,0,8,0"
                                         Click="ExportRaw" ToolTip="把这条实例的 raw.json 导出一份 xlsx 数据表"/>
                                 <Button x:Name="RawFolderBtn" Content="实例目录" Padding="10,3" Click="OpenRunDir"
@@ -343,11 +386,6 @@
                             </StackPanel>
                         </DockPanel>
                     </Border>
-                    <ScrollViewer Height="210" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                  Margin="12,10,12,12">
-                        <TextBlock x:Name="RawText" Text="—" FontSize="11.5"
-                                   FontFamily="{DynamicResource Font.Mono.Family}"/>
-                    </ScrollViewer>
                 </StackPanel>
             </Border>
         </StackPanel>
